@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useNavigationType, useParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
 import { decidirRolagem, lerPosicoes } from '../app/rolagem'
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { passoDaLeitura, rotaDaEntrada, rotaDoTrecho } from '../banco/leitura'
-import type { LinhaDaLeitura, PassoDetalhe, ReferenciaDoParagrafo, Termo, VizinhoDaLeitura } from '../banco/tipos'
+import type { LinhaDaLeitura, PassoDetalhe, ReferenciaDoParagrafo, SecaoDetalhe, Termo, TituloNaLingua, TrechoDoParagrafo, VizinhoDaLeitura } from '../banco/tipos'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
@@ -12,23 +12,25 @@ import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import type { LinkNoTexto } from '../item/trechos'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
+import { linksDaSecao } from '../leitura/linksDaSecao'
 import { MapaDaLegenda } from '../leitura/MapaDaLegenda'
 import type { TipoDeTexto } from '../leitura/ordem'
 import { ROTULO_DO_TIPO } from '../leitura/rotulos'
 import { gravarColunasDaLeitura, gravarPosicao, lerColunasDaLeitura, type ColunasDaLeitura } from '../leitura/preferencias'
 import {
   AbasDasLinguas,
-  Caminho,
   FigurasCitadas,
   GradeDasLinguas,
   LANG,
   NOME,
   PeDosVizinhos,
   SetasDosVizinhos,
+  Trilha,
   Trilho,
   type Lingua,
   type VizinhoNoPe,
 } from '../paragrafo/pecas'
+import { CartaoDoLido, correcoesDe, saltosDasNotas, Salto, TextoNaLingua, useCartaoDoLido, type CartaoDoLido as Cartao } from './Paragrafo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
@@ -50,6 +52,8 @@ const DO_BLOCO: Record<TipoDeTexto, string> = {
   panorama: 'do panorama do período',
   grupo: 'da introdução do grupo',
   subcolecao: 'da introdução da subcoleção',
+  secao: 'da seção',
+  apendice: 'do apêndice',
 }
 
 /** No computador, a faixa das figuras mostra uma linha (8) e «Mostrar todas (N)»; no celular ela rola, sem o botão. */
@@ -127,11 +131,30 @@ export const esquecerAbaDaLeitura = (): void => {
   ultimaAba = 'pt'
 }
 
-/** A meta: «p. 11 · página 2 de 2 da introdução da subcoleção» e o link «ler do começo» (só quando há começo antes). */
+/** «p. 47», «pp. 47–48»: as páginas da seção do livro em capítulos. */
+const paginasDaSecao = ({ primeira, ultima }: SecaoDetalhe['paginas']): string | null =>
+  primeira === null ? null : ultima === null || ultima === primeira ? `p. ${primeira}` : `pp. ${primeira}–${ultima}`
+
+/**
+ * A meta: «p. 11 · página 2 de 2 da introdução da subcoleção» e o link «ler do começo» (só quando há começo antes). No livro em
+ * capítulos (Tarefa 23 da Nunn, telas 1 e 1b): «pp. 47–48 · seção 2 de 3 de «III. Figuras sentadas»» e «p. 118 · entrada 12
+ * de 21 do bloco «A. I. 1» (Gl. 1–20)».
+ */
 function metaDoPasso(p: PassoDetalhe): { texto: string; comeco: string } {
   const { n, total, de } = p.posicao
   let posicao: string
   let comeco: string
+  if (p.secao) {
+    // a posição entre as irmãs (as seções sob o mesmo título); sozinha sob ele, só as páginas (as irmãs são as do mesmo
+    // título, e «a única seção» enganaria: «A» e «B. III. 1» são do mesmo capítulo e não são irmãs)
+    const { posicao: pos, rotulo } = p.secao
+    const onde = p.conjunto && pos.total > 1 ? `${rotulo === 'apendice' ? 'sítio' : 'seção'} ${pos.n} de ${pos.total} de «${p.conjunto.texto}»` : null
+    return { texto: [paginasDaSecao(p.secao.paginas), onde].filter(Boolean).join(' · '), comeco: 'ler do começo' }
+  }
+  if (p.tipo === 'entrada' && p.bloco) {
+    posicao = `${total === 1 ? 'a única entrada' : `entrada ${n} de ${total}`} do bloco «${p.bloco.rotulo}»${p.bloco.faixa ? ` (${p.bloco.faixa})` : ''}`
+    return { texto: [p.pagina !== null ? `p. ${p.pagina}` : null, posicao].filter(Boolean).join(' · '), comeco: 'ler o bloco do começo' }
+  }
   if (p.tipo === 'texto') {
     const onde = DO_BLOCO[p.rotuloDoTipo as TipoDeTexto] ?? 'do bloco'
     posicao = total === 1 ? `a única página ${onde}` : `página ${n} de ${total} ${onde}`
@@ -172,9 +195,17 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
   const mudarAberta = (aberta: boolean) => {
     setAbertas({ de: aberta })
     gravarColunasDaLeitura({ de: aberta })
+    if (!aberta) mostrarCorrigido(false)
   }
   const raiz = useRef<HTMLDivElement>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
+  // a seção do livro em capítulos: as correções de leitura do alemão, como no § (o cartão «Lido · Corrigido · Regra»)
+  const cartao = useCartaoDoLido(raiz)
+  const [corrigido, setCorrigido] = useState(false)
+  const mostrarCorrigido = (sim: boolean) => {
+    setCorrigido(sim)
+    if (!sim && cartao.aberto) cartao.fechar()
+  }
   const idAba = useId()
   const tipoDeNavegacao = useNavigationType()
   const alvoNoMeio = temAlvoNoMeio(p)
@@ -202,8 +233,11 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
 
   const atual: Lingua = aba === 'de' ? 'de' : 'pt'
   const visiveis: Lingua[] = computador ? (abertas.de ? ['de', 'pt'] : ['pt']) : [atual]
-  // as linhas da grade: o cabeçalho e uma por linha do passo, mais uma sob cada legenda com mapa (§ 9)
-  const linhas = 1 + p.linhas.length + p.linhas.filter((l) => l.mapa).length
+  // as linhas da grade: o cabeçalho e uma por linha do passo, mais uma sob cada legenda com mapa (§ 9) e uma antes de cada linha
+  // onde começa uma parte (os títulos dela; q6); na seção do livro em capítulos, as dela (`linhasDaSecao`)
+  const linhas = p.secao
+    ? linhasDaSecao(p.secao)
+    : 1 + p.linhas.length + p.linhas.filter((l) => l.mapa).length + p.linhas.filter((l) => l.cabecalhos).length
   const meta = metaDoPasso(p)
   const entrada = p.tipo === 'entrada'
   const limite = computador ? FIGURAS_NUMA_LINHA : undefined
@@ -213,14 +247,22 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
       <main className="paragrafo-corpo">
         {/* O «‹ origem» (decisão 85): no computador, em cima; no celular, o ícone do topo diz a origem. */}
         {computador && deOnde && <VoltarDaOrigem voltar={deOnde} />}
-        {/* fora de grupo, o caminho é a obra */}
-        <Caminho livro={p.caminho[0] ?? p.obra} grupos={p.grupos} />
+        {/* a trilha (Tarefa 23 da Nunn): os títulos do caminho e os grupos, em português; fora de grupo e sem títulos, a obra */}
+        <Trilha livro={p.obra} partes={p.trilha ?? p.grupos.map((g) => ({ rotulo: g.rotulo, grupo: g.id }))} />
         <div className="paragrafo-titulo ler-titulo">
-          <div className="ler-titulo-linha">
-            <h1 ref={titulo} tabIndex={-1}>
-              {p.titulo}
-            </h1>
-            <span className={`ler-tipo${entrada ? ' ler-tipo-entrada' : ''}`}>{ROTULO_DO_TIPO[p.rotuloDoTipo]}</span>
+          <div className="ler-titulo-bloco">
+            <div className="ler-titulo-linha">
+              <h1 ref={titulo} tabIndex={-1}>
+                {p.titulo}
+              </h1>
+              <span className={`ler-tipo${entrada ? ' ler-tipo-entrada' : ''}`}>{ROTULO_DO_TIPO[p.rotuloDoTipo]}</span>
+            </div>
+            {/* o título da seção abaixo do título do passo (decisão 110, q1 A) */}
+            {p.subtitulo && (
+              <p className="ler-subtitulo" lang={p.subtitulo.lang}>
+                {p.subtitulo.texto}
+              </p>
+            )}
           </div>
           <SetasDosVizinhos
             rotulo="Passos vizinhos"
@@ -246,12 +288,20 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
           <div className="ler-entrada-topo">
             {p.entrada && (
               <div className="ler-peca">
-                <LinkComOrigem className="ler-peca-imagem" to={`/item/${encodeURIComponent(p.entrada.numero)}`} aria-label={`A peça de ${p.titulo}, na ficha`}>
-                  <MiniaturaDoObjeto numero={p.entrada.numero} caminho={p.entrada.miniatura} alt={p.entrada.tipo ?? `Objeto ${p.entrada.numero}`} />
-                  <small className="codigo" aria-hidden="true">
-                    {p.titulo}
-                  </small>
-                </LinkComOrigem>
+                {/* a peça sem figura no livro (tela 1c, q2 A): o painel tracejado no mesmo lugar */}
+                {p.semFigura ? (
+                  <div className="ler-peca-sem-figura">
+                    <b>Sem figura no livro</b>
+                    <span>O catálogo descreve este selo só em texto.</span>
+                  </div>
+                ) : (
+                  <LinkComOrigem className="ler-peca-imagem" to={`/item/${encodeURIComponent(p.entrada.numero)}`} aria-label={`A peça de ${p.titulo}, na ficha`}>
+                    <MiniaturaDoObjeto numero={p.entrada.numero} caminho={p.entrada.miniatura} alt={p.entrada.tipo ?? `Objeto ${p.entrada.numero}`} />
+                    <small className="codigo" aria-hidden="true">
+                      {p.prancha ?? p.titulo}
+                    </small>
+                  </LinkComOrigem>
+                )}
                 <LinkComOrigem className="ler-ficha" to={`/item/${encodeURIComponent(p.entrada.numero)}`}>
                   Abrir a ficha completa
                   <Icon name="proximo" size={18} />
@@ -268,9 +318,24 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
 
         <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de} enAberto={false} classe="ler-linguas" id={idAba} atual={atual}>
           {computador && !abertas.de && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta(true)} />}
-          {visiveis.map((l) => (
-            <Coluna key={l} lingua={l} p={p} computador={computador} linhas={linhas} aoFechar={l === 'de' ? () => mudarAberta(false) : undefined} />
-          ))}
+          {visiveis.map((l) =>
+            p.secao ? (
+              <ColunaDaSecao
+                key={l}
+                lingua={l}
+                p={p}
+                secao={p.secao}
+                computador={computador}
+                linhas={linhas}
+                aoFechar={l === 'de' ? () => mudarAberta(false) : undefined}
+                corrigido={l === 'de' && corrigido}
+                aoMostrarCorrigido={mostrarCorrigido}
+                cartao={cartao}
+              />
+            ) : (
+              <Coluna key={l} lingua={l} p={p} computador={computador} linhas={linhas} aoFechar={l === 'de' ? () => mudarAberta(false) : undefined} />
+            ),
+          )}
           {/* No computador, o mapa de cada legenda na linha da grade logo abaixo dela, na largura das colunas (§ 9); as colunas
               deixam essa linha vazia. No celular, ele fica na própria coluna, abaixo da linha. */}
           {computador &&
@@ -286,6 +351,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
 
         <PeDosVizinhos rotulo="Passo anterior e seguinte" anterior={noPe(p.anterior, p.rotuloDoTipo)} seguinte={noPe(p.seguinte, p.rotuloDoTipo)} estado={estadoAdiante} />
       </main>
+      {p.secao && <CartaoDoLido cartao={cartao} />}
     </div>
   )
 }
@@ -329,6 +395,7 @@ function Coluna({ lingua, p, computador, linhas, aoFechar }: PropsDaColuna) {
       )}
       {p.linhas.map((l) => (
         <Fragment key={l.id}>
+          {l.cabecalhos && <CabecalhosDaLinha cabecalhos={l.cabecalhos} lingua={lingua} />}
           <LinhaNaLingua l={l} lingua={lingua} referencias={p.referencias} sigla={p.sigla} volume={p.volume} alvo={temAlvoNoMeio(p) && l.id === p.alvo} />
           {l.mapa && (computador ? <div className="ler-mapa-vaga" aria-hidden="true" /> : <MapaDaLegenda entradas={l.mapa.entradas} computador={false} />)}
         </Fragment>
@@ -345,6 +412,7 @@ function linhasDosMapas(p: PassoDetalhe): { linha: LinhaDaLeitura; fila: number 
   const saida: { linha: LinhaDaLeitura; fila: number }[] = []
   let fila = 1
   for (const l of p.linhas) {
+    if (l.cabecalhos) fila++
     fila++
     if (!l.mapa) continue
     fila++
@@ -410,6 +478,15 @@ function LinhaNaLingua({
           pos += peca.texto.length
           return <PecaNaLinha key={i} peca={peca} link={peca.tipo === 'link' ? links.find((k) => k.inicio <= inicio && inicio < k.fim) : undefined} />
         })}
+        {/* as medidas da entrada da Nunn: a escala da prancha, à parte, no português (tela 1b) */}
+        {lingua === 'pt' && l.escala && (
+          <>
+            {' '}
+            <span className="medida-escala" lang="pt-BR">
+              {l.escala}
+            </span>
+          </>
+        )}
       </p>
     </div>
   )
@@ -437,4 +514,153 @@ function PecaNaLinha({ peca, link }: { peca: ReturnType<typeof pecasDoParagrafo>
     default:
       return <>{peca.texto}</>
   }
+}
+
+/**
+ * Os títulos que começam nesta linha, dentro do passo (q6 da decisão 93; tela 6 da Nunn): uma linha da grade antes dela, com
+ * o título na língua da coluna (no português, o título traduzido, ou o alemão sem tradução).
+ */
+function CabecalhosDaLinha({ cabecalhos, lingua }: { cabecalhos: readonly { de: string; pt: TituloNaLingua }[]; lingua: Lingua }) {
+  return (
+    <div className="ler-linha ler-linha-cabecalho">
+      {cabecalhos.map((c) => {
+        const t: TituloNaLingua = lingua === 'de' ? { texto: c.de } : c.pt
+        return (
+          <h2 key={c.de} className="ler-cabecalho" lang={lingua === 'pt' && t.lang ? t.lang : undefined}>
+            {t.texto}
+          </h2>
+        )
+      })}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// A seção do livro em capítulos (a Nunn; Tarefa 23 da Nunn, tela 1): as peças da página do § (src/telas/Paragrafo.tsx)
+// ---------------------------------------------------------------------------
+
+/** As linhas da grade da seção: o cabeçalho, um trecho por linha, uma por legenda, e o «Notas» e uma por nota. */
+const linhasDaSecao = (s: SecaoDetalhe) => 1 + s.trechos.length + s.legendas.length + (s.notas.length > 0 ? 1 + s.notas.length : 0)
+
+/** O rótulo da legenda de uma Abb. na seção. */
+const ROTULO_DA_LEGENDA = 'Legenda'
+
+interface PropsDaColunaDaSecao {
+  lingua: Lingua
+  p: PassoDetalhe
+  secao: SecaoDetalhe
+  computador: boolean
+  linhas: number
+  aoFechar?: () => void
+  corrigido: boolean
+  aoMostrarCorrigido: (sim: boolean) => void
+  cartao: Cartao
+}
+
+/**
+ * Uma língua da seção: o cabeçalho (no alemão, «Mostrar o que foi corrigido» quando há correções de leitura, como no §), os
+ * trechos com as chamadas de nota em `<sup>` e as menções do próprio livro em negrito (`linksDaSecao`: «Tf. 9,1–2», «Nr. 12»,
+ * a remissão ao § do outro livro), as legendas das Abb. e as notas do capítulo com a numeração dele (37, 38), cada uma
+ * voltando à sua chamada.
+ */
+function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigido, aoMostrarCorrigido, cartao }: PropsDaColunaDaSecao) {
+  const idNotas = useId()
+  const notas = useMemo(() => secao.notas.map((n) => n.ordinal), [secao.notas])
+  const saltos = useMemo(() => saltosDasNotas(secao.trechos, lingua, notas, idNotas), [secao.trechos, lingua, notas, idNotas])
+  const links = useCallback((texto: string) => linksDaSecao(texto, secao.referencias, secao.remissoes), [secao.referencias, secao.remissoes])
+  const todos: readonly TrechoDoParagrafo[] = [...secao.trechos, ...secao.legendas, ...secao.notas]
+  const quantas = lingua === 'de' ? todos.reduce((n, t) => n + correcoesDe(t, 'de').length, 0) : 0
+  const paginas = paginasDaSecao(secao.paginas)
+  const fonte =
+    lingua === 'de'
+      ? `${obraComAno(p)}${paginas ? `, ${paginas}` : ''}`
+      : todos.some((t) => t.portugues !== null && t.estado === 'machine')
+        ? 'tradução automática'
+        : todos.every((t) => t.portugues === null)
+          ? 'sem tradução ainda'
+          : 'tradução'
+  const estilo: CSSProperties | undefined = computador ? { gridRow: `1 / span ${linhas}` } : undefined
+  const comCabecalho = computador || lingua !== 'pt'
+  const alvo = temAlvoNoMeio(p) ? p.alvo : null
+  const texto = (t: TrechoDoParagrafo, classe: string, nota = false) => (
+    <TextoNaLingua
+      t={t}
+      lingua={lingua}
+      referencias={secao.referencias}
+      corrigido={corrigido}
+      cartao={cartao}
+      classe={classe}
+      nota={nota}
+      notas={nota ? undefined : notas}
+      saltos={nota ? undefined : saltos}
+      links={links}
+      chamadaEmSup
+    />
+  )
+  return (
+    <section
+      className={`paragrafo-coluna paragrafo-coluna-${lingua} ler-secao`}
+      aria-label={NOME[lingua]}
+      lang={lingua === 'pt' ? undefined : LANG[lingua]}
+      style={estilo}
+    >
+      {comCabecalho && (
+        <div className="paragrafo-cab">
+          <div className="paragrafo-cab-linha">
+            <span className="paragrafo-cab-nome">
+              <b lang="pt-BR">{NOME[lingua]}</b>
+              <small lang="pt-BR">{fonte}</small>
+            </span>
+            {computador && aoFechar && <IconButton icon="fechar" label="Fechar o alemão" size={18} onClick={aoFechar} />}
+          </div>
+          {quantas > 0 && (
+            <button type="button" role="switch" aria-checked={corrigido} className="paragrafo-chave" lang="pt-BR" onClick={() => aoMostrarCorrigido(!corrigido)}>
+              <span className="paragrafo-chave-trilho" aria-hidden="true" />
+              Mostrar o que foi corrigido <span className="codigo">{quantas}</span>
+            </button>
+          )}
+        </div>
+      )}
+      {secao.trechos.map((t) => (
+        <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
+          {texto(t, 'paragrafo-trecho')}
+        </div>
+      ))}
+      {secao.legendas.map((t) => (
+        <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
+          <span className="ler-rotulo" lang="pt-BR">
+            {ROTULO_DA_LEGENDA}
+          </span>
+          {texto(t, 'paragrafo-trecho')}
+        </div>
+      ))}
+      {secao.notas.length > 0 && (
+        <>
+          <h3 className="paragrafo-notas-cab" id={idNotas} lang="pt-BR">
+            Notas
+          </h3>
+          <ol className="paragrafo-notas" aria-labelledby={idNotas} style={computador ? { gridRow: `span ${secao.notas.length}` } : undefined}>
+            {secao.notas.map((t) => (
+              <li
+                key={t.id}
+                className={`paragrafo-nota${t.id === alvo ? ' ler-linha-alvo' : ''}`}
+                id={saltos.nota(t.ordinal)}
+                data-trecho={t.id}
+                tabIndex={-1}
+              >
+                {saltos.primeiraChamada.has(t.ordinal) ? (
+                  <Salto alvo={saltos.chamada(t.ordinal)} className="paragrafo-nota-volta" rotulo={`Voltar à chamada da nota ${t.ordinal}`}>
+                    {t.ordinal}
+                  </Salto>
+                ) : (
+                  <b>{t.ordinal}</b>
+                )}
+                {texto(t, 'paragrafo-nota-texto', true)}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </section>
+  )
 }

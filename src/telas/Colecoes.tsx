@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { grupos, type Grupo } from '../banco/consultas'
+import { grupos, livrosEmCapitulos, type Grupo } from '../banco/consultas'
 import { obrasDeLeitura, tituloDaPosicao } from '../banco/leitura'
 import { BotaoDaLeitura } from '../leitura/LerNoLivro'
 import { lerPosicao } from '../leitura/preferencias'
@@ -13,6 +13,7 @@ import { useCarregar } from '../ui/useCarregar'
 import { numeroPtBr } from '../ui/numero'
 import { chaveDaObra, rotuloDaObra, tituloDoGrupo } from './obras'
 import { textoDeFiguras, textoDeParagrafos, textoDeSecoes, textoDoIntervalo } from './LivroEmParagrafos'
+import { pecasDe, textoDoCapitulo, useResumoDosCapitulos } from './LivroEmCapitulos'
 import './Colecoes.css'
 
 const SEM_PERIODO = 'Sem período'
@@ -55,9 +56,11 @@ const plural = (n: number, um: string, varios: string) => `${numeroPtBr(n)} ${n 
 export function Colecoes() {
   const [params] = useSearchParams()
   const computador = useBreakpoint() === 'computador'
-  const carga = useCarregar(() => grupos())
-  const obras = useMemo(() => (carga.fase === 'ok' ? obrasDosGrupos(carga.dados) : []), [carga])
+  const carga = useCarregar(async () => ({ grupos: await grupos(), capitulos: await livrosEmCapitulos() }))
+  const obras = useMemo(() => (carga.fase === 'ok' ? obrasDosGrupos(carga.dados.grupos) : []), [carga])
   const aba = obras.find((o) => o.chave === params.get('obra')) ?? null
+  // O livro em capítulos (a Nunn; Tarefa 24a, tela 5): os capítulos, como o livro em parágrafos.
+  const emCapitulos = aba !== null && carga.fase === 'ok' && aba.grupos.some((g) => carga.dados.capitulos.has(g.publicacao))
   // Com ?obra= ainda carregando não se sabe a aba: nem o painel SKC nem aba marcada até chegarem as obras.
   const esperandoObra = carga.fase === 'carregando' && params.get('obra') !== null
 
@@ -88,6 +91,8 @@ export function Colecoes() {
 
         {aba === null ? (
           carga.fase !== 'erro' && !esperandoObra && <PainelSkc />
+        ) : emCapitulos ? (
+          <CapitulosDoLivroEmCapitulos obra={aba} computador={computador} />
         ) : aba.grupos.some((g) => g.paragrafos !== null) ? (
           <CapitulosDoLivro obra={aba} computador={computador} />
         ) : (
@@ -210,6 +215,59 @@ function CapitulosDoLivro({ obra, computador }: { obra: Obra; computador: boolea
             </span>
           </Link>
         ))}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * A aba do livro em capítulos (a Nunn; Tarefa 24a, tela 5): os capítulos na ordem do livro, sem cabeçalho de período, cada um
+ * com «N peças · N seções · catálogo Gl. a–b», «N figuras · N seções · pp. a–b» ou «N sítios · pp. a–b»; «Ler o livro» e
+ * «Continuar» como no GGG e no IPIAO (q5 A). O capítulo sem figura mostra «§» no lugar da miniatura.
+ */
+function CapitulosDoLivroEmCapitulos({ obra, computador }: { obra: Obra; computador: boolean }) {
+  const resumo = useResumoDosCapitulos(obra.grupos[0]?.publicacao ?? '')
+  const doGrupo = (g: Grupo) => resumo.get(g.id)
+  const figuras = obra.grupos.reduce((t, g) => t + (doGrupo(g)?.figuras ?? 0), 0)
+  const catalogo = obra.grupos.reduce((t, g) => t + (doGrupo(g)?.catalogo ?? 0), 0)
+  return (
+    <section className="colecoes-corpo" aria-label={`Capítulos de ${obra.rotulo}`}>
+      {computador ? (
+        <div className="colecoes-resumo">
+          <span>{obra.rotulo} · capítulos do livro, com as seções dentro</span>
+          <span className="colecoes-resumo-direita">
+            <span className="codigo">
+              {plural(obra.grupos.length, 'parte', 'partes')} · {plural(figuras, 'figura', 'figuras')} · {plural(catalogo, 'peça do catálogo', 'peças do catálogo')}
+            </span>
+            <LeituraDaObra obra={obra} />
+          </span>
+        </div>
+      ) : (
+        <LeituraDaObra obra={obra} />
+      )}
+      <div className="colecoes-capitulos">
+        {obra.grupos.map((g) => {
+          const r = doGrupo(g)
+          return (
+            <Link key={g.id} className="colecoes-grupo colecoes-capitulo" to={`/grupo/${encodeURIComponent(g.id)}`}>
+              {computador && (
+                <span className="colecoes-miniatura">
+                  {g.capa && r && pecasDe(r) > 0 ? (
+                    <Miniatura caminho={g.capa.miniatura} alt="" />
+                  ) : (
+                    <span className="colecoes-sem-figura" aria-hidden="true">
+                      §
+                    </span>
+                  )}
+                </span>
+              )}
+              <span className="colecoes-grupo-texto">
+                <span className="colecoes-grupo-nome">{tituloDoGrupo(g).texto}</span>
+                <span className="colecoes-grupo-n">{r ? textoDoCapitulo(r) : ''}</span>
+              </span>
+            </Link>
+          )
+        })}
       </div>
     </section>
   )

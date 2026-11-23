@@ -10,8 +10,8 @@ import { OrigemDosLinks } from '../app/OrigemDosLinks'
 import type { CampoDoCatalogo, ItemDaFonte, ParagrafoQueCita, ReferenciaBibliografica } from '../banco/tipos'
 import { CreditoDaFigura, DiscutidaEm, figurasDe, MarcaDoTexto, numeroDaFigura, semPrefixoDaFigura } from './Figura'
 
-const figura: ItemDaFonte = { id: 'TESTEG-0001a', publicacao: 'TESTEG', tipo: 'figura', origem: 'TESTEG: 1a', referencia: { obra: 'TESTEG', numero: 1, sufixo: 'a', abb: false } }
-const catalogo: ItemDaFonte = { id: 'TESTE-0004', publicacao: 'TESTE', tipo: 'catalog', origem: 'TESTE I: 4', referencia: { obra: 'TESTE I', numero: 4, sufixo: '', abb: false } }
+const figura: ItemDaFonte = { id: 'TESTEG-0001a', publicacao: 'TESTEG', tipo: 'figura', origem: 'TESTEG: 1a', referencia: { obra: 'TESTEG', numero: 1, sufixo: 'a', abb: false }, semFigura: false, apelidos: [] }
+const catalogo: ItemDaFonte = { id: 'TESTE-0004', publicacao: 'TESTE', tipo: 'catalog', origem: 'TESTE I: 4', referencia: { obra: 'TESTE I', numero: 4, sufixo: '', abb: false }, semFigura: false, apelidos: [] }
 
 const campo = (literal: string, texto: string | null = null): CampoDoCatalogo => ({
   itemId: 'TESTEG-0001a',

@@ -6,6 +6,7 @@ import { sitio } from '../banco/consultas'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { useObjetosDoSitio } from '../telas/Sitio'
 import { coordenadaAte5, coordenadaEmGraus } from '../telas/coordenada'
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { Icon } from '../ui/Icon'
 import { numeroPtBr } from '../ui/numero'
 import { useCarregar } from '../ui/useCarregar'
@@ -20,11 +21,12 @@ const SEM_OBJETOS: readonly ObjetoResumo[] = []
 const objetosEm = (n: number) => `${numeroPtBr(n)} ${n === 1 ? 'objeto' : 'objetos'}`
 
 /** Quantos objetos de um sítio vêm do texto (decisão 90.1) e de que livros: «2 do texto do GGG» (Tarefa 26, tela 7). */
-interface DoTexto {
+export interface DoTexto {
   n: number
   livros: string[]
 }
-const textoDoTexto = (d: DoTexto | undefined) => (d && d.n > 0 ? `, ${numeroPtBr(d.n)} do texto${d.livros.length === 1 ? ` do ${d.livros[0]}` : ''}` : '')
+export const textoDoTexto = (d: DoTexto | undefined) =>
+  d && d.n > 0 ? `, ${numeroPtBr(d.n)} do texto${d.livros.length === 1 ? ` do ${rotuloDoLivro(d.livros[0]!)}` : ''}` : ''
 
 interface Props {
   ponto: PontoDoMapa
@@ -157,6 +159,14 @@ function SitioDoCartao({
  * a marca fica no cartão). Com o §, a marca é o link a ele; o achado tirado só do crédito, a marca sem link.
  */
 function MarcaDoTextoNaMiniatura({ numero, achado }: { numero: string; achado: NonNullable<ObjetoResumo['achadoDoTexto']> }) {
+  // o livro em capítulos (Tarefa 25a da Nunn): a seção ou a entrada de onde veio o lugar
+  const lugar = achado.noCapitulo
+  if (lugar)
+    return (
+      <LinkComOrigem className="marca-skc cartao-ponto-do-texto" to={lugar.rota} aria-label={`${numero}: do texto, ${lugar.tipo === 'secao' ? 'em' : 'na entrada'} ${lugar.titulo}`}>
+        do texto
+      </LinkComOrigem>
+    )
   if (achado.paragrafo === null) return <span className="marca-skc cartao-ponto-do-texto">do texto</span>
   return (
     <LinkComOrigem

@@ -69,24 +69,27 @@ describe('consultas sobre o pacote sintético', () => {
       publicacoes: [
         { sigla: 'TESTE', esquema: 'pub_TESTE' },
         { sigla: 'TESTEG', esquema: 'pub_TESTEG' },
+        // pacote 12 (Nunn, Tarefa 22): o livro em capítulos (TESTEN), depois dos livros em parágrafos e antes das traduções
+        { sigla: 'TESTEN', esquema: 'pub_TESTEN' },
         { sigla: 'TESTEGEN', esquema: 'pub_TESTEGEN' },
       ],
     })
   })
 
   it('R22: o esquema do pacote sintético não tem comentários SQL (nem siglas e nomes reais neles)', async () => {
-    for (const esquema of ['main', 'pub_TESTE', 'pub_TESTEG', 'pub_TESTEGEN', 'busca']) {
+    for (const esquema of ['main', 'pub_TESTE', 'pub_TESTEG', 'pub_TESTEGEN', 'pub_TESTEN', 'busca']) {
       const sqls = (await executar<{ sql: string }>(`SELECT sql FROM ${esquema}.sqlite_master WHERE sql IS NOT NULL`)).map((l) => l.sql)
       expect(sqls.length, esquema).toBeGreaterThan(0)
       expect(sqls.filter((x) => x.includes('--') || x.includes('/*')), esquema).toEqual([])
-      expect(sqls.filter((x) => /IPIAO|GGG|Schroer|Keel/.test(x)), esquema).toEqual([])
+      expect(sqls.filter((x) => /IPIAO|GGG|Nunn|NUNN|Schroer|Keel/.test(x)), esquema).toEqual([])
     }
   })
 
   it('contagens() bate com o pacote', async () => {
     // o pacote sintético traz o verbete GL-900010 e o sítio TESTE-3 publicados da camada do usuário (Tarefa 16)
     // pacote 11: mais as figuras F200001 e F200002 do TESTEG (a TESTEG-0001b é o CA00004, a mesma peça que TESTE-0004)
-    expect(await contagens()).toEqual({ objetos: 8, hipoteses: 9, verbetes: 10 })
+    // pacote 12: mais as 6 peças do TESTEN (PE00001–PE00006; a Abb. 1 não é peça, Tarefa 25b da Nunn)
+    expect(await contagens()).toEqual({ objetos: 14, hipoteses: 9, verbetes: 10 })
     // e com o que está nos bancos, contado à parte
     const [o] = await executar<{ n: number }>('SELECT count(*) AS n FROM main.object')
     const [h] = await executar<{ n: number }>('SELECT count(*) AS n FROM pub_TESTE.hypothesis')
@@ -147,13 +150,15 @@ describe('consultas sobre o pacote sintético', () => {
     const l = await traducoesNaoRevisadasNoPacote()
     // pacote 9: mais os três trechos das introduções das subcoleções (I.S.10 e I.S.11)
     // pacote 11: mais os seis trechos do TESTEG (§§ 1–3 e as duas notas); o inglês do TESTEGEN não tem tradução
-    expect(l.filter((t) => t.entidade === 'passage')).toHaveLength(17)
+    // pacote 12: mais os 20 trechos traduzidos do TESTEN (a lista de cacos fica sem tradução) e os 7 campos 3 e 5 dele
+    expect(l.filter((t) => t.entidade === 'passage')).toHaveLength(38) // com o 2º trecho de I.S.3 (Tarefa 23 da Nunn)
     expect(l.filter((t) => t.entidadeId.startsWith('PA-TESTEG-'))).toHaveLength(6)
-    expect(l.filter((t) => t.entidade === 'catalog_field')).toHaveLength(18)
-    expect(l.filter((t) => t.entidade === 'catalog_field').every((t) => /^TESTE-\d+#\d$/.test(t.entidadeId))).toBe(true)
+    expect(l.filter((t) => t.entidadeId.startsWith('PA-TESTEN-'))).toHaveLength(20)
+    expect(l.filter((t) => t.entidade === 'catalog_field')).toHaveLength(25)
+    expect(l.filter((t) => t.entidade === 'catalog_field').every((t) => /^TESTEN?-[A-Z]?\d+[a-z]?#\d$/.test(t.entidadeId))).toBe(true)
     const [revisado] = await executar<{ id: string }>("SELECT id FROM pub_TESTE.passage WHERE translation_state = 'reviewed'")
     expect(l.some((t) => t.entidadeId === revisado!.id)).toBe(false)
-    expect(l.length).toBe(35)
+    expect(l.length).toBe(63)
   })
 
   it('verbetesAReverNoPacote() traz os verbetes propostos com a forma original', async () => {
@@ -187,7 +192,9 @@ describe('consultas sobre o pacote sintético', () => {
     const i = porNumero!
     expect(i.numero).toBe('CA00001')
     expect(i.origem).toBe('TESTE I: 1')
-    expect(i.itens).toEqual([{ id: 'TESTE-0001', publicacao: 'TESTE', tipo: 'catalog', origem: 'TESTE I: 1', referencia: { obra: 'TESTE I', numero: 1, sufixo: '', abb: false } }])
+    expect(i.itens).toEqual([
+      { id: 'TESTE-0001', publicacao: 'TESTE', tipo: 'catalog', origem: 'TESTE I: 1', referencia: { obra: 'TESTE I', numero: 1, sufixo: '', abb: false }, semFigura: false, apelidos: [] },
+    ])
     expect(i.tipo).toBe('Pingente com leão-de-teste')
     expect(i.descricao).toBe('Pingente com leão-de-teste. Pedra de teste.')
     expect(i.sitio).toMatchObject({ id: 'TESTE-1', nome: 'Maḥteṣ Teste', glId: 'GL-900004', certeza: 'certain' })
@@ -273,7 +280,8 @@ describe('consultas sobre o pacote sintético', () => {
   it('grupos() lista os grupos na ordem, com contagens e capa', async () => {
     const gs = await grupos()
     // pacote 11: o grupo do TESTEG depois, na ordem do manifesto
-    expect(gs.map((g) => g.id)).toEqual(['GR-TESTE-I-01', 'GR-TESTE-I-02', 'GR-TESTEG-01'])
+    // pacote 12: os três do TESTEN (os capítulos 2 e 3 e o Anhang), depois do TESTEG
+    expect(gs.map((g) => g.id)).toEqual(['GR-TESTE-I-01', 'GR-TESTE-I-02', 'GR-TESTEG-01', 'GR-TESTEN-01', 'GR-TESTEN-02', 'GR-TESTEN-03'])
     expect(gs[0]).toMatchObject({
       publicacao: 'TESTE',
       volume: 'I',
@@ -300,9 +308,9 @@ describe('consultas sobre o pacote sintético', () => {
   })
 
   describe('subcoleções (schema 9)', () => {
-    it('o pacote sintético é do schema 11 (com as subcoleções do 9)', async () => {
+    it('o pacote sintético é do schema 12 (com as subcoleções do 9)', async () => {
       const [l] = await executar<{ user_version: number }>('PRAGMA pub_TESTE.user_version')
-      expect(l!.user_version).toBe(11)
+      expect(l!.user_version).toBe(12)
     })
 
     it('grupos() dá só os grupos de cima, com o número de subcoleções', async () => {
@@ -311,11 +319,14 @@ describe('consultas sobre o pacote sintético', () => {
         ['GR-TESTE-I-01', 2, null, '1'],
         ['GR-TESTE-I-02', 0, null, null],
         ['GR-TESTEG-01', 1, null, 'I'],
+        ['GR-TESTEN-01', 2, null, '2'],
+        ['GR-TESTEN-02', 3, null, '3'],
+        ['GR-TESTEN-03', 0, null, null],
       ])
       // Decisão 81: o grupo de cima com subcoleções leva o número do livro ('1'); a subcoleção se distingue só por paiId.
       // Foco 5: os totais não contam as linhas das subcoleções
-      // (pacote 11: 6 do TESTE e 3 do TESTEG; o CA00004 conta nos dois livros)
-      expect(gs.reduce((t, g) => t + g.objetos, 0)).toBe(9)
+      // (pacote 11: 6 do TESTE e 3 do TESTEG; o CA00004 conta nos dois livros; pacote 12: mais as 6 peças do TESTEN; a Abb. 1 não é peça, Tarefa 25b)
+      expect(gs.reduce((t, g) => t + g.objetos, 0)).toBe(15)
     })
 
     it('grupo() do grupo de cima traz as subcoleções em ordem, a introdução dele e todos os itens', async () => {
@@ -442,11 +453,13 @@ describe('consultas sobre o pacote sintético', () => {
     // Pacote 8 (Parte 2C, bloco 2): os sítios TESTE-4 a TESTE-8, sem objetos, entram na lista (a consulta não sabe de mescla).
     expect(ss.map((s) => [s.id, s.nome, s.objetos])).toEqual([
       ['TESTE-5', 'Área Probe Teste', 0],
+      ['TESTEN-11', 'Ḫirbet Musterquelle', 0], // Tarefa 24b da Nunn: os dois sítios do Anhang da TESTEN
       ['TESTE-8', 'Ḫirbet Vizinha Teste', 0],
       ['TESTE-1', 'Maḥteṣ Teste', 3],
       ['TESTE-7', 'Maḥtiṣ Teste', 0],
       ['TESTE-4', 'Tel Probe Teste', 0],
       ['TESTEG-9', 'Tell Achado Teste', 1], // pacote 11: o achado «do texto» de TESTEG-0002
+      ['TESTEN-10', 'Tell Musterhügel', 1], // o achado do G 12 (PE00004)
       ['TESTE-2', 'Tell Probe Teste', 3],
       // M6 (R28): o sítio 2 do TESTEG, com o verbete-nome do TESTE-2, e a figura TESTEG-0001a; a mescla TESTEG-2 → TESTE-2 é
       // do pacote, e a consulta não sabe de mescla
@@ -517,8 +530,8 @@ describe('consultas sobre o pacote sintético', () => {
   })
 
   it('sitios() e sitio() trazem a região: o verbete-pai do verbete do nome, ou null', async () => {
-    // pacote 8: oito sítios; pacote 11: mais TESTEG-9; M6: mais TESTEG-2
-    expect((await sitios()).map((x) => x.regiao)).toEqual(Array(10).fill(null))
+    // pacote 8: oito sítios; pacote 11: mais TESTEG-9; M6: mais TESTEG-2; Tarefa 24b da Nunn: mais TESTEN-10 e TESTEN-11
+    expect((await sitios()).map((x) => x.regiao)).toEqual(Array(12).fill(null))
     expect((await sitio('TESTE-1'))!.regiao).toBeNull()
   })
 
@@ -565,6 +578,7 @@ describe('consultas sobre o pacote sintético', () => {
     expect([...d.publicacoes.entries()]).toEqual([
       ['TESTE', { obra: 'TESTE I', autores: ['Autora, Primeira Teste', 'Autor, Segundo Teste'], lingua: 'de' }],
       ['TESTEG', { obra: 'TESTEG', autores: ['Autorin, Dritte Teste'], lingua: 'de' }],
+      ['TESTEN', { obra: 'TESTEN', autores: ['Musterfrau, Erika'], lingua: 'de' }],
       ['TESTEGEN', { obra: 'TESTEGEN', autores: ['Autorin, Dritte Teste'], lingua: 'en' }],
     ])
     // Só para contar, a tela lê só as regiões (sem termos nem obras).
@@ -647,7 +661,7 @@ describe('sem pacote e reabertura', () => {
     const cheio = await armazemComPacote()
     for (const c of await cheio.listar('')) await armazem.gravar(c, (await cheio.ler(c))!)
     expect((await reabrirBanco()).estado).toBe('aberto')
-    expect((await contagens()).objetos).toBe(8)
+    expect((await contagens()).objetos).toBe(14)
   })
 
   it('"sem pacote" nunca fica guardado: o pacote que chega depois aparece sem reabrir', async () => {
@@ -659,7 +673,7 @@ describe('sem pacote e reabertura', () => {
     const cheio = await armazemComPacote()
     for (const c of await cheio.listar('')) await armazem.gravar(c, (await cheio.ler(c))!)
     expect((await abrirBanco()).estado).toBe('aberto')
-    expect((await contagens()).objetos).toBe(8)
+    expect((await contagens()).objetos).toBe(14)
   })
 
   it('o Banco também não guarda "sem pacote" (o worker vive entre as telas)', async () => {
@@ -697,7 +711,7 @@ describe('falha ao abrir', () => {
     await expect(banco.executar('SELECT 1')).rejects.toBeInstanceOf(ErroSemPacote)
     for (const [c, bytes] of guardados) await armazem.gravar(c, bytes)
     expect((await abrirBanco()).estado).toBe('aberto')
-    expect((await contagens()).objetos).toBe(8)
+    expect((await contagens()).objetos).toBe(14)
   })
 
   it('o esquema repetido é detectado sem diferenciar maiúsculas', () => {
@@ -770,8 +784,8 @@ describe('decisão 40: as citações no texto do usuário', () => {
 
   it('obrasDoPacote: a sigla e o volume de cada obra aberta', async () => {
     const { obrasDoPacote } = await import('./consultas')
-    // pacote 11: o TESTEG (obra sem volumes); o TESTEGEN não tem itens
-    expect(await obrasDoPacote()).toEqual(['TESTE I', 'TESTEG'])
+    // pacote 11: o TESTEG (obra sem volumes); o TESTEGEN não tem itens; pacote 12: o TESTEN
+    expect(await obrasDoPacote()).toEqual(['TESTE I', 'TESTEG', 'TESTEN'])
   })
 
   it('objetosDasFontes: o objeto de cada referência que existe, pela chave; as outras ficam de fora', async () => {
@@ -908,7 +922,10 @@ describe('Parte 2C, bloco 2: as tabelas dos sítios do pacote 8', () => {
       { parte: 'TESTE-6', todo: 'TESTE-5' },
     ])
     const grafias = await grafiasDoPacote()
-    expect(grafias).toHaveLength(10)
+    expect(grafias).toHaveLength(12)
+    // Tarefa 24b da Nunn: o nome do cabeçalho de cada sítio do Anhang da TESTEN, a ligação do sítio ao trecho dele
+    expect(grafias).toContainEqual({ sitio: 'TESTEN-10', texto: 'Tell Musterhügel', tradicao: null, sigla: 'TESTEN', pagina: '208', origem: 'livro' })
+    expect(grafias).toContainEqual({ sitio: 'TESTEN-11', texto: 'Ḫirbet Musterquelle', tradicao: null, sigla: 'TESTEN', pagina: '209', origem: 'livro' })
     // M6: a grafia impressa do TESTEG, no id do sítio dele (mesclado em TESTE-2 pelo número)
     expect(grafias).toContainEqual({ sitio: 'TESTEG-2', texto: 'T. Probe Teste', tradicao: null, sigla: 'TESTEG', pagina: '6', origem: 'livro' })
     expect(grafias).toContainEqual({ sitio: 'TESTE-1', texto: 'al-Maḥṭaṣ Teste', tradicao: null, sigla: 'TESTE', pagina: '4', origem: 'livro' })

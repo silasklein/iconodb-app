@@ -1152,3 +1152,81 @@ span.trocar-sitio-nome {
     min-height: var(--alvo-mouse);
   }
 }
+
+/*
+ * Tarefa 24b da Nunn (tela 4, 04-sitio-anhang.html): o sítio no Anhang do livro em capítulos. As ações (Ler no livro, Mostrar o
+ * alemão) numa linha que quebra; o texto numa medida de leitura; a bibliografia e o cabeçalho impressos em letra menor; a
+ * etiqueta da parte como a da leitura; as peças citadas em negrito, como impressas; as notas sob um filete.
+ */
+.sitio-anhang-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin: 4px 0 14px;
+}
+.sitio-anhang-texto {
+  max-width: 720px;
+}
+.sitio-anhang-texto p {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+.sitio-anhang-texto .sitio-anhang-bib,
+.sitio-anhang-texto .sitio-anhang-cabecalho {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--secundario);
+}
+.sitio-anhang-texto .sitio-anhang-cabecalho {
+  font-weight: 600;
+}
+.sitio-anhang-texto .sitio-anhang-aviso {
+  margin-bottom: 8px;
+}
+.sitio-anhang-texto .paragrafo-sem-traducao {
+  font-size: 12px;
+  color: var(--secundario);
+}
+.sitio-anhang-texto .ler-etiqueta {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--filete);
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--secundario);
+  vertical-align: 2px;
+}
+.sitio-anhang-texto a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.sitio-anhang-texto .termo {
+  text-decoration-color: var(--controle);
+}
+.sitio-anhang-texto a.paragrafo-fig-proprio {
+  font-weight: 600;
+}
+.sitio-anhang-texto .paragrafo-chamada {
+  text-decoration: none;
+}
+.sitio-anhang-notas {
+  margin: 6px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--filete);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--corpo-consulta);
+  list-style: none;
+}
+.sitio-anhang-notas .paragrafo-nota-volta {
+  font-weight: 600;
+}

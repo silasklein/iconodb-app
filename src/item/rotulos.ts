@@ -1,4 +1,5 @@
 import type { Autor, Hipotese, Modalidade, Nivel } from '../banco/tipos'
+import { rotuloDoLivro } from '../leitura/rotulos'
 
 export const ROTULO_DO_NIVEL: Record<Nivel, string> = {
   pre_iconographic: 'Pré-iconográfico',
@@ -50,9 +51,14 @@ export const ROTULO_DA_RELIGIOSIDADE: Record<NonNullable<Hipotese['religiosidade
 export const autores = (lista: readonly Autor[]): string =>
   lista.map((a) => (a.papel === 'reported' ? `${a.nome} (opinião relatada)` : a.papel === 'reporter' ? `${a.nome} (relata)` : a.nome)).join('; ')
 
-/** "TESTE I: 2" com publicação "TESTE" → { sigla: "TESTE", resto: "I: 2" }. */
+/**
+ * "TESTE I: 2" com publicação "TESTE" → { sigla: "TESTE", resto: "I: 2" }. O rótulo impresso da Nunn (Tarefa 24a), «Nunn Gl. 12»
+ * com publicação «NUNN» → { sigla: "Nunn", resto: "Gl. 12" }.
+ */
 export function partesDaFonte(fonte: string, publicacao: string): { sigla: string; resto: string } {
   if (fonte.startsWith(`${publicacao} `)) return { sigla: publicacao, resto: fonte.slice(publicacao.length + 1) }
+  const livro = rotuloDoLivro(publicacao)
+  if (livro !== publicacao && fonte.startsWith(`${livro} `)) return { sigla: livro, resto: fonte.slice(livro.length + 1) }
   return { sigla: fonte, resto: '' }
 }
 

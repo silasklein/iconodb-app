@@ -31,6 +31,16 @@ describe('numeroDoCatalogo', () => {
     expect(numeroDoCatalogo('TESTE I: Abb. 1')).toBeNull()
   })
 
+  it('o rótulo impresso do livro em capítulos (Tarefa 24a da Nunn): «TESTEN Gl. 12» → «12»; a figura não é número', () => {
+    expect(numeroDoCatalogo('TESTEN Gl. 12')).toBe('12')
+    expect(numeroDoCatalogo('Nunn Gl. 13a')).toBe('13a')
+    expect(numeroDoCatalogo('TESTEN Tf. 9,1')).toBeNull()
+    expect(numeroDoCatalogo('TESTEN Abb. 1')).toBeNull()
+    // a origem da obra de catálogo fica como era (revisão, M1)
+    expect(numeroDoCatalogo('TESTE I: Abb. 1')).toBeNull()
+    expect(numeroDoCatalogo('TESTE I: 2')).toBe('2')
+  })
+
   it('a forma antiga ("TESTE I, 2") continua aceita', () => {
     expect(numeroDoCatalogo('TESTE I, 2')).toBe('2')
     expect(numeroDoCatalogo('TESTE I, 58a')).toBe('58a')
@@ -112,6 +122,18 @@ describe('acharLinks', () => {
     const texto = 'outros objetos (51.52).'
     const links = acharLinks(texto, [], { ...base, bibliografia: [], remissoes: [rem('CA00051', 'TESTE I: 51'), rem('CA00052', 'TESTE I: 52')] })
     expect(links.map((l) => recorte(texto, l))).toEqual(['51', '52'])
+  })
+
+  it('o livro em capítulos (Tarefa 24a da Nunn): a remissão «TESTEN Gl. 13» liga o número na leitura «TESTEN Gl. 12»', () => {
+    const texto = 'Wie das folgende Stück (vgl. 13).'
+    const links = acharLinks(texto, [], { fonte: 'TESTEN Gl. 12', itemId: 'TESTEN-G0012', bibliografia: [], remissoes: [rem('PE00005', 'TESTEN Gl. 13'), rem('CA00013', 'TESTE I: 13')] })
+    expect(links.map((l) => [recorte(texto, l), l.destino])).toEqual([['13', '/item/PE00005']])
+  })
+
+  it('na leitura de uma Abb. da obra de catálogo («TESTE I: Abb. 1»), a remissão ao mesmo volume continua a ligar (revisão, M1)', () => {
+    const texto = 'outros objetos (cf. 2).'
+    const links = acharLinks(texto, [], { fonte: 'TESTE I: Abb. 1', itemId: 'TESTE-A1', bibliografia: [], remissoes: [rem('CA00002', 'TESTE I: 2')] })
+    expect(links.map((l) => [recorte(texto, l), l.destino])).toEqual([['2', '/item/CA00002']])
   })
 
   it('remissão órfã (sem número no pacote) ou de outra obra não vira link', () => {

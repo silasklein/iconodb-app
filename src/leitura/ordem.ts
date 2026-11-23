@@ -15,7 +15,8 @@
  * 5. cada bloco vira um passo por página impressa (a do locator), com os trechos consecutivos da mesma página juntos.
  */
 
-export type TipoDeTexto = 'introducao-geral' | 'panorama' | 'grupo' | 'subcolecao'
+/** Os tipos do passo de texto; 'secao' e 'apendice' são do livro em capítulos (src/leitura/ordemDosCapitulos.ts). */
+export type TipoDeTexto = 'introducao-geral' | 'panorama' | 'grupo' | 'subcolecao' | 'secao' | 'apendice'
 
 export interface TrechoParaOrdem {
   id: string
@@ -63,8 +64,14 @@ export type PassoDaLeitura =
       bloco: number
       grupo: string | null
       rotulo: TipoDeTexto
-      /** k de m dentro do bloco. */
+      /** k de m dentro do bloco (no livro em capítulos, entre as seções irmãs). */
       posicao: { n: number; total: number }
+      /** Livro em capítulos: o localizador da seção («K2.B.III.2»), o título («Kap. 2 · B. III. 2»), o caminho de títulos sem
+       * a sigla e a última página impressa dela. */
+      localizador?: string
+      titulo?: string
+      caminho?: string[]
+      ultimaPagina?: number
     }
   | {
       tipo: 'entrada'
@@ -77,6 +84,10 @@ export type PassoDaLeitura =
       grupo: string | null
       /** k de m entre as entradas do mesmo grupo, na ordem emitida. */
       posicao: { n: number; total: number }
+      /** Livro em capítulos: a série (G, K), o apelido de catálogo («Gl. 12», o título do passo) e a página impressa. */
+      serie?: string
+      apelido?: string | null
+      pagina?: number
     }
 
 const LOCATOR = /^[^.\s]+\.S\.(\d+)$/

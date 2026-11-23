@@ -19,11 +19,11 @@ import { caminhoDoParagrafo, correcoesEmUtf16, dividirEmFrases, fraseDoTrechoQue
 const manifesto = (schema: number) => ({ schema, gerado_em: '2026-11-18T00:00:00Z', publicacoes: [{ sigla: 'TESTE' }], arquivos: {} })
 
 describe('o manifesto do schema 11', () => {
-  it('é aceito, e é o esperado; os de antes continuam aceitos', () => {
-    expect(SCHEMA_ESPERADO).toBe(11)
+  it('é aceito (o 12 é o esperado desde a Tarefa 22 da Nunn: src/banco/consultas.capitulos.test.ts)', () => {
+    expect(SCHEMA_ESPERADO).toBe(12)
     expect(validarManifesto(manifesto(11)).schema).toBe(11)
     for (const v of [5, 6, 7, 8, 9, 10]) expect(SCHEMAS_ACEITOS).toContain(v)
-    expect(() => validarManifesto(manifesto(12))).toThrow(/outra versão/)
+    expect(() => validarManifesto(manifesto(13))).toThrow(/outra versão/)
   })
 })
 
@@ -118,17 +118,18 @@ describe('o livro em parágrafos no pacote sintético', () => {
   })
   afterAll(() => usarMotor(null))
 
-  it('o pacote é do schema 11 e abre as três publicações', async () => {
+  it('o pacote (schema 12 desde a Tarefa 22 da Nunn) abre as quatro publicações', async () => {
     expect(await abrirBanco()).toMatchObject({
       estado: 'aberto',
       publicacoes: [
         { sigla: 'TESTE', esquema: 'pub_TESTE' },
         { sigla: 'TESTEG', esquema: 'pub_TESTEG' },
+        { sigla: 'TESTEN', esquema: 'pub_TESTEN' },
         { sigla: 'TESTEGEN', esquema: 'pub_TESTEGEN' },
       ],
     })
     const [l] = await executar<{ user_version: number }>('PRAGMA pub_TESTEG.user_version')
-    expect(l!.user_version).toBe(11)
+    expect(l!.user_version).toBe(12)
   })
 
   it("paragrafo('TESTEG', 2): os dois trechos, o inglês alinhado, as duas correções, a nota, as figuras e os vizinhos", async () => {
@@ -380,8 +381,8 @@ describe('fix round 1 da Tarefa 27 (M6): «Discutida em» e o inglês sem consul
     const [r] = await resumosDosItens(['TESTEG-0002'], 'dada')
     expect(r).toMatchObject({ sitio: 'Tell Achado Teste', sitioId: 'TESTEG-9', achadoDoTexto: { sigla: 'TESTEG', trechoId: 'PA-TESTEG-§3-txt-1', paragrafo: 3 } })
     const doResumo = sqls.find((x) => x.includes('AS campo5'))!
-    // uma subconsulta do achado por publicação (a consulta une as três publicações abertas)
-    expect(doResumo.match(/a\.field = 'findspot'/g)).toHaveLength(3)
+    // uma subconsulta do achado por publicação (a consulta une as quatro publicações abertas; o TESTEN no pacote 12)
+    expect(doResumo.match(/a\.field = 'findspot'/g)).toHaveLength(4)
   })
 
   it('o inglês alinhado só é procurado na tradução (o catálogo e o livro em parágrafos não têm `aligned_passage`)', async () => {

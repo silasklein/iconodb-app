@@ -16,10 +16,11 @@ import { trechosEmUtf16 } from '../item/offsets'
 import { PainelHipotese, type OrdemNoTexto } from '../item/PainelHipotese'
 import { LARGURA_DO_PAINEL_LATERAL } from '../item/CascaDoPainel'
 import { NoLivro } from '../item/NoLivro'
-import { semPonto, textoDaData } from '../item/ficha'
+import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
+import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
 import { useResumoDasHipoteses } from '../item/resumoDasHipoteses'
 import { camposDoCatalogo, Catalogo, contarHipoteses, HipotesesPorNivel, Relacoes, Secao } from '../item/Secoes'
-import { campoDoCredito, CreditoDaFigura, figurasDe, MarcaDoTexto, numeroDaFigura, VozDaFigura } from '../item/Figura'
+import { abbildungDe, campoDoCredito, CreditoDaFigura, figurasDe, MarcaDoTexto, numeroDaFigura, VozDaFigura } from '../item/Figura'
 import { BibliografiaDoObjeto } from '../revisao/BibliografiaDoObjeto'
 import { useReferenciasComLigacoes } from '../revisao/referencias'
 import { BotaoDoTrecho } from '../hipoteses/BotaoDoTrecho'
@@ -62,7 +63,8 @@ import { LeituraSkc } from '../objetos-skc/LeituraSkc'
 import { useNumeracao } from '../objetos-skc/atual'
 import { useResolucaoDoObjeto } from '../objetos-skc/resolucao'
 import { textoDosNumerosNasFontes } from '../objetos-skc/numerosNasFontes'
-import { tituloDoGrupo } from '../ui/tituloDoGrupo'
+import { rotuloDaSubcolecao, tituloDoGrupo } from '../ui/tituloDoGrupo'
+import { caminhoNoGrupo } from './obras'
 import '../imagens-usuario/MarcaSkc.css'
 import './Item.css'
 
@@ -196,13 +198,21 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const figuras = useMemo(() => figurasDe(d.itens), [d.itens])
   const soFigura = figuras.length > 0 && figuras.length === d.itens.length
   const catalogo = useMemo(() => camposDoCatalogo(d), [d])
+  // A Abbildung do livro em capítulos (Tarefa 25b da Nunn; decisão 106): não é peça; nenhuma parte de objeto na página.
+  const abb = abbildungDe(d)
 
   // Contexto: o do estado (Busca ou Grupo) ou, sem estado, o primeiro grupo do objeto.
   const estado = lerEstado(location.state)
   const primeiro = d.grupos[0] ?? null
   // O título com o número do livro (decisão 81): o grupo de `noLivro` traz `numero` e `subcolecoes`.
   const tituloDoPrimeiro = primeiro ? tituloDoGrupo(d.noLivro.find((l) => l.grupo.id === primeiro.id)?.grupo ?? { ...primeiro, tituloDe: primeiro.titulo }).texto : ''
-  const adiante = estado ?? (primeiro ? estadoDoGrupo(primeiro.id, tituloDoPrimeiro, `/grupo/${encodeURIComponent(primeiro.id)}`) : null)
+  // O livro em capítulos (telas 2 e 3 da Nunn): sem estado, o contexto é o bloco ou a seção do objeto (a subcoleção), não o
+  // capítulo inteiro.
+  const daSecao = d.noLivro.find((l) => l.emCapitulos && l.subcolecao)
+  const doCapitulo =
+    daSecao?.subcolecao &&
+    estadoDoGrupo(daSecao.subcolecao.id, rotuloDaSubcolecao(daSecao.subcolecao.numero, daSecao.subcolecao.titulo), caminhoNoGrupo(daSecao.grupo.id, daSecao.subcolecao.id), true)
+  const adiante = estado ?? doCapitulo ?? (primeiro ? estadoDoGrupo(primeiro.id, tituloDoPrimeiro, `/grupo/${encodeURIComponent(primeiro.id)}`) : null)
   const contexto = adiante?.contexto ?? null
   const chaveDoContexto = !contexto ? '' : contexto.tipo === 'grupo' ? `g:${contexto.id}` : `l:${contexto.ids.length}:${contexto.ids[0]}:${contexto.ids.at(-1)}`
   const viz = useCarregar(() => (contexto ? vizinhos(d.numero, contexto) : Promise.resolve(null)), `${d.numero}|${chaveDoContexto}`)
@@ -278,7 +288,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const skcPorNivel = useMemo(() => agruparPorNivel(hipotesesSkc), [hipotesesSkc])
   // A figura sozinha sem hipótese nenhuma (Tarefa 24, revisão): as hipóteses do GGG vêm num pacote depois (decisão 89), e
   // a seção vazia não aparece, nem o ícone e a tecla H dela. Shift+H continua a registrar uma hipótese SKC, e aí ela aparece.
-  const semHipoteses = soFigura && contarHipoteses(d, skcPorNivel) === 0 && d.outrasHipoteses.length === 0
+  const semHipoteses = !!abb || (soFigura && contarHipoteses(d, skcPorNivel) === 0 && d.outrasHipoteses.length === 0)
   const ancorasSkc = useMemo(
     () => d.leituras.map((l) => ({ pt: l.texto === null ? [] : ancorasDasHipoteses(hipotesesSkc, l.passagemId, 'pt', l.texto), de: ancorasDasHipoteses(hipotesesSkc, l.passagemId, 'de', l.original) })),
     [d, hipotesesSkc],
@@ -489,10 +499,11 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       h: () => (semHipoteses ? false : alternarPorNivel()),
       l: alternarIdioma,
       n: pedirNota,
-      c: () => (folhaDeColecao ? fecharFolhaDeColecao() : abrirFolhaDeColecao()),
-      'Shift+C': comparar.adicionar,
-      a: () => (adicionando ? false : abrirAdicionar()),
+      c: () => (abb ? false : folhaDeColecao ? fecharFolhaDeColecao() : abrirFolhaDeColecao()),
+      'Shift+C': () => (abb ? false : comparar.adicionar()),
+      a: () => (abb || adicionando ? false : abrirAdicionar()),
       'Shift+H': () => {
+        if (abb) return false
         if (nova) return
         if (aberta) fecharHipotese()
         novaHipotese.atalho()
@@ -577,15 +588,19 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           <Icon name="escrever" size={20} />
         </Link>
       )}
-      <IconButton
-        icon="guardar"
-        label="Adicionar à coleção"
-        shortcut="C"
-        expandido={folhaDeColecao}
-        abre="dialog"
-        onClick={(e) => (folhaDeColecao ? fecharFolhaDeColecao() : abrirFolhaDeColecao(e.currentTarget))}
-      />
-      <IconButton icon="comparar" label={comparar.rotulo} shortcut="Shift+C" onClick={comparar.adicionar} />
+      {!abb && (
+        <>
+          <IconButton
+            icon="guardar"
+            label="Adicionar à coleção"
+            shortcut="C"
+            expandido={folhaDeColecao}
+            abre="dialog"
+            onClick={(e) => (folhaDeColecao ? fecharFolhaDeColecao() : abrirFolhaDeColecao(e.currentTarget))}
+          />
+          <IconButton icon="comparar" label={comparar.rotulo} shortcut="Shift+C" onClick={comparar.adicionar} />
+        </>
+      )}
     </>
   )
 
@@ -609,6 +624,9 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
     setAmpliando(null)
     void navegar(`/imagem/${encodeURIComponent(ampliando.imagemId)}`, { state: { ampliada: true, original: ampliando.original } satisfies EstadoDoVisualizador })
   }, [ampliando, location.key, navegar])
+  // O selo sem figura no livro (tela 2 da Nunn; q2 A): o painel tracejado no lugar da imagem.
+  const comFigura = d.itens.find((i) => i.semFigura)
+  const semFiguraNoLivro = comFigura && d.imagens.length === 0 ? nomeDoLivro(comFigura.publicacao) : null
   const imagem = (
     <ImagemItem
       numero={d.numero}
@@ -624,15 +642,17 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         imagemAtual.current = id
       }}
       fonteDaImagem={fonteDaImagem}
+      semFiguraNoLivro={semFiguraNoLivro}
       marcar={marcarNoItem}
-      aoAdicionar={(e) => abrirAdicionar(e.currentTarget)}
+      aoAdicionar={abb ? undefined : (e) => abrirAdicionar(e.currentTarget)}
       aoEditar={(id, e) => {
         gatilhoDaImagem.current = e.currentTarget
         setEditando(id)
       }}
     />
   )
-  const nav = posicao && <NavDePosicao posicao={posicao} estado={estadoAdiante} />
+  // a Abbildung não está entre as peças do grupo: sem a posição (Tarefa 25b da Nunn)
+  const nav = !abb && posicao && <NavDePosicao posicao={posicao} estado={estadoAdiante} />
   const linkDeVolta = deOnde && <VoltarDaOrigem voltar={deOnde} />
   const painel = nova ? (
     <NovaHipotese
@@ -683,7 +703,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         </p>
       )}
       <Cabeca d={d} skcLigados={skcLigados} livrosLigados={livrosLigados} />
-      <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} />
+      {!abb && <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} />}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} />
       {!computador && (
         <section className="item-imagem" aria-label="Imagem">
@@ -727,6 +747,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           <NotasDoAlvo key={id} tipo="objeto" ref_={id} variante="leitura" membro={numeracao.porId.get(id)?.numero ?? 'sem número'} />
         ))}
       </section>
+      {!abb && (
       <div className="secoes">
         {!semHipoteses && (
           <Secao
@@ -770,6 +791,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           <BibliografiaDoObjeto referencias={bibliografia} />
         </Secao>
       </div>
+      )}
     </>
   )
 
@@ -817,7 +839,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         {nav}
         <main className="item-conteudo">{conteudo}</main>
         {painel}
-        <BotaoDoTrecho selecao={nova ? null : novaHipotese.selecao} aoRegistrar={abrirComTrecho} />
+        <BotaoDoTrecho selecao={nova || abb ? null : novaHipotese.selecao} aoRegistrar={abrirComTrecho} />
         {folhaDasColecoes}
         {folhasDaImagem}
       </div>
@@ -845,7 +867,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       </div>
       {painel}
       {folhasDaImagem}
-      <BotaoDoTrecho selecao={nova ? null : novaHipotese.selecao} aoRegistrar={abrirComTrecho} />
+      <BotaoDoTrecho selecao={nova || abb ? null : novaHipotese.selecao} aoRegistrar={abrirComTrecho} />
     </div>
   )
 }
@@ -903,12 +925,33 @@ function Cabeca({ d, skcLigados, livrosLigados }: { d: ItemDetalhe; skcLigados: 
   const figuras = figurasDe(d.itens)
   const soFigura = figuras.length > 0 && figuras.length === d.itens.length
   const semLigados = skcLigados.length === 0 && livrosLigados.length === 0
+  // A figura do livro em capítulos (tela 3 da Nunn): o título é o rótulo como o livro imprime («Nunn Tf. 9,1»), «figura da
+  // Nunn» em cima, e o tipo (campo 5) vai à ficha.
+  const daNunn = soFigura && figuras.every((f) => f.emCapitulos)
+  // A Abbildung (Tarefa 25b da Nunn; decisão 106): o título é o rótulo impresso («Nunn Abb. 5»), «Abbildung da Nunn» em cima e
+  // nenhum número de objeto (o id do item nunca aparece).
+  const abb = abbildungDe(d)
+  if (abb) {
+    return (
+      <div className="item-cabeca" data-testid="item-cabeca">
+        <p className="item-rotulo">
+          <span className="item-origem" data-testid="numeros-nas-fontes">
+            <span lang="de">Abbildung</span> da {nomeDoLivro(abb.publicacao)}
+          </span>
+        </p>
+        <h1>{abb.referencia.rotulo ?? abb.origem}</h1>
+      </div>
+    )
+  }
   const fontes = esperando
     ? ''
     : soFigura && semLigados
-      ? `figura do ${figuras[0]!.referencia.obra || figuras[0]!.publicacao}`
+      ? daNunn
+        ? `figura da ${nomeDoLivro(figuras[0]!.publicacao)}`
+        : `figura do ${figuras[0]!.referencia.obra || figuras[0]!.publicacao}`
       : textoDosNumerosNasFontes([...d.itens.map((i) => i.referencia), ...(outros.fase === 'ok' ? outros.dados : [])], skcLigados, numeracao)
-  const titulo = d.descricao ?? d.tipo ?? (soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero)
+  const rotuloDaFigura = soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero
+  const titulo = daNunn ? rotuloDaFigura : (d.descricao ?? d.tipo ?? rotuloDaFigura)
   return (
     <div className="item-cabeca" data-testid="item-cabeca">
       <p className="item-rotulo">
@@ -1012,16 +1055,31 @@ function Ficha({ d, doUsuario = [], bibliografia = d.bibliografia }: { d: ItemDe
   const linhas: [string, ReactNode][] = []
   // a figura cujo achado deu o sítio (a peça com duas figuras pode ter o lugar tirado da segunda; revisão do branch, M3)
   const figuraDoAchado = (d.sitio && figuras.find((f) => f.id === d.sitio!.itemId)) ?? figuras[0] ?? null
-  if (!soFigura || temSitio || pedidoDeSitio) linhas.push(['Sítio', <SitioDaFicha d={d} figura={figuraDoAchado} />])
+  // O livro em capítulos (telas 2 e 3 da Nunn): o tipo da figura, a data «do capítulo», as medidas com a escala da prancha, e o
+  // crédito por último.
+  const capitulos = d.itens.length > 0 && d.itens.every((i) => i.emCapitulos)
+  const creditos: [string, ReactNode][] = []
   if (soFigura) {
     for (const f of figuras) {
       const campo = campoDoCredito(d.catalogo, f)
-      if (campo) linhas.push([figuras.length > 1 ? `Crédito ${numeroDaFigura(f)}` : 'Crédito', <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} />])
+      if (campo) creditos.push([figuras.length > 1 ? `Crédito ${numeroDaFigura(f)}` : 'Crédito', <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} />])
     }
   }
-  if (data) linhas.push(['Data', data])
-  if (d.acervo) linhas.push(['Acervo', d.acervo])
-  if (d.medidas?.texto) linhas.push(['Medidas', semPonto(d.medidas.texto)])
+  if (!soFigura || temSitio || pedidoDeSitio) linhas.push(['Sítio', <SitioDaFicha d={d} figura={figuraDoAchado} />])
+  if (capitulos) {
+    if (soFigura && d.descricao) linhas.push(['Tipo', semPonto(d.descricao)])
+    const doCapitulo = dataDoCapitulo(d)
+    if (doCapitulo) linhas.push(['Data', <DataDoCapitulo texto={doCapitulo} />])
+    else if (data) linhas.push(['Data', data])
+    if (d.acervo) linhas.push(['Acervo', d.acervo])
+    if (d.medidas?.texto) linhas.push(['Medidas', <MedidasDoCapitulo literal={d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} />])
+    linhas.push(...creditos)
+  } else {
+    linhas.push(...creditos)
+    if (data) linhas.push(['Data', data])
+    if (d.acervo) linhas.push(['Acervo', d.acervo])
+    if (d.medidas?.texto) linhas.push(['Medidas', semPonto(d.medidas.texto)])
+  }
   if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario)])
   if (linhas.length === 0) return null
   return (
@@ -1033,6 +1091,34 @@ function Ficha({ d, doUsuario = [], bibliografia = d.bibliografia }: { d: ItemDe
         </div>
       ))}
     </dl>
+  )
+}
+
+/** A data «do capítulo» (tela 3 da Nunn): o período e os séculos, com a marca contornada que diz de onde ela vem. */
+function DataDoCapitulo({ texto }: { texto: string }) {
+  return (
+    <>
+      {texto}{' '}
+      <small className="item-ficha-do-texto" data-testid="marca-do-capitulo">
+        <span className="marca-skc">do capítulo</span>
+      </small>
+    </>
+  )
+}
+
+/** As medidas do livro em capítulos (telas 2 e 3 da Nunn): em português quando são só números, e a escala da prancha em cinza. */
+function MedidasDoCapitulo({ literal, emCentimetros }: { literal: string; emCentimetros: boolean }) {
+  const { medida, escala } = medidasDoCapitulo(literal, emCentimetros)
+  return (
+    <>
+      {medida}
+      {escala && (
+        <>
+          {' '}
+          <span className="medida-escala">{escala}</span>
+        </>
+      )}
+    </>
   )
 }
 

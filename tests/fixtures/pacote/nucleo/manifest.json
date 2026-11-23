@@ -1,11 +1,12 @@
 {
- "schema": 11,
- "gerado_em": "2026-11-20T12:26:50+00:00",
+ "schema": 12,
+ "gerado_em": "2026-11-23T06:02:44+00:00",
  "publicacoes": [
   {
    "sigla": "TESTE",
    "volume": "I",
    "rotulo": "TESTE I",
+   "tipo": "catalogo",
    "volumes": [
     {
      "volume": "I",
@@ -18,6 +19,7 @@
    "sigla": "TESTEG",
    "volume": "",
    "rotulo": "TESTEG",
+   "tipo": "paragrafos",
    "volumes": [
     {
      "volume": "",
@@ -30,11 +32,25 @@
    "sigla": "TESTEGEN",
    "volume": "",
    "rotulo": "TESTEGEN",
+   "tipo": "traducao",
    "volumes": [
     {
      "volume": "",
      "rotulo": "TESTEGEN",
      "ano": 2022
+    }
+   ]
+  },
+  {
+   "sigla": "TESTEN",
+   "volume": "",
+   "rotulo": "TESTEN",
+   "tipo": "capitulos",
+   "volumes": [
+    {
+     "volume": "",
+     "rotulo": "TESTEN",
+     "ano": 2000
     }
    ]
   }
@@ -120,12 +136,60 @@
    "sha256": "62c320ba77de19a6ebfa3520ed134a521671f7e1cdef1e9375da00f48ed56814",
    "bytes": 1294
   },
+  "imagens/TESTEN/TESTEN-A001/screen-1.webp": {
+   "sha256": "29806bb0c20f0c0c212e60b18800922e2bebc2af07d2396700fae487a78b0a52",
+   "bytes": 6606
+  },
+  "imagens/TESTEN/TESTEN-A001/thumb-1.webp": {
+   "sha256": "03372a750821ab5e0719a39f9fa6ca22584c18abf8bc59a7b82a355ff1dff6db",
+   "bytes": 1462
+  },
+  "imagens/TESTEN/TESTEN-G0012/screen-1.webp": {
+   "sha256": "da9cf43ac31acd5fc28cebb8e6abdd62e1fc0dcee93327848fbc24faabb471f0",
+   "bytes": 23618
+  },
+  "imagens/TESTEN/TESTEN-G0012/thumb-1.webp": {
+   "sha256": "b2a29804dcb0336a8ced5b64918a0348d78e507f089f9f27e59da759d8562136",
+   "bytes": 6452
+  },
+  "imagens/TESTEN/TESTEN-G0013/screen-1.webp": {
+   "sha256": "7bbb6d93e03b0b7d180279bffbcd9138e88a7137c678d6adeeba4f85189aa671",
+   "bytes": 23572
+  },
+  "imagens/TESTEN/TESTEN-G0013/thumb-1.webp": {
+   "sha256": "66909bead3169613cb58a3bba8e7e09c677c185d5b2913db6c7a1e088e8dabff",
+   "bytes": 6582
+  },
+  "imagens/TESTEN/TESTEN-K007/screen-1.webp": {
+   "sha256": "2d94f1725169f5fb6e417128c394cf6e350f5fdac6d92360bed8ad725b941326",
+   "bytes": 24608
+  },
+  "imagens/TESTEN/TESTEN-K007/thumb-1.webp": {
+   "sha256": "d5dca35610372f5e95e950d4fcb4e52d4fb6a662a8e8ca09caa3bf10b1a073fe",
+   "bytes": 6652
+  },
+  "imagens/TESTEN/TESTEN-T001/screen-1.webp": {
+   "sha256": "d4463176f2fb958bc6b70d8a1d95490ce8365b8933649c8c4596dd12d1758e8b",
+   "bytes": 6416
+  },
+  "imagens/TESTEN/TESTEN-T001/thumb-1.webp": {
+   "sha256": "b7ee39c9fc8414234484e698ece2fd56abdee5f827e67902dfa2158cc15b2e80",
+   "bytes": 1430
+  },
+  "imagens/TESTEN/TESTEN-T002/screen-1.webp": {
+   "sha256": "29806bb0c20f0c0c212e60b18800922e2bebc2af07d2396700fae487a78b0a52",
+   "bytes": 6606
+  },
+  "imagens/TESTEN/TESTEN-T002/thumb-1.webp": {
+   "sha256": "03372a750821ab5e0719a39f9fa6ca22584c18abf8bc59a7b82a355ff1dff6db",
+   "bytes": 1462
+  },
   "nucleo/busca.sqlite": {
-   "sha256": "bdc33f7cd66b262407f0c67931d5ba3510afa7fb26fa7cf2f8774be7a727d72e",
-   "bytes": 45056
+   "sha256": "cc9237d4075c46c688a295a17d4508980147a010d6997d668bb16e0a5b03e977",
+   "bytes": 49152
   },
   "nucleo/comum.sqlite": {
-   "sha256": "aa623133ea579abedfa2e77e14786ddb261dcee7e2e3302c72b8ebcb0fb8be88",
+   "sha256": "ba3b52e8a8cb20390e3bd5cb3b08f55ab874882207f46131ef24b5896b83fe5e",
    "bytes": 389120
   },
   "nucleo/fold.json": {
@@ -133,16 +197,20 @@
    "bytes": 1194
   },
   "nucleo/pub-TESTE.sqlite": {
-   "sha256": "13be2fdecd027800458c44be0a487ba50bcb3e69f7cafd90d6df9db559fe29d3",
-   "bytes": 397312
+   "sha256": "7db9b9a375206ab86377064c36e9654dd89b2c5ad471ba335502c74d23a1eafb",
+   "bytes": 405504
   },
   "nucleo/pub-TESTEG.sqlite": {
-   "sha256": "dbd14ce536c5b13b5d45eb246389a7432553a7838d965a6e33c19a3a0de74c8e",
+   "sha256": "515b57cd59cb2ce97fbb372d305e2712a3635c8df5b85879a62a28e7a6eb0d1c",
    "bytes": 389120
   },
   "nucleo/pub-TESTEGEN.sqlite": {
-   "sha256": "ee6279531b407cbec814903d3463b7b89e32293a2553568cb715cb3b120be2bc",
+   "sha256": "de2e7778b30e7c8f88b1e9bb0df8b74b5aa53fe5668905c332587427add0e29a",
    "bytes": 389120
+  },
+  "nucleo/pub-TESTEN.sqlite": {
+   "sha256": "cc42255ead38d02081c65b4f9ef63485cbc57e2b2a2820c244ecc1103dc02902",
+   "bytes": 397312
   }
  }
 }

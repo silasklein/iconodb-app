@@ -94,3 +94,14 @@
 .cartao-do-texto-onde {
   white-space: nowrap;
 }
+
+/* O livro em capítulos não tem §: o lugar («Kap. 2 · B. III. 2») vai numa linha própria, acima da frase (tela 3 da Nunn, q3 A). */
+.discutida-secoes a,
+.discutida.discutida-secoes a {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2px;
+}
+.discutida-secoes .discutida-paragrafo {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

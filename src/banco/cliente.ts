@@ -153,6 +153,20 @@ export async function publicacoesAbertas(): Promise<PublicacaoAberta[]> {
   return estado.publicacoes
 }
 
+/**
+ * As siglas do pacote aberto, na ordem dos livros (`publicacoesAbertas`), sem abrir o banco: [] quando ele ainda não foi aberto
+ * (ou não abre). Para a faixa «Há uma versão nova dos livros» (src/pacote/novidade.ts), que roda sem o banco.
+ */
+export async function siglasNaOrdemDosLivros(): Promise<string[]> {
+  if (!aberto) return []
+  try {
+    const estado = await aberto
+    return estado.estado === 'aberto' ? estado.publicacoes.map((p) => p.sigla) : []
+  } catch {
+    return []
+  }
+}
+
 /** Executa uma consulta (só leitura) e devolve as linhas como objetos. Interno: telas não chamam. */
 export async function executar<T = Linha>(sql: string, parametros?: Parametros): Promise<T[]> {
   await publicacoesAbertas()

@@ -2,8 +2,10 @@ import { Fragment, useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { paragrafosQueCitam } from '../banco/consultas'
-import { caminhoDoParagrafo, destaqueDaFigura } from '../banco/paragrafos'
-import type { CampoDoCatalogo, ItemDaFonte, ObjetoResumo, ParagrafoQueCita, ReferenciaBibliografica, SitioDoItem } from '../banco/tipos'
+import { secoesQueCitam } from '../banco/leitura'
+import { rotuloDoLivro } from '../leitura/rotulos'
+import { caminhoDoParagrafo, destaqueDaFigura, destaqueDaForma } from '../banco/paragrafos'
+import type { CampoDoCatalogo, ItemDaFonte, LugarDoAchado, ObjetoResumo, ParagrafoQueCita, ReferenciaBibliografica, SecaoQueCita, SitioDoItem } from '../banco/tipos'
 import { useCarregar } from '../ui/useCarregar'
 import { acharLinks } from './links'
 import { montarTrechos } from './trechos'
@@ -17,6 +19,16 @@ import './Figura.css'
 
 /** Os itens de figura do objeto, na ordem das fontes. */
 export const figurasDe = (itens: readonly ItemDaFonte[]): ItemDaFonte[] => itens.filter((i) => i.tipo === 'figura')
+
+/**
+ * A Abbildung do livro em capítulos aberta sozinha (Tarefa 25b da Nunn; decisão 106): o item `intro_figure` sem objeto (o número é o
+ * id dele). Ela não é peça: a página mostra o rótulo impresso («Nunn Abb. 5») e nenhuma parte de objeto. null em qualquer outro caso
+ * (as figuras de introdução do IPIAO são peças).
+ */
+export function abbildungDe(d: { numero: string; itens: readonly ItemDaFonte[] }): ItemDaFonte | null {
+  const [i] = d.itens
+  return d.itens.length === 1 && i!.tipo === 'intro_figure' && i!.emCapitulos === true && d.numero === i!.id ? i! : null
+}
 
 /** O número da figura no livro, sem a sigla: «1a», «2». */
 export const numeroDaFigura = (f: Pick<ItemDaFonte, 'referencia'>): string => `${f.referencia.numero ?? ''}${f.referencia.sufixo ?? ''}`
@@ -132,12 +144,87 @@ export function DiscutidaEm({ citacoes, figura = null }: { citacoes: readonly Pa
   )
 }
 
+const quantasSecoes = (n: number) => `${n} ${n === 1 ? 'seção' : 'seções'}`
+
+/** A frase com a menção da peça destacada («(Tf. 9,1–2)»; `destaqueDaForma`), ou inteira se não a acha. */
+function FraseComAPeca({ frase, formas }: { frase: string; formas: readonly string[] }) {
+  const d = destaqueDaForma(frase, formas)
+  if (!d) return <>{frase}</>
+  return (
+    <>
+      {frase.slice(0, d.inicio)}
+      <span className="discutida-fig">{frase.slice(d.inicio, d.fim)}</span>
+      {frase.slice(d.fim)}
+    </>
+  )
+}
+
+/**
+ * «Discutida em N seções» do livro em capítulos (tela 3 da Nunn; decisão 110, q3 A): cada seção (ou sítio do Anhang) que cita a
+ * figura, com o lugar («Kap. 2 · B. III. 2», «Anhang · Tell X») numa linha própria acima da frase, a frase com a menção
+ * destacada, o caminho em português embaixo e o link à leitura rolada até o trecho (com a origem, decisão 85).
+ */
+export function DiscutidaEmSecoes({ citacoes, formas }: { citacoes: readonly SecaoQueCita[]; formas: readonly string[] }) {
+  const id = useId()
+  if (citacoes.length === 0) return <p className="discutida-vazia">Nenhuma seção cita esta figura.</p>
+  return (
+    <>
+      <p className="discutida-titulo" id={id}>
+        Discutida em {quantasSecoes(citacoes.length)}
+      </p>
+      <ul className="discutida discutida-secoes" aria-labelledby={id}>
+        {citacoes.map((c) => (
+          <li key={`${c.sigla}|${c.localizador}`}>
+            <LinkComOrigem to={c.rota}>
+              <span className="discutida-paragrafo">{c.titulo}</span>
+              <span className="discutida-texto">
+                <span className="discutida-frase" lang={c.lingua === 'pt' ? 'pt-BR' : 'de'}>
+                  <FraseComAPeca frase={c.frase} formas={formas} />
+                </span>
+                {c.trilha.length > 0 && <span className="discutida-onde">{c.trilha.join(' › ')}</span>}
+              </span>
+            </LinkComOrigem>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 /**
  * A voz da figura entre as leituras (tela 1; decisão 91, a2): a sigla e o número do livro à esquerda, como nas leituras, e
  * «Discutida em» à direita. `credito`: na peça juntada (o objeto que também está noutro livro), o crédito da figura vem aqui,
  * porque a ficha é a do outro livro.
  */
 export function VozDaFigura({ item, credito = null }: { item: ItemDaFonte; credito?: ReactNode }) {
+  if (item.emCapitulos) return <VozDaFiguraDoCapitulo item={item} credito={credito} />
+  return <VozDaFiguraDosParagrafos item={item} credito={credito} />
+}
+
+/** A figura do livro em capítulos (tela 3 da Nunn): «Nunn» e «Tf. 9,1» à esquerda, «Discutida em N seções» à direita. */
+function VozDaFiguraDoCapitulo({ item, credito }: { item: ItemDaFonte; credito: ReactNode }) {
+  const carga = useCarregar(() => secoesQueCitam(item.id), item.id)
+  const livro = rotuloDoLivro(item.publicacao)
+  const numero = item.origem.startsWith(`${livro} `) ? item.origem.slice(livro.length + 1) : numeroDaFigura(item)
+  return (
+    <OrigemDosLinks rotulo={rotuloDaOrigem(item)}>
+      <div className="leitura figura-voz" role="group" aria-label={item.origem}>
+        <div className="leitura-fonte" data-testid="leitura-fonte">
+          <span className="leitura-sigla">{livro}</span>
+          <span className="leitura-numero">{numero}</span>
+        </div>
+        <div className="leitura-corpo" aria-busy={carga.fase === 'carregando' || undefined}>
+          {carga.fase === 'ok' && <DiscutidaEmSecoes citacoes={carga.dados} formas={item.apelidos} />}
+          {carga.fase === 'erro' && <p className="discutida-vazia">Não foi possível ler as seções que citam esta figura.</p>}
+          {credito && <p className="figura-voz-credito">Crédito: {credito}</p>}
+        </div>
+      </div>
+    </OrigemDosLinks>
+  )
+}
+
+/** A figura do livro em parágrafos (o GGG): «Discutida em N §§». */
+function VozDaFiguraDosParagrafos({ item, credito }: { item: ItemDaFonte; credito: ReactNode }) {
   const carga = useCarregar(() => paragrafosQueCitam(item.id), item.id)
   return (
     <OrigemDosLinks rotulo={rotuloDaOrigem(item)}>
@@ -166,6 +253,46 @@ const siglaDoSitio = (id: string) => id.slice(0, id.lastIndexOf('-'))
 export const EXPLICACAO_DO_TEXTO = '«do texto»: o lugar vem da frase do § que cita a figura (ou do crédito dela), não de um campo do catálogo.'
 
 /**
+ * A mesma linha para o achado «do texto» do livro em capítulos (Tarefa 25a da Nunn): o lugar é o nome que o livro imprime na
+ * entrada do catálogo (a linha do achado) ou na seção; a linha do livro em parágrafos diria «não de um campo do catálogo».
+ */
+export const EXPLICACAO_DO_TEXTO_NO_CAPITULO = '«do texto»: o lugar vem do nome que o livro imprime na entrada do catálogo ou na seção que trata da peça.'
+
+/**
+ * A linha do achado do livro em capítulos tirado só do crédito (Tarefa 25b da Nunn): o livro não tem §§, e a linha do livro em
+ * parágrafos («a frase do § que cita a figura») não serve; ela fala do texto do capítulo.
+ */
+export const EXPLICACAO_DO_CREDITO_NO_CAPITULO = '«do texto · pelo crédito»: o lugar vem do crédito da figura; o texto do capítulo não diz o lugar.'
+
+/** A marca do achado do livro em capítulos tirado só do crédito, na ficha (Tarefa 25b; a do livro em parágrafos fala de um §). */
+export const CREDITO_NO_CAPITULO = 'pelo crédito; o texto do capítulo não diz o lugar'
+
+/**
+ * A explicação da marca para estes achados: a do livro em parágrafos, a do livro em capítulos (o lugar da entrada ou da seção) e a
+ * do livro em capítulos tirado só do crédito, as que houver, nessa ordem; null sem achado do texto.
+ */
+export function explicacaoDoTexto(achados: readonly (ObjetoResumo['achadoDoTexto'] | undefined)[]): string | null {
+  const linhas = [
+    achados.some((a) => a && !a.noCapitulo && !a.emCapitulos) ? EXPLICACAO_DO_TEXTO : null,
+    achados.some((a) => a?.noCapitulo) ? EXPLICACAO_DO_TEXTO_NO_CAPITULO : null,
+    achados.some((a) => a?.emCapitulos && !a.noCapitulo) ? EXPLICACAO_DO_CREDITO_NO_CAPITULO : null,
+  ].filter((l): l is string => l !== null)
+  return linhas.length > 0 ? linhas.join(' ') : null
+}
+
+/** «em Kap. 4 · Typ 1a» (a seção) ou «na entrada Nunn Gl. 1» (a linha do achado da entrada), com o link ao passo da leitura. */
+function OndeNoCapitulo({ lugar }: { lugar: LugarDoAchado }) {
+  return (
+    <>
+      {lugar.tipo === 'secao' ? 'em ' : 'na entrada '}
+      <LinkComOrigem className="item-ficha-link" to={lugar.rota}>
+        {lugar.titulo}
+      </LinkComOrigem>
+    </>
+  )
+}
+
+/**
  * A marca do achado «do texto» sob o cartão de um objeto (a página do sítio; Tarefa 26, tela 7): «do texto · pelo § 3», com o
  * link ao §, ou «do texto · pelo crédito», sem link (o achado tirado só do crédito).
  */
@@ -174,7 +301,9 @@ export function MarcaDoTextoNoCartao({ achado }: { achado: NonNullable<ObjetoRes
     <small className="cartao-do-texto" data-testid="marca-do-texto">
       <span className="marca-skc">do texto</span>{' '}
       <span className="cartao-do-texto-onde">
-        {achado.paragrafo === null ? (
+        {achado.noCapitulo ? (
+          <OndeNoCapitulo lugar={achado.noCapitulo} />
+        ) : achado.paragrafo === null ? (
           'pelo crédito'
         ) : (
           <>
@@ -192,17 +321,20 @@ export function MarcaDoTextoNoCartao({ achado }: { achado: NonNullable<ObjetoRes
 /**
  * A marca do achado «do texto» na ficha (decisão 90.1): a etiqueta contornada que o app já tem (a da marca SKC) e de onde o
  * lugar veio: «pela fig. 3b no § 29», com o link ao §, ou, quando o achado foi tirado só do crédito, «pelo crédito; nenhum §
- * diz o lugar», sem link. No achado comum, nada.
+ * diz o lugar» (no livro em capítulos, «pelo crédito; o texto do capítulo não diz o lugar»), sem link. No achado comum, nada.
  */
-export function MarcaDoTexto({ sitio, figura }: { sitio: Pick<SitioDoItem, 'id' | 'doTexto' | 'paragrafo'>; figura: ItemDaFonte | null }) {
+export function MarcaDoTexto({ sitio, figura }: { sitio: Pick<SitioDoItem, 'id' | 'doTexto' | 'paragrafo' | 'noCapitulo' | 'emCapitulos'>; figura: ItemDaFonte | null }) {
   if (!sitio.doTexto) return null
   const n = sitio.paragrafo
   return (
     <OrigemDosLinks rotulo={figura ? rotuloDaOrigem(figura) : null}>
       <small className="item-ficha-do-texto" data-testid="marca-do-texto">
         <span className="marca-skc">do texto</span>{' '}
-        {n === null ? (
-          'pelo crédito; nenhum § diz o lugar'
+        {sitio.noCapitulo ? (
+          <OndeNoCapitulo lugar={sitio.noCapitulo} />
+        ) : n === null ? (
+          // o livro em capítulos não tem §§ (Tarefa 25b): a frase fala do texto do capítulo
+          sitio.emCapitulos ? CREDITO_NO_CAPITULO : 'pelo crédito; nenhum § diz o lugar'
         ) : (
           <>
             {figura ? `pela fig. ${numeroDaFigura(figura)} no ` : 'pelo '}

@@ -1,0 +1,111 @@
+/**
+ * Tarefa 24a da Nunn: a peça sem figura (tela 2) e a figura (tela 3) do livro em capítulos, sobre o pacote sintético, nos dois
+ * tamanhos. O `TESTEN` faz as vezes da Nunn: `PE00006` é o selo G 13a, sem figura no livro; `PE00004` o G 12 (medidas com a
+ * escala da prancha); `PE00001` a figura T 1 («Tf. 9,1»), citada na seção `K2.B.III.2` e no sítio `ANH.musterhugel`. Tudo
+ * inventado (repositório público).
+ */
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
+import { usarMotor } from '../banco/cliente'
+import { rotaDaEntrada, rotaDoTrecho } from '../banco/leitura'
+import { instalarMatchMedia } from '../test/larguraDeTela'
+import { Item } from './Item'
+
+vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
+
+function abrir(caminho: string) {
+  return render(
+    <MemoryRouter initialEntries={[caminho]}>
+      <Routes>
+        <Route path="/item/:numero" element={<Item />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+const titulo = () => screen.findByRole('heading', { level: 1 })
+const ficha = () => screen.getByRole('group', { name: 'Ficha' })
+const linhasDaFicha = () => within(ficha()).getAllByRole('term').map((t) => t.textContent)
+const valorDaFicha = (rotulo: string) => within(ficha()).getByText(rotulo, { selector: 'dt' }).nextElementSibling as HTMLElement
+
+describe.each([
+  ['celular', 375],
+  ['computador', 1280],
+])('o livro em capítulos no objeto (%s)', (_, largura) => {
+  beforeAll(async () => {
+    usarMotor(await bancoDeTeste({ escrita: true }))
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+  afterAll(() => usarMotor(null))
+  beforeEach(() => instalarMatchMedia(largura))
+  afterEach(() => instalarMatchMedia(375))
+
+  it('a peça sem figura (tela 2): «TESTEN Gl. 13a», o painel tracejado no lugar da imagem, «Adicionar imagem» continua', async () => {
+    const { container } = abrir('/item/PE00006')
+    expect(await titulo()).toHaveTextContent('Cone-modelo. Material?')
+    expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^TESTEN Gl\. 13a$/)
+    const painel = await within(screen.getByRole('region', { name: 'Imagem' })).findByText('Sem figura no livro')
+    expect(painel.closest('.imagem-item')).toHaveClass('imagem-item-sem-figura')
+    expect(screen.getByText('O catálogo da TESTEN descreve este selo só em texto.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Imagem' })).getByRole('button', { name: 'Adicionar imagem' })).toBeInTheDocument()
+    expect(container.querySelector('.miniatura-aviso, .imagem-item-aviso:not(.sem-figura-aviso)')).toBeNull()
+  })
+
+  it('a ficha da peça: o sítio, a data «do capítulo» e as medidas; «No livro» pelos títulos do livro, com «Ler no livro»', async () => {
+    abrir('/item/PE00006')
+    await titulo()
+    expect(linhasDaFicha()).toEqual(['Sítio', 'Data', 'Medidas'])
+    expect(valorDaFicha('Data')).toHaveTextContent(/^Período persa \(séc\. 6–4 aEC\) do capítulo$/)
+    expect(within(valorDaFicha('Data')).getByTestId('marca-do-capitulo')).toHaveTextContent('do capítulo')
+    const noLivro = screen.getByRole('region', { name: 'No livro' })
+    expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', rotaDaEntrada('TESTEN', 'G13a'))
+    expect(within(noLivro).getByText(/^TESTEN/).closest('p')).toHaveTextContent('TESTEN · 3. A glíptica-modelo › C. Catálogo-modelo › A. I. 1. O primeiro grupo-modelo')
+    expect(within(noLivro).getByRole('link', { name: '3. A glíptica-modelo' })).toHaveAttribute('href', '/grupo/GR-TESTEN-02')
+    expect(within(noLivro).getByRole('link', { name: 'C. Catálogo-modelo' })).toHaveAttribute('href', '/grupo/GR-TESTEN-02?sub=GR-TESTEN-02-03')
+    // a voz do livro: «TESTEN» e «Gl. 13a»
+    const fonte = within(screen.getByRole('region', { name: 'Leituras' })).getAllByTestId('leitura-fonte')[0]!
+    expect(fonte).toHaveTextContent(/^TESTENGl\. 13a$/)
+    // a posição: o bloco do catálogo, não o capítulo inteiro
+    const posicao = screen.getByRole('navigation', { name: 'Posição na subcoleção' })
+    expect(within(posicao).getByRole('link', { name: 'A. I. 1. O primeiro grupo-modelo' })).toHaveAttribute('href', '/grupo/GR-TESTEN-02?sub=GR-TESTEN-02-03')
+    expect(await within(posicao).findByText('3 / 3')).toBeInTheDocument()
+  })
+
+  it('as medidas do selo com a escala da prancha em cinza, em português e em centímetros', async () => {
+    abrir('/item/PE00004')
+    await titulo()
+    expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^TESTEN Gl\. 12$/)
+    expect(valorDaFicha('Medidas')).toHaveTextContent(/^1,7 × 1,3 × 0,9 cm \(prancha 2:1\)$/)
+    expect(within(valorDaFicha('Medidas')).getByText('(prancha 2:1)')).toHaveClass('medida-escala')
+  })
+
+  it('a figura (tela 3): o título «TESTEN Tf. 9,1», «figura da TESTEN», o tipo, a data, as medidas e o crédito', async () => {
+    abrir('/item/PE00001')
+    expect(await titulo()).toHaveTextContent(/^TESTEN Tf\. 9,1$/)
+    expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^figura da TESTEN$/)
+    expect(linhasDaFicha()).toEqual(['Tipo', 'Data', 'Medidas', 'Crédito'])
+    expect(valorDaFicha('Tipo')).toHaveTextContent('rosa Musterton')
+    const noLivro = screen.getByRole('region', { name: 'No livro' })
+    expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'))
+    expect(within(noLivro).getByText(/^TESTEN/).closest('p')).toHaveTextContent('TESTEN · 2. As terracotas-modelo › B. Os tipos-modelo › III. Figuras-modelo sentadas')
+  })
+
+  it('«Discutida em 2 seções» (q3 A): o lugar numa linha acima da frase, a menção destacada, o caminho embaixo e o link', async () => {
+    abrir('/item/PE00001')
+    await titulo()
+    const voz = screen.getByRole('group', { name: 'TESTEN Tf. 9,1' })
+    expect(within(voz).getByTestId('leitura-fonte')).toHaveTextContent(/^TESTENTf\. 9,1$/)
+    expect(await within(voz).findByText('Discutida em 2 seções')).toBeInTheDocument()
+    const itens = within(voz).getAllByRole('listitem')
+    expect(itens).toHaveLength(2)
+    const [secao, anhang] = itens as [HTMLElement, HTMLElement]
+    expect(secao.querySelector('.discutida-paragrafo')).toHaveTextContent('Kap. 2 · B. III. 2')
+    expect(secao.querySelector('.discutida-fig')).toHaveTextContent('(Tf. 9,1-2)')
+    expect(secao.querySelector('.discutida-onde')).toHaveTextContent('2. As terracotas-modelo › B. Os tipos-modelo › III. Figuras-modelo sentadas › 2. Figuras-modelo com criança')
+    expect(within(secao).getByRole('link')).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'))
+    expect(anhang.querySelector('.discutida-paragrafo')).toHaveTextContent('Anhang · Tell Musterhügel')
+    expect(anhang.querySelector('.discutida-onde')).toHaveTextContent('Apêndice: sítios-modelo')
+    expect(anhang.querySelector('.discutida-frase')).toHaveTextContent(/^Achados: glíptica Nr\. 12, 13a; terracotas Tf\. 9,1\.$/)
+    expect(voz.querySelector('ul')).toHaveClass('discutida-secoes')
+  })
+})

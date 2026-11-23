@@ -77,6 +77,15 @@ export interface ItemDaFonte {
   origem: string
   /** A mesma referência em partes, para juntar várias numa linha (`formatarReferencias`). */
   referencia: ReferenciaDeFonte
+  /**
+   * Item de catálogo (`kind 'catalog'`) sem imagem: o selo que o livro descreve só em texto («sem figura no livro», a Nunn;
+   * decisão 96 e tela 2 da Nunn). Falso nas figuras e nos itens com imagem.
+   */
+  semFigura: boolean
+  /** Os apelidos do item (`item_alias`, pacote 7+): o de prancha primeiro («Tf. 44,12»), depois o de catálogo («Gl. 12»); [] sem. */
+  apelidos: string[]
+  /** O item é de um livro em capítulos (a Nunn; Tarefa 24a): a ficha, «No livro» e «Discutida em» à maneira dele. */
+  emCapitulos?: true
 }
 
 export interface Imagem {
@@ -135,6 +144,21 @@ export interface SitioDoItem {
   trechoId: string | null
   /** O § desse trecho (`passage.locator` «§N»), para o link à página do §; null sem trecho. */
   paragrafo: number | null
+  /** No livro em capítulos, o lugar do livro de onde o achado «do texto» veio (`LugarDoAchado`); ausente nos outros. */
+  noCapitulo?: LugarDoAchado
+  /** O achado «do texto» é de um livro em capítulos (sem §§; Tarefa 25b da Nunn): o tirado do crédito fala do texto do capítulo. */
+  emCapitulos?: true
+}
+
+/**
+ * O lugar do livro em capítulos (a Nunn) de onde veio um achado «do texto» (Tarefa 25a da Nunn): a seção cujo trecho diz o lugar
+ * (`assertion.passage_id`), ou a entrada do catálogo, quando o lugar é a linha do achado dela (`assertion.locator` «<item>#3», sem
+ * trecho). O título é o do passo da leitura («Kap. 4 · Typ 1a», «Nunn Gl. 1»); a rota abre esse passo.
+ */
+export interface LugarDoAchado {
+  tipo: 'secao' | 'entrada'
+  titulo: string
+  rota: string
 }
 
 export interface Medida {
@@ -301,6 +325,8 @@ export interface NoLivro {
   subcolecao: { id: string; numero: string; titulo: string; tituloDe: string } | null
   /** A linha é de um livro em parágrafos (o GGG): sem período, e a seção com o número e ponto («1. …», Tarefa 26). */
   emParagrafos: boolean
+  /** A linha é de um livro em capítulos (a Nunn; Tarefa 24a): o caminho pelos títulos do livro, como na leitura. */
+  emCapitulos?: true
 }
 
 /** Um objeto numa grade ou lista (grupo, verbete, obra, sítio). */
@@ -327,12 +353,14 @@ export interface ObjetoResumo {
    * O achado do objeto é «do texto» (decisão 90.1): a marca no cartão do sítio e no mapa, com o trecho e o § de onde veio
    * (null quando o achado foi tirado do crédito, sem trecho). Ausente no achado comum.
    */
-  achadoDoTexto?: { sigla: string; trechoId: string | null; paragrafo: number | null }
+  achadoDoTexto?: { sigla: string; trechoId: string | null; paragrafo: number | null; emCapitulos?: true; noCapitulo?: LugarDoAchado }
   /**
    * A figura do livro em parágrafos sem tipo (sem campo 5; Tarefa 26, fix 1): o rótulo dela («GGG: 3a», decisão 39), que o cartão
    * mostra na linha do tipo. Fica fora de `tipo`, que é a faceta «Tipo» da Busca. Ausente nos outros objetos.
    */
   figura?: string
+  /** O selo de catálogo do livro em capítulos sem imagem (tela 2 da Nunn): o cartão diz «sem figura no livro». */
+  semFigura?: true
 }
 
 /**
@@ -371,6 +399,8 @@ export interface Grupo {
   subcolecoes: number
   /** Os §§ do grupo no livro em parágrafos (o capítulo conta os das seções); null fora dele. */
   paragrafos: IntervaloDeParagrafos | null
+  /** O grupo é de um livro em capítulos (a Nunn; Tarefa 24a): as Coleções o mostram como capítulo, seção ou bloco do catálogo. */
+  emCapitulos?: true
 }
 
 /** Uma subcoleção na lista do grupo e nas vizinhas («anterior», «próxima»). */
@@ -392,10 +422,27 @@ export interface TextoDaIntroducao {
   termos: Termo[]
 }
 
+/**
+ * Uma Abbildung do livro em capítulos no grupo (Tarefa 25b da Nunn; decisão 106): não é peça; aparece no bloco «Abbildungen» do
+ * capítulo ou da seção e abre a página dela (`/item/<itemId>`).
+ */
+export interface AbbildungDoGrupo {
+  itemId: string
+  /** «Nunn Abb. 5», como o livro imprime. */
+  rotulo: string
+  /** O título da legenda, sem o «Abb. 5:» (o português; sem ele, o alemão); null sem legenda. */
+  titulo: string | null
+  /** 'de' quando o título é o alemão impresso. */
+  lang?: 'de'
+}
+
 export interface GrupoDetalhe extends Omit<Grupo, 'subcolecoes'> {
   /** Os trechos da introdução, em ordem; vazio = sem introdução. */
   introducao: TextoDaIntroducao[]
+  /** As peças (no livro em capítulos, sem as Abbildungen, que vêm em `abbildungen`). */
   itens: ObjetoResumo[]
+  /** As Abbildungen do capítulo ou da seção do livro em capítulos, à parte das peças (Tarefa 25b da Nunn); [] ou ausente fora dele. */
+  abbildungen?: AbbildungDoGrupo[]
   /** As subcoleções do grupo, em ordem (vazio numa subcoleção e num pacote 5–8). */
   subcolecoes: SubcolecaoResumo[]
   /** O grupo de cima, numa subcoleção (com `numero` e `subcolecoes` para `tituloDoGrupo`). */
@@ -514,6 +561,12 @@ export interface Regiao {
 export interface TrechoDaFonte {
   id: string
   texto: string
+  /**
+   * O caminho de títulos onde o trecho começa (`passage.heading_path`, pacote 12), do mais externo ao mais interno, sem a sigla
+   * (que os livros em parágrafos e em capítulos gravam no nível 0); null sem ele (a descrição do catálogo, um pacote 5–11; o []
+   * vale como null).
+   */
+  caminho: string[] | null
 }
 
 /**
@@ -675,11 +728,34 @@ export interface LinhaDaLeitura {
   termos: Termo[]
   estado: EstadoDaTraducao | null
   desatualizada: boolean
+  /** O caminho de títulos do trecho (`TrechoDaFonte.caminho`; q6 da decisão 93); ausente ou null sem ele. */
+  caminho?: string[] | null
   /**
    * Só na legenda (`caption`, a linha «Mapa»): as entradas do catálogo (itemIds) cujos sítios o mapa do app mostra sob a linha,
    * as da parte do livro que a legenda abre (desenho «O IPIAO lido no formato do §», § 9).
    */
   mapa?: { entradas: string[] }
+  /**
+   * Os títulos que começam nesta linha, dentro do passo (q6 da decisão 93, tela 6 da Nunn): o alemão impresso e o título na
+   * língua da página (o português, ou o alemão sem tradução). Ausente sem eles.
+   */
+  cabecalhos?: { de: string; pt: TituloNaLingua }[]
+  /** As medidas da entrada do livro em capítulos: a escala da prancha («(prancha 2:1)»), mostrada à parte no português. */
+  escala?: string | null
+}
+
+/** Um título na língua da página: o português, ou o alemão impresso (com `lang`). */
+export interface TituloNaLingua {
+  texto: string
+  lang?: 'de'
+}
+
+/** Uma parte da trilha do passo (src/leitura/trilha.ts): o grupo (link), o título com a rota da 1ª seção dele, ou só o título. */
+export interface ParteDaTrilha {
+  rotulo: string
+  lang?: 'de'
+  grupo?: string
+  rota?: string
 }
 
 /** O passo vizinho (‹ ›): a rota, o rótulo («p. 10», «TESTE I: 2»), o tipo e a primeira frase (do português, ou do original). */
@@ -725,4 +801,110 @@ export interface PassoDetalhe {
   alvo: string | null
   anterior: VizinhoDaLeitura | null
   seguinte: VizinhoDaLeitura | null
+  /** No passo de texto do livro em capítulos, a seção inteira (`secaoDaObra`); null nos outros passos. */
+  secao?: SecaoDetalhe | null
+  /**
+   * A trilha (Tarefa 23 da Nunn): os títulos do caminho do passo e os grupos dele, em português (src/leitura/trilha.ts). No
+   * catálogo com grupo, só os grupos (como antes); sem grupo, os títulos da parte (tela 6); no livro em capítulos, o capítulo,
+   * os títulos e as subcoleções até o título acima da seção (tela 1).
+   */
+  trilha?: ParteDaTrilha[]
+  /** O título da seção do livro em capítulos, abaixo do título do passo (decisão 110, q1 A); null sem ele. */
+  subtitulo?: TituloNaLingua | null
+  /** O título acima da seção (o das irmãs: «III. Figuras sentadas»), para a meta «seção 2 de 3 de «…»». */
+  conjunto?: TituloNaLingua | null
+  /** A entrada do livro em capítulos num bloco do catálogo: «A. I. 1» e a faixa dos apelidos («Gl. 1–20»). */
+  bloco?: { rotulo: string; faixa: string | null } | null
+  /** O rótulo da imagem da entrada do livro em capítulos: o livro e o apelido de prancha («Nunn Tf. 44,12»). */
+  prancha?: string | null
+  /** A entrada do catálogo sem figura no livro (o selo só em texto; tela 1c da Nunn). */
+  semFigura?: boolean
+}
+
+// ---------------------------------------------------------------------------
+// O livro em capítulos (a Nunn; Tarefa 22 da Nunn; src/banco/leitura.ts, `secaoDaObra` e `secoesQueCitam`)
+// ---------------------------------------------------------------------------
+
+/** Uma peça que a seção cita: a referência do § mais a série e os apelidos (os links «Tf. 9,1», «Nr. 12» do texto). */
+export interface ReferenciaDaSecao extends ReferenciaDoParagrafo {
+  /** G, R, S, T, K; '' na Abb. */
+  serie: string
+  apelidos: string[]
+}
+
+/**
+ * Uma remissão de um trecho a outro livro ou volume (`passage_ref`): a do livro em capítulos ao § do livro em parágrafos
+ * (`target_volume` = a sigla dele, `target_passage` = o id inteiro do trecho), ou a outro volume da mesma obra.
+ */
+export interface RemissaoDaSecao {
+  trechoId: string
+  /** Como impressa («Autorin 2021, 6»). */
+  bruto: string
+  /** A sigla do livro (ou o volume da mesma obra) da remissão (`target_volume`). */
+  sigla: string
+  pagina: number
+  /** O trecho de destino (`target_passage`); null sem ele (pendente, ou página sem trecho). */
+  trechoAlvo: string | null
+  /** A rota do destino: o § (`/paragrafo/…`) ou o passo da leitura que o contém; null quando o pacote não tem o destino. */
+  rota: string | null
+}
+
+/** Uma seção do livro em capítulos (`secaoDaObra`; o passo de texto da leitura dele): como o § do livro em parágrafos. */
+export interface SecaoDetalhe {
+  sigla: string
+  /** «K2.B.III.2», «K2» (o texto do capítulo antes da 1ª seção), «ANH.<sítio>». */
+  localizador: string
+  ano: number | null
+  /** «Kap. 2 · B. III. 2» (decisão 110, q1 A e q8), «Anhang · Tell X». */
+  titulo: string
+  /** O título impresso da seção (o último do caminho: «2. Musterfiguren mit Kind», o sítio); null no texto do capítulo. */
+  tituloDaSecao: string | null
+  /** 'apendice': o sítio do Anhang. */
+  rotulo: 'secao' | 'apendice'
+  /** O caminho de títulos impresso, sem a sigla, do capítulo à seção. */
+  caminho: string[]
+  /** Os grupos da autora da seção (o capítulo e a subcoleção), em português, para a trilha. */
+  grupos: GrupoNoCaminho[]
+  /** As páginas impressas do texto corrido da seção. */
+  paginas: { primeira: number | null; ultima: number | null }
+  /** O texto corrido, em ordem. */
+  trechos: TrechoDoParagrafo[]
+  /** As legendas das Abb. da seção. */
+  legendas: TrechoDoParagrafo[]
+  /** As notas do capítulo que a seção chama, em ordem (`ordinal` = o número da nota no capítulo). */
+  notas: TrechoDoParagrafo[]
+  /** As peças citadas (`passage_item 'mentions'`), item por item, em ordem de série, número e letra. */
+  referencias: ReferenciaDaSecao[]
+  /** As peças citadas, uma por objeto, na ordem das fontes. */
+  figuras: ObjetoResumo[]
+  remissoes: RemissaoDaSecao[]
+  /** k de m entre as seções irmãs (o mesmo título acima); `de`: esse título («III. …», «Anhang»), null no texto do capítulo. */
+  posicao: { n: number; total: number; de: string | null }
+  /** A rota da seção na leitura (`/ler/<sigla>/trecho/<1º trecho>`). */
+  rota: string
+  /** Os passos vizinhos da leitura do livro (seções e entradas), para ‹ ›. */
+  anterior: VizinhoDaLeitura | null
+  seguinte: VizinhoDaLeitura | null
+}
+
+/** Uma seção (ou o sítio do Anhang) que cita a peça (`secoesQueCitam`): «Discutida em» (tela 3 da Nunn). */
+export interface SecaoQueCita {
+  sigla: string
+  localizador: string
+  /** «Kap. 2 · B. III. 2», «Anhang · Tell X». */
+  titulo: string
+  /** O primeiro trecho da seção (texto corrido, depois as notas) que cita a peça. */
+  trechoId: string
+  /** A frase que cita a peça (pelo apelido dela); sem achar, a primeira do trecho. */
+  frase: string
+  lingua: 'pt' | 'original'
+  /** O caminho de títulos impresso da seção, sem a sigla. */
+  caminho: string[]
+  /**
+   * O caminho da seção em português, como a leitura o mostra (a trilha e o título da seção; no Anhang, só o Apêndice): a linha
+   * embaixo da frase em «Discutida em» (tela 3 da Nunn; Tarefa 24a).
+   */
+  trilha: string[]
+  /** A rota da leitura, rolada até o trecho. */
+  rota: string
 }

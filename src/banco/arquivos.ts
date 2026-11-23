@@ -26,10 +26,19 @@ export interface ArquivoDoBanco {
 
 /**
  * O tipo de um livro para a ordem dos livros (Etapa 4, Tarefa 27, regra (a) do controlador): o catálogo (o IPIAO), o livro em
- * parágrafos (o GGG: trechos `§N`, sem `translation_of`) e a tradução (o GGIG: `publication.translation_of`).
+ * parágrafos (o GGG: trechos `§N`, sem `translation_of`), o livro em capítulos (a Nunn: `LIVRO_EM_CAPITULOS`) e a tradução (o
+ * GGIG: `publication.translation_of`). O livro em capítulos vai com os em parágrafos, depois deles e antes das traduções
+ * (decisão do controlador de 22/11 na Nunn: IPIAO → GGG → Nunn → GGIG).
  */
-export type TipoDoLivro = 'catalogo' | 'paragrafos' | 'traducao'
-const ORDEM_DO_TIPO: Record<TipoDoLivro, number> = { catalogo: 0, paragrafos: 1, traducao: 2 }
+export type TipoDoLivro = 'catalogo' | 'paragrafos' | 'capitulos' | 'traducao'
+const ORDEM_DO_TIPO: Record<TipoDoLivro, number> = { catalogo: 0, paragrafos: 1, capitulos: 2, traducao: 3 }
+
+/**
+ * O livro em capítulos (a Nunn; Tarefa 22 da Nunn), quando não é tradução nem livro em parágrafos: tem texto corrido fora das
+ * páginas de introdução (`<vol>.S.<p>`, o IPIAO) e dos §§ (`§N`, o GGG). O localizador dele é o caminho de títulos
+ * («K4.B.III.2», «ANH.<sítio>»). A condição sobre a tabela `passage`, para o `EXISTS` de quem pergunta.
+ */
+export const LIVRO_EM_CAPITULOS = "kind = 'running_text' AND locator NOT GLOB '*.S.*' AND locator NOT GLOB '§*'"
 
 /**
  * A ordem dos livros em todo o app (um só lugar: `publicacoesAbertas()` a devolve assim): os catálogos, depois os livros em

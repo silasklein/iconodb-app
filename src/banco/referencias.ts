@@ -25,6 +25,11 @@ export interface ReferenciaDeFonte {
   abb?: boolean
   /** Número ainda não confirmado (SKC: só até sincronizar): " (provisório)" depois dele. */
   provisorio?: boolean
+  /**
+   * O rótulo como o livro imprime, quando o item tem apelido (`item_alias`, a Nunn; Tarefa 24a da Nunn): «Nunn Gl. 12»,
+   * «Nunn Tf. 9,1». `formatarReferencias` o mostra no lugar de «obra: número», sozinho (nunca numa faixa).
+   */
+  rotulo?: string
 }
 
 const textoDoNumero = (r: ReferenciaDeFonte) => `${r.abb ? 'Abb. ' : ''}${r.numero}${r.sufixo ?? ''}${r.provisorio ? ' (provisório)' : ''}`
@@ -61,9 +66,17 @@ export const chaveDaFonte = (obra: string, numero: number, sufixo = '', abb = fa
 
 /** As referências no formato da decisão 39 (veja o cabeçalho). Lista vazia → ''. */
 export function formatarReferencias(itens: readonly ReferenciaDeFonte[]): string {
-  const porObra = new Map<string, ReferenciaDeFonte[]>()
-  for (const r of itens) porObra.set(r.obra, [...(porObra.get(r.obra) ?? []), r])
-  return [...porObra].map(([obra, lista]) => `${obra}: ${numerosDaObra(lista)}`).join(' · ')
+  // A referência com rótulo impresso (a Nunn) é uma parte à parte, no lugar em que aparece; as outras, por obra.
+  const partes = new Map<string, ReferenciaDeFonte[] | string>()
+  for (const r of itens) {
+    if (r.rotulo) {
+      partes.set(`\u0000${r.rotulo}`, r.rotulo)
+      continue
+    }
+    const atual = partes.get(r.obra)
+    partes.set(r.obra, [...(Array.isArray(atual) ? atual : []), r])
+  }
+  return [...partes].map(([obra, lista]) => (typeof lista === 'string' ? lista : `${obra}: ${numerosDaObra(lista)}`)).join(' · ')
 }
 
 /**

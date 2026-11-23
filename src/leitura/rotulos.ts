@@ -4,10 +4,22 @@
  */
 import type { TipoDeTexto } from './ordem'
 
-export const ROTULO_DO_TIPO: Record<TipoDeTexto | 'entrada', string> = {
+export const ROTULO_DO_TIPO: Record<TipoDeTexto | 'entrada' | 'nota', string> = {
   'introducao-geral': 'Introdução geral',
   panorama: 'Panorama do período',
   grupo: 'Introdução do grupo',
   subcolecao: 'Introdução da subcoleção',
+  secao: 'Seção',
+  apendice: 'Apêndice',
   entrada: 'Entrada do catálogo',
+  nota: 'Nota',
 }
+
+/**
+ * O nome do livro onde uma pessoa o lê (Tarefa 23 da Nunn): os títulos, a trilha e as linhas da fonte da leitura. A Nunn é
+ * «Nunn», como nas telas aprovadas, não a sigla `NUNN`; os outros livros são a sigla (no pacote sintético, o `TESTEN` faz as
+ * vezes da Nunn e fica `TESTEN`).
+ */
+const NOME_DO_LIVRO: Record<string, string> = { NUNN: 'Nunn' }
+
+export const rotuloDoLivro = (sigla: string): string => NOME_DO_LIVRO[sigla] ?? sigla

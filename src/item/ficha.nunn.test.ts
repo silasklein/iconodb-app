@@ -1,0 +1,62 @@
+/**
+ * Tarefa 24a da Nunn (telas 2 e 3): a data «do capítulo» e as medidas com a escala da prancha na ficha do livro em capítulos.
+ */
+import type { Datacao } from '../banco/tipos'
+import { dataDoCapitulo, medidasDoCapitulo, textoDosSeculos } from './ficha'
+
+const datacao = (anoDe: number | null, anoAte: number | null, motivo: string | null = 'do_capitulo'): Datacao => ({
+  itemId: 'TESTEN-T001',
+  esquema: 'TESTEN',
+  periodoDe: null,
+  periodoAte: null,
+  qualificador: null,
+  anoDe,
+  anoAte,
+  aproximada: false,
+  certeza: 'doubtful',
+  motivo,
+  cssl: [],
+})
+
+describe('dataDoCapitulo', () => {
+  it('o período do número e os séculos: −600 a −300 → «Período persa (séc. 6–4 aEC)»', () => {
+    expect(dataDoCapitulo({ numero: 'PE00002', datacoes: [datacao(-600, -300)] })).toBe('Período persa (séc. 6–4 aEC)')
+  })
+  it('um século só; e o fim fora da centena redonda', () => {
+    expect(dataDoCapitulo({ numero: 'PE00002', datacoes: [datacao(-550, -450)] })).toBe('Período persa (séc. 6–5 aEC)')
+    expect(dataDoCapitulo({ numero: 'PE00002', datacoes: [datacao(-580, -520)] })).toBe('Período persa (séc. 6 aEC)')
+  })
+  it('sem anos antes da era comum, só o período; a datação que não é do capítulo, null', () => {
+    expect(dataDoCapitulo({ numero: 'PE00002', datacoes: [datacao(null, null)] })).toBe('Período persa')
+    expect(dataDoCapitulo({ numero: 'PE00002', datacoes: [datacao(-600, -300, null)] })).toBeNull()
+    expect(dataDoCapitulo({ numero: 'PE00002', datacoes: [] })).toBeNull()
+  })
+})
+
+describe('textoDosSeculos (revisão da Tarefa 24a, M2)', () => {
+  it('as duas bordas em centenas redondas nunca invertem o intervalo', () => {
+    expect(textoDosSeculos(-300, -200)).toBe('séc. 3 aEC')
+    expect(textoDosSeculos(-300, -300)).toBe('séc. 3 aEC')
+    expect(textoDosSeculos(-400, -400)).toBe('séc. 4 aEC')
+    expect(textoDosSeculos(-400, -200)).toBe('séc. 4–3 aEC')
+  })
+  it('através da era, as duas bordas com a era de cada uma; na era comum, em ordem', () => {
+    expect(textoDosSeculos(-100, 100)).toBe('séc. 1 aEC–1 dC')
+    expect(textoDosSeculos(-150, 250)).toBe('séc. 2 aEC–3 dC')
+    expect(textoDosSeculos(100, 300)).toBe('séc. 1–3 dC')
+  })
+  it('na data do capítulo, o intervalo através da era fica inteiro', () => {
+    expect(dataDoCapitulo({ numero: 'PE00002', datacoes: [datacao(-100, 100)] })).toBe('Período persa (séc. 1 aEC–1 dC)')
+  })
+})
+
+describe('medidasDoCapitulo', () => {
+  it('a escala à parte; só números em português, com «cm» no catálogo G', () => {
+    expect(medidasDoCapitulo('1,5 x 1,1 x 0,8 (prancha 2:1)', true)).toEqual({ medida: '1,5 × 1,1 × 0,8 cm', escala: '(prancha 2:1)' })
+    expect(medidasDoCapitulo('14,5 (prancha 1:2)', false)).toEqual({ medida: '14,5', escala: '(prancha 1:2)' })
+  })
+  it('o resto como impresso, sem ponto final', () => {
+    expect(medidasDoCapitulo('Maße?', true)).toEqual({ medida: 'Maße?', escala: null })
+    expect(medidasDoCapitulo('erh. H. 14,5', false)).toEqual({ medida: 'erh. H. 14,5', escala: null })
+  })
+})

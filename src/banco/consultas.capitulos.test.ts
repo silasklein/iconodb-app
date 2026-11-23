@@ -1,0 +1,263 @@
+// @vitest-environment node
+/**
+ * Nunn, Tarefa 22: o pacote do schema 12 e o livro em capítulos, sobre o pacote sintético (tests/fixtures/pacote).
+ *
+ * O `TESTEN` é o modelo da Nunn (obra sem volumes): o capítulo 2 («2. Kapitel Die Musterterrakotten»: o texto antes da 1ª
+ * seção `K2`, a seção `K2.A` com a Abb. 1, as seções `K2.B.III.1`–`K2.B.III.3` e as notas 1–3 do capítulo), o capítulo 3
+ * (o texto `K3`, a seção `K3.A` e a nota 1, que recomeça; o catálogo G com 12, 13 e o 13a sem figura; o bloco de lista
+ * `K3.D.AI` e a figura K 7), e o Anhang de dois sítios (`ANH.musterhugel`, com a nota do Anhang, e
+ * `ANH.hirbet-musterquelle`). As figuras T 1 e T 2 (Tf. 9,1 e 9,2), a remissão ao § 2 do TESTEG, uma correção de leitura.
+ * Tudo inventado (repositório público).
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { armazemComPacote, bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
+import { RAIZ_DO_PACOTE_11 } from '../../tests/suporte/fonteDeTeste'
+import { SCHEMA_ESPERADO, SCHEMAS_ACEITOS, validarManifesto } from '../pacote/manifesto'
+import { abrirBanco, executar, publicacoesAbertas, usarMotor } from './cliente'
+import { item, livrosEmCapitulos, paragrafo, trechosDaFonte } from './consultas'
+import { citaAForma, fraseQueCitaAPeca } from './paragrafos'
+import { obrasDeLeitura, ordemDaLeitura, passoDaLeitura, passoDoGrupo, passoDoItem, rotaDaEntrada, rotaDoTrecho, secaoDaObra, secoesQueCitam, tituloDaPosicao } from './leitura'
+import { tituloDaSecao } from '../leitura/ordemDosCapitulos'
+
+const manifesto = (schema: number) => ({ schema, gerado_em: '2026-11-22T00:00:00Z', publicacoes: [{ sigla: 'TESTE' }], arquivos: {} })
+const CAP2 = '2. Kapitel Die Musterterrakotten'
+const C_2B = [CAP2, 'B. Die Mustertypen', 'III. Sitzende Musterfiguren']
+
+describe('o manifesto do schema 12', () => {
+  it('é aceito, e é o esperado; os de antes continuam aceitos', () => {
+    expect(SCHEMA_ESPERADO).toBe(12)
+    expect(validarManifesto(manifesto(12)).schema).toBe(12)
+    for (const v of [5, 6, 7, 8, 9, 10, 11]) expect(SCHEMAS_ACEITOS).toContain(v)
+    expect(() => validarManifesto(manifesto(13))).toThrow(/outra versão/)
+  })
+})
+
+describe('o título do passo do livro em capítulos (decisão 110, q1 A e q8)', () => {
+  it.each([
+    ['K2.B.III.2', [CAP2], 'Kap. 2 · B. III. 2'],
+    ['K2', [CAP2], 'Kap. 2'],
+    ['K4.Typ16a', ['4. Kapitel X'], 'Kap. 4 · Typ 16a'],
+    ['K6.D.AI', ['6. Kapitel X'], 'Kap. 6 · D. AI'],
+    ['ANH.musterhugel', ['Anhang', 'Tell Musterhügel'], 'Anhang · Tell Musterhügel'],
+    ['ANH', ['Anhang'], 'Anhang'],
+    ['E.A', ['Einleitung', 'A. Vorbemerkung'], 'Einleitung · A'],
+  ])('%s → %s', (localizador, caminho, titulo) => {
+    expect(tituloDaSecao(localizador, caminho)).toBe(titulo)
+  })
+})
+
+describe('a frase que cita a peça (revisão da Tarefa 22, m2)', () => {
+  it.each([
+    ['(Tf. 9,1-2)', 'Tf. 9,2', true],
+    ['(Tf. 9,1–3)', 'Tf. 9,2', true],
+    ['(Tf. 9,1-2)', 'Tf. 9,3', false],
+    ['(Tf. 9,2)', 'Tf. 9,2', true],
+    ['(Tf. 9,21)', 'Tf. 9,2', false],
+    ['(Tf. 9,2a)', 'Tf. 9,2', false],
+    ['(Tf. 9,2a)', 'Tf. 9,2a', true],
+    ['(Tf. 19,2)', 'Tf. 9,2', false],
+    ['Nr. 12 und', 'Nr. 12', true],
+    ['Nr. 120 und', 'Nr. 12', false],
+    ['Keramik AI/Nr. 907.', 'AI/Nr. 907', true],
+  ])('%s com «%s»: %s', (frase, forma, cita) => {
+    expect(citaAForma(frase, forma)).toBe(cita)
+  })
+
+  it('acha a frase da faixa, não a primeira do trecho', () => {
+    expect(fraseQueCitaAPeca('Erste Musterzeile. Die Musterfigur (Tf. 9,1-3) sitzt.', null, ['Tf. 9,2'])).toEqual({ frase: 'Die Musterfigur (Tf. 9,1-3) sitzt.', lingua: 'original' })
+    expect(fraseQueCitaAPeca('Erste Musterzeile. Zweite.', 'Primeira linha-modelo. Segunda.', ['Tf. 9,2'])).toEqual({ frase: 'Primeira linha-modelo.', lingua: 'pt' })
+  })
+})
+
+describe('o livro em capítulos no pacote sintético', () => {
+  beforeAll(async () => {
+    usarMotor(await bancoDeTeste())
+    await abrirBanco()
+  })
+  afterAll(() => usarMotor(null))
+
+  it('a ordem dos livros: o catálogo, o livro em parágrafos, o livro em capítulos e a tradução', async () => {
+    expect((await publicacoesAbertas()).map((p) => p.sigla)).toEqual(['TESTE', 'TESTEG', 'TESTEN', 'TESTEGEN'])
+    expect([...(await livrosEmCapitulos())]).toEqual(['TESTEN'])
+  })
+
+  it('TrechoDaFonte.caminho: o heading_path sem a sigla; null na descrição do catálogo', async () => {
+    const trechos = await trechosDaFonte(['PA-TESTEN-K2.B.III.2-txt-1', 'PA-TESTE-I.S.10-ovw-1', 'PA-TESTEG-§2-txt-1', 'PA-TESTE-0001-cat-1'])
+    const caminho = new Map(trechos!.map((t) => [t.id, t.caminho]))
+    expect(caminho.get('PA-TESTEN-K2.B.III.2-txt-1')).toEqual([...C_2B, '2. Musterfiguren mit Kind'])
+    expect(caminho.get('PA-TESTE-I.S.10-ovw-1')).toEqual(['Chalkolithikum (Teststufe)', '1. Testtiere und Probefiguren', '1.1 Probetiere'])
+    expect(caminho.get('PA-TESTEG-§2-txt-1')).toEqual(['I. Testzeit und Probebilder', '1. Probesiegel der Teststufe'])
+    expect(caminho.get('PA-TESTE-0001-cat-1')).toBeNull()
+    expect((await paragrafo('TESTEG', 1))!.trechos[0]!.caminho).toEqual(['I. Testzeit und Probebilder'])
+  })
+
+  it('ItemDaFonte.semFigura: o selo de catálogo sem imagem; os apelidos do item', async () => {
+    const sem = (await item('TESTEN-G0013a'))!
+    expect(sem.itens[0]).toMatchObject({ id: 'TESTEN-G0013a', tipo: 'catalog', semFigura: true, apelidos: ['Gl. 13a'] })
+    expect(sem.imagens).toEqual([])
+    expect((await item('TESTEN-G0012'))!.itens[0]).toMatchObject({ semFigura: false, apelidos: ['Tf. 44,12', 'Gl. 12'] })
+    expect((await item('TESTEN-T001'))!.itens[0]).toMatchObject({ tipo: 'figura', semFigura: false, apelidos: ['Tf. 9,1'] })
+    expect((await item('TESTE-0001'))!.itens[0]).toMatchObject({ semFigura: false, apelidos: [] })
+  })
+
+  it('a ordem de leitura: as seções e o Anhang como passos de texto, as entradas G e K como passos de entrada', async () => {
+    const passos = (await ordemDaLeitura('TESTEN'))!
+    expect(passos.map((p) => (p.tipo === 'texto' ? p.localizador : p.chave))).toEqual([
+      'K2', 'K2.A', 'K2.B.III.1', 'K2.B.III.2', 'K2.B.III.3', 'K3', 'K3.A', 'G12', 'G13', 'G13a', 'K3.D.AI', 'K7',
+      'ANH.musterhugel', 'ANH.hirbet-musterquelle',
+    ])
+    const secao = passos[3]!
+    expect(secao).toMatchObject({ tipo: 'texto', chave: 'PA-TESTEN-K2.B.III.2-txt-1', pagina: 47, rotulo: 'secao', posicao: { n: 2, total: 3 } })
+    // a nota do capítulo fica no passo da seção que a chama; a legenda da Abb., no da seção dela
+    expect(secao.tipo === 'texto' && secao.trechos).toEqual(['PA-TESTEN-K2.B.III.2-txt-1', 'PA-TESTEN-K2.B.III.2-txt-2', 'PA-TESTEN-K2-nota-1', 'PA-TESTEN-K2-nota-2'])
+    expect(passos[1]!.tipo === 'texto' && passos[1]!.trechos).toEqual(['PA-TESTEN-K2.A-txt-1', 'PA-TESTEN-A001-cap-1'])
+    expect(passos.at(-1)).toMatchObject({ rotulo: 'apendice', posicao: { n: 2, total: 2 } })
+    expect(passos.find((p) => p.chave === 'G13a')).toMatchObject({ tipo: 'entrada', itemId: 'TESTEN-G0013a', grupo: 'GR-TESTEN-02-03', posicao: { n: 3, total: 3 } })
+  })
+
+  it('obrasDeLeitura e as entradas da leitura: o livro, o item e o grupo', async () => {
+    expect((await obrasDeLeitura()).find((o) => o.sigla === 'TESTEN')).toEqual({
+      sigla: 'TESTEN',
+      volumes: [{ volume: '', rotulo: 'TESTEN', primeiro: rotaDoTrecho('TESTEN', 'PA-TESTEN-K2-txt-1') }],
+    })
+    expect(await passoDoItem('TESTEN-G0012')).toBe(rotaDaEntrada('TESTEN', 'G12'))
+    expect(await passoDoItem('TESTEN-T001')).toBeNull()   // a figura T não é entrada: está nas seções
+    expect(await passoDoGrupo('GR-TESTEN-01-02')).toBe(rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.1-txt-1'))
+    expect(await passoDoGrupo('GR-TESTEN-02-03')).toBe(rotaDaEntrada('TESTEN', 'G12'))
+    expect(await tituloDaPosicao('TESTEN', rotaDaEntrada('TESTEN', 'G13a'))).toBe('TESTEN Gl. 13a')
+    expect(await tituloDaPosicao('TESTEN', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2-nota-2'))).toBe('Kap. 2 · B. III. 2')
+  })
+
+  it('secaoDaObra: a seção com o título, os trechos, as notas do capítulo, as menções, a remissão e os vizinhos', async () => {
+    const s = (await secaoDaObra('TESTEN', 'K2.B.III.2'))!
+    expect(s).toMatchObject({
+      sigla: 'TESTEN',
+      localizador: 'K2.B.III.2',
+      ano: 2000,
+      titulo: 'Kap. 2 · B. III. 2',
+      tituloDaSecao: '2. Musterfiguren mit Kind',
+      rotulo: 'secao',
+      caminho: [...C_2B, '2. Musterfiguren mit Kind'],
+      paginas: { primeira: 47, ultima: 48 },
+      posicao: { n: 2, total: 3, de: 'III. Sitzende Musterfiguren' },
+      rota: rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'),
+    })
+    expect(s.grupos.map((g) => g.id)).toEqual(['GR-TESTEN-01', 'GR-TESTEN-01-02'])
+    expect(s.trechos.map((t) => [t.id, t.pagina])).toEqual([['PA-TESTEN-K2.B.III.2-txt-1', 47], ['PA-TESTEN-K2.B.III.2-txt-2', 48]])
+    expect(s.trechos[0]!.portugues).toMatch(/^O segundo grupo das figuras-modelo/)
+    expect(s.trechos[0]!.caminho).toEqual([...C_2B, '2. Musterfiguren mit Kind'])
+    const t0 = s.trechos[0]!
+    expect(t0.correcoes).toEqual([{ inicio: t0.texto.indexOf('Musterfiguren'), fim: t0.texto.indexOf('Musterfiguren') + 13, lido: 'Musterfignren', regra: 'OCR' }])
+    expect(s.notas.map((t) => [t.id, t.ordinal])).toEqual([['PA-TESTEN-K2-nota-1', 1], ['PA-TESTEN-K2-nota-2', 2]])
+    expect(s.legendas).toEqual([])
+    expect(s.referencias.map((r) => [r.itemId, r.serie, r.numero, r.apelidos])).toEqual([
+      ['TESTEN-G0012', 'G', 12, ['Tf. 44,12', 'Gl. 12']],
+      ['TESTEN-T001', 'T', 1, ['Tf. 9,1']],
+      ['TESTEN-T002', 'T', 2, ['Tf. 9,2']],
+    ])
+    expect(s.figuras.map((f) => f.itemId).sort()).toEqual(['TESTEN-G0012', 'TESTEN-T001', 'TESTEN-T002'])
+    expect(s.remissoes).toEqual([
+      { trechoId: 'PA-TESTEN-K2.B.III.2-txt-1', bruto: 'Autorin 2021, 6', sigla: 'TESTEG', pagina: 6, trechoAlvo: 'PA-TESTEG-§2-txt-1', rota: '/paragrafo/TESTEG/2' },
+    ])
+    // o vizinho do mesmo capítulo, sem o «Kap. 2 ·» (Tarefa 23 da Nunn, tela 1)
+    expect(s.anterior).toMatchObject({ rota: rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.1-txt-1'), rotulo: 'B. III. 1', tipo: 'secao' })
+    expect(s.anterior!.frase).toMatch(/^As figuras-modelo sentadas/)
+    expect(s.seguinte).toMatchObject({ rota: rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.3-txt-1'), rotulo: 'B. III. 3' })
+  })
+
+  it('secaoDaObra: o texto do capítulo antes da 1ª seção, a seção com a legenda, o sítio do Anhang; null fora', async () => {
+    expect(await secaoDaObra('TESTEN', 'K2')).toMatchObject({ titulo: 'Kap. 2', tituloDaSecao: null, caminho: [CAP2], posicao: { n: 1, total: 1, de: null } })
+    const a = (await secaoDaObra('TESTEN', 'K2.A'))!
+    expect(a.legendas.map((t) => t.id)).toEqual(['PA-TESTEN-A001-cap-1'])
+    expect(a.referencias.map((r) => r.itemId)).toEqual(['TESTEN-A001'])
+    const anh = (await secaoDaObra('TESTEN', 'ANH.musterhugel'))!
+    expect(anh).toMatchObject({ titulo: 'Anhang · Tell Musterhügel', tituloDaSecao: 'Tell Musterhügel', rotulo: 'apendice', posicao: { n: 1, total: 2, de: 'Anhang' } })
+    expect(anh.notas.map((t) => t.id)).toEqual(['PA-TESTEN-ANH-nota-1'])
+    expect(anh.referencias.map((r) => r.itemId)).toEqual(['TESTEN-G0012', 'TESTEN-G0013a', 'TESTEN-T001'])
+    expect((await secaoDaObra('TESTEN', 'K3'))!.seguinte).toMatchObject({ rotulo: 'A' })
+    expect(await secaoDaObra('TESTEN', 'K9')).toBeNull()
+    expect(await secaoDaObra('TESTEG', '§2')).toBeNull()
+    expect(await secaoDaObra('NADA', 'K2')).toBeNull()
+  })
+
+  it('passoDaLeitura no livro em capítulos: a seção (pela nota também) e a entrada G com os rótulos da Nunn', async () => {
+    const p = (await passoDaLeitura('TESTEN', { trecho: 'PA-TESTEN-K2-nota-1' }))!
+    expect(p).toMatchObject({ sigla: 'TESTEN', volume: '', obra: 'TESTEN', ano: 2000, tipo: 'texto', rotuloDoTipo: 'secao', titulo: 'Kap. 2 · B. III. 2', pagina: 47, alvo: 'PA-TESTEN-K2-nota-1' })
+    expect(p.secao!.localizador).toBe('K2.B.III.2')
+    expect(p.linhas.map((l) => l.id)).toEqual(['PA-TESTEN-K2.B.III.2-txt-1', 'PA-TESTEN-K2.B.III.2-txt-2'])
+    expect(p.inicio).toBe(rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.1-txt-1'))
+    expect(p.anterior).toMatchObject({ rotulo: 'B. III. 1', tipo: 'secao' })
+    const e = (await passoDaLeitura('TESTEN', { entrada: 'G13a' }))!
+    expect(e).toMatchObject({ tipo: 'entrada', titulo: 'TESTEN Gl. 13a', pagina: 118, posicao: { n: 3, total: 3, de: 'subcolecao' }, secao: null })
+    expect(e.linhas.map((l) => l.rotulo)).toEqual(['Descrição', 'Local do achado', 'Tipo e material', 'Medidas'])
+    expect(e.entrada).toMatchObject({ itemId: 'TESTEN-G0013a', miniatura: null })
+    expect(e.anterior).toMatchObject({ rotulo: 'TESTEN Gl. 13', tipo: 'entrada' })
+    expect(e.seguinte).toMatchObject({ rotulo: 'Kap. 3 · D. AI', tipo: 'secao' })
+    // a leitura do catálogo (o TESTE) segue como antes, e as linhas do texto levam o caminho de títulos (q6)
+    const t = (await passoDaLeitura('TESTE', { trecho: 'PA-TESTE-I.S.10-ovw-1' }))!
+    expect(t.titulo).toBe('TESTE I, p. 10')
+    expect(t.secao).toBeNull()
+    expect(t.linhas[0]!.caminho).toEqual(['Chalkolithikum (Teststufe)', '1. Testtiere und Probefiguren', '1.1 Probetiere'])
+  })
+
+  it('secoesQueCitam: as seções e o Anhang que citam a peça, na ordem do livro, com a frase e a rota (Discutida em)', async () => {
+    const t1 = await secoesQueCitam('TESTEN-T001')
+    expect(t1.map((x) => [x.localizador, x.titulo, x.trechoId])).toEqual([
+      ['K2.B.III.2', 'Kap. 2 · B. III. 2', 'PA-TESTEN-K2.B.III.2-txt-1'],
+      ['ANH.musterhugel', 'Anhang · Tell Musterhügel', 'PA-TESTEN-ANH.musterhugel-txt-1'],
+    ])
+    expect(t1[0]).toMatchObject({ sigla: 'TESTEN', lingua: 'pt', rota: rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'), caminho: [...C_2B, '2. Musterfiguren mit Kind'] })
+    expect(t1[0]!.frase).toMatch(/^O segundo grupo .*\(Tf\. 9,1-2\)/)
+    expect(t1[1]!.frase).toMatch(/Tf\. 9,1/)
+    // a nota cita a figura: a seção da nota (a que a chama)
+    expect((await secoesQueCitam('TESTEN-T002'))[0]!.frase).toMatch(/\(Tf\. 9,1-2\)/)   // a faixa contém a 2
+    expect((await secoesQueCitam('TESTEN-T002')).map((x) => [x.localizador, x.trechoId])).toEqual([
+      ['K2.B.III.2', 'PA-TESTEN-K2.B.III.2-txt-1'],
+      ['K2.B.III.3', 'PA-TESTEN-K2-nota-3'],
+    ])
+    // a descrição do catálogo que cita a figura não é seção; o livro em parágrafos tem o seu «Discutida em»
+    expect((await secoesQueCitam('TESTEN-G0013a')).map((x) => x.localizador)).toEqual(['K3.A', 'ANH.musterhugel'])
+    expect(await secoesQueCitam('TESTEG-0001a')).toEqual([])
+  })
+})
+
+describe('as remissões sem destino no pacote não viram link (revisão da Tarefa 22, m1)', () => {
+  beforeAll(async () => {
+    usarMotor(await bancoDeTeste({ escrita: true }))
+    await abrirBanco()
+    const pid = 'PA-TESTEN-K2.B.III.3-txt-1'
+    for (const [raw, volume, alvo] of [
+      ['Autorin 2021, 99', 'TESTEG', 'PA-TESTEG-§9-txt-1'],
+      ['Nada 1999, 1', 'NADA', 'PA-NADA-§1-txt-1'],
+      ['Autorin 2021, 5', 'TESTEG', 'PA-TESTE-I.S.3-txt-1'],
+      ['TESTE I, 10', 'TESTE', 'PA-TESTE-I.S.10-ovw-1'],
+    ])
+      await executar(`INSERT INTO pub_TESTEN.passage_ref (passage_id, raw, target_volume, target_page, target_passage, status) VALUES ('${pid}', '${raw}', '${volume}', 1, '${alvo}', 'resolved')`)
+  })
+  afterAll(() => usarMotor(null))
+
+  it('o § que o pacote não tem, o livro fechado e o trecho de outro livro dão null; o passo de outro livro de leitura, a rota', async () => {
+    expect((await secaoDaObra('TESTEN', 'K2.B.III.3'))!.remissoes.map((r) => [r.bruto, r.rota])).toEqual([
+      ['Autorin 2021, 99', null],
+      ['Nada 1999, 1', null],
+      ['Autorin 2021, 5', null],
+      ['TESTE I, 10', rotaDoTrecho('TESTE', 'PA-TESTE-I.S.10-ovw-1')],
+    ])
+  })
+})
+
+describe('o pacote 11 de antes (tests/fixtures/pacote-11) continua a abrir: sem caminho de títulos e sem livro em capítulos', () => {
+  beforeAll(async () => {
+    usarMotor(await bancoDeTeste({ armazem: await armazemComPacote(RAIZ_DO_PACOTE_11) }))
+    await abrirBanco()
+  })
+  afterAll(() => usarMotor(null))
+
+  it('o caminho é null, nenhum livro em capítulos, e o item sem a coluna nova', async () => {
+    expect((await trechosDaFonte(['PA-TESTE-I.S.10-ovw-1']))![0]!.caminho).toBeNull()
+    expect((await livrosEmCapitulos()).size).toBe(0)
+    expect(await secoesQueCitam('TESTE-0001')).toEqual([])
+    expect((await item('TESTE-0001'))!.itens[0]).toMatchObject({ semFigura: false, apelidos: [] })
+    expect((await passoDaLeitura('TESTE', { trecho: 'PA-TESTE-I.S.10-ovw-1' }))!.linhas[0]!.caminho).toBeNull()
+  })
+})

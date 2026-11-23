@@ -5,6 +5,7 @@
  * («Tall et-Test TESTE, p. 12»), ou com «SKC» e o livro que você deu («Testheim SKC TESTE II»).
  */
 import '../imagens-usuario/MarcaSkc.css'
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { chaveDaGrafia, GRUPO_DA_TRADICAO, TRADICOES } from './modelo'
 import type { GrafiaVista, GrupoDaGrafia, LivroDaGrafia } from './resolucao'
 import './Sitios.css'
@@ -18,7 +19,8 @@ export function gruposDasGrafias(grafias: readonly GrafiaVista[]): { grupo: Grup
 }
 
 /** «TESTE, p. 12»; sem página, «TESTE»; vários livros, separados por «;». */
-export const textoDosLivros = (livros: readonly LivroDaGrafia[]): string => livros.map((l) => (l.pagina ? `${l.sigla}, p. ${l.pagina}` : l.sigla)).join('; ')
+export const textoDosLivros = (livros: readonly LivroDaGrafia[]): string =>
+  livros.map((l) => (l.pagina ? `${rotuloDoLivro(l.sigla)}, p. ${l.pagina}` : rotuloDoLivro(l.sigla))).join('; ')
 
 /**
  * O nome impresso de um sítio do livro está entre as grafias MOSTRADAS, como grafia do livro (pacote 8: com a página)? Então o

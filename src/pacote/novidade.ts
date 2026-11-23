@@ -16,6 +16,8 @@
  * - Só lê: não grava nada no aparelho nem no Dropbox.
  */
 import { useEffect, useSyncExternalStore } from 'react'
+import { siglasNaOrdemDosLivros } from '../banco/cliente'
+import { ordenarPorTipoDeLivro, type TipoDoLivro } from '../banco/arquivos'
 import { ErroDePacoteAusente, ErroDePermissao, fonteDropbox } from '../dropbox/fonte'
 import { armazemPadrao, type Armazem } from './armazem'
 import { lerEstado } from './local'
@@ -40,12 +42,38 @@ const DESCONHECIDA: Novidade = { tipo: 'desconhecida' }
 
 const eTexto = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 
+const TIPOS_DO_LIVRO: readonly TipoDoLivro[] = ['catalogo', 'paragrafos', 'capitulos', 'traducao']
+
+/** O tipo do livro no manifesto (`publicacoes[].tipo`, pacote da Tarefa 23 da Nunn em diante); null sem ele ou desconhecido. */
+const tipoDoManifesto = (p: unknown): TipoDoLivro | null => {
+  const tipo = (p as { tipo?: unknown } | null)?.tipo
+  return TIPOS_DO_LIVRO.find((t) => t === tipo) ?? null
+}
+
 /**
  * O nome de cada livro do pacote: com vários volumes, a sigla e o primeiro–último («IPIAO I–IV»); com um, o rótulo
  * dele; sem `volumes` (pacotes antigos) ou com eles fora do formato, o rótulo da publicação ou a sigla.
+ *
+ * A ordem é a dos livros no app (`ordenarPorTipoDeLivro`: catálogos, livros em parágrafos, em capítulos, traduções;
+ * decisão do controlador na revisão da Tarefa 22 da Nunn). O pacote da Tarefa 23 da Nunn em diante diz o tipo de cada livro
+ * no manifesto (`publicacoes[].tipo`): com ele em todos os livros, a ordem vem dele, sem abrir banco nenhum (um livro novo
+ * entra no lugar certo). Sem ele em algum (pacote de antes), a ordem é `ordem` (as siglas do pacote aberto nessa ordem), e os
+ * livros que ela não tem (um livro novo, ou sem banco aberto) vêm depois, na ordem do manifesto.
  */
-export function rotulosDosLivros(m: { publicacoes: readonly unknown[] }): string[] {
-  return m.publicacoes.map((p) => {
+export function rotulosDosLivros(m: { publicacoes: readonly unknown[] }, ordem: readonly string[] = []): string[] {
+  const tipos = m.publicacoes.map((p) => tipoDoManifesto(p))
+  const posicao = (p: unknown) => {
+    const sigla = (p as { sigla?: unknown } | null)?.sigla
+    const i = typeof sigla === 'string' ? ordem.indexOf(sigla) : -1
+    return i < 0 ? ordem.length : i
+  }
+  const publicacoes = tipos.every((t): t is TipoDoLivro => t !== null)
+    ? ordenarPorTipoDeLivro(
+        m.publicacoes.map((p, i) => ({ p, tipo: tipos[i]! })),
+        (x) => x.tipo,
+      ).map((x) => x.p)
+    : m.publicacoes.map((p, i) => ({ p, i })).sort((a, b) => posicao(a.p) - posicao(b.p) || a.i - b.i).map((x) => x.p)
+  return publicacoes.map((p) => {
     const pub = (p ?? {}) as { sigla?: unknown; rotulo?: unknown; volumes?: unknown }
     const sigla = eTexto(pub.sigla) ? pub.sigla : ''
     const volumes = Array.isArray(pub.volumes) ? pub.volumes.filter((v): v is { volume: string; rotulo?: unknown } => eTexto((v as { volume?: unknown } | null)?.volume)) : []
@@ -60,7 +88,7 @@ export function rotulosDosLivros(m: { publicacoes: readonly unknown[] }): string
  * que o app não abriria é «incompativel». Sem pacote no aparelho, «nova» (o download também trata a falta de estado como
  * mudança).
  */
-export async function compararComODropbox(fonte: Fonte, armazem: Armazem): Promise<Novidade> {
+export async function compararComODropbox(fonte: Fonte, armazem: Armazem, ordem: readonly string[] = []): Promise<Novidade> {
   const local = await lerEstado(armazem)
   let novo: Manifesto
   try {
@@ -71,7 +99,7 @@ export async function compararComODropbox(fonte: Fonte, armazem: Armazem): Promi
     throw e
   }
   if (local !== null && assinatura(local) === assinatura(novo)) return EM_DIA
-  return { tipo: 'nova', rotulos: rotulosDosLivros(novo) }
+  return { tipo: 'nova', rotulos: rotulosDosLivros(novo, ordem) }
 }
 
 export interface OpcoesDaProcura {
@@ -79,6 +107,8 @@ export interface OpcoesDaProcura {
   obterFonte?: () => Promise<Fonte | null>
   /** O armazém do aparelho (padrão: o do app, o OPFS). */
   armazem?: Armazem
+  /** As siglas na ordem dos livros, para os rótulos (padrão: as do banco aberto, `siglasNaOrdemDosLivros`). */
+  ordemDosLivros?: () => Promise<readonly string[]>
 }
 
 /** A procura em si; nunca lança. */
@@ -87,7 +117,8 @@ export async function procurarNovidade(opcoes: OpcoesDaProcura = {}): Promise<No
     const armazem = opcoes.armazem ?? armazemPadrao()
     const fonte = await (opcoes.obterFonte ?? fonteDropbox)()
     if (!fonte) return DESCONHECIDA
-    return await compararComODropbox(fonte, armazem)
+    const ordem = await (opcoes.ordemDosLivros ?? siglasNaOrdemDosLivros)().catch(() => [])
+    return await compararComODropbox(fonte, armazem, ordem)
   } catch (e) {
     if (e instanceof ErroDePacoteAusente) return { tipo: 'desconhecida', motivo: 'sem-pacote' }
     if (e instanceof ErroDePermissao) return { tipo: 'desconhecida', motivo: 'sem-permissao' }

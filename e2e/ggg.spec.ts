@@ -25,8 +25,8 @@ test('Coleções: a aba do livro, o capítulo com «Ler o capítulo», a seção
   await entrar(page)
   await page.goto('#/colecoes')
   const abas = page.getByRole('navigation', { name: 'Obras' })
-  // a tradução (TESTEGEN) não é aba
-  await expect(abas.getByRole('link')).toHaveText(['SKC', 'TESTE I', 'TESTEG'])
+  // a tradução (TESTEGEN) não é aba; o livro em capítulos (TESTEN, pacote 12) vem depois do livro em parágrafos
+  await expect(abas.getByRole('link')).toHaveText(['SKC', 'TESTE I', 'TESTEG', 'TESTEN'])
   await abas.getByRole('link', { name: 'TESTEG' }).click()
   const capitulo = page.getByRole('link', { name: /I\. Época de teste e imagens de prova/ })
   await expect(capitulo).toContainText('3 figuras · 1 seção · §§ 1–3')

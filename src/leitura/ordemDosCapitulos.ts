@@ -1,0 +1,222 @@
+/**
+ * A ordem de leitura do livro em capítulos (a Nunn; Tarefa 22 da Nunn): cada seção (os trechos corridos de um localizador,
+ * «K2.B.III.2») é um passo de texto, com as notas do capítulo que ela chama e as legendas das Abb. dela; cada entrada de
+ * catálogo (o selo G, a figura K com descrição) é um passo de entrada, como no IPIAO. Função pura: sem React e sem banco
+ * (src/banco/leitura.ts lê as linhas do pacote e as passa aqui).
+ *
+ * A ordem vem dos grupos da autora, que o processamento grava na ordem de leitura (`iconodb.capitulos.grupos`): os capítulos
+ * pela posição (`ordinal`), e em cada um os trechos dele fora de toda subcoleção (o texto antes da 1ª seção; o Anhang inteiro)
+ * e depois as subcoleções pela posição (as seções e os blocos do catálogo). Em cada grupo:
+ * 1. os trechos (`author_group_passage`, em ordem): o texto corrido abre o passo do seu localizador (ou entra no que já existe);
+ *    a nota entra no passo aberto antes dela no mesmo grupo (o da seção que a chama); a nota antes de todo texto do grupo, no
+ *    primeiro passo seguinte (nunca no da seção de outro grupo; revisão da Tarefa 22, m3);
+ * 2. as entradas do grupo (`author_group_item`, em ordem), menos as já postas;
+ * 3. os dois se intercalam pela página (as seções mantêm a ordem delas, as entradas a delas; na mesma página, a seção antes).
+ * Os trechos corridos e as notas fora de todo grupo vêm no fim, pela página. A legenda (`caption`) entra no passo da seção de
+ * caminho igual ao dela; sem ele, no último passo de página ≤ a dela; sem esse, no primeiro.
+ */
+import type { PassoDaLeitura } from './ordem'
+
+export interface TrechoDoCapitulo {
+  id: string
+  kind: 'running_text' | 'footnote' | 'caption'
+  locator: string
+  /** A página impressa. */
+  pagina: number
+  /** O caminho de títulos sem a sigla (`passage.heading_path`); [] sem ele. */
+  caminho: string[]
+}
+
+export interface EntradaDoCapitulo {
+  itemId: string
+  numero: number
+  sufixo: string
+  serie: string
+  /** A página impressa. */
+  pagina: number
+  /** O apelido de catálogo («Gl. 12», «AI/Nr. 907»), para o título do passo; null sem ele. */
+  apelido: string | null
+}
+
+export interface GrupoDoCapitulo {
+  id: string
+  paiId: string | null
+  ordinal: number
+  /** Os trechos do grupo (`author_group_passage`), em ordem. */
+  trechos: string[]
+  /** Os itens do grupo (`author_group_item`), em ordem. */
+  itens: string[]
+}
+
+export interface LivroParaOrdem {
+  volume: string
+  trechos: TrechoDoCapitulo[]
+  /** As peças que são entradas (as de catálogo e as figuras com descrição de catálogo). */
+  entradas: EntradaDoCapitulo[]
+  grupos: GrupoDoCapitulo[]
+}
+
+const SEP = ' › '
+
+/**
+ * O título do passo do livro em capítulos (decisão 110: q1 A, q8 «Kap.»): «Kap. 2 · B. III. 2» (o localizador `K2.B.III.2`),
+ * «Kap. 2» (o texto do capítulo antes da 1ª seção), «Kap. 4 · Typ 16a», «Anhang · Tell X» (o sítio, último título do caminho),
+ * «Einleitung · A» (o capítulo sem número: o 1º título do caminho).
+ */
+export function tituloDaSecao(localizador: string, caminho: readonly string[]): string {
+  const [cabeca, ...resto] = localizador.split('.')
+  const partes = resto.map((p) => (/^Typ\d/.test(p) ? `Typ ${p.slice(3)}` : p)).join('. ')
+  if (cabeca === 'ANH') {
+    const sitio = caminho.length > 1 ? caminho[caminho.length - 1] : null
+    return sitio ? `${caminho[0] ?? 'Anhang'} · ${sitio}` : (caminho[0] ?? 'Anhang')
+  }
+  const m = /^K(\d+)$/.exec(cabeca ?? '')
+  const capitulo = m ? `Kap. ${m[1]}` : (caminho[0] ?? cabeca ?? localizador)
+  return partes ? `${capitulo} · ${partes}` : capitulo
+}
+
+/** A chave (e o endereço) do passo de uma entrada com série: ('G', 13, 'a') → 'G13a'. */
+export function chaveDaEntradaComSerie(serie: string, numero: number, sufixo: string): string {
+  return `${serie}${numero}${sufixo}`
+}
+
+interface SecaoAberta {
+  localizador: string
+  corridos: string[]
+  notas: string[]
+  legendas: string[]
+  pagina: number
+  ultima: number
+  caminho: string[]
+  grupo: string
+}
+
+type Item = { tipo: 'secao'; s: SecaoAberta } | { tipo: 'entrada'; e: EntradaDoCapitulo; grupo: string }
+
+export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[] {
+  const trechos = new Map(livro.trechos.map((t) => [t.id, t]))
+  const entradas = new Map(livro.entradas.map((e) => [e.itemId, e]))
+  const tops = livro.grupos.filter((g) => g.paiId === null).sort((a, b) => a.ordinal - b.ordinal)
+  const filhos = (id: string) => livro.grupos.filter((g) => g.paiId === id).sort((a, b) => a.ordinal - b.ordinal)
+  const nosSubgrupos = new Set(livro.grupos.filter((g) => g.paiId !== null).flatMap((g) => g.itens))
+
+  const secoes = new Map<string, SecaoAberta>()
+  const vistos = new Set<string>()
+  const postas = new Set<string>()
+  const sequencia: Item[] = []
+  let atual: SecaoAberta | null = null
+  let notasSoltas: string[] = []
+
+  const tomarTrecho = (t: TrechoDoCapitulo, grupo: string, novas: SecaoAberta[]) => {
+    if (vistos.has(t.id) || t.kind === 'caption') return
+    vistos.add(t.id)
+    if (t.kind === 'footnote') {
+      if (atual) atual.notas.push(t.id)
+      else notasSoltas.push(t.id)
+      return
+    }
+    let s = secoes.get(t.locator)
+    if (!s) {
+      s = { localizador: t.locator, corridos: [], notas: [], legendas: [], pagina: t.pagina, ultima: t.pagina, caminho: t.caminho, grupo }
+      secoes.set(t.locator, s)
+      novas.push(s)
+    }
+    s.corridos.push(t.id)
+    s.pagina = Math.min(s.pagina, t.pagina)
+    s.ultima = Math.max(s.ultima, t.pagina)
+    if (notasSoltas.length > 0) {
+      s.notas.push(...notasSoltas)
+      notasSoltas = []
+    }
+    atual = s
+  }
+
+  const tomarGrupo = (g: GrupoDoCapitulo, itens: readonly string[]) => {
+    const novas: SecaoAberta[] = []
+    atual = null
+    for (const id of g.trechos) {
+      const t = trechos.get(id)
+      if (t) tomarTrecho(t, g.id, novas)
+    }
+    const doGrupo: EntradaDoCapitulo[] = []
+    for (const id of itens) {
+      const e = entradas.get(id)
+      if (!e || postas.has(id)) continue
+      postas.add(id)
+      doGrupo.push(e)
+    }
+    // a intercalação pela página: as seções na ordem delas, as entradas na delas; na mesma página, a seção antes
+    let i = 0
+    for (const s of novas) {
+      while (i < doGrupo.length && doGrupo[i]!.pagina < s.pagina) sequencia.push({ tipo: 'entrada', e: doGrupo[i++]!, grupo: g.id })
+      sequencia.push({ tipo: 'secao', s })
+    }
+    for (; i < doGrupo.length; i++) sequencia.push({ tipo: 'entrada', e: doGrupo[i]!, grupo: g.id })
+  }
+
+  for (const top of tops) {
+    tomarGrupo(top, top.itens.filter((id) => !nosSubgrupos.has(id)))
+    for (const sub of filhos(top.id)) tomarGrupo(sub, sub.itens)
+  }
+  // os trechos fora de todo grupo, pela página (no pacote real, nenhum)
+  const fora = livro.trechos.filter((t) => !vistos.has(t.id) && t.kind !== 'caption').sort((a, b) => a.pagina - b.pagina)
+  if (fora.length > 0) tomarGrupo({ id: '', paiId: null, ordinal: 0, trechos: fora.map((t) => t.id), itens: [] }, [])
+  const ultimaSecao = [...secoes.values()].at(-1)
+  if (notasSoltas.length > 0 && ultimaSecao) ultimaSecao.notas.push(...notasSoltas)
+
+  // as legendas: na seção de caminho igual; senão na última de página ≤ a da legenda; senão na primeira
+  const emOrdem = sequencia.flatMap((x) => (x.tipo === 'secao' ? [x.s] : []))
+  for (const t of livro.trechos.filter((x) => x.kind === 'caption').sort((a, b) => a.pagina - b.pagina)) {
+    const chave = t.caminho.join(SEP)
+    const alvo =
+      emOrdem.find((s) => s.caminho.join(SEP) === chave) ?? emOrdem.filter((s) => s.pagina <= t.pagina).at(-1) ?? emOrdem[0]
+    alvo?.legendas.push(t.id)
+  }
+
+  // as irmãs de cada seção (o mesmo título acima dela, no mesmo capítulo): a posição e o «bloco» (o índice do conjunto)
+  const paiDe = (s: SecaoAberta) => (s.caminho.length > 1 ? s.caminho.slice(0, -1) : s.caminho).join(SEP) + `|${s.caminho.length > 1 ? '' : s.localizador}`
+  const conjuntos = new Map<string, SecaoAberta[]>()
+  for (const s of emOrdem) conjuntos.set(paiDe(s), [...(conjuntos.get(paiDe(s)) ?? []), s])
+  const indiceDoConjunto = new Map([...conjuntos.keys()].map((k, i) => [k, i]))
+
+  const totalPorGrupo = new Map<string, number>()
+  for (const x of sequencia) if (x.tipo === 'entrada') totalPorGrupo.set(x.grupo, (totalPorGrupo.get(x.grupo) ?? 0) + 1)
+  const vistasPorGrupo = new Map<string, number>()
+
+  return sequencia.map((x): PassoDaLeitura => {
+    if (x.tipo === 'entrada') {
+      const n = (vistasPorGrupo.get(x.grupo) ?? 0) + 1
+      vistasPorGrupo.set(x.grupo, n)
+      return {
+        tipo: 'entrada',
+        chave: chaveDaEntradaComSerie(x.e.serie, x.e.numero, x.e.sufixo),
+        volume: livro.volume,
+        itemId: x.e.itemId,
+        numero: x.e.numero,
+        sufixo: x.e.sufixo,
+        grupo: x.grupo || null,
+        posicao: { n, total: totalPorGrupo.get(x.grupo)! },
+        serie: x.e.serie,
+        apelido: x.e.apelido,
+        pagina: x.e.pagina,
+      }
+    }
+    const s = x.s
+    const irmas = conjuntos.get(paiDe(s))!
+    return {
+      tipo: 'texto',
+      chave: s.corridos[0]!,
+      volume: livro.volume,
+      pagina: s.pagina,
+      trechos: [...s.corridos, ...s.notas, ...s.legendas],
+      bloco: indiceDoConjunto.get(paiDe(s))!,
+      grupo: s.grupo || null,
+      rotulo: s.localizador.split('.')[0] === 'ANH' ? 'apendice' : 'secao',
+      posicao: { n: irmas.indexOf(s) + 1, total: irmas.length },
+      localizador: s.localizador,
+      titulo: tituloDaSecao(s.localizador, s.caminho),
+      caminho: s.caminho,
+      ultimaPagina: s.ultima,
+    }
+  })
+}

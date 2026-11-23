@@ -26,6 +26,21 @@ import {
   textoDoIntervalo,
   tituloDaSecao,
 } from './LivroEmParagrafos'
+import {
+  AbbildungenDoGrupo,
+  LerNoCapitulo,
+  detalheDaSubcolecao,
+  numeroNaLista,
+  partesDaLista,
+  rotuloDaSubcolecaoNoLivro,
+  rotuloDoCapituloNoLivro,
+  textoDaSubcolecaoAberta,
+  textoDePecas,
+  textoDoCapitulo,
+  tituloNaLista,
+  useResumoDosCapitulos,
+} from './LivroEmCapitulos'
+import type { ResumoNoCapitulo } from '../banco/leitura'
 import './LivroEmParagrafos.css'
 import './Grupo.css'
 import './GrupoDividido.css'
@@ -51,7 +66,14 @@ export function GrupoDividido({ g }: { g: GrupoDetalhe }) {
 
   // O capítulo do livro em parágrafos (Tarefa 26): seções, figuras e §§ no lugar de subcoleções e objetos.
   const livro = g.paragrafos !== null
-  const anuncio = sub
+  // O capítulo do livro em capítulos (a Nunn; Tarefa 24a, tela 5b): as seções e os blocos do catálogo, e as peças.
+  const capitulos = !!g.emCapitulos
+  const resumo = useResumoDosCapitulos(capitulos ? g.publicacao : '')
+  const anuncio = capitulos
+    ? sub
+      ? `${tituloNaLista(sub)}, ${textoDePecas(sub.objetos)}`
+      : `Todas as peças do capítulo, ${textoDePecas(g.objetos)}`
+    : sub
     ? livro
       ? rotuloDaSecaoNaLista(sub)
       : rotuloDaSubcolecao(sub)
@@ -61,9 +83,15 @@ export function GrupoDividido({ g }: { g: GrupoDetalhe }) {
 
   return (
     <main className="grupo-dividido">
-      <Lateral g={g} escolhida={sub?.id ?? null} aoEscolher={escolher} />
+      {capitulos ? (
+        <LateralDoCapitulo g={g} resumo={resumo} escolhida={sub?.id ?? null} aoEscolher={escolher} />
+      ) : (
+        <Lateral g={g} escolhida={sub?.id ?? null} aoEscolher={escolher} />
+      )}
       <div className="grupo-dividido-principal">
-        {sub ? (
+        {sub && capitulos ? (
+          <PainelDoBloco key={sub.id} pai={g} sub={sub} resumo={resumo.get(sub.id)} />
+        ) : sub ? (
           livro ? (
             <PainelDaSecao key={sub.id} pai={g} sub={sub} />
           ) : (
@@ -71,13 +99,17 @@ export function GrupoDividido({ g }: { g: GrupoDetalhe }) {
           )
         ) : (
           <>
-            <Grade rotulo={livro ? 'Figuras do capítulo' : 'Objetos do grupo'} itens={g.itens} estado={estadoDoGrupo(g.id, tituloDoGrupo(g).texto, caminhoNoGrupo(g.id))}>
-              <div className="grupo-objetos-topo">
-                <h2>
-                  {livro ? 'Todas as figuras' : 'Todos os objetos'} <span className="codigo">{numeroPtBr(g.objetos)}</span>
-                </h2>
-              </div>
-            </Grade>
+            {!(capitulos && g.objetos === 0 && (g.abbildungen?.length ?? 0) > 0) && (
+              <Grade rotulo={capitulos ? 'Peças do capítulo' : livro ? 'Figuras do capítulo' : 'Objetos do grupo'} itens={g.itens} estado={estadoDoGrupo(g.id, tituloDoGrupo(g).texto, caminhoNoGrupo(g.id))}>
+                <div className="grupo-objetos-topo">
+                  <h2>
+                    {capitulos ? 'Todas as peças' : livro ? 'Todas as figuras' : 'Todos os objetos'} <span className="codigo">{numeroPtBr(g.objetos)}</span>
+                  </h2>
+                </div>
+              </Grade>
+            )}
+            {/* as Abbildungen do capítulo, à parte das peças (Tarefa 25b da Nunn; decisão 106) */}
+            {capitulos && <AbbildungenDoGrupo lista={g.abbildungen} estado={estadoDoGrupo(g.id, tituloDoGrupo(g).texto, caminhoNoGrupo(g.id))} />}
             <div className="grupo-dividido-notas">
               <NotasDoAlvo tipo="grupo" ref_={g.id} variante="secao" />
             </div>
@@ -190,6 +222,119 @@ function Lateral({
         </ul>
       </nav>
     </div>
+  )
+}
+
+/**
+ * A coluna da esquerda do capítulo do livro em capítulos (a Nunn; Tarefa 24a, tela 5b): «Nunn · Capítulo 3», o título, a linha do
+ * capítulo, «Ler o capítulo pp. a–b, em sequência» e a lista: «Todas as peças do capítulo», as seções (com as páginas) e, abaixo do
+ * cabeçalho do catálogo («C. Catálogo»), os blocos (com a faixa e quantos sem figura).
+ */
+function LateralDoCapitulo({
+  g,
+  resumo,
+  escolhida,
+  aoEscolher,
+}: {
+  g: GrupoDetalhe
+  resumo: ReadonlyMap<string, ResumoNoCapitulo>
+  escolhida: string | null
+  aoEscolher: (e: MouseEvent<HTMLAnchorElement>, id: string | null) => void
+}) {
+  const obra = chaveDaObra(g.publicacao, g.volume)
+  const r = resumo.get(g.id)
+  const { secoes, blocos } = partesDaLista(g.subcolecoes, resumo)
+  const linha = (s: SubcolecaoResumo) => (
+    <li key={s.id}>
+      <Linha
+        to={caminhoNoGrupo(g.id, s.id)}
+        numero={numeroNaLista(s.numero)}
+        titulo={s.titulo}
+        detalhe={detalheDaSubcolecao(resumo.get(s.id))}
+        n={s.objetos}
+        atual={escolhida === s.id}
+        onClick={(e) => aoEscolher(e, s.id)}
+        rotulo={`${tituloNaLista(s)}, ${textoDePecas(s.objetos)}`}
+      />
+    </li>
+  )
+  return (
+    <div className="grupo-dividido-lateral">
+      <nav aria-label="Trilha">
+        <Link className="grupo-dividido-trilha" to={`/colecoes?obra=${encodeURIComponent(obra)}`}>
+          <span aria-hidden="true">‹</span>
+          Coleções · {rotuloDaObra(g.publicacao, g.volume)}
+        </Link>
+      </nav>
+      <span className="grupo-dividido-periodo">{rotuloDoCapituloNoLivro(g.publicacao, g.numero)}</span>
+      <h1>{tituloDoGrupo(g).texto}</h1>
+      <span className="grupo-dividido-contagem">{r ? textoDoCapitulo(r) : textoDePecas(g.objetos)}</span>
+      <LerNoCapitulo rota={r?.leitura ?? null} rotulo="Ler o capítulo" paginas={r?.paginas ?? null} />
+      <nav className="grupo-dividido-lista" aria-label="Seções e blocos">
+        <ul>
+          <li>
+            <Linha
+              to={caminhoNoGrupo(g.id)}
+              numero="Todas"
+              titulo="Todas as peças do capítulo"
+              n={g.objetos}
+              atual={escolhida === null}
+              onClick={(e) => aoEscolher(e, null)}
+              rotulo={`Todas as peças do capítulo, ${textoDePecas(g.objetos)}`}
+            />
+          </li>
+          {secoes.map(linha)}
+          {blocos.map((b) => [
+            <li key={`cabecalho|${b.cabecalho.texto}`}>
+              <span className="grupo-dividido-grupo-titulo" lang={b.cabecalho.lang}>
+                {b.cabecalho.texto}
+              </span>
+            </li>,
+            ...b.subcolecoes.map(linha),
+          ])}
+        </ul>
+      </nav>
+    </div>
+  )
+}
+
+/**
+ * A seção ou o bloco do catálogo escolhido, à direita (a Nunn; Tarefa 24a, tela 5b): «Nunn · Kap. 3 · C. Catálogo», o título com
+ * o número, «21 peças · Gl. 1–20 · 2 sem figura no livro», «Ler o bloco» (ou «Ler a seção»), e «Peças do bloco» (ou da seção).
+ */
+function PainelDoBloco({ pai, sub, resumo }: { pai: GrupoDetalhe; sub: SubcolecaoResumo; resumo: ResumoNoCapitulo | undefined }) {
+  const carga = useCarregar(() => grupo(sub.id), sub.id)
+  const titulo = tituloNaLista(sub)
+  const bloco = !!resumo?.cabecalho
+  const estado = estadoDoGrupo(sub.id, titulo, caminhoNoGrupo(pai.id, sub.id), true)
+  const abbildungen = (carga.fase === 'ok' ? carga.dados?.abbildungen : undefined) ?? []
+  return (
+    <>
+      <div className="grupo-dividido-secao">
+        <span className="grupo-dividido-periodo">{rotuloDaSubcolecaoNoLivro(pai.publicacao, pai.numero, resumo)}</span>
+        <h2 className="grupo-dividido-secao-titulo">{titulo}</h2>
+        <span className="grupo-dividido-n">{textoDaSubcolecaoAberta(resumo, sub.objetos)}</span>
+        <LerNoCapitulo rota={resumo?.leitura ?? null} rotulo={bloco ? 'Ler o bloco' : 'Ler a seção'} botao />
+      </div>
+      {carga.fase === 'erro' ? (
+        <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />
+      ) : (
+        // a seção só com Abbildungen (Tarefa 25b da Nunn): sem a grade vazia das peças
+        !(sub.objetos === 0 && abbildungen.length > 0) && (
+          <Grade rotulo={bloco ? 'Peças do bloco' : 'Peças da seção'} itens={carga.fase === 'ok' ? (carga.dados?.itens ?? []) : []} ocupada={carga.fase === 'carregando'} estado={estado}>
+            <div className="grupo-objetos-topo">
+              <h2>
+                {bloco ? 'Peças do bloco' : 'Peças da seção'} <span className="codigo">{numeroPtBr(sub.objetos)}</span>
+              </h2>
+            </div>
+          </Grade>
+        )
+      )}
+      <AbbildungenDoGrupo lista={abbildungen} estado={estado} />
+      <div className="grupo-dividido-notas">
+        <NotasDoAlvo tipo="grupo" ref_={sub.id} variante="secao" />
+      </div>
+    </>
   )
 }
 

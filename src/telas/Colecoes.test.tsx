@@ -31,10 +31,11 @@ describe('Coleções', () => {
     abrir()
     expect(screen.getByRole('heading', { level: 1, name: 'Coleções' })).toBeInTheDocument()
     const abas = screen.getByRole('navigation', { name: 'Obras' })
-    // pacote 11: o livro em parágrafos (TESTEG) é outra aba; a tradução (TESTEGEN) não tem grupos
-    await waitFor(() => expect(within(abas).getAllByRole('link')).toHaveLength(3))
-    const [skc, obra, livroG] = within(abas).getAllByRole('link')
+    // pacote 11: o livro em parágrafos (TESTEG) é outra aba; a tradução (TESTEGEN) não tem grupos; pacote 12: o livro em capítulos
+    await waitFor(() => expect(within(abas).getAllByRole('link')).toHaveLength(4))
+    const [skc, obra, livroG, livroN] = within(abas).getAllByRole('link')
     expect(livroG).toHaveTextContent('TESTEG')
+    expect(livroN).toHaveTextContent('TESTEN')
     expect(skc).toHaveTextContent('SKC')
     expect(skc).toHaveAttribute('aria-current', 'page')
     expect(obra).toHaveTextContent('TESTE I')

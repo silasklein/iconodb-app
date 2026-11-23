@@ -75,3 +75,19 @@
   line-height: 1.4;
   color: var(--secundario);
 }
+
+/* O selo sem figura no livro (tela 2 da Nunn): o aviso tracejado no lugar da miniatura. */
+.cartao-imagem .sem-figura-cartao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  border: 1px dashed var(--controle);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--secundario);
+  text-align: center;
+}

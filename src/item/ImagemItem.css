@@ -226,3 +226,25 @@
   line-height: 1.4;
   text-align: center;
 }
+
+/* A peça sem figura no livro (tela 2 da Nunn; decisão 110, q2 A): o painel no mesmo lugar, tracejado. */
+.sem-figura-aviso {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 280px;
+}
+.sem-figura-aviso b {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--texto-item);
+}
+.imagem-item-sem-figura .imagem-item-painel {
+  border: 1px dashed var(--filete-item);
+  margin: 16px;
+}
+@media (max-width: 767px) {
+  .imagem-item-sem-figura .imagem-item-painel {
+    min-height: 150px;
+  }
+}

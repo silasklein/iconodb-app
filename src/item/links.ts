@@ -22,12 +22,20 @@ interface Contexto {
  * por aqui: nele se procura só o número (veja `prioridadeDaRemissao`).
  */
 export function numeroDoCatalogo(origem: string | null): string | null {
-  const m = origem ? /[,:]\s*(\d+[a-z]?)$/.exec(origem) : null
+  if (!origem) return null
+  // o rótulo impresso do livro em capítulos: só o do catálogo («Nunn Gl. 12») é número; a prancha e a Abb., não
+  const m = ROTULO_IMPRESSO.test(origem) ? /\sGl\.\s*(\d+[a-z]?)$/.exec(origem) : /[,:]\s*(\d+[a-z]?)$/.exec(origem)
   return m ? m[1]! : null
 }
 
-/** "TESTE I: 2" (ou "TESTE I, 2") → "TESTE I" (a obra e o volume). */
-const obraDe = (origem: string) => origem.replace(/[,:]\s*[^,:]*$/, '')
+/**
+ * O rótulo impresso do livro em capítulos (Tarefa 24a da Nunn): «Nunn Gl. 12», «Nunn Tf. 9,1», «Nunn Abb. 1». Só quando o livro
+ * vem sem «:» nem «,» antes do apelido: «TESTE I: Abb. 1» é a origem da obra de catálogo (decisão 39), não um rótulo impresso.
+ */
+const ROTULO_IMPRESSO = /^([^:,]+?)\s(?:Gl\.|Tf\.|Abb\.)\s*\S+$/
+
+/** "TESTE I: 2" (ou "TESTE I, 2") → "TESTE I" (a obra e o volume); «Nunn Gl. 12» → «Nunn». */
+const obraDe = (origem: string) => ROTULO_IMPRESSO.exec(origem)?.[1] ?? origem.replace(/[,:]\s*[^,:]*$/, '')
 
 const LETRA_OU_NUMERO = /[\p{L}\p{N}]/u
 

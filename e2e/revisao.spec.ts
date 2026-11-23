@@ -178,9 +178,10 @@ test('Revisão: ações por tipo, Deixar como está e Desfazer, a mesma conta no
   await expect(traducoes).toBeVisible()
   await expect(page.getByText('Só para consulta: não entra no total.')).toBeVisible()
   // pacote 9: 26 + os 3 trechos das introduções das subcoleções
-  await expect(page.getByRole('button', { name: /^Traduções não revisadas/ })).toContainText('35') // pacote 11: mais os seis trechos do TESTEG
+  // pacote 11: mais os seis trechos do TESTEG; pacote 12 (Tarefas 22–23 da Nunn): mais os 28 do livro em capítulos TESTEN
+  await expect(page.getByRole('button', { name: /^Traduções não revisadas/ })).toContainText('63')
   await expect(traducoes.getByRole('listitem')).toHaveCount(25)
-  await expect(page.getByRole('button', { name: 'Mostrar mais 10 (25 de 35)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mostrar mais 38 (25 de 63)' })).toBeVisible()
   await expect(traducoes.getByRole('button', { name: /Deixar como está/ })).toHaveCount(0)
   expect(await total(page)).toBe(14)
   await foto(page, 'revisao-8-traducoes-so-consulta', page.getByRole('button', { name: /^Traduções não revisadas/ }))
@@ -217,6 +218,9 @@ test('Revisão: ações por tipo, Deixar como está e Desfazer, a mesma conta no
 
   // T17-B-22: aberto direto no endereço (primeira entrada da sessão do roteador), «Fechar» leva ao objeto e não sai do app pelo histórico
   await page.goto('#/imagem/IMG-TESTE-0001-1?desenhar=EL-900002')
+  // o visualizador carregado (a casca de «carregando» não sabe o objeto e fecha nas Coleções, de propósito): sem esperar, o clique
+  // corria contra a leitura da imagem, que fica na fila do banco atrás das consultas da Revisão que acabou de abrir
+  await expect(page.getByRole('heading', { level: 1, name: /^Visualizador de imagem [A-Z]{2}\d{5}$/ })).toBeAttached()
   await page.getByRole('button', { name: 'Fechar o visualizador' }).click()
   await expect(page).toHaveURL(/#\/item\/[A-Z]{2}\d{5}/)
 })

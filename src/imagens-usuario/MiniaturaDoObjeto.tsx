@@ -14,10 +14,13 @@ interface Props {
   /** A miniatura do livro (caminho no pacote), ou null. */
   caminho: string | null
   alt: string
+  /** O selo que o livro em capítulos descreve só em texto (tela 2 da Nunn): «sem figura no livro», tracejado, no lugar da miniatura. */
+  semFigura?: boolean
 }
 
-export function MiniaturaDoObjeto({ numero, caminho, alt }: Props) {
+export function MiniaturaDoObjeto({ numero, caminho, alt, semFigura = false }: Props) {
   const principal = useEstado(useCallback((e: Estado) => principalDoObjeto(e, numero), [numero]))
+  if (!principal && semFigura && !caminho) return <span className="sem-figura-cartao">sem figura no livro</span>
   if (!principal) return <Miniatura caminho={caminho} alt={alt} />
   return <MiniaturaDoUsuario id={principal.id} alt={alt} />
 }

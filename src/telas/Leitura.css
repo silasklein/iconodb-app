@@ -41,6 +41,54 @@
   color: var(--fundo);
 }
 
+/* O título da seção do livro em capítulos, abaixo do título do passo (Tarefa 23 da Nunn; decisão 110, q1 A) */
+.ler-titulo-bloco {
+  min-width: 0;
+}
+.ler-subtitulo {
+  margin: 2px 0 0;
+  font-family: var(--fonte-titulo);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+
+/* A trilha: o título da parte sem link (tela 6) */
+.paragrafo-caminho .paragrafo-parte {
+  color: var(--texto);
+}
+
+/* O título onde a parte começa, dentro do texto, nas duas línguas (q6 da decisão 93; tela 6 da Nunn) */
+.ler-cabecalho {
+  margin: 4px 0 0;
+  font-family: var(--fonte-titulo);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--texto);
+}
+.ler-cabecalho + .ler-cabecalho {
+  margin-top: 6px;
+}
+
+/* A seção do livro em capítulos (tela 1): a menção do próprio livro em negrito, como impressa; a chamada de nota em <sup>,
+   de 2–3 algarismos; o número da nota numa coluna que cabe «270» */
+.paragrafo-coluna .paragrafo-fig-proprio {
+  font-weight: 600;
+}
+.paragrafo-chamada sup {
+  font-size: 0.68em;
+  line-height: 0;
+  vertical-align: 0.5em;
+}
+.ler-secao .paragrafo-nota {
+  grid-template-columns: 36px minmax(0, 1fr);
+}
+
 /* A entrada: a peça grande, a ficha e as citadas na descrição */
 .ler-entrada-topo {
   display: grid;
@@ -90,6 +138,34 @@
   font-size: 14px;
   color: inherit;
   text-underline-offset: 3px;
+}
+
+/* A peça sem figura no livro (telas 1c e 2 da Nunn, q2 A): o painel tracejado no lugar da imagem */
+.ler-peca-sem-figura {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-self: stretch;
+  gap: 6px;
+  aspect-ratio: 4 / 3;
+  padding: 24px;
+  box-sizing: border-box;
+  border: 1px dashed var(--controle);
+  background: var(--superficie);
+  color: var(--secundario);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}
+.ler-peca-sem-figura b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--texto);
+}
+/* as medidas da entrada da Nunn: a escala da prancha, à parte (tela 1b) */
+.medida-escala {
+  color: var(--secundario);
+  white-space: nowrap;
 }
 
 /* As linhas: o rótulo do campo em cima, em versalete pequeno; a etiqueta «Mapa» na própria linha da legenda */
@@ -163,9 +239,19 @@
   min-height: 0;
 }
 
+@media (max-width: 767px) {
+  .ler-peca-sem-figura {
+    aspect-ratio: auto;
+    min-height: 132px;
+  }
+}
+
 @media (min-width: 768px) {
   .ler-titulo h1 {
     font-size: 48px;
+  }
+  .ler-subtitulo {
+    font-size: 26px;
   }
   .ler-entrada-topo {
     grid-template-columns: minmax(0, 420px) minmax(0, 1fr);

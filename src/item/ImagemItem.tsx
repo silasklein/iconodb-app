@@ -60,6 +60,11 @@ interface Props {
    * só a da imagem que foi ampliada o recebe.
    */
   devolverFoco?: boolean
+  /**
+   * O selo que o livro em capítulos descreve só em texto (tela 2 da Nunn; decisão 110, q2 A): o nome do livro («Nunn»). Sem
+   * imagem, o painel fica no mesmo lugar, tracejado, com «Sem figura no livro»; «Adicionar imagem» continua.
+   */
+  semFiguraNoLivro?: string | null
 }
 
 function indiceInicial(imagens: readonly ImagemExibida[], inicial: Props['inicial'], principal?: string | null): number {
@@ -74,7 +79,7 @@ function indiceInicial(imagens: readonly ImagemExibida[], inicial: Props['inicia
  * cima, com as coordenadas de 0 a 1 do banco (viewBox 0 0 1 1 sobre a caixa exata da imagem).
  * "Ampliar a imagem" leva ao visualizador (`#/imagem/<id>`, Tarefa 9).
  */
-export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null, comDica = false, aoAmpliar, inicial = null, principal = null, mostrar = null, aoAdicionar, aoEditar, aoMostrar, fonteDaImagem, marcar = null, atalhos = true, devolverFoco = true }: Props) {
+export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null, comDica = false, aoAmpliar, inicial = null, principal = null, mostrar = null, aoAdicionar, aoEditar, aoMostrar, fonteDaImagem, marcar = null, atalhos = true, devolverFoco = true, semFiguraNoLivro = null }: Props) {
   const ampliar = useRef<HTMLDivElement>(null)
   const [indice, setIndice] = useState(() => Math.max(indiceInicial(imagens, inicial, principal), 0))
   const [original, setOriginal] = useState(() => (inicial && indiceInicial(imagens, inicial) >= 0 ? (inicial.original ?? false) : false))
@@ -187,9 +192,16 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
 
   if (!atual) {
     return (
-      <div className="imagem-item">
+      <div className={semFiguraNoLivro ? 'imagem-item imagem-item-sem-figura' : 'imagem-item'}>
         <div className="imagem-item-painel">
-          <span className="imagem-item-aviso">Sem imagem</span>
+          {semFiguraNoLivro ? (
+            <span className="imagem-item-aviso sem-figura-aviso">
+              <b>Sem figura no livro</b>
+              <span>O catálogo da {semFiguraNoLivro} descreve este selo só em texto.</span>
+            </span>
+          ) : (
+            <span className="imagem-item-aviso">Sem imagem</span>
+          )}
           {adicionar && (
             <div className="imagem-item-ampliar" ref={ampliar}>
               {adicionar}

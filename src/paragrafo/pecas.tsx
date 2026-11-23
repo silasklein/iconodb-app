@@ -7,7 +7,7 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
-import type { GrupoNoCaminho, ObjetoResumo } from '../banco/tipos'
+import type { GrupoNoCaminho, ObjetoResumo, ParteDaTrilha } from '../banco/tipos'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { useSitiosVivos } from '../sitios/doUsuario'
 import { Icon } from '../ui/Icon'
@@ -30,6 +30,39 @@ export function Caminho({ livro, grupos }: { livro: string; grupos: readonly Gru
             {i === 0 ? ' · ' : ' › '}
           </span>
           <Link to={`/grupo/${encodeURIComponent(g.id)}`}>{g.rotulo}</Link>
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+/**
+ * A trilha da leitura (Tarefa 23 da Nunn; telas 1 e 6): o livro e as partes do caminho, em português. O grupo da autora é um
+ * link para ele (como no `Caminho`); o título com rota (a 1ª seção dele, no livro em capítulos), um link para a leitura; o
+ * título sem os dois, só o texto. O título que ficou no alemão leva `lang`.
+ */
+export function Trilha({ livro, partes }: { livro: string; partes: readonly ParteDaTrilha[] }) {
+  return (
+    <p className="paragrafo-caminho" data-testid="paragrafo-caminho">
+      <span className="paragrafo-livro">{livro}</span>
+      {partes.map((p, i) => (
+        <Fragment key={`${i}|${p.grupo ?? p.rotulo}`}>
+          <span className="paragrafo-sep" aria-hidden="true">
+            {i === 0 ? ' · ' : ' › '}
+          </span>
+          {p.grupo ? (
+            <Link to={`/grupo/${encodeURIComponent(p.grupo)}`} lang={p.lang}>
+              {p.rotulo}
+            </Link>
+          ) : p.rota ? (
+            <Link to={p.rota} lang={p.lang}>
+              {p.rotulo}
+            </Link>
+          ) : (
+            <span className="paragrafo-parte" lang={p.lang}>
+              {p.rotulo}
+            </span>
+          )}
         </Fragment>
       ))}
     </p>

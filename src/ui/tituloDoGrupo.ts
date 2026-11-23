@@ -43,6 +43,20 @@ export function tituloDoGrupo(g: GrupoComTitulo, idioma: 'pt' | 'de' = 'pt'): Ti
  */
 export function rotuloDaSubcolecao(numero: string | null | undefined, titulo: string): string {
   const n = numero?.trim().replace(/\.$/, '')
-  if (!n || comecaPeloNumero(titulo, n)) return titulo
+  if (!n) return titulo
+  // o número da Nunn (Tarefa 23 da Nunn): a letra («B. Os tipos») e o composto de letra, romano e arábico, como o livro
+  // imprime («A. I. 1. O primeiro grupo»). O título já numerado é o que começa pela letra e o ponto («A. Die …»): o artigo
+  // português «A» não é número («A fabricação» → «A. A fabricação»).
+  if (NUMERO_DA_NUNN.test(n)) {
+    const impresso = numeroComoImpresso(n)
+    return titulo.startsWith(`${impresso}.`) || titulo.startsWith(`${n}.`) ? titulo : `${impresso}. ${titulo}`
+  }
+  if (comecaPeloNumero(titulo, n)) return titulo
   return /^[\dIVXLC]+$/i.test(n) ? `${n}. ${titulo}` : `${n} ${titulo}`
 }
+
+/** O número de subcoleção da Nunn: uma letra maiúscula, e depois, com pontos, o romano e o arábico («B», «A.I.1»). */
+const NUMERO_DA_NUNN = /^[A-Z](\.[IVXLC]+)?(\.\d+)?$/
+
+/** «A.I.1» → «A. I. 1» (como «B. III. 2» no título do passo); o número que não é desse formato fica como está. */
+export const numeroComoImpresso = (numero: string): string => (NUMERO_DA_NUNN.test(numero) ? numero.split('.').join('. ') : numero)

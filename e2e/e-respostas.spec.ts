@@ -71,7 +71,8 @@ test('E-5: Sítios com a região no fim da coordenada, o título da lista filtra
   await expect(faixa).toHaveText(celular(page) ? '1 sítio · Egito' : '1 sítio')
   await foto(page, 'E-5-sitios-lista-filtrada-1')
   await page.getByRole('button', { name: /^Levante Norte, / }).click()
-  await expect(faixa).toHaveText(celular(page) ? '2 sítios · Levante Norte, Egito' : '2 sítios') // na ordem das etiquetas, não dos toques
+  // 3: os dois sítios novos e o TESTEN-10 «Tell Musterhügel» do pacote sintético (Levante Norte, desde a Tarefa 24b da Nunn)
+  await expect(faixa).toHaveText(celular(page) ? '3 sítios · Levante Norte, Egito' : '3 sítios') // na ordem das etiquetas, não dos toques
   await foto(page, 'E-5-sitios-lista-filtrada-2')
   if (celular(page)) {
     await page.goto('#/sitios?regioes=levante-sul,levante-norte,transjordania,egito,mesopotamia,anatolia,ira')

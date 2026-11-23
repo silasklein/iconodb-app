@@ -26,9 +26,14 @@ import { arquivosDoBanco } from '../banco/arquivos'
  *   `kind 'figura'`, os trechos `§N` com `passage_item 'mentions'`, `passage.aligned_passage` (o inglês → o alemão, noutro
  *   banco) e o achado «do texto» (`assertion.reason = 'do_texto'`, decisão 90.1). Num pacote 5–10 a tabela falta: nenhuma
  *   correção (src/banco/consultas.ts, `paragrafo`).
+ * - 12: o livro em capítulos (a Nunn; Tarefa 22 da Nunn): a coluna `passage.heading_path` (os títulos vigentes onde o trecho
+ *   começa; nos livros em parágrafos e em capítulos, com a sigla no nível 0, que as consultas tiram) e o que já cabia no 7–11
+ *   e agora tem linhas: `item.series` (G, R, S, T, K), `item_alias` (`Tf. P,F`, `Gl. N`, `AI/Nr. N`) e a remissão a outro
+ *   livro (`passage_ref.target_volume` = a sigla dele, `target_passage` = o id inteiro do trecho). Num pacote 5–11 a coluna
+ *   falta: o caminho é null (src/banco/consultas.ts, `TrechoDaFonte.caminho`).
  */
-export const SCHEMA_ESPERADO = 11
-export const SCHEMAS_ACEITOS: readonly number[] = [5, 6, 7, 8, 9, 10, 11]
+export const SCHEMA_ESPERADO = 12
+export const SCHEMAS_ACEITOS: readonly number[] = [5, 6, 7, 8, 9, 10, 11, 12]
 export const CAMINHO_DO_MANIFESTO = 'nucleo/manifest.json'
 export const MSG_SCHEMA = 'Este pacote é de outra versão do banco; gere-o de novo com `app-export`.'
 
@@ -49,6 +54,11 @@ export interface Publicacao {
   rotulo?: string
   /** Os volumes, na ordem da obra (pacotes do schema 7 em diante; o app só os lê para nomear os livros). */
   volumes?: VolumeDaPublicacao[]
+  /**
+   * O tipo do livro ('catalogo' | 'paragrafos' | 'capitulos' | 'traducao'; pacotes da Tarefa 23 da Nunn em diante): a ordem
+   * dos livros antes de abrir o banco (`rotulosDosLivros`). Lido sem confiar: o valor desconhecido vale como ausente.
+   */
+  tipo?: string
 }
 
 export interface Manifesto {

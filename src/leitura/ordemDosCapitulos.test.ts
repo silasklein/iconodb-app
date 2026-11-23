@@ -1,0 +1,65 @@
+/**
+ * A ordem do livro em capítulos (Tarefa 22 da Nunn; revisão, m3): os casos que o pacote sintético não alcança, com linhas
+ * inventadas. Tudo inventado (repositório público).
+ */
+import { describe, expect, it } from 'vitest'
+import { ordemDoLivroEmCapitulos, type EntradaDoCapitulo, type GrupoDoCapitulo, type TrechoDoCapitulo } from './ordemDosCapitulos'
+
+const t = (id: string, kind: TrechoDoCapitulo['kind'], locator: string, pagina: number, caminho: string[]): TrechoDoCapitulo => ({ id, kind, locator, pagina, caminho })
+const g = (id: string, ordinal: number, trechos: string[], itens: string[] = [], paiId: string | null = null): GrupoDoCapitulo => ({ id, paiId, ordinal, trechos, itens })
+const e = (itemId: string, numero: number, pagina: number): EntradaDoCapitulo => ({ itemId, numero, sufixo: '', serie: 'G', pagina, apelido: `Gl. ${numero}` })
+const chaves = (passos: ReturnType<typeof ordemDoLivroEmCapitulos>) => passos.map((p) => (p.tipo === 'texto' ? [p.localizador, p.trechos] : [p.chave]))
+
+describe('ordemDoLivroEmCapitulos', () => {
+  it('a nota que o grupo lista antes do texto vai à 1ª seção DESTE grupo, não à última do capítulo anterior', () => {
+    const passos = ordemDoLivroEmCapitulos({
+      volume: '',
+      trechos: [t('a1', 'running_text', 'K1', 1, ['1. K']), t('n1', 'footnote', 'K2', 2, ['2. K']), t('b1', 'running_text', 'K2', 2, ['2. K'])],
+      entradas: [],
+      grupos: [g('G1', 1, ['a1']), g('G2', 2, ['n1', 'b1'])],
+    })
+    expect(chaves(passos)).toEqual([['K1', ['a1']], ['K2', ['b1', 'n1']]])
+  })
+
+  it('os trechos fora de todo grupo vêm no fim, pela página; a nota solta no fim vai à última seção', () => {
+    const passos = ordemDoLivroEmCapitulos({
+      volume: '',
+      trechos: [t('a1', 'running_text', 'K1', 1, ['1. K']), t('z2', 'running_text', 'K9', 90, ['9. K']), t('z1', 'running_text', 'K8', 80, ['8. K'])],
+      entradas: [],
+      grupos: [g('G1', 1, ['a1'])],
+    })
+    expect(chaves(passos)).toEqual([['K1', ['a1']], ['K8', ['z1']], ['K9', ['z2']]])
+    expect(passos[1]).toMatchObject({ grupo: null })
+  })
+
+  it('a legenda sem seção de caminho igual vai à última seção de página ≤ a dela; antes de toda seção, à primeira', () => {
+    const passos = ordemDoLivroEmCapitulos({
+      volume: '',
+      trechos: [
+        t('a1', 'running_text', 'K1.A', 10, ['1. K', 'A. a']),
+        t('b1', 'running_text', 'K1.B', 20, ['1. K', 'B. b']),
+        t('cap1', 'caption', 'A001', 25, ['1. K', 'X. outro']),
+        t('cap0', 'caption', 'A002', 5, ['outro']),
+      ],
+      entradas: [],
+      grupos: [g('G1', 1, ['a1', 'b1'])],
+    })
+    expect(chaves(passos)).toEqual([['K1.A', ['a1', 'cap0']], ['K1.B', ['b1', 'cap1']]])
+  })
+
+  it('as entradas de um grupo sem seção, e a intercalação pela página (na mesma página, a seção antes)', () => {
+    const passos = ordemDoLivroEmCapitulos({
+      volume: '',
+      trechos: [t('l1', 'running_text', 'K3.D.AI', 120, ['3. K', 'D. k']), t('l2', 'running_text', 'K3.D.AII', 125, ['3. K', 'D. k', 'AII'])],
+      entradas: [e('G1', 1, 118), e('G2', 2, 118), e('K1', 1, 120), e('K2', 2, 126)],
+      grupos: [g('T', 1, []), g('S1', 1, [], ['G1', 'G2'], 'T'), g('S2', 2, ['l1', 'l2'], ['K1', 'K2'], 'T')],
+    })
+    expect(chaves(passos)).toEqual([['G1'], ['G2'], ['K3.D.AI', ['l1']], ['G1'], ['K3.D.AII', ['l2']], ['G2']])
+    expect(passos.filter((p) => p.tipo === 'entrada').map((p) => [p.itemId, p.grupo, p.posicao])).toEqual([
+      ['G1', 'S1', { n: 1, total: 2 }],
+      ['G2', 'S1', { n: 2, total: 2 }],
+      ['K1', 'S2', { n: 1, total: 2 }],
+      ['K2', 'S2', { n: 2, total: 2 }],
+    ])
+  })
+})

@@ -52,9 +52,10 @@ describe('a leitura no pacote sintético', () => {
   })
   afterAll(() => usarMotor(null))
 
-  it('obrasDeLeitura: só o TESTE (o TESTEG é livro em parágrafos e o TESTEGEN, tradução), com o 1º passo de cada volume', async () => {
+  it('obrasDeLeitura: o TESTE e o livro em capítulos TESTEN (o TESTEG é livro em parágrafos e o TESTEGEN, tradução), com o 1º passo de cada volume', async () => {
     expect(await obrasDeLeitura()).toEqual([
       { sigla: 'TESTE', volumes: [{ volume: 'I', rotulo: 'TESTE I', primeiro: rotaDoTrecho('TESTE', 'PA-TESTE-I.S.3-txt-1') }] },
+      { sigla: 'TESTEN', volumes: [{ volume: '', rotulo: 'TESTEN', primeiro: rotaDoTrecho('TESTEN', 'PA-TESTEN-K2-txt-1') }] },
     ])
   })
 

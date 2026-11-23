@@ -60,28 +60,30 @@ describe('o filtro por região (etiquetas que se combinam)', () => {
     const grupo = screen.getByRole('group', { name: 'Filtrar por região' })
     const nomes = within(grupo).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
     // Pacote 8: TESTE-5 a TESTE-8 a mais (TESTE-7 e TESTE-8 no Levante Sul, TESTE-5 e TESTE-6 sem coordenada); TESTE-4, mesclado
-    // em TESTE-2, não aparece. Pacote 11: mais TESTEG-9 (o achado «do texto» do livro em parágrafos), no Levante Sul.
+    // em TESTE-2, não aparece. Pacote 11: mais TESTEG-9 (o achado «do texto» do livro em parágrafos), no Levante Sul. Tarefa 24b
+    // da Nunn: os dois sítios do Anhang da TESTEN, TESTEN-10 no Levante Norte e TESTEN-11 sem coordenada.
     expect(nomes).toEqual([
-      'Todas, 14 sítios',
+      'Todas, 16 sítios',
       'Levante Sul, 6 sítios',
-      'Levante Norte, 2 sítios',
+      'Levante Norte, 3 sítios',
       'Transjordânia, 0 sítios (nenhum ainda)',
       'Egito, 1 sítio',
       'Mesopotâmia, 0 sítios (nenhum ainda)',
       'Anatólia, 0 sítios (nenhum ainda)',
       'Chipre, 0 sítios (nenhum ainda)',
       'Irã, 1 sítio',
-      'Sem coordenada, 3 sítios',
+      'Sem coordenada, 4 sítios',
       'Fora das regiões, 1 sítio',
     ])
-    expect(within(grupo).getByRole('button', { name: 'Todas, 14 sítios' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(grupo).getByRole('button', { name: 'Todas, 16 sítios' })).toHaveAttribute('aria-pressed', 'true')
     expect(chip('Chipre')).toHaveClass('regiao-chip-vazia')
   })
 
   it('as etiquetas combinam (união) e filtram a lista e o mapa; o endereço guarda o filtro', async () => {
     await abrir()
-    expect(linhas()).toHaveLength(14) // pacote 8: TESTE-5 a TESTE-8 a mais (TESTE-4, mesclado, não); pacote 11: TESTEG-9
-    expect(pontos()).toHaveLength(10) // 14 sítios, 3 sem coordenada, 2 de uma coordenada só (Gêmeos)
+    // pacote 8: TESTE-5 a TESTE-8 a mais (TESTE-4, mesclado, não); pacote 11: TESTEG-9; Tarefa 24b da Nunn: TESTEN-10 e -11
+    expect(linhas()).toHaveLength(16)
+    expect(pontos()).toHaveLength(11) // 16 sítios, 4 sem coordenada (TESTEN-11 sem ponto), 2 de uma coordenada só (Gêmeos)
     await userEvent.click(chip('Egito'))
     expect(endereco()).toBe('/sitios?regioes=egito')
     await waitFor(() => expect(linhas()).toEqual(['SI-aaaaaaaa-1']))
@@ -97,7 +99,7 @@ describe('o filtro por região (etiquetas que se combinam)', () => {
     await userEvent.click(chip('Egito')) // tirar uma
     await waitFor(() => expect(linhas()).toEqual(['SI-aaaaaaaa-2']))
     await userEvent.click(screen.getByRole('button', { name: 'Limpar filtro' }))
-    await waitFor(() => expect(linhas()).toHaveLength(14))
+    await waitFor(() => expect(linhas()).toHaveLength(16))
     expect(endereco()).toBe('/sitios')
   })
 
@@ -124,9 +126,10 @@ describe('o filtro por região (etiquetas que se combinam)', () => {
     await abrir('/sitios?regioes=egito')
     await waitFor(() => expect(linhas()).toEqual(['SI-aaaaaaaa-1']))
     await userEvent.click(screen.getByRole('button', { name: /^Todas, / }))
-    await waitFor(() => expect(linhas()).toHaveLength(14))
+    await waitFor(() => expect(linhas()).toHaveLength(16))
     await userEvent.click(chip('Sem coordenada'))
-    await waitFor(() => expect(linhas()).toEqual(['TESTE-5', 'SI-aaaaaaaa-3', 'TESTE-6'])) // pacote 8: as partes sem coordenada
+    // pacote 8: as partes sem coordenada; Tarefa 24b da Nunn: o sítio do Anhang sem coordenada (TESTEN-11), sem ponto e sem erro
+    await waitFor(() => expect(linhas()).toEqual(['TESTE-5', 'TESTEN-11', 'SI-aaaaaaaa-3', 'TESTE-6']))
     expect(pontos()).toHaveLength(0)
     expect(screen.getByText('Nenhum sítio com coordenada neste filtro.')).toBeInTheDocument()
   })
@@ -364,7 +367,7 @@ describe('«Mostrar no mapa» e «Abrir no mapa»', () => {
   it('/sitios?foco=<sítio> chega com o mapa centrado e o cartão aberto; um filtro que o esconde é desfeito', async () => {
     await abrir('/sitios?foco=SI-aaaaaaaa-1&regioes=ira', 1280)
     expect(await screen.findByRole('dialog', { name: 'Sítio selecionado: Tell do Egito' })).toBeInTheDocument()
-    await waitFor(() => expect(linhas()).toHaveLength(14)) // pacote 8: TESTE-5 a TESTE-8 a mais
+    await waitFor(() => expect(linhas()).toHaveLength(16)) // pacote 8: TESTE-5 a TESTE-8 a mais; Tarefa 24b: TESTEN-10 e -11
     expect(chip('Irã')).toHaveAttribute('aria-pressed', 'false')
   })
 

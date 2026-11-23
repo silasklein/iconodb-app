@@ -84,7 +84,7 @@ describe('a lista dos tipos', () => {
       'traducoes-desatualizadas',
       'traducoes-nao-revisadas', // só consulta: por último, e fora do total
     ])
-    expect(grupos.map((li) => li.querySelector('.revisao-grupo-quantidade')!.textContent)).toEqual(['4', '4', '2', '2', '1', '1', '1', '1', '35'])  // pacote 11: mais os seis trechos do TESTEG
+    expect(grupos.map((li) => li.querySelector('.revisao-grupo-quantidade')!.textContent)).toEqual(['4', '4', '2', '2', '1', '1', '1', '1', '63'])  // pacote 11: mais os seis trechos do TESTEG; pacote 12: mais os 27 do TESTEN (e o 2º trecho de I.S.3, Tarefa 23)
   })
 
   it('os grupos abrem e fecham pelo botão, e o que está aberto fica no endereço', async () => {
@@ -265,14 +265,14 @@ describe('«Traduções não revisadas» (só consulta)', () => {
   it('mostra a contagem e o aviso, não entra no total, e a lista é limitada (25 e «Mostrar mais»)', async () => {
     abrir('/revisao?abrir=traducoes-nao-revisadas')
     const cab = await screen.findByRole('button', { name: /^Traduções não revisadas/ })
-    expect(cab).toHaveTextContent('35') // pacote 11: mais os seis trechos do TESTEG
+    expect(cab).toHaveTextContent('63') // pacote 11: mais os seis trechos do TESTEG; pacote 12: mais os 27 do TESTEN (e o 2º trecho de I.S.3)
     expect(cab).toHaveTextContent(/só para consulta/)
     expect(apoio()).toBe(`${TOTAL} casos · o que o processamento não decidiu sozinho`)
     expect(screen.getByText('Só para consulta: não entra no total.')).toBeInTheDocument()
     const lista = screen.getByRole('list', { name: 'Casos de Traduções não revisadas' })
     expect(within(lista).getAllByRole('listitem')).toHaveLength(25)
     expect(within(lista).queryByRole('button', { name: /Deixar como está/ })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Mostrar mais 10 (25 de 35)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mostrar mais 38 (25 de 63)' })).toBeInTheDocument()
     // cada linha leva ao trecho
     const links = within(lista).getAllByRole('link', { name: /^Abrir o (trecho|campo)$/ })
     expect(links.length).toBeGreaterThan(0)

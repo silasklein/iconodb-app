@@ -5,6 +5,7 @@ import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../
 import { paragrafo as consultarParagrafo } from '../banco/consultas'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
 import type { CorrecaoDeLeitura, ParagrafoDetalhe, ReferenciaDoParagrafo, Termo, TrechoDoParagrafo } from '../banco/tipos'
+import type { LinkNoTexto } from '../item/trechos'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
@@ -232,7 +233,7 @@ interface PropsDaColuna {
 const NENHUM: readonly never[] = []
 
 // o português não tem correções: a lista vazia estável (`NENHUM`), para o `useMemo` de `TextoNaLingua` (revisão da Tarefa 25, 7)
-const correcoesDe = (t: TrechoDoParagrafo, l: Lingua): readonly CorrecaoDeLeitura[] => (l === 'de' ? t.correcoes : l === 'en' ? t.correcoesDoIngles : NENHUM)
+export const correcoesDe = (t: TrechoDoParagrafo, l: Lingua): readonly CorrecaoDeLeitura[] => (l === 'de' ? t.correcoes : l === 'en' ? t.correcoesDoIngles : NENHUM)
 
 /**
  * Uma língua: o cabeçalho, os trechos e as notas. No computador ela ocupa uma coluna da grade das línguas e as suas linhas
@@ -243,7 +244,7 @@ function Coluna({ lingua, p, computador, linhas, corrigido, aoMostrarCorrigido, 
   // As chamadas de nota (fix 1, I1): no alemão e no português, a chamada leva à nota e a nota volta à primeira chamada dela.
   // O inglês (o GGIG) numera as notas por capítulo, e os números não batem com os do GGG: as chamadas dele ficam texto.
   const notas = useMemo(() => (lingua === 'en' ? [] : p.notas.map((n) => n.ordinal)), [lingua, p.notas])
-  const saltos = useMemo(() => saltosDasNotas(p, lingua, notas, idNotas), [p, lingua, notas, idNotas])
+  const saltos = useMemo(() => saltosDasNotas(p.trechos, lingua, notas, idNotas), [p.trechos, lingua, notas, idNotas])
   const quantas = [...p.trechos, ...p.notas].reduce((n, t) => n + correcoesDe(t, lingua).length, 0)
   const fonte =
     lingua === 'de'
@@ -300,17 +301,18 @@ function Coluna({ lingua, p, computador, linhas, corrigido, aoMostrarCorrigido, 
 }
 
 /** As âncoras das notas e das chamadas de uma coluna (os ids, únicos na página) e o trecho da primeira chamada de cada nota. */
-interface SaltosDasNotas {
+export interface SaltosDasNotas {
   nota: (n: number) => string
   chamada: (n: number) => string
   /** número da nota → id do trecho em que está a primeira chamada dela, na ordem do texto */
   primeiraChamada: ReadonlyMap<number, string>
 }
 
-function saltosDasNotas(p: ParagrafoDetalhe, lingua: Lingua, notas: readonly number[], prefixo: string): SaltosDasNotas {
+/** As âncoras de uma coluna, sobre os trechos corridos dela (o § e, na leitura da Nunn, a seção; Tarefa 23 da Nunn). */
+export function saltosDasNotas(trechos: readonly TrechoDoParagrafo[], lingua: Lingua, notas: readonly number[], prefixo: string): SaltosDasNotas {
   const primeira = new Map<number, string>()
   if (notas.length > 0)
-    for (const t of p.trechos) {
+    for (const t of trechos) {
       const texto = lingua === 'de' || t.portugues === null ? t.texto : t.portugues
       for (const ch of chamadasDeNota(texto)) if (notas.includes(ch.numero) && !primeira.has(ch.numero)) primeira.set(ch.numero, t.id)
     }
@@ -321,7 +323,7 @@ function saltosDasNotas(p: ParagrafoDetalhe, lingua: Lingua, notas: readonly num
  * Um salto dentro da página (a chamada → a nota, a nota → a chamada): rola até o alvo e põe o foco nele. O `href` é o da
  * própria página (no HashRouter, `#id` seria outra rota); o clique com modificador fica com o navegador.
  */
-function Salto({ alvo, rotulo, className, id, children }: { alvo: string; rotulo: string; className: string; id?: string; children: ReactNode }) {
+export function Salto({ alvo, rotulo, className, id, children }: { alvo: string; rotulo: string; className: string; id?: string; children: ReactNode }) {
   const { pathname } = useLocation()
   return (
     <a
@@ -363,18 +365,29 @@ interface PropsDoTexto {
   /** Os números das notas cujas chamadas viram links (vazio: nenhuma). */
   notas?: readonly number[]
   saltos?: SaltosDasNotas
+  /**
+   * Os links do texto (padrão: as referências às figuras do §, `linksDasFiguras`). A leitura da Nunn passa os dela
+   * (`linksDaSecao`, Tarefa 23 da Nunn): a menção do próprio livro fica em negrito, como impressa.
+   */
+  links?: (texto: string) => LinkNoTexto[]
+  /** A chamada de nota em `<sup>` com o número (a Nunn, notas de 2–3 algarismos; tela 1), não os algarismos sobrescritos. */
+  chamadaEmSup?: boolean
+  /** No começo do parágrafo, antes do texto: a etiqueta da parte do sítio do Anhang («a · Localização»; Tarefa 24b da Nunn). */
+  antes?: ReactNode
+  /** A língua do parágrafo, quando não é a da página (a bibliografia impressa do sítio do Anhang, no português). */
+  lang?: string
 }
 
 /** Um trecho (ou uma nota) numa língua, com os termos (no português), os links das figuras e, ligadas, as correções. */
-function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota = false, notas = NENHUM, saltos }: PropsDoTexto) {
+export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota = false, notas = NENHUM, saltos, links, chamadaEmSup = false, antes, lang }: PropsDoTexto) {
   const Tag = nota ? 'span' : 'p'
   const semTraducao = lingua === 'pt' && t.portugues === null
   const texto = lingua === 'de' || semTraducao ? t.texto : lingua === 'pt' ? t.portugues! : t.ingles
   const correcoes = corrigido ? correcoesDe(t, lingua) : NENHUM
   const termos: readonly Termo[] = lingua === 'pt' && !semTraducao ? t.termos : NENHUM
   const pecas = useMemo(
-    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: linksDasFiguras(texto, referencias), correcoes, notas })),
-    [texto, termos, referencias, correcoes, notas],
+    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: links ? links(texto) : linksDasFiguras(texto, referencias), correcoes, notas })),
+    [texto, termos, referencias, correcoes, notas, links],
   )
   // a primeira chamada de cada nota na coluna recebe a âncora para a qual a nota volta
   const vistas = new Set<number>()
@@ -386,8 +399,9 @@ function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota
   if (texto === null)
     return <Tag className={`${classe} paragrafo-falta`}>{nota ? 'Sem inglês para esta nota.' : 'Sem inglês para este trecho.'}</Tag>
   return (
-    <Tag className={classe} lang={semTraducao ? 'de' : undefined}>
+    <Tag className={classe} lang={semTraducao ? 'de' : lang}>
       {semTraducao && <small className="paragrafo-sem-traducao" lang="pt-BR">sem tradução ainda; o original: </small>}
+      {antes}
       {pecas.map((peca, i) => (
         <PecaNoTexto
           key={i}
@@ -397,6 +411,8 @@ function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota
           cartao={cartao}
           saltos={saltos}
           ancora={ancoras[i]}
+          proprios={links !== undefined}
+          emSup={chamadaEmSup}
         />
       ))}
     </Tag>
@@ -411,9 +427,13 @@ interface PropsDaPeca {
   saltos?: SaltosDasNotas
   /** Esta chamada é a primeira da nota na coluna: a nota volta a ela. */
   ancora?: boolean
+  /** Os links a peças (`/item/…`) são menções do próprio livro: em negrito (a leitura da Nunn). */
+  proprios?: boolean
+  /** A chamada em `<sup>` com o número (a leitura da Nunn). */
+  emSup?: boolean
 }
 
-function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false }: PropsDaPeca) {
+function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, proprios = false, emSup = false }: PropsDaPeca) {
   const formas = useFormasEmUso()
   const doPacote = useFormasDoPacote()
   switch (peca.tipo) {
@@ -430,14 +450,14 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false }: Pr
     case 'chamada':
       return saltos ? (
         <Salto alvo={saltos.nota(peca.numero)} className="paragrafo-chamada" rotulo={`nota ${peca.numero}`} id={ancora ? saltos.chamada(peca.numero) : undefined}>
-          {peca.texto}
+          {emSup ? <sup>{peca.numero}</sup> : peca.texto}
         </Salto>
       ) : (
         <>{peca.texto}</>
       )
     case 'link':
       return (
-        <LinkComOrigem className="paragrafo-fig" to={peca.destino}>
+        <LinkComOrigem className={`paragrafo-fig${proprios && peca.destino.startsWith('/item/') ? ' paragrafo-fig-proprio' : ''}`} to={peca.destino}>
           {peca.texto}
         </LinkComOrigem>
       )
@@ -471,7 +491,7 @@ interface LidoAberto {
   regra: string
 }
 
-interface CartaoDoLido {
+export interface CartaoDoLido {
   id: string
   aberto: LidoAberto | null
   posicao: { top: number; left: number } | null
@@ -480,7 +500,7 @@ interface CartaoDoLido {
 }
 
 /** O cartão aberto por uma correção, posto logo abaixo dela, dentro da página (cortado nas margens de 16 px). */
-function useCartaoDoLido(raiz: RefObject<HTMLDivElement | null>): CartaoDoLido {
+export function useCartaoDoLido(raiz: RefObject<HTMLDivElement | null>): CartaoDoLido {
   const id = useId()
   const [aberto, setAberto] = useState<LidoAberto | null>(null)
   const [posicao, setPosicao] = useState<{ top: number; left: number } | null>(null)
@@ -530,7 +550,7 @@ function useCartaoDoLido(raiz: RefObject<HTMLDivElement | null>): CartaoDoLido {
   return { id, aberto, posicao, abrir, fechar }
 }
 
-function CartaoDoLido({ cartao }: { cartao: CartaoDoLido }) {
+export function CartaoDoLido({ cartao }: { cartao: CartaoDoLido }) {
   const ref = useRef<HTMLDivElement>(null)
   // Num aparelho estreito o cartão pode passar da margem direita: ajusta depois de medir.
   useLayoutEffect(() => {

@@ -1,8 +1,12 @@
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { textoDeObjetos } from '../ui/numero'
 
-/** A obra (publicação + volume) como aparece nas abas das Coleções e na trilha do Grupo. */
+/**
+ * A obra (publicação + volume) como aparece nas abas das Coleções e na trilha do Grupo. O rótulo usa o nome do livro
+ * (`rotuloDoLivro`: a Nunn é «Nunn», nunca a sigla; Tarefa 25a); a chave fica a sigla.
+ */
 export const chaveDaObra = (publicacao: string, volume: string) => (volume ? `${publicacao}-${volume}` : publicacao)
-export const rotuloDaObra = (publicacao: string, volume: string) => `${publicacao} ${volume}`.trim()
+export const rotuloDaObra = (publicacao: string, volume: string) => `${rotuloDoLivro(publicacao)} ${volume}`.trim()
 
 /** O endereço do grupo `pai` com a subcoleção `sub` escolhida (o grupo dividido do computador); sem `sub`, «Todos». */
 export const caminhoNoGrupo = (pai: string, sub?: string | null) =>

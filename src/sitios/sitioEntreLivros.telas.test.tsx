@@ -49,10 +49,11 @@ describe('o sítio do livro em parágrafos com o número de um sítio do catálo
     renderizarRota('/sitios')
     await waitFor(() => expect(linhas()).toContain('TESTE-2'))
     expect(linhas()).not.toContain('TESTEG-2')
-    expect(linhas()).toEqual(['TESTE-5', 'TESTE-8', 'TESTE-1', 'TESTE-7', 'TESTEG-9', 'TESTE-2', 'TESTE-3', 'TESTE-6'])
+    // Tarefa 24b da Nunn: com os dois sítios do Anhang da TESTEN (TESTEN-11 e TESTEN-10)
+    expect(linhas()).toEqual(['TESTE-5', 'TESTEN-11', 'TESTE-8', 'TESTE-1', 'TESTE-7', 'TESTEG-9', 'TESTEN-10', 'TESTE-2', 'TESTE-3', 'TESTE-6'])
     // os 3 objetos do catálogo e a figura F200001
     await waitFor(() => expect(linhaDe('TESTE-2')).toHaveTextContent('4 objetos'))
-    expect(screen.getByRole('button', { name: /^Todas, / })).toHaveAccessibleName('Todas, 8 sítios')
+    expect(screen.getByRole('button', { name: /^Todas, / })).toHaveAccessibleName('Todas, 10 sítios')
   })
 
   it('o mapa tem um ponto só nessa coordenada, e o cartão é de um sítio (não «2 sítios neste ponto»)', async () => {

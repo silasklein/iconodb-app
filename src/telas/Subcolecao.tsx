@@ -12,6 +12,7 @@ import { numeroPtBr, textoDeObjetos as objetos } from '../ui/numero'
 import { caminhoNoGrupo, rotuloDaObra, tituloDoGrupo } from './obras'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
 import { LerOsParagrafos, ParagrafosDaSecao, rotuloDaSecao, textoDeFiguras, textoDoIntervalo, tituloDaSecao } from './LivroEmParagrafos'
+import { AbbildungenDoGrupo, LerNoCapitulo, rotuloDaSubcolecaoNoLivro, textoDaSubcolecaoAberta, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
 import './Grupo.css'
 import './Subcolecao.css'
 
@@ -45,6 +46,9 @@ export function Subcolecao({ g, pai }: Props) {
   }
   const estadoDaVizinha = passos === null ? undefined : estadoVindoDoPai(pai.id, passos + 1)
 
+  // O bloco do catálogo ou a seção do livro em capítulos (a Nunn; Tarefa 24a, tela 5b): o resumo dele (só esse livro o pede).
+  const resumo = useResumoDosCapitulos(g.emCapitulos ? g.publicacao : '').get(g.id)
+
   // No computador a subcoleção abre dentro do grupo, escolhida na lista (GrupoDividido).
   if (computador) return <Navigate replace to={caminhoNoGrupo(pai.id, g.id)} />
 
@@ -60,17 +64,22 @@ export function Subcolecao({ g, pai }: Props) {
             <span aria-hidden="true">‹</span>
             {tituloDoGrupo(pai).texto}
           </Link>
-          <span className="subcolecao-etiqueta">{livro ? rotuloDaSecao(obra, g.numero) : [obra, g.periodo, g.numero].filter(Boolean).join(' · ')}</span>
-          <h1>{livro ? tituloDaSecao(g) : g.titulo}</h1>
+          <span className="subcolecao-etiqueta">
+            {g.emCapitulos ? rotuloDaSubcolecaoNoLivro(g.publicacao, pai.numero, resumo) : livro ? rotuloDaSecao(obra, g.numero) : [obra, g.periodo, g.numero].filter(Boolean).join(' · ')}
+          </span>
+          <h1>{g.emCapitulos ? tituloNaLista({ numero: g.numero ?? '', titulo: g.titulo }) : livro ? tituloDaSecao(g) : g.titulo}</h1>
           <span className="subcolecao-contagem">
-            {livro
+            {g.emCapitulos
+              ? textoDaSubcolecaoAberta(resumo, g.objetos)
+              : livro
               ? [textoDeFiguras(g.objetos), textoDoIntervalo(livro)].join(' · ')
               : [objetos(g.objetos), g.posicao ? `subcoleção ${numeroPtBr(g.posicao.n)} de ${numeroPtBr(g.posicao.total)}` : null].filter(Boolean).join(' · ')}
           </span>
           {livro && <LerOsParagrafos sigla={g.publicacao} intervalo={livro} rotulo="Ler a seção" botao />}
+          {g.emCapitulos && <LerNoCapitulo rota={resumo?.leitura ?? null} rotulo={resumo?.cabecalho ? 'Ler o bloco' : 'Ler a seção'} botao />}
         </div>
 
-        {livro ? (
+        {g.emCapitulos ? null : livro ? (
           <div className="subcolecao-paragrafos">
             <ParagrafosDaSecao sigla={g.publicacao} paragrafos={g.paragrafosDaSecao} />
           </div>
@@ -78,18 +87,22 @@ export function Subcolecao({ g, pai }: Props) {
           <Introducao grupoId={g.id} numero={g.numero} trechos={g.introducao} />
         )}
 
-        <section className="grupo-objetos subcolecao-objetos" aria-label={livro ? 'Figuras da seção' : 'Objetos da subcoleção'}>
-          <div className="grupo-objetos-topo">
-            <h2>
-              {livro ? 'Figuras da seção' : 'Objetos'} <span className="codigo">{numeroPtBr(g.objetos)}</span>
-            </h2>
-          </div>
-          <div className="grupo-grade">
-            {g.itens.map((o) => (
-              <CartaoDeObjeto key={o.numero} objeto={o} state={estado} />
-            ))}
-          </div>
-        </section>
+        {/* a seção do livro em capítulos só com Abbildungen (Tarefa 25b da Nunn): sem a grade vazia das peças */}
+        {!(g.emCapitulos && g.objetos === 0 && (g.abbildungen?.length ?? 0) > 0) && (
+          <section className="grupo-objetos subcolecao-objetos" aria-label={g.emCapitulos ? (resumo?.cabecalho ? 'Peças do bloco' : 'Peças da seção') : livro ? 'Figuras da seção' : 'Objetos da subcoleção'}>
+            <div className="grupo-objetos-topo">
+              <h2>
+                {g.emCapitulos ? (resumo?.cabecalho ? 'Peças do bloco' : 'Peças da seção') : livro ? 'Figuras da seção' : 'Objetos'} <span className="codigo">{numeroPtBr(g.objetos)}</span>
+              </h2>
+            </div>
+            <div className="grupo-grade">
+              {g.itens.map((o) => (
+                <CartaoDeObjeto key={o.numero} objeto={o} state={estado} />
+              ))}
+            </div>
+          </section>
+        )}
+        <AbbildungenDoGrupo lista={g.abbildungen} estado={estado} />
 
         <div className="grupo-notas subcolecao-notas">
           <NotasDoAlvo tipo="grupo" ref_={g.id} variante="secao" />

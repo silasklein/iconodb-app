@@ -36,7 +36,7 @@ export function CartaoDeObjeto({ objeto, state, grande = false, em, rodape }: Pr
     <Link className={`cartao-objeto${grande ? ' cartao-grande' : ''}`} to={`/item/${encodeURIComponent(objeto.numero)}`} state={comVoltar(state, origem)}>
       <span className="cartao-imagem">
         {/* As imagens de um objeto SKC são do id dele (o número provisório pode mudar). */}
-        <MiniaturaDoObjeto numero={objeto.skc ? objeto.itemId : objeto.numero} caminho={objeto.miniatura} alt={objeto.tipo ?? `Objeto ${objeto.numero}`} />
+        <MiniaturaDoObjeto numero={objeto.skc ? objeto.itemId : objeto.numero} caminho={objeto.miniatura} alt={objeto.tipo ?? `Objeto ${objeto.numero}`} semFigura={!!objeto.semFigura} />
       </span>
       <span className="cartao-texto">
         <span className="cartao-numero codigo">

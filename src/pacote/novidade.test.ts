@@ -20,8 +20,11 @@ import {
 } from './novidade'
 
 const MANIFESTO = 'nucleo/manifest.json'
-/** Os rótulos dos livros do pacote sintético (pacote 11: o TESTE, o livro em parágrafos e a tradução dele). */
-const ROTULOS = ['TESTE I', 'TESTEG', 'TESTEGEN']
+/**
+ * Os rótulos dos livros do pacote sintético (pacote 11: o TESTE, o livro em parágrafos e a tradução dele; pacote 12: o TESTEN),
+ * na ordem do tipo de cada livro no manifesto (Tarefa 23 da Nunn): catálogo, parágrafos, capítulos, tradução.
+ */
+const ROTULOS = ['TESTE I', 'TESTEG', 'TESTEN', 'TESTEGEN']
 const codificar = (texto: string) => Uint8Array.from(new TextEncoder().encode(texto))
 
 /** A Fonte de teste com o manifesto alterado (e, se dado, um arquivo trocado e anunciado nele). */
@@ -129,6 +132,38 @@ describe('compararComODropbox: o pacote do Dropbox é outro que o do aparelho?',
 
 describe('rotulosDosLivros', () => {
   const pub = (p: object) => ({ sigla: 'IPIAO', ...p })
+  it('na ordem dos livros do app (revisão da Tarefa 22 da Nunn): o que a ordem não tem vem depois, na ordem do manifesto', () => {
+    const manifesto = { publicacoes: ['GGG', 'GGIG', 'IPIAO', 'NOVO', 'NUNN'].map((sigla) => ({ sigla })) }
+    expect(rotulosDosLivros(manifesto, ['IPIAO', 'GGG', 'NUNN', 'GGIG'])).toEqual(['IPIAO', 'GGG', 'NUNN', 'GGIG', 'NOVO'])
+    expect(rotulosDosLivros(manifesto)).toEqual(['GGG', 'GGIG', 'IPIAO', 'NOVO', 'NUNN'])
+  })
+  it('compararComODropbox e procurarNovidade: o tipo de cada livro no manifesto (Tarefa 23 da Nunn) ganha da ordem do banco aberto', async () => {
+    expect(await compararComODropbox(fonteDeTeste(), armazemMemoria(), ['TESTEGEN', 'TESTEN'])).toEqual({
+      tipo: 'nova',
+      rotulos: ['TESTE I', 'TESTEG', 'TESTEN', 'TESTEGEN'],
+    })
+    const n = await procurarNovidade({ obterFonte: async () => fonteDeTeste(), armazem: armazemMemoria(), ordemDosLivros: async () => ['TESTEN'] })
+    expect(n).toEqual({ tipo: 'nova', rotulos: ['TESTE I', 'TESTEG', 'TESTEN', 'TESTEGEN'] })
+  })
+  it('o tipo no manifesto ordena antes de abrir o banco: catálogo, parágrafos, capítulos, tradução; no mesmo tipo, o manifesto', () => {
+    const manifesto = {
+      publicacoes: [
+        { sigla: 'GGG', tipo: 'paragrafos' },
+        { sigla: 'GGIG', tipo: 'traducao' },
+        { sigla: 'IPIAO', tipo: 'catalogo' },
+        { sigla: 'NUNN', tipo: 'capitulos' },
+        { sigla: 'OUTRO', tipo: 'catalogo' },
+      ],
+    }
+    expect(rotulosDosLivros(manifesto)).toEqual(['IPIAO', 'OUTRO', 'GGG', 'NUNN', 'GGIG'])
+    expect(rotulosDosLivros(manifesto, ['NUNN', 'GGIG'])).toEqual(['IPIAO', 'OUTRO', 'GGG', 'NUNN', 'GGIG'])
+  })
+  it('sem o tipo em algum livro (pacote de antes), ou com um tipo desconhecido: a ordem do banco aberto, como antes', () => {
+    const semUm = { publicacoes: [{ sigla: 'GGIG', tipo: 'traducao' }, { sigla: 'IPIAO' }, { sigla: 'NUNN', tipo: 'capitulos' }] }
+    expect(rotulosDosLivros(semUm, ['IPIAO', 'NUNN', 'GGIG'])).toEqual(['IPIAO', 'NUNN', 'GGIG'])
+    const estranho = { publicacoes: [{ sigla: 'GGIG', tipo: 'traducao' }, { sigla: 'IPIAO', tipo: 'outro' }] }
+    expect(rotulosDosLivros(estranho)).toEqual(['GGIG', 'IPIAO'])
+  })
   it('vários volumes: a sigla e o primeiro–último', () => {
     const volumes = ['I', 'II', 'III', 'IV'].map((v) => ({ volume: v, rotulo: `IPIAO ${v}`, ano: 2000 }))
     expect(rotulosDosLivros({ publicacoes: [pub({ volume: '', rotulo: 'IPIAO', volumes })] })).toEqual(['IPIAO I–IV'])

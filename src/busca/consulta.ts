@@ -7,7 +7,7 @@
  * Este e o `consultas.ts` são os únicos lugares com SQL; as telas só chamam funções.
  */
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
-import { obrasDoPacote, resumosDosItens, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { livrosEmCapitulos, obrasDoPacote, resumosDosItens, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import type { Registro } from '../usuario/fusao'
@@ -16,6 +16,7 @@ import { chaveDaFonte, lerReferenciaDigitada } from '../banco/referencias'
 import { caminhoDoParagrafo, numeroDoParagrafo } from '../banco/paragrafos'
 import { obrasDeLeitura, rotaDoTrecho, trechosNaLeitura } from '../banco/leitura'
 import type { TipoDeTexto } from '../leitura/ordem'
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { indiceDeNotas } from '../notas/indiceDeNotas'
 import { numeracaoDe, numeroDoObjeto, objetosComNumero } from '../objetos-skc/atual'
 import { garantirOsDonosDosTrechos } from '../hipoteses/garantirDonos'
@@ -124,8 +125,8 @@ export interface ParagrafoAchado {
    * igual ao de antes da leitura): vale 'paragrafo'.
    */
   tipo?: 'paragrafo' | 'pagina'
-  /** Na página: o tipo do passo («Introdução do grupo»…), a etiqueta da linha. */
-  rotuloDoTipo?: TipoDeTexto
+  /** Na página: o tipo do passo («Introdução do grupo»…), a etiqueta da linha; no livro em capítulos, também a nota e a entrada. */
+  rotuloDoTipo?: TipoDeTexto | 'entrada' | 'nota'
   /** A publicação da página do §: o livro; um trecho da tradução (o GGIG, `publication.translation_of`) abre o § do original. */
   sigla: string
   /** O número do §; na página, a página impressa. */
@@ -382,15 +383,22 @@ async function itensDosSitios(pubs: readonly PublicacaoAberta[], palavras: reado
   return itens
 }
 
-/** Itens dos grupos da obra (author_group) cujo título casa com a consulta. */
+/**
+ * Itens dos grupos da obra (author_group) cujo título casa com a consulta. No livro em capítulos, sem as Abbildungen: não são
+ * peças (decisão 106; revisão do branch da Nunn, I1), nem cartão, nem total, nem faceta.
+ */
 async function itensDosGrupos(pubs: readonly PublicacaoAberta[], palavras: readonly string[], tabela: FoldTabela): Promise<string[]> {
   const itens: string[] = []
+  const capitulos = await livrosEmCapitulos()
   for (const pub of pubs) {
     const grupos = await executar<L>(`SELECT id, title_de, title_pt, period_pt FROM ${pub.esquema}.author_group`)
     const ids = grupos.filter((l) => casa(palavras, [l.title_de, l.title_pt, l.period_pt].map(s).filter(Boolean).join(' '), tabela)).map((l) => s(l.id)!)
     if (ids.length === 0) continue
+    const semAbb = capitulos.has(pub.sigla)
+      ? ` AND NOT EXISTS (SELECT 1 FROM ${pub.esquema}.item ab WHERE ab.id = gi.item_id AND ab.kind = 'intro_figure')`
+      : ''
     const achados = await executar<L>(
-      `SELECT DISTINCT item_id FROM ${pub.esquema}.author_group_item WHERE group_id IN (SELECT value FROM json_each($ids))`,
+      `SELECT DISTINCT gi.item_id FROM ${pub.esquema}.author_group_item gi WHERE gi.group_id IN (SELECT value FROM json_each($ids))${semAbb}`,
       { $ids: lista(ids) },
     )
     itens.push(...achados.map((l) => s(l.item_id)!))
@@ -448,6 +456,9 @@ async function objetosCitados(digitado: string): Promise<string[]> {
  * `skcnr<n>` (como "TESTE" acha os objetos do livro; veja src/usuario/indice.ts).
  */
 export async function objetosDaReferencia(digitado: string, pubs: readonly PublicacaoAberta[], estado: Estado): Promise<string[] | null> {
+  // o livro em capítulos (a Nunn; revisão do branch, I2): a forma impressa («Nunn Gl. 12», «Nunn Tf. 9,1») acha a peça pelo apelido
+  const impressa = await objetosDaFormaImpressa(digitado, pubs)
+  if (impressa) return impressa
   const ref = lerReferenciaDigitada(digitado)
   if (!ref) return null
   if (ref.sigla === SIGLA_SKC) {
@@ -458,6 +469,19 @@ export async function objetosDaReferencia(digitado: string, pubs: readonly Publi
   }
   const daSigla = pubs.filter((p) => p.sigla.toUpperCase() === ref.sigla)
   if (daSigla.length === 0) return null
+  // O livro em capítulos (revisão do branch, I2): o número sem série é o da entrada do catálogo («Nunn 5» = Gl. 5), exato; o
+  // `number` de uma figura é o da série dela (T 5, K 5), que o livro não imprime sozinho; a Abb. não é peça e não dá objeto.
+  const capitulos = await livrosEmCapitulos()
+  if (daSigla.every((p) => capitulos.has(p.sigla))) {
+    if (ref.abb) return []
+    const doCatalogo = await porPublicacao(
+      daSigla,
+      (esq) => `SELECT i.id FROM ${esq}.item i WHERE upper(i.publication) = $sigla AND i.kind = 'catalog'
+        AND i.number = CAST($numero AS INTEGER) AND lower(i.suffix) = $sufixo`,
+      { $sigla: ref.sigla, $numero: String(ref.numero), $sufixo: ref.sufixo },
+    )
+    return unicos(await numerosDosItens(doCatalogo.map((l) => s(l.id)!)))
+  }
   const linhas = await porPublicacao(
     daSigla,
     (esq) => `
@@ -468,6 +492,30 @@ export async function objetosDaReferencia(digitado: string, pubs: readonly Publi
     { $sigla: ref.sigla, $tipo: ref.abb ? 'intro_figure' : 'catalog', $numero: String(ref.numero), $sufixo: ref.sufixo, $volume: ref.volume ?? '' },
   )
   return unicos(await numerosDosItens(linhas.map((l) => s(l.id)!)))
+}
+
+/** A chave de um apelido impresso para comparar o digitado: sem espaços nem pontos, em minúsculas («Tf. 9,1» → «tf9,1»). */
+const chaveDoApelido = (texto: string) => texto.toLowerCase().replace(/[\s.]+/g, '')
+
+/**
+ * A forma impressa de uma peça do livro em capítulos (revisão do branch da Nunn, I2): a sigla (ou o nome do livro, «Nunn») e um
+ * apelido que o livro imprime, com a série antes do número: «Nunn Gl. 12», «Nunn Tf. 9,1», «Nunn AI/Nr. 907». Acha a peça pelo
+ * `item_alias` (sem diferença de espaços, pontos e caixa); um apelido que não existe não acha nada. null quando o digitado não tem
+ * essa forma, ou a sigla não é de um livro em capítulos aberto.
+ */
+async function objetosDaFormaImpressa(digitado: string, pubs: readonly PublicacaoAberta[]): Promise<string[] | null> {
+  const m = /^\s*([^\s,:]+)[\s,:]+((?:gl|tf|[a-z]+\/nr)\.?\s*\d.*?)\s*$/iu.exec(digitado)
+  if (!m) return null
+  const capitulos = await livrosEmCapitulos()
+  const sigla = m[1]!.toUpperCase()
+  const daSigla = pubs.filter((p) => capitulos.has(p.sigla) && (p.sigla.toUpperCase() === sigla || rotuloDoLivro(p.sigla).toUpperCase() === sigla))
+  if (daSigla.length === 0) return null
+  const linhas = await porPublicacao(
+    daSigla,
+    (esq) => `SELECT item_id FROM ${esq}.item_alias WHERE lower(replace(replace(alias, ' ', ''), '.', '')) = $chave`,
+    { $chave: chaveDoApelido(m[2]!) },
+  )
+  return unicos(await numerosDosItens(linhas.map((l) => s(l.item_id)!)))
 }
 
 /**
@@ -728,6 +776,9 @@ function filtrosDeixamOsSoltos(filtros: Filtros): boolean {
 
 const comparar = (a: string, b: string) => a.localeCompare(b, 'pt', { numeric: true, sensitivity: 'base' })
 
+/** O rótulo de uma publicação no filtro «Publicação»: o nome do livro (`rotuloDoLivro`: a Nunn é «Nunn»; Tarefa 25a). */
+export const rotuloDaPublicacaoNaFaceta = (sigla: string, rotulo?: string): string => rotuloDoLivro(rotulo ?? sigla)
+
 function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
   return CHAVES_DE_FILTRO.map((chave) => {
     const contagem = new Map<string, { rotulo: string; n: number }>()
@@ -735,7 +786,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
       if (valor === SEM_VALOR) return chave === 'sitio' ? 'Sem sítio' : 'Sem tipo'
       switch (chave) {
         case 'publicacao':
-          return c?.publicacoes.get(valor) ?? valor
+          return rotuloDaPublicacaoNaFaceta(valor, c?.publicacoes.get(valor))
         case 'periodo':
           return PERIODOS[valor] ?? valor
         case 'sitio':
@@ -874,14 +925,17 @@ async function paginasDosTrechos(
     { $ids: lista([...naLeitura.keys()]) },
   )
   const daLinha = new Map(linhas.map((l) => [s(l.id)!, l]))
-  const porPasso = new Map<string, { achado: ParagrafoAchado; passo: number; casou: boolean }>()
+  const porPasso = new Map<string, { achado: ParagrafoAchado; passo: number; nota: boolean; casou: boolean }>()
   for (const id of trechos) {
     const t = naLeitura.get(id)
     const l = daLinha.get(id)
     if (!t || !l) continue
-    const chave = `${t.sigla}|${t.passo}`
+    // a nota do livro em capítulos é um achado à parte (Tarefa 24a da Nunn); a descrição da entrada vai ao passo dela
+    const chave = `${t.sigla}|${t.passo}|${t.separado ?? ''}`
+    const rota = t.rota ?? rotaDoTrecho(t.sigla, id)
     const atual = porPasso.get(chave) ?? {
       passo: t.passo,
+      nota: t.separado !== undefined,
       casou: false,
       achado: {
         tipo: 'pagina' as const,
@@ -889,25 +943,25 @@ async function paginasDosTrechos(
         sigla: t.sigla,
         numero: t.pagina,
         rotulo: t.rotulo,
-        caminho: rotaDoTrecho(t.sigla, id),
+        caminho: rota,
         trechos: [],
         publicacoes: [t.sigla],
         trecho: trechoAchado(l, false, digitado, palavras, tabela)!,
-        trilha: [],
+        trilha: t.trilha ?? [],
       },
     }
     if (!atual.casou) {
       const visivel = trechoAchado(l, true, digitado, palavras, tabela)
       if (visivel) {
         atual.achado.trecho = visivel
-        atual.achado.caminho = rotaDoTrecho(t.sigla, id)
+        atual.achado.caminho = rota
         atual.casou = true
       }
     }
     if (!atual.achado.trechos.includes(id)) atual.achado.trechos.push(id)
     porPasso.set(chave, atual)
   }
-  return [...porPasso.values()].sort((x, y) => x.passo - y.passo).map((x) => x.achado)
+  return [...porPasso.values()].sort((x, y) => x.passo - y.passo || Number(x.nota) - Number(y.nota)).map((x) => x.achado)
 }
 
 /**

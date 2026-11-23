@@ -1,9 +1,11 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
 import { OrigemDosLinks } from '../app/OrigemDosLinks'
-import { passoDoItem } from '../banco/leitura'
+import { lugarNoLivroEmCapitulos, passoDoItem } from '../banco/leitura'
 import type { NoLivro as LugarNoLivro } from '../banco/tipos'
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
+import { rotuloDoLivro } from '../leitura/rotulos'
+import { useCarregar } from '../ui/useCarregar'
 import { chaveDaObra, rotuloDaObra, tituloDoGrupo, type TituloDoLivro as Titulo } from '../telas/obras'
 import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
 import type { Idioma } from './Leitura'
@@ -41,6 +43,7 @@ export function NoLivro({ lugares, idioma, origens }: { lugares: readonly LugarN
         const sub = l.subcolecao ? { id: l.subcolecao.id, ...tituloDaSubcolecao(l.subcolecao, idioma) } : null
         // Um período vazio ('' no pacote) conta como sem período: o nome do livro vira o link, sem repetir.
         const periodo = l.periodo?.trim() || null
+        if (l.emCapitulos) return <LugarNoLivroEmCapitulos key={`${l.grupo.id}|${l.subcolecao?.id ?? ''}`} lugar={l} origem={origens?.get(l.itemId) ?? null} />
         if (l.emParagrafos) {
           return (
             <p className="no-livro-caminho" key={`${l.grupo.id}|${l.subcolecao?.id ?? ''}`}>
@@ -107,6 +110,51 @@ function LerAEntrada({ itemId, origem }: { itemId: string; origem: string | null
       <BotaoDaLeitura para={leitura} rotulo="Ler no livro" />
     </OrigemDosLinks>
   ) : null
+}
+
+/**
+ * A linha do livro em capítulos (telas 2 e 3 da Nunn): o nome do livro («Nunn») e o caminho da peça como a leitura o mostra (os
+ * grupos em links, os títulos do livro em português), e «Ler no livro», que abre o passo dela (a entrada do selo, ou a seção que
+ * discute a figura). Antes de chegar o caminho, os grupos do lugar.
+ */
+function LugarNoLivroEmCapitulos({ lugar, origem }: { lugar: LugarNoLivro; origem: string | null }) {
+  const carga = useCarregar(() => lugarNoLivroEmCapitulos(lugar.itemId), lugar.itemId)
+  const dados = carga.fase === 'ok' ? carga.dados : null
+  const partes = dados
+    ? dados.trilha
+    : [
+        { rotulo: tituloDoGrupo(lugar.grupo).texto, grupo: lugar.grupo.id },
+        ...(lugar.subcolecao ? [{ rotulo: rotuloDaSubcolecao(lugar.subcolecao.numero, lugar.subcolecao.titulo), grupo: lugar.subcolecao.id }] : []),
+      ]
+  return (
+    <div className="no-livro-lugar">
+      <p className="no-livro-caminho">
+        <span className="no-livro-livro">{rotuloDoLivro(lugar.publicacao)}</span>
+        <span className="no-livro-sep" aria-hidden="true">
+          {' · '}
+        </span>
+        {partes.map((t, i) => (
+          <span key={i}>
+            {i > 0 && <Separador />}
+            {'grupo' in t && t.grupo ? (
+              <Link to={`/grupo/${encodeURIComponent(t.grupo)}`}>{t.rotulo}</Link>
+            ) : 'rota' in t && t.rota ? (
+              <Link to={t.rota} lang={'lang' in t ? t.lang : undefined}>
+                {t.rotulo}
+              </Link>
+            ) : (
+              <span lang={'lang' in t ? t.lang : undefined}>{t.rotulo}</span>
+            )}
+          </span>
+        ))}
+      </p>
+      {dados && (
+        <OrigemDosLinks rotulo={origem}>
+          <BotaoDaLeitura para={dados.rota} rotulo="Ler no livro" />
+        </OrigemDosLinks>
+      )}
+    </div>
+  )
 }
 
 function Separador() {

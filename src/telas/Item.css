@@ -397,3 +397,9 @@
   line-height: 1.5;
   color: var(--secundario-item);
 }
+
+/* As medidas do livro em capítulos (telas 2 e 3 da Nunn): a escala da prancha em cinza, junto das medidas. */
+.item-ficha .medida-escala {
+  color: var(--secundario-item);
+  white-space: nowrap;
+}

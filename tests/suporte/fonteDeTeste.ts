@@ -24,6 +24,11 @@ export const RAIZ_DO_PACOTE_9 = join(import.meta.dirname, '..', 'fixtures', 'pac
  * continua a abri-lo (sem `correcao_de_leitura`, sem o TESTEG e o TESTEGEN).
  */
 export const RAIZ_DO_PACOTE_10 = join(import.meta.dirname, '..', 'fixtures', 'pacote-10')
+/**
+ * Nunn (Tarefa 22): o pacote sintético do schema 11 de antes do livro em capítulos (69c6eb2), só o núcleo. O app novo continua a
+ * abri-lo (sem `passage.heading_path` e sem o TESTEN).
+ */
+export const RAIZ_DO_PACOTE_11 = join(import.meta.dirname, '..', 'fixtures', 'pacote-11')
 
 function arquivosEm(pasta: string): string[] {
   return readdirSync(pasta).flatMap((nome) => {

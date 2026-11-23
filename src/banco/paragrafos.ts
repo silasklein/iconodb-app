@@ -204,3 +204,72 @@ export function fraseDoTrechoQueCita(original: string, portugues: string | null,
   const primeira = portugues ? dividirEmFrases(portugues)[0] : undefined
   return primeira ? { frase: primeira, lingua: 'pt' } : { frase: frasesOriginais[0] ?? original.trim(), lingua: 'original' }
 }
+
+const escaparRegex = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const DE_PRANCHA = /^Tf\. (\d+),(\d+)([a-z]?)$/
+
+/**
+ * A frase cita a peça por esta forma? O apelido de prancha («Tf. 9,2») acha a figura com a mesma letra («Tf. 9,2», não
+ * «Tf. 9,2a» nem «Tf. 9,21») e a faixa que a contém pelo número («Tf. 9,1-2», «Tf. 9,1–3»; revisão da Tarefa 22, m2); as
+ * outras formas («Gl. 12», «Nr. 12», «AI/Nr. 907») valem inteiras (não acham «Nr. 120»). A figura que vem depois de «;» sem o
+ * «Tf.» («Tf. 9,1; 10,4») não é achada.
+ */
+export function citaAForma(frase: string, forma: string): boolean {
+  return ondeCitaAForma(frase, forma) !== null
+}
+
+/** Onde a frase cita a forma (a regra de `citaAForma`): o começo e o fim da menção; null se não cita. */
+function ondeCitaAForma(frase: string, forma: string): { inicio: number; fim: number } | null {
+  const p = DE_PRANCHA.exec(forma)
+  if (!p) {
+    const m = new RegExp(`(?<![\\w/])${escaparRegex(forma)}(?![\\d\\w])`).exec(frase)
+    return m ? { inicio: m.index, fim: m.index + m[0].length } : null
+  }
+  const [, prancha, figura, letra] = p
+  const alvo = Number(figura)
+  const re = new RegExp(`(?<![\\w/])Tf\\.\\s*${prancha},\\s*(\\d+)([a-z]?)(?:\\s*[-–]\\s*(\\d+)[a-z]?)?(?![\\d,])`, 'g')
+  for (const m of frase.matchAll(re)) {
+    const inicio = Number(m[1])
+    const cita = m[3] !== undefined ? inicio <= alvo && alvo <= Number(m[3]) : inicio === alvo && (m[2] ?? '') === letra
+    if (cita) return { inicio: m.index, fim: m.index + m[0].length }
+  }
+  return null
+}
+
+/**
+ * O destaque da peça na frase que a cita (o «Discutida em» do livro em capítulos, tela 3 da Nunn): a menção de uma das `formas`
+ * e, quando ela está num parêntese curto, o parêntese inteiro («(Tf. 9,1–2)»), como `destaqueDaFigura`. null sem menção.
+ */
+export function destaqueDaForma(frase: string, formas: readonly string[]): { inicio: number; fim: number } | null {
+  for (const f of formas) {
+    const r = ondeCitaAForma(frase, f)
+    if (!r) continue
+    const abre = frase.lastIndexOf('(', r.inicio)
+    const fecha = frase.indexOf(')', r.fim)
+    const dentro = abre >= 0 && fecha >= 0 && !frase.slice(abre + 1, r.inicio).includes(')') && !frase.slice(r.fim, fecha).includes('(')
+    return dentro && fecha + 1 - abre <= PARENTESE_ATE ? { inicio: abre, fim: fecha + 1 } : r
+  }
+  return null
+}
+
+/**
+ * As frases de um trecho linha a linha: o sítio do Anhang tem uma linha por parte («a - Lage: …», «Funde: …») sem ponto entre
+ * algumas delas (revisão da Tarefa 24a da Nunn, 5); cada linha é dividida em frases como o resto.
+ */
+const frasesPorLinha = (texto: string): string[] => texto.split(/\n+/).flatMap(dividirEmFrases)
+
+/**
+ * A frase que cita a peça: a primeira (do português, depois do original) com uma das `formas` dela (`citaAForma`); sem
+ * achar, a primeira frase do português (ou do original). Para o «Discutida em» do livro em capítulos (`secoesQueCitam`).
+ */
+export function fraseQueCitaAPeca(original: string, portugues: string | null, formas: readonly string[]): { frase: string; lingua: 'pt' | 'original' } {
+  for (const [texto, lingua] of [
+    [portugues, 'pt'],
+    [original, 'original'],
+  ] as const) {
+    if (!texto) continue
+    const frase = frasesPorLinha(texto).find((x) => formas.some((f) => citaAForma(x, f)))
+    if (frase) return { frase, lingua }
+  }
+  return portugues ? { frase: frasesPorLinha(portugues)[0] ?? portugues, lingua: 'pt' } : { frase: frasesPorLinha(original)[0] ?? original, lingua: 'original' }
+}

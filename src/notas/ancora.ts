@@ -17,6 +17,9 @@
  */
 import type { TrechoDaFonte } from '../banco/consultas'
 
+/** O que a âncora lê de um trecho: o id e o texto (o caminho de títulos de `TrechoDaFonte` não conta). */
+type TextoDoTrecho = Pick<TrechoDaFonte, 'id' | 'texto'>
+
 export interface Ancora {
   /** O id do trecho no pacote (`passage.id`, estável entre versões). */
   p: string
@@ -35,7 +38,7 @@ export async function shaDoTrecho(texto: string): Promise<string> {
 }
 
 /** As âncoras de uma lista de trechos, ordenadas pelo id. Sem WebCrypto, lista vazia. */
-export async function ancorasDe(trechos: readonly TrechoDaFonte[]): Promise<Ancora[]> {
+export async function ancorasDe(trechos: readonly TextoDoTrecho[]): Promise<Ancora[]> {
   if (!globalThis.crypto?.subtle) return []
   const ordenados = [...trechos].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   return Promise.all(ordenados.map(async (t) => ({ p: t.id, sha: await shaDoTrecho(t.texto) })))
@@ -58,7 +61,7 @@ export interface Conferencia {
 }
 
 /** Compara as âncoras guardadas com os trechos de agora. Trechos novos no objeto não contam. */
-export async function avaliarAncoras(guardadas: readonly Ancora[], atuais: readonly TrechoDaFonte[]): Promise<Conferencia> {
+export async function avaliarAncoras(guardadas: readonly Ancora[], atuais: readonly TextoDoTrecho[]): Promise<Conferencia> {
   const porId = new Map(atuais.map((t) => [t.id, t.texto]))
   const mudaram: string[] = []
   const sumiram: string[] = []
@@ -74,7 +77,7 @@ export async function avaliarAncoras(guardadas: readonly Ancora[], atuais: reado
  * "Já conferi": as âncoras de agora para uma nota que o usuário conferiu com a fonte. O trecho que mudou ganha o sha do
  * texto atual, o que já não está no pacote sai, o que não mudou fica como estava.
  */
-export async function reconferir(guardadas: readonly Ancora[], atuais: readonly TrechoDaFonte[]): Promise<Ancora[]> {
+export async function reconferir(guardadas: readonly Ancora[], atuais: readonly TextoDoTrecho[]): Promise<Ancora[]> {
   const porId = new Map(atuais.map((t) => [t.id, t.texto]))
   const novas: Ancora[] = []
   for (const a of guardadas) {

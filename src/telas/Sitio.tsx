@@ -5,6 +5,7 @@ import type { ObjetoResumo, Sitio as SitioDoLivro } from '../banco/tipos'
 import { caminhoDaBusca } from '../busca/url'
 import { useObjetosSkc } from '../colecoes/objetosSkc'
 import { AvisoDeSitioParecido } from '../sitios/AvisoDeSitioParecido'
+import { NoApendice } from '../sitios/NoApendice'
 import { CampoDeTextoDoSitio, CampoNomeDoSitio, CoordenadaDoSitio, GrafiasDoSitio, mesmaCoordenada } from '../sitios/CorrigirSitio'
 import { sitiosComEsteNome, useDadosDoSitio, useSitiosParaComparar, useTrocasDeSitio } from '../sitios/doUsuario'
 import { GrafiasAgrupadas, nomeImpressoNasGrafias } from '../sitios/Grafias'
@@ -26,7 +27,7 @@ import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { origensDe, useRedirecionamentos } from '../pacote/redirecionamentos'
 import { estadoAtual } from '../usuario/estado'
 import { coordenadaAte5, coordenadaEmGraus, enderecoDoMapa } from './coordenada'
-import { EXPLICACAO_DO_TEXTO, MarcaDoTextoNoCartao } from '../item/Figura'
+import { explicacaoDoTexto, MarcaDoTextoNoCartao } from '../item/Figura'
 import { CabecalhoDoDetalhe, ErroNoDetalhe, Linha, MolduraDoDetalhe, NaoEncontrado, SecaoDeObjetos } from './detalhe'
 import { VeioDeVoce } from './VeioDeVoce'
 import '../imagens-usuario/MarcaSkc.css'
@@ -604,6 +605,10 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
         </section>
       )}
 
+      {/* Tarefa 24b da Nunn (tela 4): o trecho do sítio no Anhang do livro em capítulos, deste sítio e dos mesclados nele */}
+      {/* (o sítio seu também: a pessoa pode ficar com ele numa mescla com um sítio do Anhang, e o trecho vem pelo mesclado) */}
+      {!excluido && <NoApendice ids={[id, ...mescladosAqui]} />}
+
       {sobre && !excluido && <SecaoDePartes id={id} sobre={sobre} objetosEm={objetosEm} />}
 
       <SecaoDeObjetos
@@ -612,7 +617,7 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
         objetos={objetosEmOrdem}
         computador={computador}
         em={(o) => (o.parte !== undefined && sobre ? sobre.nome(o.parte) : null)}
-        apoio={objetosEmOrdem.some((o) => o.achadoDoTexto) ? EXPLICACAO_DO_TEXTO : undefined}
+        apoio={explicacaoDoTexto(objetosEmOrdem.map((o) => o.achadoDoTexto)) ?? undefined}
         rodape={(o) => (o.achadoDoTexto ? <MarcaDoTextoNoCartao achado={o.achadoDoTexto} /> : null)}
       />
 

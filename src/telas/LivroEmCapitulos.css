@@ -1,0 +1,28 @@
+/*
+ * O livro em capítulos nas Coleções (Tarefa 24a da Nunn, tela 5b): o cabeçalho do catálogo («C. Catálogo») na lista das seções,
+ * acima dos blocos dele. Só tokens que já existem.
+ */
+.grupo-dividido-grupo-titulo,
+.grupo-subcolecoes-cabecalho {
+  display: block;
+  margin: 18px 0 4px;
+  font: 600 11px/1.4 var(--fonte-texto);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--secundario);
+}
+
+/*
+ * O bloco «Abbildungen» do capítulo ou da seção (Tarefa 25b da Nunn): as linhas da lista das seções, com o rótulo impresso
+ * («Nunn Abb. 36») na coluna do número, que cresce com ele.
+ */
+.grupo-subcolecao.abbildung-do-grupo {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.grupo-dividido-principal > .abbildungen-do-grupo {
+  margin: 32px 0 0;
+  padding: 0;
+}
+.subcolecao-corpo > .abbildungen-do-grupo {
+  margin-top: 24px;
+}

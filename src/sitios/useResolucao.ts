@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { aoReabrir, geracaoDoBanco } from '../banco/cliente'
-import { objetosDosSitios } from '../banco/consultas'
+import { numerosDosObjetosNasArvores } from '../banco/consultas'
 import { useRedirecionamentos, type Redirecionamentos } from '../pacote/redirecionamentos'
 import type { Estado } from '../usuario/fusao'
 import { useLido } from '../usuario/useLido'
@@ -97,36 +97,44 @@ export function useDestinosDosSitios(): Redirecionamentos | null {
 }
 
 let semRepetir: { motor: number; porArvore: Map<string, Promise<ReadonlySet<string>>> } | null = null
+// Atualizar os livros na sessão («versão nova» → Preparando → `reabrirBanco`) mantém o motor: a leitura guardada das árvores é
+// esquecida, como as outras do pacote (revisão do branch da Nunn, I4).
+aoReabrir(() => {
+  semRepetir = null
+})
 
 /** As trocas de sítio (`item-sitio`): número do objeto → o sítio a que a pessoa o ligou. */
 export type TrocasDosObjetos = ReadonlyMap<string, { sitio: string | null }>
 
 /**
- * Para cada destino com absorvidos ou partes, quantos objetos do pacote há na árvore dele, cada um uma vez (`objetosDosSitios`:
- * uma consulta por árvore, guardada por pacote), sem os que a pessoa ligou a um sítio da mesma árvore (`trocas`; eles contam
- * pela pessoa: `objetosDoPacoteNaArvore`). Os outros sítios não entram (a soma das contagens já é a certa).
+ * Para cada destino com absorvidos ou partes, quantos objetos do pacote há na árvore dele, cada um uma vez, sem os que a pessoa
+ * ligou a um sítio da mesma árvore (`trocas`; eles contam pela pessoa: `objetosDoPacoteNaArvore`). Os outros sítios não entram
+ * (a soma das contagens já é a certa). As árvores que ainda não estão guardadas vão juntas numa leitura só
+ * (`numerosDosObjetosNasArvores`; Tarefa 25b da Nunn: antes, uma rodada de consultas por árvore, ~85 no pacote real), e cada
+ * uma fica guardada enquanto o mesmo pacote está aberto (o motor e a reabertura).
  */
 export async function objetosDoPacoteSemRepetir(r: Resolucao, trocas?: TrocasDosObjetos | null): Promise<ReadonlyMap<string, number>> {
   const motor = geracaoDoBanco()
   if (semRepetir?.motor !== motor) semRepetir = { motor, porArvore: new Map() }
   const cache = semRepetir.porArvore
+  const arvores = r.sitios
+    .filter((k) => r.destino(k) === k)
+    .map((d) => ({ d, arvore: arvoreDoSitio(r, d) }))
+    .filter((x) => x.arvore.length > 1)
+    .map((x) => ({ ...x, chave: x.arvore.join('\u0000') }))
+  const novas = [...new Map(arvores.filter((x) => !cache.has(x.chave)).map((x) => [x.chave, x.arvore])).entries()]
+  if (novas.length > 0) {
+    const juntas = numerosDosObjetosNasArvores(novas.map(([, arvore]) => arvore))
+    novas.forEach(([chave], i) => {
+      const pedido = juntas.then((todas) => todas[i]!)
+      cache.set(chave, pedido)
+      pedido.catch(() => {
+        if (cache.get(chave) === pedido) cache.delete(chave)
+      })
+    })
+  }
   const saida = new Map<string, number>()
-  await Promise.all(
-    r.sitios
-      .filter((k) => r.destino(k) === k)
-      .map(async (d) => {
-        const arvore = arvoreDoSitio(r, d)
-        if (arvore.length === 1) return
-        const chave = arvore.join('\u0000')
-        let pedido = cache.get(chave)
-        if (!pedido) {
-          pedido = objetosDosSitios(arvore).then((m) => new Set([...m.values()].flatMap((os) => os.map((o) => o.numero))))
-          cache.set(chave, pedido)
-          pedido.catch(() => cache.delete(chave))
-        }
-        saida.set(d, objetosDoPacoteNaArvore(r, arvore, await pedido, trocas))
-      }),
-  )
+  await Promise.all(arvores.map(async ({ d, arvore, chave }) => saida.set(d, objetosDoPacoteNaArvore(r, arvore, await cache.get(chave)!, trocas))))
   return saida
 }
 

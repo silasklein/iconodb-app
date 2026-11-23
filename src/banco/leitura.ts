@@ -8,11 +8,45 @@
  * e kind `running_text`, `period_overview` ou `caption`; as entradas, as do catálogo do volume.
  */
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
-import { caminhoDoGrupo, livrosEmParagrafos, numerosDosItens, resumosDosItens, temColuna, temSubcolecoes, termos } from './consultas'
-import { dividirEmFrases } from './paragrafos'
+import {
+  apelidosDosItens,
+  caminhoDoGrupo,
+  caminhoDoTrecho,
+  colunaDoCaminho,
+  grafiasDoPacote,
+  livrosEmCapitulos,
+  livrosEmParagrafos,
+  numerosDosItens,
+  resumosDosItens,
+  temColuna,
+  temSubcolecoes,
+  termos,
+  trechosDoLivro,
+} from './consultas'
+import { caminhoDoParagrafo, dividirEmFrases, fraseQueCitaAPeca, numeroDoParagrafo } from './paragrafos'
 import { formatarReferencias } from './referencias'
-import type { EstadoDaTraducao, LinhaDaLeitura, ObraDeLeitura, PassoDetalhe, ReferenciaDoParagrafo, VizinhoDaLeitura } from './tipos'
+import type {
+  EstadoDaTraducao,
+  GrupoNoCaminho,
+  LinhaDaLeitura,
+  LugarDoAchado,
+  ParteDaTrilha,
+  ObraDeLeitura,
+  PassoDetalhe,
+  ReferenciaDaSecao,
+  ReferenciaDoParagrafo,
+  RemissaoDaSecao,
+  SecaoDetalhe,
+  SecaoQueCita,
+  TituloNaLingua,
+  VizinhoDaLeitura,
+} from './tipos'
+import { escalaDasMedidas, medidaEmPortugues } from '../leitura/linksDaSecao'
+import { rotuloDoLivro } from '../leitura/rotulos'
+import { cabecalhosQueComecam, prefixoComum, trilhaDoPasso, type GrupoDaTrilha } from '../leitura/trilha'
+import { numeroComoImpresso } from '../ui/tituloDoGrupo'
 import { entradasDoMapa, MAPAS_DO_LIVRO } from '../leitura/mapasDoLivro'
+import { ordemDoLivroEmCapitulos, type EntradaDoCapitulo, type GrupoDoCapitulo, type TrechoDoCapitulo } from '../leitura/ordemDosCapitulos'
 import {
   ordemDaObra,
   paginaDoLocator,
@@ -39,8 +73,11 @@ export const rotaDaEntrada = (sigla: string, chave: string) => `/ler/${encodeURI
 
 const rotaDoPasso = (sigla: string, p: PassoDaLeitura) => (p.tipo === 'texto' ? rotaDoTrecho(sigla, p.chave) : rotaDaEntrada(sigla, p.chave))
 
-/** O rótulo do volume e da obra no título: «TESTE I» (a publicação e o volume, como `origemDe` e o caminho do §). */
-const rotuloDoVolume = (sigla: string, volume: string) => `${sigla} ${volume}`.trim()
+/**
+ * O rótulo do volume e da obra no título: «TESTE I» (a publicação e o volume, como `origemDe` e o caminho do §); a Nunn é
+ * «Nunn», não a sigla (`rotuloDoLivro`, Tarefa 23 da Nunn).
+ */
+const rotuloDoVolume = (sigla: string, volume: string) => `${rotuloDoLivro(sigla)} ${volume}`.trim()
 
 /** Os rótulos das linhas da entrada (q3 A): a descrição e os campos 3–5. */
 const ROTULO_DA_DESCRICAO = 'Descrição'
@@ -50,6 +87,8 @@ const ROTULO_DO_CAMPO: Record<number, string> = {
   5: '5 · Suporte, material e estado',
 }
 const ROTULO_DA_LEGENDA = 'Mapa'
+/** A legenda de uma Abb. no passo da seção do livro em capítulos. */
+const ROTULO_DA_LEGENDA_DA_ABB = 'Legenda'
 
 const KINDS_DA_LEITURA = ['running_text', 'period_overview', 'caption'] as const
 
@@ -90,6 +129,10 @@ interface OrdemDaObra {
   parteDaLegenda: Map<string, ParteDaLegenda>
   /** O esquema tem `dating_ebw` e `dating.subject_id` (os pacotes de antes podem não ter: as entradas ficam sem código). */
   temEbw: boolean
+  /** Livro em capítulos (a Nunn): os passos são as seções e as entradas G e K (src/leitura/ordemDosCapitulos.ts). */
+  capitulos: boolean
+  /** `p.heading_path` (pacote 12) ou `NULL`: o caminho de títulos das linhas. */
+  colunaDoCaminho: string
 }
 
 let obrasGuardadas: { motor: number; pedido: Promise<PublicacaoAberta[]> } | null = null
@@ -189,6 +232,7 @@ function paginaImpressa(textPage: number | null, deslocamentos: readonly [number
 }
 
 async function lerOrdem(pub: PublicacaoAberta): Promise<OrdemDaObra> {
+  if ((await livrosEmCapitulos()).has(pub.sigla)) return lerOrdemDosCapitulos(pub)
   const { esquema: esq, sigla } = pub
   const sub = await temSubcolecoes()
   const [volumes, trechosL, entradasL, gruposDosItensL, gruposL] = await Promise.all([
@@ -278,6 +322,22 @@ async function lerOrdem(pub: PublicacaoAberta): Promise<OrdemDaObra> {
       for (const l of p.legendas) parteDaLegenda.set(l, parte)
     })
   const temEbw = (await temColuna(esq, 'dating_ebw', 'ebw_code')) && (await temColuna(esq, 'dating', 'subject_id'))
+  return {
+    sigla,
+    esquema: esq,
+    volumes,
+    passos,
+    ...indices(passos),
+    grupos,
+    parteDaLegenda,
+    temEbw,
+    capitulos: false,
+    colunaDoCaminho: await colunaDoCaminho(esq),
+  }
+}
+
+/** Os índices de cada trecho (todos os do passo de texto), de cada chave de entrada e de cada item de entrada. */
+function indices(passos: readonly PassoDaLeitura[]) {
   const porTrecho = new Map<string, number>()
   const porEntrada = new Map<string, number>()
   const porItem = new Map<string, number>()
@@ -288,7 +348,86 @@ async function lerOrdem(pub: PublicacaoAberta): Promise<OrdemDaObra> {
       porItem.set(p.itemId, i)
     }
   })
-  return { sigla, esquema: esq, volumes, passos, porTrecho, porEntrada, porItem, grupos, parteDaLegenda, temEbw }
+  return { porTrecho, porEntrada, porItem }
+}
+
+/**
+ * A ordem do livro em capítulos (a Nunn; Tarefa 22 da Nunn): os trechos corridos, as notas e as legendas com o caminho de
+ * títulos; as entradas (os itens de catálogo e as figuras com descrição de catálogo) com o apelido de catálogo; os grupos com os
+ * trechos e os itens em ordem. As páginas já impressas (`volume.page_offsets`). `ordemDoLivroEmCapitulos` faz o resto.
+ */
+async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra> {
+  const { esquema: esq, sigla } = pub
+  const [volumes, caminho] = await Promise.all([volumesDaObra(esq, sigla), colunaDoCaminho(esq)])
+  const volume = volumes[0]?.volume ?? ''
+  const deslocamentos = volumes[0]?.deslocamentos ?? []
+  const [trechosL, entradasL, gruposL, trechosDosGrupos, itensDosGrupos] = await Promise.all([
+    executar<L>(
+      `SELECT p.id, p.kind, p.locator, p.page, ${caminho} AS heading_path FROM ${esq}.passage p
+       WHERE p.publication = $sigla AND p.kind IN ('running_text', 'footnote', 'caption')`,
+      { $sigla: sigla },
+    ),
+    executar<L>(
+      `SELECT i.id, i.number, i.suffix, i.series, coalesce(i.text_page, 0) AS pagina,
+         (SELECT a.alias FROM ${esq}.item_alias a WHERE a.item_id = i.id AND a.kind = 'catalogo' ORDER BY a.alias LIMIT 1) AS apelido
+       FROM ${esq}.item i WHERE i.publication = $sigla AND (i.kind = 'catalog' OR EXISTS (
+         SELECT 1 FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
+         WHERE pi.item_id = i.id AND pi.role = 'describes' AND p.kind = 'catalog_description'))`,
+      { $sigla: sigla },
+    ),
+    executar<L>(`SELECT id, parent_id, ordinal, intro_passage_id FROM ${esq}.author_group WHERE publication = $sigla`, { $sigla: sigla }),
+    executar<L>(`SELECT group_id, passage_id FROM ${esq}.author_group_passage ORDER BY group_id, ordinal, passage_id`),
+    executar<L>(`SELECT group_id, item_id FROM ${esq}.author_group_item ORDER BY group_id, ordinal, item_id`),
+  ])
+  const agrupar = (linhas: L[], campo: string) => {
+    const m = new Map<string, string[]>()
+    for (const l of linhas) m.set(s(l.group_id)!, [...(m.get(s(l.group_id)!) ?? []), s(l[campo])!])
+    return m
+  }
+  const trechosPorGrupo = agrupar(trechosDosGrupos, 'passage_id')
+  const itensPorGrupo = agrupar(itensDosGrupos, 'item_id')
+  const trechos: TrechoDoCapitulo[] = trechosL.map((l) => ({
+    id: s(l.id)!,
+    kind: s(l.kind) as TrechoDoCapitulo['kind'],
+    locator: s(l.locator)!,
+    pagina: paginaImpressa(n(l.page), deslocamentos) ?? 0,
+    caminho: caminhoDoTrecho(l.heading_path, sigla) ?? [],
+  }))
+  const entradas: EntradaDoCapitulo[] = entradasL.map((l) => ({
+    itemId: s(l.id)!,
+    numero: n(l.number) ?? 0,
+    sufixo: s(l.suffix) ?? '',
+    serie: s(l.series) ?? '',
+    pagina: paginaImpressa(n(l.pagina), deslocamentos) ?? 0,
+    apelido: s(l.apelido),
+  }))
+  const grupos: GrupoDoCapitulo[] = gruposL.map((l) => ({
+    id: s(l.id)!,
+    paiId: s(l.parent_id),
+    ordinal: n(l.ordinal) ?? 0,
+    trechos: trechosPorGrupo.get(s(l.id)!) ?? [],
+    itens: itensPorGrupo.get(s(l.id)!) ?? [],
+  }))
+  const passos = ordemDoLivroEmCapitulos({ volume, trechos, entradas, grupos })
+  const gruposParaOrdem = new Map<string, GrupoParaOrdem>(
+    gruposL.map((l) => {
+      const paiId = s(l.parent_id)
+      const primeiro = trechosPorGrupo.get(s(l.id)!)?.[0] ?? null
+      return [s(l.id)!, { id: s(l.id)!, paiId, comeco: paiId ? (primeiro ?? s(l.intro_passage_id)) : (s(l.intro_passage_id) ?? primeiro) }]
+    }),
+  )
+  return {
+    sigla,
+    esquema: esq,
+    volumes,
+    passos,
+    ...indices(passos),
+    grupos: gruposParaOrdem,
+    parteDaLegenda: new Map(),
+    temEbw: false,
+    capitulos: true,
+    colunaDoCaminho: caminho,
+  }
 }
 
 /** As obras de leitura abertas, com os volumes na ordem de `volume.ordinal` e a rota do 1º passo de cada um. */
@@ -318,7 +457,8 @@ export async function ordemDaLeitura(sigla: string): Promise<PassoDaLeitura[] | 
 const estadoDe = (v: unknown) => (s(v) as EstadoDaTraducao | null) ?? null
 const desatualizadaDe = (v: unknown) => v === true || n(v) === 1
 
-const linhaDoTrecho = (l: L, rotulo: string | null): LinhaDaLeitura => ({
+/** A linha DE | PT de um trecho; com `sigla`, o caminho de títulos dele (q6 da decisão 93; sem a sigla do nível 0). */
+const linhaDoTrecho = (l: L, rotulo: string | null, sigla?: string): LinhaDaLeitura => ({
   id: s(l.id)!,
   rotulo,
   texto: s(l.text) ?? '',
@@ -326,10 +466,11 @@ const linhaDoTrecho = (l: L, rotulo: string | null): LinhaDaLeitura => ({
   termos: termos(l.termos),
   estado: estadoDe(l.translation_state),
   desatualizada: desatualizadaDe(l.translation_stale),
+  ...(sigla !== undefined ? { caminho: caminhoDoTrecho(l.heading_path, sigla) } : {}),
 })
 
-const SQL_TRECHOS = (esq: string) => `
-  SELECT p.id, p.kind, p.ordinal, p.text, p.translation_state, p.translation_stale, r.texto, r.termos
+const SQL_TRECHOS = (esq: string, caminho = 'NULL') => `
+  SELECT p.id, p.kind, p.ordinal, p.text, p.translation_state, p.translation_stale, r.texto, r.termos, ${caminho} AS heading_path
   FROM ${esq}.passage p LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id WHERE p.id IN ${EM_IDS}`
 
 const SQL_DESCRICOES = (esq: string) => `
@@ -340,13 +481,13 @@ const SQL_DESCRICOES = (esq: string) => `
 
 const porOrdinal = (a: L, b: L) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0) || cmpTexto(s(a.id)!, s(b.id)!)
 
-/** Os trechos do passo de texto, na ordem do passo; a legenda leva o rótulo «Mapa». */
-async function linhasDoTexto(esq: string, trechos: readonly string[]): Promise<LinhaDaLeitura[]> {
-  const linhas = await executar<L>(SQL_TRECHOS(esq), { $ids: ids(trechos) })
+/** Os trechos do passo de texto, na ordem do passo, com o caminho de títulos; a legenda leva o rótulo «Mapa». */
+async function linhasDoTexto(ordem: OrdemDaObra, trechos: readonly string[]): Promise<LinhaDaLeitura[]> {
+  const linhas = await executar<L>(SQL_TRECHOS(ordem.esquema, ordem.colunaDoCaminho), { $ids: ids(trechos) })
   const porId = new Map(linhas.map((l) => [s(l.id)!, l]))
   return trechos.flatMap((id) => {
     const l = porId.get(id)
-    return l ? [linhaDoTrecho(l, l.kind === 'caption' ? ROTULO_DA_LEGENDA : null)] : []
+    return l ? [linhaDoTrecho(l, l.kind === 'caption' ? ROTULO_DA_LEGENDA : null, ordem.sigla)] : []
   })
 }
 
@@ -355,12 +496,19 @@ async function descricoesDe(esq: string, itemId: string): Promise<L[]> {
   return (await executar<L>(SQL_DESCRICOES(esq), { $item: itemId })).sort(porOrdinal)
 }
 
-/** As linhas da entrada: a descrição e os campos 3, 4 e 5 (o campo vazio não aparece). */
-async function linhasDaEntrada(esq: string, itemId: string, descricoes: readonly L[]): Promise<LinhaDaLeitura[]> {
+/**
+ * Os rótulos das linhas da entrada do livro em capítulos (tela 1b da Nunn): o selo não tem o campo 4 (o período é do
+ * capítulo), e as medidas (campo 6, com a escala da prancha) entram.
+ */
+const ROTULO_DO_CAMPO_NOS_CAPITULOS: Record<number, string> = { 3: 'Local do achado', 5: 'Tipo e material', 6: 'Medidas' }
+
+/** As linhas da entrada: a descrição e os campos 3, 4 e 5 (no livro em capítulos, 3, 5 e 6); o campo vazio não aparece. */
+async function linhasDaEntrada(esq: string, itemId: string, descricoes: readonly L[], capitulos = false, serie = ''): Promise<LinhaDaLeitura[]> {
+  const rotulos = capitulos ? ROTULO_DO_CAMPO_NOS_CAPITULOS : ROTULO_DO_CAMPO
   const campos = await executar<L>(
     `SELECT cf.unit_id, cf.category, cf.literal, cf.translation_state, cf.translation_stale, r.texto, r.termos
      FROM ${esq}.catalog_field cf LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = cf.unit_id
-     WHERE cf.item_id = $item AND cf.category IN (3, 4, 5)`,
+     WHERE cf.item_id = $item AND cf.category IN (${Object.keys(rotulos).join(', ')})`,
     { $item: itemId },
   )
   campos.sort((a, b) => (n(a.category) ?? 0) - (n(b.category) ?? 0))
@@ -368,16 +516,40 @@ async function linhasDaEntrada(esq: string, itemId: string, descricoes: readonly
     ...descricoes.map((l) => linhaDoTrecho(l, ROTULO_DA_DESCRICAO)),
     ...campos
       .filter((l) => (s(l.literal) ?? '').trim() !== '')
-      .map((l) => ({
-        id: s(l.unit_id)!,
-        rotulo: ROTULO_DO_CAMPO[n(l.category)!]!,
-        texto: s(l.literal)!,
-        portugues: s(l.texto),
-        termos: termos(l.termos),
-        estado: estadoDe(l.translation_state),
-        desatualizada: desatualizadaDe(l.translation_stale),
-      })),
+      .map((l): LinhaDaLeitura => {
+        const linha: LinhaDaLeitura = {
+          id: s(l.unit_id)!,
+          rotulo: rotulos[n(l.category)!]!,
+          texto: s(l.literal)!,
+          portugues: s(l.texto),
+          termos: termos(l.termos),
+          estado: estadoDe(l.translation_state),
+          desatualizada: desatualizadaDe(l.translation_stale),
+        }
+        return capitulos && n(l.category) === 6 ? medidasDaEntrada(linha, serie === 'G') : linha
+      }),
   ]
+}
+
+/** Só números e «x»: as medidas que dispensam tradução (o português as mostra com «×»). */
+const SO_NUMEROS = /^[\d\s,.xX×]+$/
+
+/**
+ * As medidas da entrada do livro em capítulos (tela 1b da Nunn): a escala da prancha que o processamento junta a elas
+ * («(prancha 2:1)») sai do alemão (não é do livro) e vai à parte; o português é a tradução, se houver, ou as próprias medidas
+ * quando são só números («1,7 × 1,3 × 0,9 cm»); senão («Maße?»), nenhum. A unidade: o catálogo G da Nunn dá as medidas em
+ * centímetros (uma nota do capítulo do catálogo diz que as medidas são em centímetros), e o campo não a repete; `emCentimetros` a põe no
+ * português (revisão da Tarefa 23, menor 1). Nas outras séries, sem unidade.
+ */
+function medidasDaEntrada(linha: LinhaDaLeitura, emCentimetros: boolean): LinhaDaLeitura {
+  const { medida, escala } = escalaDasMedidas(linha.texto)
+  const portugues =
+    linha.portugues !== null
+      ? escalaDasMedidas(linha.portugues).medida
+      : SO_NUMEROS.test(medida)
+        ? `${medidaEmPortugues(medida)}${emCentimetros ? ' cm' : ''}`
+        : null
+  return { ...linha, texto: medida, portugues, escala }
 }
 
 /** As figuras que estes trechos citam (`passage_item 'mentions'`), menos as de `fora`, uma por objeto, na ordem das fontes. */
@@ -419,22 +591,72 @@ async function referenciasDe(esq: string, trechos: readonly string[], fora: read
 async function fraseDoPasso(esq: string, p: PassoDaLeitura): Promise<string | null> {
   const [l] = p.tipo === 'texto' ? await executar<L>(SQL_TRECHOS(esq), { $ids: ids([p.chave]) }) : await descricoesDe(esq, p.itemId)
   if (!l) return null
-  return dividirEmFrases(s(l.texto) ?? s(l.text) ?? '')[0] ?? null
+  // sem as chamadas de nota: no pé, a frase não tem as notas (Tarefa 23 da Nunn)
+  const frase = dividirEmFrases(s(l.texto) ?? s(l.text) ?? '')[0]
+  return frase === undefined ? null : semChamadasDeNota(frase)
 }
+
+/**
+ * A frase sem as chamadas de nota (os algarismos sobrescritos colados ao fim de uma palavra, «época.³»). A marca de edição
+ * antes do ano («Autor ²1999», comum nas citações dos livros) fica: o sobrescrito seguido de algarismo não é chamada (revisão da
+ * Tarefa 23, Important 1).
+ */
+export const semChamadasDeNota = (frase: string): string => frase.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?!\d)/gu, '')
 
 const rotuloDaEntrada = (sigla: string, p: Extract<PassoDaLeitura, { tipo: 'entrada' }>) =>
   formatarReferencias([{ obra: rotuloDoVolume(sigla, p.volume), numero: p.numero, sufixo: p.sufixo, abb: false }])
 
-/** O título do passo: «TESTE I, p. 10» (texto) ou «TESTE I: 1» (entrada, decisão 39). */
+/**
+ * O título do passo: «TESTE I, p. 10» (texto) ou «TESTE I: 1» (entrada, decisão 39); no livro em capítulos, «Kap. 2 · B. III. 2»
+ * (a seção) ou «TESTEN Gl. 12» (a entrada, pelo apelido de catálogo).
+ */
 const tituloDoPasso = (sigla: string, p: PassoDaLeitura) =>
-  p.tipo === 'texto' ? `${rotuloDoVolume(sigla, p.volume)}, p. ${p.pagina}` : rotuloDaEntrada(sigla, p)
+  p.tipo === 'texto'
+    ? (p.titulo ?? `${rotuloDoVolume(sigla, p.volume)}, p. ${p.pagina}`)
+    : p.apelido
+      ? `${rotuloDoVolume(sigla, p.volume)} ${p.apelido}`
+      : rotuloDaEntrada(sigla, p)
 
-/** O vizinho: «p. 10» no mesmo volume, «TESTE II, p. 4» no outro; a entrada, «TESTE I: 2». */
-async function vizinho(ordem: OrdemDaObra, p: PassoDaLeitura | undefined, volume: string): Promise<VizinhoDaLeitura | null> {
+/**
+ * O lugar do livro em capítulos `sigla` de onde veio o achado «do texto» do item `itemId` (Tarefa 25a da Nunn; `LugarDoAchado`):
+ * com o trecho (`assertion.passage_id`), a seção que o contém; sem trecho e com o localizador do campo do achado da entrada
+ * (`<item>#3`), a entrada do item. null: a obra não é livro em capítulos aberto, ou o passo não está na leitura (o achado tirado
+ * do crédito fica com «pelo crédito»).
+ */
+export async function lugarDoAchado(sigla: string, itemId: string, trechoId: string | null, localizador: string | null): Promise<LugarDoAchado | null> {
+  const ordem = await ordemGuardada(sigla)
+  if (!ordem?.capitulos) return null
+  const i = trechoId !== null ? ordem.porTrecho.get(trechoId) : localizador === `${itemId}#3` ? ordem.porItem.get(itemId) : undefined
+  if (i === undefined) return null
+  const p = ordem.passos[i]!
+  return {
+    tipo: p.tipo === 'texto' ? 'secao' : 'entrada',
+    titulo: tituloDoPasso(sigla, p),
+    rota: trechoId !== null ? rotaDoTrecho(sigla, trechoId) : rotaDoPasso(sigla, p),
+  }
+}
+
+/**
+ * O rótulo curto do vizinho de uma seção (Tarefa 23 da Nunn; tela 1, «‹ B. III. 1»): sem o começo («Kap. 2», «Anhang») que
+ * ele tem em comum com o título do passo atual; de outro capítulo, o título inteiro.
+ */
+export function rotuloCurto(atual: string, vizinho: string): string {
+  const cabeca = atual.split(' · ')[0]
+  const i = vizinho.indexOf(' · ')
+  return i > 0 && vizinho.slice(0, i) === cabeca ? vizinho.slice(i + 3) : vizinho
+}
+
+/**
+ * O vizinho: «p. 10» no mesmo volume, «TESTE II, p. 4» no outro; a entrada, «TESTE I: 2»; a seção, o título dela (curto ao
+ * lado de outra seção do mesmo capítulo, `rotuloCurto`).
+ */
+async function vizinho(ordem: OrdemDaObra, p: PassoDaLeitura | undefined, volume: string, atual?: PassoDaLeitura): Promise<VizinhoDaLeitura | null> {
   if (!p) return null
   const rotulo =
-    p.tipo === 'entrada'
-      ? rotuloDaEntrada(ordem.sigla, p)
+    p.tipo === 'entrada' || p.titulo
+      ? p.tipo === 'texto' && p.titulo && atual?.tipo === 'texto' && atual.titulo
+        ? rotuloCurto(atual.titulo, p.titulo)
+        : tituloDoPasso(ordem.sigla, p)
       : p.volume === volume
         ? `p. ${p.pagina}`
         : `${rotuloDoVolume(ordem.sigla, p.volume)}, p. ${p.pagina}`
@@ -467,13 +689,14 @@ export async function passoDaLeitura(sigla: string, alvo: { trecho: string } | {
 
   const [caminho, anterior, seguinte, corpo] = await Promise.all([
     p.grupo ? caminhoDoGrupo(esq, p.grupo) : Promise.resolve({ caminho: [], grupos: [] }),
-    vizinho(ordem, ordem.passos[i - 1], p.volume),
-    vizinho(ordem, ordem.passos[i + 1], p.volume),
-    p.tipo === 'texto' ? corpoDoTexto(ordem, p) : corpoDaEntrada(ordem, p),
+    vizinho(ordem, ordem.passos[i - 1], p.volume, p),
+    vizinho(ordem, ordem.passos[i + 1], p.volume, p),
+    p.tipo === 'texto' ? (ordem.capitulos ? corpoDaSecao(ordem, i) : corpoDoTexto(ordem, p)) : corpoDaEntrada(ordem, p),
   ])
 
   const de: PassoDetalhe['posicao']['de'] =
     p.tipo === 'texto' ? 'bloco' : p.grupo !== null && ordem.grupos.get(p.grupo)?.paiId ? 'subcolecao' : 'grupo'
+  const extras = await extrasDoPasso(ordem, p, corpo, caminho.grupos)
   return {
     sigla,
     volume: p.volume,
@@ -494,15 +717,288 @@ export async function passoDaLeitura(sigla: string, alvo: { trecho: string } | {
     alvo: 'trecho' in alvo ? alvo.trecho : null,
     anterior,
     seguinte,
+    secao: corpo.secao ?? null,
+    ...extras,
   }
 }
 
-type Corpo = Pick<PassoDetalhe, 'pagina' | 'linhas' | 'figuras' | 'entrada' | 'referencias'>
+type Corpo = Pick<PassoDetalhe, 'pagina' | 'linhas' | 'figuras' | 'entrada' | 'referencias'> & { secao?: SecaoDetalhe }
+
+// ---------------------------------------------------------------------------
+// A trilha, os títulos em português e o que a entrada do livro em capítulos mostra a mais (Tarefa 23 da Nunn)
+// ---------------------------------------------------------------------------
+
+/**
+ * O `unit_id` do português de um título do caminho (`TI-<sigla>-<título alemão impresso>`, em `unit_pt_render`): o caminho
+ * que o processamento usa para os títulos abaixo dos grupos sem mudar o schema 12 (`iconodb.translate.anchors.id_do_titulo`).
+ */
+export const idDoTitulo = (sigla: string, titulo: string) => `TI-${sigla}-${titulo}`
+
+/** O português dos títulos (`idDoTitulo`), os que o pacote tem; o vazio não conta. */
+async function titulosEmPortugues(esq: string, sigla: string, titulos: Iterable<string>): Promise<Map<string, string>> {
+  const lista = [...new Set(titulos)]
+  const saida = new Map<string, string>()
+  if (lista.length === 0) return saida
+  const linhas = await executar<L>(`SELECT unit_id, texto FROM ${esq}.unit_pt_render WHERE unit_id IN ${EM_IDS}`, {
+    $ids: ids(lista.map((t) => idDoTitulo(sigla, t))),
+  })
+  const porId = new Map(linhas.map((l) => [s(l.unit_id)!, s(l.texto) ?? '']))
+  for (const t of lista) {
+    const pt = porId.get(idDoTitulo(sigla, t))?.trim()
+    if (pt) saida.set(t, pt)
+  }
+  return saida
+}
+
+/** Os grupos do passo com o caminho (sem a sigla) e o número: a profundidade deles na trilha. */
+async function gruposDaTrilha(ordem: OrdemDaObra, grupos: readonly GrupoNoCaminho[]): Promise<(GrupoDaTrilha & { caminho: string[] })[]> {
+  if (grupos.length === 0) return []
+  const sub = await temSubcolecoes()
+  const linhas = await executar<L>(
+    `SELECT id, path, ${sub ? 'numero' : 'NULL AS numero'} FROM ${ordem.esquema}.author_group WHERE id IN ${EM_IDS}`,
+    { $ids: ids(grupos.map((g) => g.id)) },
+  )
+  const porId = new Map(linhas.map((l) => [s(l.id)!, l]))
+  return grupos.map((g) => {
+    const l = porId.get(g.id)
+    const caminho = caminhoDoTrecho(l?.path, ordem.sigla) ?? []
+    return { id: g.id, rotulo: g.rotulo, profundidade: caminho.length, numero: s(l?.numero), caminho }
+  })
+}
+
+/** O período em português de um título do nível de cima (o da obra de catálogo: «Allgemeine Einleitung» → «Introdução geral»). */
+async function periodoDoTitulo(ordem: OrdemDaObra, titulo: string): Promise<string | null> {
+  const [l] = await executar<L>(
+    `SELECT period_pt FROM ${ordem.esquema}.author_group WHERE publication = $sigla AND period_pt IS NOT NULL AND json_extract(path, '$[0]') = $t
+     ORDER BY ordinal, id LIMIT 1`,
+    { $sigla: ordem.sigla, $t: titulo },
+  )
+  return s(l?.period_pt)?.trim() || null
+}
+
+const mesmoCaminho = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((t, k) => b[k] === t)
+
+type Extras = Pick<PassoDetalhe, 'trilha' | 'subtitulo' | 'conjunto' | 'bloco' | 'prancha' | 'semFigura'>
+
+/** A trilha do passo e o título de cada nível de um caminho na língua da página (`trilhaNaObra`). */
+interface TrilhaNaObra {
+  trilha: ParteDaTrilha[]
+  tituloDe: (caminho: readonly string[], j: number) => TituloNaLingua
+  doPasso: (GrupoDaTrilha & { caminho: string[] })[]
+}
+
+/**
+ * A trilha do passo `p` (src/leitura/trilha.ts): no livro em capítulos, a seção (`caminhoDaSecao`) até o título acima dela e a
+ * entrada pelo caminho do item; na obra de catálogo, o passo sem grupo pelos títulos comuns às `caminhos` das linhas (tela 6), e
+ * o passo com grupo só pelos grupos. Serve à página da leitura e aos lugares do livro fora dela (Tarefa 24a da Nunn).
+ */
+async function trilhaNaObra(
+  ordem: OrdemDaObra,
+  p: PassoDaLeitura,
+  grupos: readonly GrupoNoCaminho[],
+  caminhoDaSecao: string[] | null,
+  caminhos: readonly (readonly string[] | null | undefined)[],
+): Promise<TrilhaNaObra> {
+  const esq = ordem.esquema
+  const sigla = ordem.sigla
+  const doPasso = await gruposDaTrilha(ordem, grupos)
+  let niveis: string[] = []
+  if (caminhoDaSecao) {
+    niveis = caminhoDaSecao.length > 1 ? caminhoDaSecao.slice(0, -1) : [...caminhoDaSecao]
+  } else if (ordem.capitulos && p.tipo === 'entrada') {
+    if (await temColuna(esq, 'item', 'heading_path')) {
+      const [l] = await executar<L>(`SELECT heading_path FROM ${esq}.item WHERE id = $item`, { $item: p.itemId })
+      niveis = caminhoDoTrecho(l?.heading_path, sigla) ?? []
+    }
+  } else if (!ordem.capitulos && p.tipo === 'texto' && p.grupo === null) {
+    niveis = prefixoComum(caminhos)
+  }
+  const titulos = [...niveis, ...(caminhoDaSecao ?? [])]
+  const pt = await titulosEmPortugues(esq, sigla, titulos)
+  const periodo = !ordem.capitulos && niveis.length > 0 && !pt.has(niveis[0]!) ? await periodoDoTitulo(ordem, niveis[0]!) : null
+  const grupoDe = (caminho: readonly string[]) => doPasso.find((g) => mesmoCaminho(g.caminho, caminho))
+  /** O título do nível `j` de `caminho`: o do grupo desse caminho, o português dele, o período (o 1º da obra de catálogo) ou o alemão. */
+  const tituloDe = (caminho: readonly string[], j: number): TituloNaLingua => {
+    const de = caminho[j]!
+    const g = grupoDe(caminho.slice(0, j + 1))
+    if (g) return { texto: g.rotulo }
+    const traduzido = pt.get(de) ?? (j === 0 ? periodo : null)
+    return traduzido ? { texto: traduzido } : { texto: de, lang: 'de' }
+  }
+  // no livro em capítulos, o título sem grupo leva à 1ª seção dele
+  const rota = (j: number): string | null => {
+    if (!ordem.capitulos) return null
+    const prefixo = niveis.slice(0, j + 1)
+    const q = ordem.passos.find((x) => x.tipo === 'texto' && x.caminho && prefixo.every((t, k) => x.caminho![k] === t))
+    return q ? rotaDoPasso(sigla, q) : null
+  }
+  const daTrilha = caminhoDaSecao ? doPasso.filter((g) => g.profundidade <= niveis.length) : doPasso
+  const trilha: ParteDaTrilha[] = trilhaDoPasso(niveis, daTrilha, (_, j) => tituloDe(niveis, j), rota)
+  return { trilha, tituloDe, doPasso }
+}
+
+/**
+ * A trilha (src/leitura/trilha.ts) e o que vai com ela (veja `PassoDetalhe`): no livro em capítulos, a seção até o título
+ * acima dela (o dela vai abaixo do título do passo) e a entrada pelo caminho do item; na obra de catálogo, o passo sem grupo
+ * pelos títulos comuns às linhas (tela 6), e o passo com grupo só pelos grupos (como antes).
+ */
+async function extrasDoPasso(ordem: OrdemDaObra, p: PassoDaLeitura, corpo: Corpo, grupos: readonly GrupoNoCaminho[]): Promise<Extras> {
+  const esq = ordem.esquema
+  const sigla = ordem.sigla
+  const secao = corpo.secao
+  const caminhoDaSecao = ordem.capitulos && p.tipo === 'texto' && secao ? secao.caminho : null
+  const itemDaEntrada = ordem.capitulos && p.tipo === 'entrada' ? p.itemId : null
+  const { trilha, tituloDe, doPasso } = await trilhaNaObra(
+    ordem,
+    p,
+    grupos,
+    caminhoDaSecao,
+    corpo.linhas.map((l) => l.caminho),
+  )
+  const extras: Extras = { trilha, subtitulo: null, conjunto: null, bloco: null, prancha: null, semFigura: false }
+  if (caminhoDaSecao && secao) {
+    const ultimo = caminhoDaSecao.length - 1
+    // o sítio do Anhang já está no título do passo («Anhang · Tell X»)
+    if (secao.tituloDaSecao && secao.rotulo !== 'apendice') extras.subtitulo = tituloDe(caminhoDaSecao, ultimo)
+    if (ultimo > 0) extras.conjunto = tituloDe(caminhoDaSecao, ultimo - 1)
+  }
+  if (itemDaEntrada && p.tipo === 'entrada') {
+    const [[prancha], [figura]] = await Promise.all([
+      executar<L>(`SELECT alias FROM ${esq}.item_alias WHERE item_id = $item AND kind = 'prancha' ORDER BY alias LIMIT 1`, { $item: itemDaEntrada }),
+      executar<L>(
+        `SELECT i.kind = 'catalog' AND NOT EXISTS (SELECT 1 FROM ${esq}.image m WHERE m.item_id = i.id) AS sem FROM ${esq}.item i WHERE i.id = $item`,
+        { $item: itemDaEntrada },
+      ),
+    ])
+    extras.prancha = s(prancha?.alias) ? `${rotuloDoVolume(sigla, p.volume)} ${s(prancha!.alias)}` : null
+    extras.semFigura = !!n(figura?.sem)
+    const bloco = p.grupo !== null && ordem.grupos.get(p.grupo)?.paiId ? doPasso.find((g) => g.id === p.grupo) : undefined
+    if (bloco?.numero) {
+      const apelidos = ordem.passos.flatMap((q) => (q.tipo === 'entrada' && q.grupo === p.grupo && q.apelido ? [q.apelido] : []))
+      extras.bloco = { rotulo: numeroComoImpresso(bloco.numero), faixa: faixaDosApelidos(apelidos) }
+    }
+  }
+  return extras
+}
+
+/**
+ * O lugar do passo `i` do livro em capítulos fora da página da leitura (Tarefa 24a da Nunn): a trilha dele, como a leitura a
+ * mostra, e os títulos do caminho inteiro em português (a trilha e, numa seção, o título dela; o sítio do Anhang já está no
+ * rótulo do passo e não se repete).
+ */
+async function lugarDoPasso(ordem: OrdemDaObra, i: number): Promise<{ trilha: ParteDaTrilha[]; titulos: string[] }> {
+  const p = ordem.passos[i]!
+  const grupos = p.grupo ? (await caminhoDoGrupo(ordem.esquema, p.grupo)).grupos : []
+  const caminhoDaSecao = ordem.capitulos && p.tipo === 'texto' ? (p.caminho ?? []) : null
+  const { trilha, tituloDe } = await trilhaNaObra(ordem, p, grupos, caminhoDaSecao, [])
+  const titulos = trilha.map((t) => t.rotulo)
+  if (caminhoDaSecao && caminhoDaSecao.length > 1 && p.tipo === 'texto' && p.rotulo !== 'apendice') {
+    titulos.push(tituloDe(caminhoDaSecao, caminhoDaSecao.length - 1).texto)
+  }
+  return { trilha, titulos }
+}
+
+/**
+ * O título sem grupo nem seção (o cabeçalho do catálogo, «C. Catálogo»; tela 2 da Nunn, revisão da Tarefa 24a) vira link à lista
+ * do capítulo nesse cabeçalho: o capítulo (a 1ª parte) com a subcoleção que vem logo abaixo dele escolhida (`?sub=`).
+ */
+function comCabecalhosLigados(trilha: ParteDaTrilha[]): ParteDaTrilha[] {
+  const capitulo = trilha[0]?.grupo
+  if (!capitulo) return trilha
+  return trilha.map((t, i) => {
+    if (t.grupo || t.rota) return t
+    const abaixo = trilha.slice(i + 1).find((x) => x.grupo)?.grupo
+    return abaixo ? { ...t, rota: `/grupo/${encodeURIComponent(capitulo)}?sub=${encodeURIComponent(abaixo)}` } : t
+  })
+}
+
+/** O lugar de uma peça no livro em capítulos: a rota do passo dela na leitura e a trilha desse passo (o «No livro» do objeto). */
+export interface LugarNoLivroEmCapitulos {
+  sigla: string
+  rota: string
+  trilha: ParteDaTrilha[]
+}
+
+/**
+ * O lugar da peça `itemId` no livro em capítulos (tela 2 e 3 da Nunn, «No livro» e «Ler no livro»): a entrada dela (o selo G, a
+ * figura K com descrição), ou a seção do caminho de títulos dela (a figura T, que o livro discute na seção; a 1ª com esse caminho,
+ * senão a 1ª que começa por ele). null fora do livro em capítulos ou sem passo.
+ */
+export async function lugarNoLivroEmCapitulos(itemId: string): Promise<LugarNoLivroEmCapitulos | null> {
+  const emCapitulos = await livrosEmCapitulos()
+  for (const pub of await publicacoesAbertas()) {
+    if (!emCapitulos.has(pub.sigla)) continue
+    const ordem = await ordemGuardada(pub.sigla)
+    if (!ordem?.capitulos) continue
+    let i = ordem.porItem.get(itemId)
+    if (i === undefined) {
+      if (!(await temColuna(pub.esquema, 'item', 'heading_path'))) continue
+      const [l] = await executar<L>(`SELECT heading_path FROM ${pub.esquema}.item WHERE id = $item`, { $item: itemId })
+      if (!l) continue
+      const caminho = caminhoDoTrecho(l.heading_path, pub.sigla) ?? []
+      if (caminho.length === 0) continue
+      const comeca = (x: readonly string[] | undefined) => !!x && caminho.every((t, k) => x[k] === t)
+      const igual = ordem.passos.findIndex((x) => x.tipo === 'texto' && !!x.caminho && mesmoCaminho(x.caminho, caminho))
+      const abaixo = igual >= 0 ? igual : ordem.passos.findIndex((x) => x.tipo === 'texto' && comeca(x.caminho))
+      if (abaixo < 0) continue
+      i = abaixo
+    }
+    return { sigla: pub.sigla, rota: rotaDoPasso(pub.sigla, ordem.passos[i]!), trilha: comCabecalhosLigados((await lugarDoPasso(ordem, i)).trilha) }
+  }
+  return null
+}
+
+/** «Gl. 12–13a»: o primeiro e o último apelido do bloco, com o começo comum («Gl. ») uma vez; um só, ele; nenhum, null. */
+export function faixaDosApelidos(apelidos: readonly string[]): string | null {
+  const a = apelidos[0]
+  const b = apelidos.at(-1)
+  if (!a || !b) return null
+  if (a === b) return a
+  const i = a.lastIndexOf(' ')
+  return i > 0 && b.startsWith(a.slice(0, i + 1)) ? `${a}–${b.slice(i + 1)}` : `${a}–${b}`
+}
 
 async function corpoDoTexto(ordem: OrdemDaObra, p: Extract<PassoDaLeitura, { tipo: 'texto' }>): Promise<Corpo> {
   const esq = ordem.esquema
-  const [linhas, figuras, referencias] = await Promise.all([linhasDoTexto(esq, p.trechos), figurasCitadas(esq, p.trechos), referenciasDe(esq, p.trechos)])
-  return { pagina: p.pagina, linhas: await comMapas(ordem, linhas), figuras, entrada: null, referencias }
+  const [linhas, figuras, referencias] = await Promise.all([linhasDoTexto(ordem, p.trechos), figurasCitadas(esq, p.trechos), referenciasDe(esq, p.trechos)])
+  return { pagina: p.pagina, linhas: await comCabecalhos(ordem, await comMapas(ordem, linhas)), figuras, entrada: null, referencias }
+}
+
+/**
+ * Os títulos que começam no meio do passo (q6 da decisão 93; tela 6 da Nunn): na linha cujo caminho muda em relação à
+ * anterior do mesmo passo, os títulos novos, em alemão e em português (o português do título, ou o alemão sem ele). No começo
+ * do passo, nenhum: a trilha já diz onde ele está.
+ */
+async function comCabecalhos(ordem: OrdemDaObra, linhas: LinhaDaLeitura[]): Promise<LinhaDaLeitura[]> {
+  const novos = linhas.map((l, k) => (k === 0 ? [] : cabecalhosQueComecam(linhas[k - 1]!.caminho, l.caminho)))
+  if (novos.every((x) => x.length === 0)) return linhas
+  const pt = await titulosEmPortugues(ordem.esquema, ordem.sigla, novos.flat())
+  return linhas.map((l, k) =>
+    novos[k]!.length === 0 ? l : { ...l, cabecalhos: novos[k]!.map((de) => ({ de, pt: pt.has(de) ? { texto: pt.get(de)! } : { texto: de, lang: 'de' as const } })) },
+  )
+}
+
+/** O passo de texto do livro em capítulos: a seção inteira (`detalheDaSecao`) e, para a página da leitura, as linhas dela. */
+async function corpoDaSecao(ordem: OrdemDaObra, i: number): Promise<Corpo> {
+  const secao = await detalheDaSecao(ordem, i)
+  const linha = (t: SecaoDetalhe['trechos'][number], rotulo: string | null): LinhaDaLeitura => ({
+    id: t.id,
+    rotulo,
+    texto: t.texto,
+    portugues: t.portugues,
+    termos: t.termos,
+    estado: t.estado,
+    desatualizada: t.desatualizada,
+    caminho: t.caminho,
+  })
+  return {
+    pagina: secao.paginas.primeira,
+    linhas: [...secao.trechos.map((t) => linha(t, null)), ...secao.legendas.map((t) => linha(t, ROTULO_DA_LEGENDA_DA_ABB))],
+    figuras: secao.figuras,
+    entrada: null,
+    referencias: secao.referencias,
+    secao,
+  }
 }
 
 /**
@@ -572,7 +1068,7 @@ async function corpoDaEntrada(ordem: OrdemDaObra, p: Extract<PassoDaLeitura, { t
   const descricoes = await descricoesDe(esq, p.itemId)
   const idsDasDescricoes = descricoes.map((l) => s(l.id)!)
   const [linhas, citadas, referencias, [peca], [itemL]] = await Promise.all([
-    linhasDaEntrada(esq, p.itemId, descricoes),
+    linhasDaEntrada(esq, p.itemId, descricoes, ordem.capitulos, p.serie ?? ''),
     figurasCitadas(esq, idsDasDescricoes, [p.itemId]),
     referenciasDe(esq, idsDasDescricoes, [p.itemId]),
     resumosDosItens([p.itemId], 'dada'),
@@ -620,6 +1116,94 @@ export async function passoDoItem(itemId: string): Promise<string | null> {
 
 
 // ---------------------------------------------------------------------------
+// O livro em capítulos nas Coleções (tela 5 da Nunn; Tarefa 24a)
+// ---------------------------------------------------------------------------
+
+/**
+ * O que as Coleções mostram de um capítulo, de uma seção ou de um bloco do catálogo do livro em capítulos: as páginas impressas
+ * dos passos dele, as peças (o catálogo e as figuras), a faixa do catálogo («Gl. 12–13a»), quantas não têm figura no livro, as
+ * seções (os títulos logo abaixo do capítulo), os sítios do Anhang, o 1º passo da leitura e, no bloco, o título acima dele
+ * («C. Catálogo»), em português.
+ */
+export interface ResumoNoCapitulo {
+  paginas: { de: number; ate: number } | null
+  /** As peças de catálogo (o selo G) do grupo. */
+  catalogo: number
+  /** As figuras (T, R, S, K); as Abbildungen não são peças e não contam (Tarefa 25b). */
+  figuras: number
+  semFigura: number
+  /** «Gl. 12–13a»: o primeiro e o último apelido de catálogo do grupo, na ordem dele; null sem catálogo. */
+  faixa: string | null
+  /** No capítulo: os títulos logo abaixo dele (as seções e os catálogos, «A.», «B.», «C. Catálogo»). */
+  secoes: number
+  /** Os sítios do Anhang (os passos do Apêndice). */
+  sitios: number
+  /** A rota do 1º passo do grupo na leitura; null sem passo. */
+  leitura: string | null
+  /** O bloco do catálogo: o título acima dele («C. Catálogo»), em português (ou o alemão impresso); null na seção. */
+  cabecalho: TituloNaLingua | null
+}
+
+/**
+ * O resumo de cada grupo (de cima e subcoleção) do livro em capítulos `sigla` (`ResumoNoCapitulo`), pelo id; vazio se a
+ * publicação não é livro em capítulos aberto.
+ */
+export async function resumoDosCapitulos(sigla: string): Promise<Map<string, ResumoNoCapitulo>> {
+  const saida = new Map<string, ResumoNoCapitulo>()
+  if (!(await livrosEmCapitulos()).has(sigla)) return saida
+  const ordem = await ordemGuardada(sigla)
+  if (!ordem?.capitulos) return saida
+  const esq = ordem.esquema
+  const [gruposL, itensL] = await Promise.all([
+    executar<L>(`SELECT id, parent_id, path FROM ${esq}.author_group WHERE publication = $sigla`, { $sigla: sigla }),
+    executar<L>(
+      `SELECT gi.group_id, gi.ordinal, i.id, i.kind, EXISTS (SELECT 1 FROM ${esq}.image m WHERE m.item_id = i.id) AS imagem
+       FROM ${esq}.author_group_item gi JOIN ${esq}.item i ON i.id = gi.item_id WHERE i.publication = $sigla`,
+      { $sigla: sigla },
+    ),
+  ])
+  const apelidos = await apelidosDosItens([...new Set(itensL.map((l) => s(l.id)!))])
+  const caminhos = new Map(gruposL.map((l) => [s(l.id)!, caminhoDoTrecho(l.path, sigla) ?? []]))
+  // o título logo abaixo do capítulo, quando o bloco fica abaixo dele («C. Musterkatalog»)
+  const cabecalhos = [...caminhos.values()].filter((c) => c.length > 2).map((c) => c[1]!)
+  const pt = await titulosEmPortugues(esq, sigla, cabecalhos)
+  const doGrupo = (id: string, q: PassoDaLeitura) => q.grupo === id || (q.grupo !== null && ordem.grupos.get(q.grupo)?.paiId === id)
+  for (const l of gruposL) {
+    const id = s(l.id)!
+    const caminho = caminhos.get(id)!
+    const passos = ordem.passos.filter((q) => doGrupo(id, q))
+    const paginas = passos.flatMap((q) => {
+      const de = q.tipo === 'texto' ? q.pagina : (q.pagina ?? 0)
+      const ate = q.tipo === 'texto' ? (q.ultimaPagina ?? q.pagina) : de
+      return de > 0 ? [de, ate] : []
+    })
+    const itens = itensL.filter((x) => s(x.group_id) === id).sort((a, b) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0))
+    // as Abbildungen não são peças (decisão 106 da Nunn; Tarefa 25b): fora da contagem das figuras
+    const doCatalogo = itens.filter((x) => x.kind === 'catalog')
+    const figuras = itens.filter((x) => x.kind !== 'catalog' && x.kind !== 'intro_figure')
+    const apelidosDoCatalogo = doCatalogo.flatMap((x) => {
+      const a = (apelidos.get(s(x.id)!) ?? []).find((y) => !y.startsWith('Tf.'))
+      return a ? [a] : []
+    })
+    const filhos = [...caminhos].filter(([outro]) => gruposL.some((g) => s(g.id) === outro && s(g.parent_id) === id)).map(([, c]) => c)
+    const primeiro = passos[0]
+    const cabecalho = s(l.parent_id) && caminho.length > 2 ? caminho[1]! : null
+    saida.set(id, {
+      paginas: paginas.length ? { de: Math.min(...paginas), ate: Math.max(...paginas) } : null,
+      catalogo: doCatalogo.length,
+      figuras: figuras.length,
+      semFigura: doCatalogo.filter((x) => !n(x.imagem)).length,
+      faixa: faixaDosApelidos(apelidosDoCatalogo),
+      secoes: new Set(filhos.filter((c) => c.length > 1).map((c) => c[1]!)).size,
+      sitios: passos.filter((q) => q.tipo === 'texto' && q.rotulo === 'apendice').length,
+      leitura: primeiro ? rotaDoPasso(sigla, primeiro) : null,
+      cabecalho: cabecalho ? (pt.has(cabecalho) ? { texto: pt.get(cabecalho)! } : { texto: cabecalho, lang: 'de' }) : null,
+    })
+  }
+  return saida
+}
+
+// ---------------------------------------------------------------------------
 // A posição guardada e os trechos achados pela busca (Tarefa 5)
 // ---------------------------------------------------------------------------
 
@@ -653,24 +1237,286 @@ export interface TrechoNaLeitura {
   sigla: string
   /** O índice do passo na ordem da obra: os trechos do mesmo passo são um achado só. */
   passo: number
-  /** «TESTE I, p. 10». */
+  /** «TESTE I, p. 10»; no livro em capítulos, «TESTEN, Kap. 2 · B. III. 2», «TESTEN, Kap. 2, nota 1», «TESTEN Gl. 12». */
   rotulo: string
   pagina: number
-  rotuloDoTipo: TipoDeTexto
+  rotuloDoTipo: TipoDeTexto | 'entrada' | 'nota'
+  /** Livro em capítulos (Tarefa 24a da Nunn): a rota do achado (a da entrada, para a descrição do catálogo). */
+  rota?: string
+  /** Livro em capítulos: o caminho em português, sem o livro (a linha embaixo do recorte). */
+  trilha?: string[]
+  /** Livro em capítulos: a nota é um achado à parte do texto da seção que a chama (a chave dela). */
+  separado?: string
 }
 
-/** Os trechos (ids) que estão num passo de texto de alguma obra de leitura aberta; os outros ficam fora do mapa. */
+const NOTA_DO_CAPITULO = /-nota-(\d+)$/
+
+/**
+ * Os trechos (ids) que estão num passo de texto de alguma obra de leitura aberta; os outros ficam fora do mapa. No livro em
+ * capítulos (tela 7 da Nunn; Tarefa 24a), com o rótulo do livro e o lugar: a seção («TESTEN, Kap. 2 · B. III. 2»), a nota
+ * («TESTEN, Kap. 2, nota 1», à parte), o Apêndice e a descrição da entrada do catálogo («TESTEN Gl. 12»), com o caminho em
+ * português.
+ */
 export async function trechosNaLeitura(trechos: readonly string[]): Promise<Map<string, TrechoNaLeitura>> {
   const saida = new Map<string, TrechoNaLeitura>()
   if (trechos.length === 0) return saida
   for (const pub of await publicacoesDeLeitura()) {
     const ordem = await ordemGuardada(pub.sigla)
     if (!ordem) continue
+    const lugares = new Map<number, Promise<{ trilha: ParteDaTrilha[]; titulos: string[] }>>()
+    const lugar = (i: number) => {
+      let l = lugares.get(i)
+      if (!l) lugares.set(i, (l = lugarDoPasso(ordem, i)))
+      return l
+    }
     for (const id of trechos) {
       const i = ordem.porTrecho.get(id)
       const p = i === undefined ? undefined : ordem.passos[i]
       if (!p || p.tipo !== 'texto' || saida.has(id)) continue
-      saida.set(id, { sigla: pub.sigla, passo: i!, rotulo: tituloDoPasso(pub.sigla, p), pagina: p.pagina, rotuloDoTipo: p.rotulo })
+      const base = { sigla: pub.sigla, passo: i!, pagina: p.pagina }
+      if (!ordem.capitulos) {
+        saida.set(id, { ...base, rotulo: tituloDoPasso(pub.sigla, p), rotuloDoTipo: p.rotulo })
+        continue
+      }
+      const livro = rotuloDoVolume(pub.sigla, p.volume)
+      const titulo = tituloDoPasso(pub.sigla, p)
+      const nota = NOTA_DO_CAPITULO.exec(id)
+      const { trilha, titulos } = await lugar(i!)
+      if (nota) {
+        saida.set(id, {
+          ...base,
+          rotulo: `${livro}, ${titulo.split(' · ')[0]}, nota ${nota[1]}`,
+          rotuloDoTipo: 'nota',
+          trilha: trilha.slice(0, 1).map((t) => t.rotulo),
+          separado: id,
+        })
+      } else {
+        saida.set(id, { ...base, rotulo: `${livro}, ${titulo}`, rotuloDoTipo: p.rotulo, trilha: p.rotulo === 'apendice' ? [] : titulos })
+      }
+    }
+    // a descrição de uma entrada do catálogo (o selo G, a figura K): o passo da entrada
+    if (!ordem.capitulos) continue
+    const faltam = trechos.filter((id) => !saida.has(id) && id.startsWith(`PA-${pub.sigla}-`))
+    if (faltam.length === 0) continue
+    const descricoes = await executar<L>(
+      `SELECT pi.passage_id, pi.item_id FROM ${pub.esquema}.passage_item pi JOIN ${pub.esquema}.passage p ON p.id = pi.passage_id
+       WHERE pi.role = 'describes' AND p.kind = 'catalog_description' AND pi.passage_id IN ${EM_IDS}`,
+      { $ids: ids(faltam) },
+    )
+    for (const l of descricoes) {
+      const id = s(l.passage_id)!
+      const i = ordem.porItem.get(s(l.item_id)!)
+      const p = i === undefined ? undefined : ordem.passos[i]
+      if (!p || p.tipo !== 'entrada' || saida.has(id)) continue
+      saida.set(id, {
+        sigla: pub.sigla,
+        passo: i!,
+        pagina: p.pagina ?? 0,
+        rotulo: tituloDoPasso(pub.sigla, p),
+        rotuloDoTipo: 'entrada',
+        rota: rotaDoPasso(pub.sigla, p),
+        trilha: (await lugar(i!)).titulos,
+      })
+    }
+  }
+  return saida
+}
+
+// ---------------------------------------------------------------------------
+// O livro em capítulos: a seção e as seções que citam uma peça (Tarefa 22 da Nunn)
+// ---------------------------------------------------------------------------
+
+const EM_PARAGRAFO = /-§(\d+)-/
+
+/**
+ * A rota do destino de uma remissão (`passage_ref`): o § do livro em parágrafos aberto, o passo da leitura que contém o
+ * trecho (outro livro de leitura aberto, ou outro volume da mesma obra). `alvo` (`target_volume`) é a sigla de um livro aberto
+ * ou um volume desta obra; o trecho tem de ser do livro de destino (`PA-<sigla>-…`) e existir no pacote. Fora disso, null
+ * (revisão da Tarefa 22, m1: nada de link para um § que o pacote não tem).
+ */
+async function rotaDaRemissao(ordem: OrdemDaObra, alvo: string, trecho: string | null): Promise<string | null> {
+  if (!trecho) return null
+  const pubs = await publicacoesAbertas()
+  const destino =
+    pubs.find((p) => p.sigla === alvo) ?? (ordem.volumes.some((v) => v.volume === alvo) ? pubs.find((p) => p.sigla === ordem.sigla) : undefined)
+  if (!destino || !trecho.startsWith(`PA-${destino.sigla}-`)) return null
+  if ((await livrosEmParagrafos()).has(destino.sigla)) {
+    const m = EM_PARAGRAFO.exec(trecho)
+    const numero = m ? numeroDoParagrafo(`§${m[1]}`) : null
+    if (numero === null) return null
+    const [l] = await executar<L>(`SELECT 1 AS tem FROM ${destino.esquema}.passage WHERE id = $id`, { $id: trecho })
+    return l ? caminhoDoParagrafo(destino.sigla, numero) : null
+  }
+  const outra = await ordemGuardada(destino.sigla)
+  return outra?.porTrecho.has(trecho) ? rotaDoTrecho(destino.sigla, trecho) : null
+}
+
+/** A seção do passo de texto `i` do livro em capítulos (veja `SecaoDetalhe`). */
+async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetalhe> {
+  const p = ordem.passos[i] as Extract<PassoDaLeitura, { tipo: 'texto' }>
+  const esq = ordem.esquema
+  const volume = ordem.volumes.find((v) => v.volume === p.volume)
+  const impressa = (x: number | null) => paginaImpressa(x, volume?.deslocamentos ?? [])
+  const caminho = p.caminho ?? []
+  const [kinds, trechos, mencoes, refs, grupo, anterior, seguinte] = await Promise.all([
+    executar<L>(`SELECT id, kind FROM ${esq}.passage WHERE id IN ${EM_IDS}`, { $ids: ids(p.trechos) }),
+    trechosDoLivro(esq, ordem.sigla, p.trechos, impressa),
+    executar<L>(
+      `SELECT DISTINCT pi.item_id, i.number, i.suffix, i.series FROM ${esq}.passage_item pi JOIN ${esq}.item i ON i.id = pi.item_id
+       WHERE pi.role = 'mentions' AND pi.passage_id IN ${EM_IDS}`,
+      { $ids: ids(p.trechos) },
+    ),
+    executar<L>(`SELECT passage_id, raw, target_volume, target_page, target_passage FROM ${esq}.passage_ref WHERE passage_id IN ${EM_IDS} ORDER BY id`, {
+      $ids: ids(p.trechos),
+    }),
+    p.grupo ? caminhoDoGrupo(esq, p.grupo) : Promise.resolve({ caminho: [], grupos: [] }),
+    vizinho(ordem, ordem.passos[i - 1], p.volume, p),
+    vizinho(ordem, ordem.passos[i + 1], p.volume, p),
+  ])
+  const kindDe = new Map(kinds.map((l) => [s(l.id)!, s(l.kind)]))
+  const itens = mencoes.map((l) => s(l.item_id)!)
+  const [objetos, apelidos, figuras, remissoes] = await Promise.all([
+    numerosDosItens(itens),
+    apelidosDosItens(itens),
+    resumosDosItens(itens, 'fonte'),
+    Promise.all(
+      refs.map(
+        async (l): Promise<RemissaoDaSecao> => ({
+          trechoId: s(l.passage_id)!,
+          bruto: s(l.raw) ?? '',
+          sigla: s(l.target_volume) ?? '',
+          pagina: n(l.target_page) ?? 0,
+          trechoAlvo: s(l.target_passage),
+          rota: await rotaDaRemissao(ordem, s(l.target_volume) ?? '', s(l.target_passage)),
+        }),
+      ),
+    ),
+  ])
+  const referencias: ReferenciaDaSecao[] = mencoes
+    .map((l) => ({
+      itemId: s(l.item_id)!,
+      objeto: objetos.get(s(l.item_id)!)!,
+      numero: n(l.number) ?? 0,
+      sufixo: s(l.suffix) ?? '',
+      serie: s(l.series) ?? '',
+      apelidos: apelidos.get(s(l.item_id)!) ?? [],
+    }))
+    .sort((a, b) => cmpTexto(a.serie, b.serie) || a.numero - b.numero || cmpTexto(a.sufixo, b.sufixo) || cmpTexto(a.itemId, b.itemId))
+  const corridos = trechos.filter((t) => kindDe.get(t.id) === 'running_text')
+  const paginas = corridos.map((t) => t.pagina).filter((x): x is number => x !== null)
+  return {
+    sigla: ordem.sigla,
+    localizador: p.localizador ?? '',
+    ano: volume?.ano ?? null,
+    titulo: tituloDoPasso(ordem.sigla, p),
+    tituloDaSecao: caminho.length > 1 ? caminho[caminho.length - 1]! : null,
+    rotulo: p.rotulo === 'apendice' ? 'apendice' : 'secao',
+    caminho,
+    grupos: grupo.grupos,
+    paginas: { primeira: paginas.length > 0 ? Math.min(...paginas) : null, ultima: paginas.length > 0 ? Math.max(...paginas) : null },
+    trechos: corridos,
+    legendas: trechos.filter((t) => kindDe.get(t.id) === 'caption'),
+    notas: trechos.filter((t) => kindDe.get(t.id) === 'footnote'),
+    referencias,
+    figuras,
+    remissoes,
+    posicao: { n: p.posicao.n, total: p.posicao.total, de: caminho.length > 1 ? caminho[caminho.length - 2]! : null },
+    rota: rotaDoTrecho(ordem.sigla, p.chave),
+    anterior,
+    seguinte,
+  }
+}
+
+/**
+ * A seção `localizador` («K2.B.III.2», «K2», «ANH.<sítio>») do livro em capítulos `sigla`: o título «Kap. 2 · B. III. 2», os
+ * trechos, as notas do capítulo que ela chama, as legendas, as peças citadas com os apelidos, as remissões e os passos
+ * vizinhos da leitura. null: a publicação não é livro em capítulos aberto, ou não tem a seção.
+ */
+export async function secaoDaObra(sigla: string, localizador: string): Promise<SecaoDetalhe | null> {
+  if (!(await livrosEmCapitulos()).has(sigla)) return null
+  const ordem = await ordemGuardada(sigla)
+  if (!ordem?.capitulos) return null
+  const i = ordem.passos.findIndex((p) => p.tipo === 'texto' && p.localizador === localizador)
+  return i < 0 ? null : detalheDaSecao(ordem, i)
+}
+
+/**
+ * Os sítios do Anhang do livro em capítulos que são estes sítios (`ids`: o da página e os mesclados nele; Tarefa 24b da Nunn,
+ * tela 4), como seções (`detalheDaSecao`), na ordem dos livros e da leitura, sem repetir. A ligação é a grafia do livro
+ * (`sitio_grafia`, `origem 'livro'`, com a sigla do livro em capítulos): o nome do cabeçalho do sítio, que é o último título do
+ * caminho do passo do Anhang (Tarefa 20a da Nunn). Dois cabeçalhos com o mesmo nome (um nome repetido no Anhang, três vezes no livro real) dão os dois.
+ * [] sem livro em capítulos aberto, sem a tabela das grafias (pacote 5–7) ou sem grafia.
+ */
+export async function apendiceDosSitios(ids: readonly string[]): Promise<SecaoDetalhe[]> {
+  if (ids.length === 0) return []
+  const emCapitulos = await livrosEmCapitulos()
+  if (emCapitulos.size === 0) return []
+  const procurados = new Set(ids)
+  const nomes = new Map<string, Set<string>>()
+  for (const g of await grafiasDoPacote())
+    if (g.origem === 'livro' && g.sigla !== null && emCapitulos.has(g.sigla) && procurados.has(g.sitio)) {
+      if (!nomes.has(g.sigla)) nomes.set(g.sigla, new Set())
+      nomes.get(g.sigla)!.add(g.texto)
+    }
+  const saida: SecaoDetalhe[] = []
+  for (const pub of await publicacoesAbertas()) {
+    const doLivro = nomes.get(pub.sigla)
+    if (!doLivro) continue
+    const ordem = await ordemGuardada(pub.sigla)
+    if (!ordem?.capitulos) continue
+    for (const [i, p] of ordem.passos.entries())
+      if (p.tipo === 'texto' && p.rotulo === 'apendice' && p.caminho && p.caminho.length > 0 && doLivro.has(p.caminho[p.caminho.length - 1]!))
+        saida.push(await detalheDaSecao(ordem, i))
+  }
+  return saida
+}
+
+/**
+ * As seções do livro em capítulos (e os sítios do Anhang) que citam a peça (`passage_item 'mentions'` de um texto corrido ou de
+ * uma nota; a nota conta na seção que a chama), uma por seção, na ordem dos livros e da leitura: «Discutida em» (tela 3 da
+ * Nunn). A descrição de catálogo e a legenda não são seção; o livro em parágrafos tem `paragrafosQueCitam`.
+ */
+export async function secoesQueCitam(itemId: string): Promise<SecaoQueCita[]> {
+  const emCapitulos = await livrosEmCapitulos()
+  if (emCapitulos.size === 0) return []
+  const saida: SecaoQueCita[] = []
+  for (const pub of await publicacoesAbertas()) {
+    if (!emCapitulos.has(pub.sigla)) continue
+    const ordem = await ordemGuardada(pub.sigla)
+    if (!ordem) continue
+    const [linhas, [item], apelidos] = await Promise.all([
+      executar<L>(
+        `SELECT p.id, p.text, r.texto FROM ${pub.esquema}.passage_item pi JOIN ${pub.esquema}.passage p ON p.id = pi.passage_id
+         LEFT JOIN ${pub.esquema}.unit_pt_render r ON r.unit_id = p.id
+         WHERE pi.role = 'mentions' AND pi.item_id = $item AND p.kind IN ('running_text', 'footnote')`,
+        { $item: itemId },
+      ),
+      executar<L>(`SELECT number, suffix, kind FROM ${pub.esquema}.item WHERE id = $item`, { $item: itemId }),
+      apelidosDosItens([itemId]),
+    ])
+    // por passo, o trecho que vem primeiro nele (o texto corrido, depois as notas)
+    const porPasso = new Map<number, L>()
+    for (const l of linhas) {
+      const i = ordem.porTrecho.get(s(l.id)!)
+      if (i === undefined) continue
+      const passo = ordem.passos[i]!
+      const atual = porPasso.get(i)
+      if (!atual || (passo.tipo === 'texto' && passo.trechos.indexOf(s(l.id)!) < passo.trechos.indexOf(s(atual.id)!))) porPasso.set(i, l)
+    }
+    const formas = [...(apelidos.get(itemId) ?? [])]
+    if (item?.kind === 'catalog' && n(item.number) !== null) formas.push(`Nr. ${n(item.number)}${s(item.suffix) ?? ''}`)
+    for (const [i, l] of [...porPasso].sort((a, b) => a[0] - b[0])) {
+      const passo = ordem.passos[i] as Extract<PassoDaLeitura, { tipo: 'texto' }>
+      saida.push({
+        sigla: pub.sigla,
+        localizador: passo.localizador ?? '',
+        titulo: tituloDoPasso(pub.sigla, passo),
+        trechoId: s(l.id)!,
+        ...fraseQueCitaAPeca(s(l.text) ?? '', s(l.texto), formas),
+        caminho: passo.caminho ?? [],
+        trilha: (await lugarDoPasso(ordem, i)).titulos,
+        rota: rotaDoTrecho(pub.sigla, s(l.id)!),
+      })
     }
   }
   return saida

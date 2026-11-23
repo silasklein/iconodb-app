@@ -59,7 +59,7 @@ describe('o livro em parágrafos nas Coleções (Tarefa 26)', () => {
       expect(capitulo.querySelector('.colecoes-grupo-n')).toHaveTextContent(/^3 figuras · 1 seção · §§ 1–3$/)
       expect(screen.queryByRole('heading', { level: 2, name: /Ferro II/ })).toBeNull()
       const abas = within(screen.getByRole('navigation', { name: 'Obras' })).getAllByRole('link')
-      expect(abas.map((a) => a.textContent)).toEqual(['SKC', 'TESTE I', 'TESTEG'])
+      expect(abas.map((a) => a.textContent)).toEqual(['SKC', 'TESTE I', 'TESTEG', 'TESTEN'])
     })
   })
 

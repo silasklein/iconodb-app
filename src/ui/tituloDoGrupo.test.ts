@@ -1,4 +1,4 @@
-import { rotuloDaSubcolecao, tituloDoGrupo } from './tituloDoGrupo'
+import { numeroComoImpresso, rotuloDaSubcolecao, tituloDoGrupo } from './tituloDoGrupo'
 
 // Decisão 81 (a1 = B): o grupo de cima com subcoleções leva o número do livro antes do título.
 const G1 = { titulo: 'Animais de teste e figuras de prova', tituloDe: '1. Testtiere und Probefiguren' }
@@ -41,6 +41,17 @@ describe('rotuloDaSubcolecao (Tarefa 6, revisão da Tarefa 25, 4: o mesmo rótul
     expect(rotuloDaSubcolecao('2.', 'Selos de prova')).toBe('2. Selos de prova')
     expect(rotuloDaSubcolecao('1.2', 'Figuras de prova')).toBe('1.2 Figuras de prova')
     expect(rotuloDaSubcolecao('1.2–1.3', 'Figuras de prova')).toBe('1.2–1.3 Figuras de prova')
+  })
+
+  it('o número da Nunn (Tarefa 23 da Nunn): a letra e o composto de letra, romano e arábico, como o livro imprime', () => {
+    expect(rotuloDaSubcolecao('B', 'Os tipos-modelo')).toBe('B. Os tipos-modelo')
+    expect(rotuloDaSubcolecao('A.I.1', 'O primeiro grupo')).toBe('A. I. 1. O primeiro grupo')
+    expect(rotuloDaSubcolecao('AI', 'As tigelas')).toBe('AI As tigelas')
+    // o artigo «A» do português não é o número «A»; o alemão impresso já numerado fica como está
+    expect(rotuloDaSubcolecao('A', 'A fabricação-modelo')).toBe('A. A fabricação-modelo')
+    expect(rotuloDaSubcolecao('A', 'A. Die Musterherstellung')).toBe('A. Die Musterherstellung')
+    expect(numeroComoImpresso('A.I.1')).toBe('A. I. 1')
+    expect(numeroComoImpresso('1.2–1.3')).toBe('1.2–1.3')
   })
 
   it('o título que já começa pelo número não o repete; sem número, só o título', () => {

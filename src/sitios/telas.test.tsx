@@ -44,12 +44,14 @@ describe('a lista de sítios com os sítios do usuário', () => {
     await waitFor(() =>
       expect(linhas().map((a) => a.getAttribute('href'))).toEqual([
         '/sitio/TESTE-5',
+        '/sitio/TESTEN-11', // Tarefa 24b da Nunn: Ḫirbet Musterquelle, do Anhang da TESTEN
         '/sitio/TESTE-8',
         '/sitio/TESTE-1',
         '/sitio/TESTE-7',
         '/sitio/SI-aaaaaaaa-2',
         '/sitio/TESTEG-9', // pacote 11: Tell Achado Teste, o achado «do texto» do livro em parágrafos
         '/sitio/SI-aaaaaaaa-1',
+        '/sitio/TESTEN-10', // Tarefa 24b da Nunn: Tell Musterhügel, do Anhang da TESTEN
         '/sitio/TESTE-2',
         '/sitio/TESTE-3',
         '/sitio/TESTE-6',
@@ -63,7 +65,8 @@ describe('a lista de sítios com os sítios do usuário', () => {
     expect(within(inventado).getByText('31,77 N · 35,21 E · Levante Sul')).toHaveClass('sitio-coord')
     expect(within(screen.getByRole('link', { name: /^Sítio só com nome/ })).getByText('sem coordenada')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Novo sítio' })).toHaveAttribute('href', '/sitios/novo')
-    expect(screen.getByText('10 sítios · 7 com coordenada')).toBeInTheDocument() // pacote 8: TESTE-5 e TESTE-6 sem coordenada
+    // pacote 8: TESTE-5 e TESTE-6 sem coordenada; Tarefa 24b da Nunn: TESTEN-10 com coordenada, TESTEN-11 sem
+    expect(screen.getByText('12 sítios · 8 com coordenada')).toBeInTheDocument()
   })
 
   it('E-5: a região da linha sai da coordenada (a do filtro); sem coordenada ou fora das regiões, a linha não a mostra', async () => {
@@ -700,8 +703,8 @@ describe('corrigir um sítio do livro: a correção fica na camada do usuário e
       expect(within(sua).getByText('SKC')).toHaveClass('marca-skc')
       expect(within(sua).getByRole('button', { name: 'Tirar a grafia Khirbet Probe' })).toBeInTheDocument()
       expect(opcoes(within(sua).getByRole('combobox', { name: 'Tradição de Khirbet Probe' }))).toEqual(TRADICOES)
-      // pacote 11: os livros abertos, com o livro em parágrafos e a tradução dele
-      expect(opcoes(within(sua).getByRole('combobox', { name: 'Livro de Khirbet Probe' }))).toEqual(['nenhum', 'TESTE', 'TESTEG', 'TESTEGEN'])
+      // pacote 11: os livros abertos, com o livro em parágrafos e a tradução dele; pacote 12: o livro em capítulos antes da tradução
+      expect(opcoes(within(sua).getByRole('combobox', { name: 'Livro de Khirbet Probe' }))).toEqual(['nenhum', 'TESTE', 'TESTEG', 'TESTEN', 'TESTEGEN'])
       // o nome de agora não é «outra grafia»
       expect(within(screen.getByRole('list', { name: 'Outras grafias do sítio' })).queryByText('Tell Probe Teste')).toBeNull()
       expect(screen.getByText('Formas antigas, modernas, árabes, hebraicas ou de outros livros. Entram na busca. Diga de que tradição vem cada uma e, se quiser, de que livro.')).toBeInTheDocument()

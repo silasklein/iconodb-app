@@ -6,14 +6,17 @@
  * tabelas de publicação são lidas por UNION ALL sobre todos os esquemas abertos.
  * Os deslocamentos de texto ficam em code points (ver tipos.ts).
  */
+import { LIVRO_EM_CAPITULOS } from './arquivos'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type Parametro, type PublicacaoAberta } from './cliente'
 import { chaveDaFonte, formatarReferencias, type ReferenciaDeFonte } from './referencias'
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { tradicaoValida } from '../sitios/modelo'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../ui/tituloDoGrupo'
 import type { GrafiaDoPacote, ParSugerido } from '../sitios/resolucao'
 import { correcoesEmUtf16, dividirEmFrases, fraseDoTrechoQueCita, numeroDoParagrafo } from './paragrafos'
 import {
   NIVEIS,
+  type AbbildungDoGrupo,
   type Ancora,
   type CampoDoCatalogo,
   type Certeza,
@@ -90,6 +93,69 @@ export function termos(texto: unknown): Termo[] {
     .map(([glId, inicio, fim]) => ({ glId, inicio, fim }))
 }
 
+/**
+ * O caminho de títulos de um trecho (`passage.heading_path`, pacote 12): a lista JSON, sem a sigla do livro no nível 0 (os livros
+ * em parágrafos e em capítulos a gravam; o IPIAO, não); null sem ele, com o valor estragado, e no [] (o processamento grava [] ou
+ * NULL para «sem títulos»; revisão da Tarefa 2 da Nunn, m1).
+ */
+export function caminhoDoTrecho(texto: unknown, sigla: string | null): string[] | null {
+  const v = json<unknown>(texto, null)
+  if (!Array.isArray(v)) return null
+  const titulos = v.filter((x): x is string => typeof x === 'string')
+  const sem = sigla !== null && titulos[0] === sigla ? titulos.slice(1) : titulos
+  return sem.length > 0 ? sem : null
+}
+
+let caminhosGuardados: { motor: number; porEsquema: Map<string, Promise<boolean>> } | null = null
+aoReabrir(() => {
+  caminhosGuardados = null
+})
+
+let esquemaGuardado: { motor: number; respostas: Map<string, Promise<boolean>> } | null = null
+aoReabrir(() => {
+  esquemaGuardado = null
+})
+
+/**
+ * O que o esquema do pacote responde (a tabela existe? a coluna existe?), guardado enquanto o mesmo pacote está aberto (Tarefa 25b
+ * da Nunn): a página do sítio perguntava de novo a cada resumo (no pacote real, ~85 vezes por esquema). Uma pergunta que falha
+ * sai da memória, e a próxima tenta de novo.
+ */
+function doEsquema(chave: string, perguntar: () => Promise<boolean>): Promise<boolean> {
+  const motor = geracaoDoBanco()
+  if (esquemaGuardado?.motor !== motor) esquemaGuardado = { motor, respostas: new Map() }
+  const respostas = esquemaGuardado.respostas
+  let pedido = respostas.get(chave)
+  if (!pedido) {
+    pedido = perguntar()
+    respostas.set(chave, pedido)
+    const este = pedido
+    pedido.catch(() => {
+      if (respostas.get(chave) === este) respostas.delete(chave)
+    })
+  }
+  return pedido
+}
+
+/**
+ * `p.heading_path` quando o esquema tem a coluna (pacote 12), senão `NULL`: para o SELECT dos trechos. Olhado uma vez por
+ * esquema e por pacote (como as traduções; revisão da Tarefa 23, M6: nada de `pragma_table_info` a cada §).
+ */
+export async function colunaDoCaminho(esq: string, alias = 'p'): Promise<string> {
+  const motor = geracaoDoBanco()
+  if (caminhosGuardados?.motor !== motor) caminhosGuardados = { motor, porEsquema: new Map() }
+  const cache = caminhosGuardados.porEsquema
+  let pedido = cache.get(esq)
+  if (!pedido) {
+    pedido = temColuna(esq, 'passage', 'heading_path')
+    cache.set(esq, pedido)
+    pedido.catch(() => {
+      if (cache.get(esq) === pedido) cache.delete(esq)
+    })
+  }
+  return (await pedido) ? `${alias}.heading_path` : 'NULL'
+}
+
 /** Uma subconsulta por publicação aberta, unidas. `null` se o pacote não tem publicação. */
 function porPublicacao(pubs: readonly PublicacaoAberta[], montar: (esq: string, sigla: string) => string): string | null {
   if (pubs.length === 0) return null
@@ -101,9 +167,45 @@ async function linhasPorPublicacao(montar: (esq: string, sigla: string) => strin
   return sql ? executar<L>(sql, parametros) : []
 }
 
-/** A referência de um item na fonte: obra e volume ("TESTE I"), número, sufixo e se é figura da introdução. */
+/**
+ * O apelido que dá o rótulo do item como o livro imprime (Tarefa 24a da Nunn): a peça de catálogo, pelo de catálogo («Gl. 12»);
+ * a figura, pelo de prancha («Tf. 9,1»). `apelidos` vem de `apelidosDosItens` (o de prancha primeiro). Sem apelido, null.
+ */
+export function apelidoDoRotulo(kind: unknown, apelidos: readonly string[] | undefined): string | null {
+  if (!apelidos || apelidos.length === 0) return null
+  const prancha = (a: string) => a.startsWith('Tf.')
+  return (kind === 'catalog' ? apelidos.find((a) => !prancha(a)) : apelidos.find(prancha)) ?? apelidos[0]!
+}
+
+/**
+ * As linhas de item (`SQL_ITEM`, `SQL_RESUMO`) com os apelidos de cada uma em `apelidos` e, no livro em capítulos, `emCapitulos`
+ * (o rótulo da Nunn em `referenciaDe`).
+ */
+async function comApelidos(linhas: L[]): Promise<L[]> {
+  if (linhas.length === 0) return linhas
+  const [apelidos, emCapitulos] = await Promise.all([apelidosDosItens(linhas.map((l) => s(l.id)!)), livrosEmCapitulos()])
+  for (const l of linhas) {
+    const a = apelidos.get(s(l.id)!)
+    if (a) l.apelidos = a
+    if (emCapitulos.has(s(l.publication) ?? '')) l.emCapitulos = true
+  }
+  return linhas
+}
+
+/**
+ * A referência de um item na fonte: obra e volume ("TESTE I"), número, sufixo e se é figura da introdução. O item com apelido
+ * (a Nunn; a linha passou por `comApelidos`) leva também o rótulo como o livro imprime: «Nunn Gl. 12», «Nunn Tf. 9,1».
+ */
 function referenciaDe(l: L): ReferenciaDeFonte {
-  return { obra: `${s(l.publication) ?? ''} ${s(l.volume) ?? ''}`.trim(), numero: n(l.number) ?? 0, sufixo: s(l.suffix) ?? '', abb: l.kind === 'intro_figure' }
+  const obra = `${s(l.publication) ?? ''} ${s(l.volume) ?? ''}`.trim()
+  // a Abb. do livro em capítulos não tem apelido: «Nunn Abb. 1», como o livro a imprime
+  // só o livro em capítulos (revisão da Tarefa 24a, M4): um apelido noutro livro não troca o rótulo da decisão 39
+  const apelido =
+    l.emCapitulos !== true
+      ? null
+      : (apelidoDoRotulo(l.kind, l.apelidos as string[] | undefined) ?? (l.kind === 'intro_figure' ? `Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}` : null))
+  const rotulo = apelido ? `${`${rotuloDoLivro(s(l.publication) ?? '')} ${s(l.volume) ?? ''}`.trim()} ${apelido}` : null
+  return { obra, numero: n(l.number) ?? 0, sufixo: s(l.suffix) ?? '', abb: l.kind === 'intro_figure', ...(rotulo ? { rotulo } : {}) }
 }
 
 /** "TESTE I: 60", "TESTE I: 95a" ou "TESTE I: Abb. 1" (decisão 39: o formato de `formatarReferencias`). */
@@ -161,8 +263,9 @@ const SQL_RESUMO = (esq: string, sigla: string) => `
   SELECT i.id, i.publication, i.kind, i.number, i.suffix, coalesce(i.volume, p.volume) AS volume,
     coalesce(r.texto, cf.literal) AS campo5,
     -- o achado primário numa subconsulta só (revisão da Tarefa 23, M4): o nome do sítio, o id e, quando veio do texto, o trecho,
-    -- o locator e a publicação; antes eram três cópias da mesma subconsulta, que podiam divergir
-    (SELECT json_array(coalesce(g.pt, st.literal_name), '${sigla}-' || st.id, a.reason, a.passage_id, pa.locator, coalesce(a.publication, '${sigla}'))
+    -- o locator e a publicação; antes eram três cópias da mesma subconsulta, que podiam divergir. Por último, o localizador da
+    -- afirmação («<item>#3»: a linha do achado da entrada do livro em capítulos; Tarefa 25a da Nunn)
+    (SELECT json_array(coalesce(g.pt, st.literal_name), '${sigla}-' || st.id, a.reason, a.passage_id, pa.locator, coalesce(a.publication, '${sigla}'), a.locator)
        FROM ${esq}.assertion a
        JOIN ${esq}.site st ON st.id = a.site_id
        LEFT JOIN main.glossary_entry g ON g.id = st.name_entry_id
@@ -183,22 +286,24 @@ const SQL_RESUMO = (esq: string, sigla: string) => `
  */
 export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 'fonte'): Promise<ObjetoResumo[]> {
   if (itens.length === 0) return []
-  const linhas = await linhasPorPublicacao(SQL_RESUMO, { $ids: ids(itens) })
+  const linhas = await comApelidos(await linhasPorPublicacao(SQL_RESUMO, { $ids: ids(itens) }))
   if (ordem === 'dada') {
     const posicao = new Map(itens.map((id, i) => [id, i]))
     linhas.sort((x, y) => posicao.get(s(x.id)!)! - posicao.get(s(y.id)!)!)
   } else {
     linhas.sort(await comparadorDeFonte())
   }
-  const numeros = await numerosDosItens(linhas.map((l) => s(l.id)!))
+  const [numeros, emCapitulos] = await Promise.all([numerosDosItens(linhas.map((l) => s(l.id)!)), livrosEmCapitulos()])
   const vistos = new Set<string>()
   const resumos: ObjetoResumo[] = []
+  /** O índice do resumo cujo achado «do texto» é de um livro em capítulos → o localizador da afirmação. */
+  const noCapitulo = new Map<number, string | null>()
   for (const l of linhas) {
     const numero = numeros.get(s(l.id)!)!
     if (vistos.has(numero)) continue
     vistos.add(numero)
-    // [nome, id do sítio, reason, trecho, locator, publicação] do achado primário; null sem achado
-    const achado = json<[unknown, unknown, unknown, unknown, unknown, unknown] | null>(l.achado, null)
+    // [nome, id do sítio, reason, trecho, locator, publicação, localizador da afirmação] do achado primário; null sem achado
+    const achado = json<[unknown, unknown, unknown, unknown, unknown, unknown, unknown] | null>(l.achado, null)
     const doTexto = Array.isArray(achado) && achado[2] === 'do_texto' ? achado : null
     resumos.push({
       numero,
@@ -210,8 +315,33 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
       miniatura: s(l.thumb_path),
       display_mode: s(l.display_mode) as ModoDeExibicao | null,
       ...(l.kind === 'figura' && !s(l.campo5) ? { figura: origemDe(l) } : {}),
-      ...(doTexto ? { achadoDoTexto: { sigla: s(doTexto[5]) ?? s(l.publication)!, trechoId: s(doTexto[3]), paragrafo: numeroDoParagrafo(s(doTexto[4])) } } : {}),
+      // o selo que o livro em capítulos descreve só em texto (tela 2 da Nunn): «sem figura no livro» no lugar da miniatura
+      ...(l.kind === 'catalog' && !s(l.thumb_path) && emCapitulos.has(s(l.publication)!) ? { semFigura: true as const } : {}),
+      ...(doTexto
+        ? {
+            achadoDoTexto: {
+              sigla: s(doTexto[5]) ?? s(l.publication)!,
+              trechoId: s(doTexto[3]),
+              paragrafo: numeroDoParagrafo(s(doTexto[4])),
+              // o livro em capítulos (sem §§; Tarefa 25b): o tirado do crédito fala do texto do capítulo
+              ...(emCapitulos.has(s(doTexto[5]) ?? s(l.publication)!) ? { emCapitulos: true as const } : {}),
+            },
+          }
+        : {}),
     })
+    if (doTexto && emCapitulos.has(s(doTexto[5]) ?? s(l.publication)!)) noCapitulo.set(resumos.length - 1, s(doTexto[6]))
+  }
+  // o achado «do texto» do livro em capítulos: a seção ou a entrada de onde veio (Tarefa 25a da Nunn; `lugarDoAchado`)
+  if (noCapitulo.size > 0) {
+    const { lugarDoAchado } = await import('./leitura')
+    await Promise.all(
+      [...noCapitulo].map(async ([i, localizador]) => {
+        const r = resumos[i]!
+        const a = r.achadoDoTexto!
+        const lugar = await lugarDoAchado(a.sigla, r.itemId, a.trechoId, localizador)
+        if (lugar) r.achadoDoTexto = { ...a, noCapitulo: lugar }
+      }),
+    )
   }
   return resumos
 }
@@ -616,7 +746,7 @@ export async function lugaresDosCasos(pares: readonly { entidade: string; entida
   if (itens.length > 0) {
     const numeros = await numerosDosItens(itens)
     const origens = new Map<string, string>()
-    for (const l of await executar<L>(pubs.map((p) => SQL_ITEM(p.esquema)).join(' UNION ALL '), { $ids: ids(itens) })) origens.set(s(l.id)!, origemDe(l))
+    for (const l of await comApelidos(await executar<L>(pubs.map((p) => SQL_ITEM(p.esquema)).join(' UNION ALL '), { $ids: ids(itens) }))) origens.set(s(l.id)!, origemDe(l))
     for (const [chave, itemId] of paraItem) saida.set(chave, { itemId, numero: numeros.get(itemId) ?? itemId, grupoId: null, origem: origens.get(itemId) ?? itemId })
   }
   // Os trechos sem item: a introdução de um grupo da autora ou, no schema 9, de uma subcoleção.
@@ -764,19 +894,29 @@ function rotuloDoGrupoDaLinha(l: L): string | null {
   return tituloDoGrupo({ titulo, tituloDe: s(l.title_de) ?? titulo, numero: s(l.numero), paiId: null, subcolecoes: n(l.subcolecoes) ?? 0 }).texto
 }
 
-const SQL_OBJETOS_DO_GRUPO = (esq: string) => `(SELECT count(DISTINCT coalesce(om.object_id, gi.item_id)) FROM ${esq}.author_group_item gi
-       LEFT JOIN main.object_member om ON om.item_id = gi.item_id WHERE gi.group_id = g.id)`
+/**
+ * As Abbildungen do livro em capítulos (`kind = 'intro_figure'`) não são peças (decisão 106 da Nunn; Tarefa 25b): sem número de
+ * objeto, fora das contagens e das grades das Coleções. As figuras de introdução de um catálogo (o IPIAO) são peças e ficam.
+ * `semAbb`: o livro do esquema é em capítulos.
+ */
+const SQL_FORA_AS_ABBILDUNGEN = (esq: string, semAbb: boolean, coluna = 'gi.item_id') =>
+  // pela chave do item (um SEARCH por linha), não uma varredura de `item` (consultas.planos.test.ts)
+  semAbb ? ` AND NOT EXISTS (SELECT 1 FROM ${esq}.item ab WHERE ab.id = ${coluna} AND ab.kind = 'intro_figure')` : ''
 
-const SQL_GRUPO = (esq: string, onde: string, sub: boolean) => `
+const SQL_OBJETOS_DO_GRUPO = (esq: string, semAbb = false) => `(SELECT count(DISTINCT coalesce(om.object_id, gi.item_id)) FROM ${esq}.author_group_item gi
+       LEFT JOIN main.object_member om ON om.item_id = gi.item_id WHERE gi.group_id = g.id${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb)})`
+
+const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false) => `
   SELECT g.id, g.publication, g.volume, g.ordinal, g.path, g.title_de, g.title_pt, g.period_pt, g.intro_passage_id,
     ${SQL_COLUNAS_DA_SUBCOLECAO(esq, sub)},
-    ${SQL_OBJETOS_DO_GRUPO(esq)} AS objetos,
+    ${SQL_OBJETOS_DO_GRUPO(esq, semAbb)} AS objetos,
     (SELECT count(*) FROM ${esq}.author_group_item gi JOIN ${esq}.image im ON im.item_id = gi.item_id
-     WHERE gi.group_id = g.id) AS imagens,
+     WHERE gi.group_id = g.id${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb)}) AS imagens,
     coalesce(hip.n, 0) AS hipoteses,
+    -- a capa é a de uma peça: no livro em capítulos, nunca a de uma Abb. (revisão do branch da Nunn, M5)
     (SELECT json_array(im.thumb_path, im.display_mode) FROM ${esq}.author_group_item gi
        JOIN ${esq}.image im ON im.item_id = gi.item_id
-     WHERE gi.group_id = g.id AND im.thumb_path IS NOT NULL ORDER BY gi.ordinal, im.ordinal LIMIT 1) AS capa
+     WHERE gi.group_id = g.id AND im.thumb_path IS NOT NULL${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb)} ORDER BY gi.ordinal, im.ordinal LIMIT 1) AS capa
   FROM ${esq}.author_group g
   LEFT JOIN (${SQL_HIPOTESES_POR_GRUPO(esq)}) hip ON hip.gid = g.id
   WHERE ${onde}`
@@ -877,10 +1017,11 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
   const ordemPub = new Map(pubs.map((p, i) => [p.sigla, i]))
   const sub = await temSubcolecoes()
   const onde = `($pub IS NULL OR g.publication = $pub)${sub ? ' AND g.parent_id IS NULL' : ''}`
-  const linhas = await linhasPorPublicacao((esq) => SQL_GRUPO(esq, onde, sub), { $pub: publicacao ?? null })
-  const doLivro = await paragrafosDosGrupos(linhas.map((l) => s(l.id)!))
+  const capitulos = await livrosEmCapitulos()
+  const linhas = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, onde, sub, capitulos.has(sigla)), { $pub: publicacao ?? null })
+  const [doLivro, emCapitulos] = await Promise.all([paragrafosDosGrupos(linhas.map((l) => s(l.id)!)), livrosEmCapitulos()])
   return linhas
-    .map((l) => ({ ...grupoDe(l), paragrafos: intervaloDe(doLivro.get(s(l.id)!)?.todos) }))
+    .map((l) => ({ ...grupoDe(l), paragrafos: intervaloDe(doLivro.get(s(l.id)!)?.todos), ...(emCapitulos.has(s(l.publication)!) ? { emCapitulos: true as const } : {}) }))
     .sort(
       (x, y) =>
         (ordemPub.get(x.publicacao) ?? 99) - (ordemPub.get(y.publicacao) ?? 99) ||
@@ -889,13 +1030,49 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
     )
 }
 
-/** Os itens do grupo, na ordem de author_group_item.ordinal. */
+/** Os itens do grupo, na ordem de author_group_item.ordinal; no livro em capítulos, sem as Abbildungen (não são peças). */
 async function itensDoGrupo(id: string): Promise<string[]> {
+  const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao(
-    (esq) => `SELECT item_id, ordinal FROM ${esq}.author_group_item WHERE group_id = $id`,
+    (esq, sigla) => `SELECT gi.item_id, gi.ordinal FROM ${esq}.author_group_item gi WHERE gi.group_id = $id${SQL_FORA_AS_ABBILDUNGEN(esq, capitulos.has(sigla))}`,
     { $id: id },
   )
   return linhas.sort((x, y) => (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0)).map((l) => s(l.item_id)!)
+}
+
+/** O título da legenda sem o rótulo impresso: «Abb. 1: Molde de uma terracota» → «Molde de uma terracota». */
+export const tituloDaLegenda = (legenda: string): string => legenda.replace(/^\s*Abb\.\s*\d+[a-z]?\s*[:.–-]?\s*/, '').trim() || legenda.trim()
+
+/**
+ * As Abbildungen do grupo do livro em capítulos (Tarefa 25b da Nunn; decisão 106): à parte das peças, na ordem do grupo, cada uma
+ * com o rótulo impresso («Nunn Abb. 5») e o título da legenda (o português como a leitura o mostra, `unit_pt_render`, sem as marcas
+ * dos termos; sem ele, o alemão, com `lang`). [] fora desse livro.
+ */
+async function abbildungenDoGrupo(id: string, sigla: string): Promise<AbbildungDoGrupo[]> {
+  const ordem = (await publicacoesAbertas()).find((p) => p.sigla === sigla)
+  if (!ordem || !(await livrosEmCapitulos()).has(sigla)) return []
+  const esq = ordem.esquema
+  const linhas = await executar<L>(
+    `SELECT i.id, i.number, i.suffix, gi.ordinal,
+       (SELECT coalesce(r.texto, '') || char(31) || coalesce(p.text, '') FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
+          LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id
+        WHERE pi.item_id = i.id AND pi.role = 'describes' AND p.kind = 'caption' ORDER BY p.ordinal LIMIT 1) AS legenda
+     FROM ${esq}.author_group_item gi JOIN ${esq}.item i ON i.id = gi.item_id
+     WHERE gi.group_id = $id AND i.kind = 'intro_figure'`,
+    { $id: id },
+  )
+  return linhas
+    .sort((x, y) => (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
+    .map((l) => {
+      const [pt = '', de = ''] = (s(l.legenda) ?? '').split('\u001f')
+      const titulo = pt ? tituloDaLegenda(pt) : de ? tituloDaLegenda(de) : null
+      return {
+        itemId: s(l.id)!,
+        rotulo: `${rotuloDoLivro(sigla)} Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}`,
+        titulo,
+        ...(!pt && de ? { lang: 'de' as const } : {}),
+      }
+    })
 }
 
 const SQL_TRECHO = (esq: string) => `
@@ -932,8 +1109,9 @@ async function trechosDaIntroducao(id: string): Promise<TextoDaIntroducao[]> {
 /** As subcoleções do grupo `pai`, na ordem do sumário. [] num pacote 5–8. */
 async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
   if (!(await temSubcolecoes())) return []
+  const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao(
-    (esq) => `SELECT g.id, g.numero, g.title_pt, g.title_de, g.ordinal, ${SQL_OBJETOS_DO_GRUPO(esq)} AS objetos
+    (esq, sigla) => `SELECT g.id, g.numero, g.title_pt, g.title_de, g.ordinal, ${SQL_OBJETOS_DO_GRUPO(esq, capitulos.has(sigla))} AS objetos
               FROM ${esq}.author_group g WHERE g.parent_id = $pai`,
     { $pai: pai },
   )
@@ -953,13 +1131,15 @@ async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
 /** O grupo ou a subcoleção: a introdução (todos os trechos), os objetos e, numa subcoleção, o pai, a posição e as vizinhas. */
 export async function grupo(id: string): Promise<GrupoDetalhe | null> {
   const sub = await temSubcolecoes()
-  const [l] = await linhasPorPublicacao((esq) => SQL_GRUPO(esq, 'g.id = $id', sub), { $id: id })
+  const emCapitulos = await livrosEmCapitulos()
+  const [l] = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, 'g.id = $id', sub, emCapitulos.has(sigla)), { $id: id })
   if (!l) return null
   const doLivro = (await paragrafosDosGrupos([id])).get(id)
-  const g = { ...grupoDe(l), paragrafos: intervaloDe(doLivro?.todos) }
+  const capitulos = emCapitulos.has(s(l.publication)!)
+  const g = { ...grupoDe(l), paragrafos: intervaloDe(doLivro?.todos), ...(capitulos ? { emCapitulos: true as const } : {}) }
   const proprios = [...(doLivro?.proprios ?? [])].sort((x, y) => x - y)
   const esquema = (await publicacoesAbertas()).find((p) => p.sigla === g.publicacao)?.esquema
-  const [introducao, itens, subcolecoes, irmas, paiL, frases] = await Promise.all([
+  const [introducao, itens, subcolecoes, irmas, paiL, frases, abbildungen] = await Promise.all([
     trechosDaIntroducao(id),
     itensDoGrupo(id).then((lista) => resumosDosItens(lista, 'dada')),
     g.subcolecoes > 0 ? subcolecoesDe(id) : Promise.resolve([]),
@@ -968,6 +1148,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
       ? linhasPorPublicacao((esq) => `SELECT id, title_pt, title_de, numero FROM ${esq}.author_group WHERE id = $pai`, { $pai: g.paiId })
       : Promise.resolve([]),
     esquema && proprios.length > 0 ? primeirasFrases(esquema, proprios) : Promise.resolve(new Map<number, string>()),
+    capitulos ? abbildungenDoGrupo(id, g.publicacao) : Promise.resolve([]),
   ])
   const p = paiL[0]
   const i = irmas.findIndex((x) => x.id === id)
@@ -981,6 +1162,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
     anterior: i > 0 ? irmas[i - 1]! : null,
     proxima: i >= 0 ? (irmas[i + 1] ?? null) : null,
     paragrafosDaSecao: proprios.map((numero) => ({ numero, frase: frases.get(numero) ?? null })),
+    ...(capitulos ? { abbildungen } : {}),
   }
 }
 
@@ -1028,7 +1210,7 @@ async function membros(numeroOuItem: string): Promise<{ numero: Numero; itens: L
   )
   const numero = s(linhas[0]?.object_id) ?? numeroOuItem
   const idsDosItens = linhas.length > 0 ? linhas.map((l) => s(l.item_id)!) : [numeroOuItem]
-  const itens = await linhasPorPublicacao(SQL_ITEM, { $ids: ids(idsDosItens) })
+  const itens = await comApelidos(await linhasPorPublicacao(SQL_ITEM, { $ids: ids(idsDosItens) }))
   if (itens.length === 0) return null
   return { numero, itens: itens.sort(await comparadorDeFonte()) }
 }
@@ -1041,6 +1223,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const porItem = (x: L, y: L, campo = 'item_id') => ordemDoItem.get(s(x[campo])!)! - ordemDoItem.get(s(y[campo])!)!
   const p = { $ids: ids(idsDosItens) }
   const origemPorItem = new Map(m.itens.map((l) => [s(l.id)!, origemDe(l)]))
+  const apelidos = await apelidosDosItens(idsDosItens)
 
   const sub = await temSubcolecoes()
   const [imagens, datacoes, afirmacoes, campos, passagens, paralelosL, bib, gruposL] = await Promise.all([
@@ -1053,7 +1236,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     ),
     linhasPorPublicacao(
       (esq, sigla) => `SELECT a.subject_id AS item_id, a.id, a.field, a.value, a.certainty, a.is_primary, a.site_id,
-                  a.reason, a.passage_id, pa.locator AS trecho_locator,
+                  a.reason, a.passage_id, pa.locator AS trecho_locator, a.locator AS achado_locator,
                   '${sigla}' AS sigla, st.literal_name, st.name_entry_id, st.lat, st.lon, g.pt AS gl_pt
                 FROM ${esq}.assertion a LEFT JOIN ${esq}.site st ON st.id = a.site_id
                 LEFT JOIN ${esq}.passage pa ON pa.id = a.passage_id
@@ -1145,6 +1328,13 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
           paragrafo: achado.reason === 'do_texto' ? numeroDoParagrafo(s(achado.trecho_locator)) : null,
         }
       : null
+  // o achado «do texto» do livro em capítulos: a seção ou a entrada de onde veio (Tarefa 25a da Nunn; `lugarDoAchado`)
+  if (achado && sitio?.doTexto && (await livrosEmCapitulos()).has(s(achado.sigla)!)) {
+    sitio.emCapitulos = true
+    const { lugarDoAchado } = await import('./leitura')
+    const lugar = await lugarDoAchado(s(achado.sigla)!, sitio.itemId, sitio.trechoId, s(achado.achado_locator))
+    if (lugar) sitio.noCapitulo = lugar
+  }
   campos.sort((x, y) => porItem(x, y) || (n(x.category) ?? 0) - (n(y.category) ?? 0))
   const catalogo: CampoDoCatalogo[] = campos.map((l) => ({
     itemId: s(l.item_id)!,
@@ -1188,7 +1378,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const outrosItens = [...new Set([...alvosDosParalelos, ...idsMencionados])]
   const [numerosDeOutros, existentes] = await Promise.all([
     numerosDosItens(outrosItens),
-    outrosItens.length ? linhasPorPublicacao(SQL_ITEM, { $ids: ids(outrosItens) }) : Promise.resolve([]),
+    outrosItens.length ? linhasPorPublicacao(SQL_ITEM, { $ids: ids(outrosItens) }).then(comApelidos) : Promise.resolve([]),
   ])
   const origemDeOutro = new Map(existentes.map((l) => [s(l.id)!, origemDe(l)]))
   const ordenarFonte = await comparadorDeFonte()
@@ -1219,7 +1409,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     .filter((l) => !vistosGrupos.has(s(l.id)!) && vistosGrupos.add(s(l.id)!))
     .map((l) => ({ id: s(l.id)!, titulo: s(l.titulo)! }))
   const ordemDaObra = new Map((await publicacoesAbertas()).map((x, i) => [x.sigla, i]))
-  const emParagrafos = await livrosEmParagrafos()
+  const [emParagrafos, emCapitulos] = await Promise.all([livrosEmParagrafos(), livrosEmCapitulos()])
   const vistosNoLivro = new Set<string>()
   const noLivroComChave: { chave: ChaveDoNoLivro; lugar: NoLivro }[] = []
   for (const l of deCima) {
@@ -1239,6 +1429,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
         grupo: { id: s(l.id)!, titulo: s(l.titulo)!, tituloDe: s(l.title_de)!, numero: s(l.numero), subcolecoes: n(l.subcolecoes) ?? 0 },
         subcolecao: sc ? { id: s(sc.id)!, numero: s(sc.numero) ?? '', titulo: s(sc.titulo)!, tituloDe: s(sc.title_de)! } : null,
         emParagrafos: emParagrafos.has(publicacao),
+        ...(emCapitulos.has(publicacao) ? { emCapitulos: true as const } : {}),
       },
     })
   }
@@ -1246,7 +1437,16 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
 
   return {
     numero: m.numero,
-    itens: m.itens.map((l): ItemDaFonte => ({ id: s(l.id)!, publicacao: s(l.publication)!, tipo: s(l.kind) as ItemDaFonte['tipo'], origem: origemDe(l), referencia: referenciaDe(l) })),
+    itens: m.itens.map((l): ItemDaFonte => ({
+      id: s(l.id)!,
+      publicacao: s(l.publication)!,
+      tipo: s(l.kind) as ItemDaFonte['tipo'],
+      origem: origemDe(l),
+      referencia: referenciaDe(l),
+      semFigura: l.kind === 'catalog' && emCapitulos.has(s(l.publication)!) && !imagens.some((im) => s(im.item_id) === s(l.id)),
+      ...(emCapitulos.has(s(l.publication)!) ? { emCapitulos: true as const } : {}),
+      apelidos: apelidos.get(s(l.id)!) ?? [],
+    })),
     origem: origemDe(m.itens[0]!),
     tipo: tipoCurto(descricao),
     descricao,
@@ -1377,10 +1577,12 @@ export async function redirecionamentos(): Promise<
   }))
 }
 
-/** A tabela existe no comum.sqlite? (As do schema 8 faltam num pacote 5–7: quem lê dá a lista vazia, F11.) */
-async function tabelaDoComum(nome: string): Promise<boolean> {
-  const [t] = await executar<L>("SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = $nome", { $nome: nome })
-  return !!n(t?.n)
+/** A tabela existe no comum.sqlite? (As do schema 8 faltam num pacote 5–7: quem lê dá a lista vazia, F11.) Uma vez por pacote. */
+function tabelaDoComum(nome: string): Promise<boolean> {
+  return doEsquema(`comum|${nome}`, async () => {
+    const [t] = await executar<L>("SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = $nome", { $nome: nome })
+    return !!n(t?.n)
+  })
 }
 
 /** As partes dos sítios gravadas pelo processamento (`sitio_parte`, schema 8): parte → todo. [] num pacote 5–7. */
@@ -1558,12 +1760,12 @@ export async function obra(bibId: string): Promise<Obra | null> {
   }
 }
 
-const SQL_SITIO = (esq: string, sigla: string, onde: string) => `
+const SQL_SITIO = (esq: string, sigla: string, onde: string, semAbb = false) => `
   SELECT '${sigla}' AS sigla, st.*, g.pt AS gl_pt, g.parent_id AS regiao_id, coalesce(pai.pt, pai.de) AS regiao_nome,
     coalesce(ac.objetos, 0) AS objetos
   FROM ${esq}.site st LEFT JOIN main.glossary_entry g ON g.id = st.name_entry_id
   LEFT JOIN main.glossary_entry pai ON pai.id = g.parent_id
-  LEFT JOIN (${SQL_OBJETOS_POR_SITIO(esq)}) ac ON ac.sid = st.id
+  LEFT JOIN (${SQL_OBJETOS_POR_SITIO(esq, semAbb)}) ac ON ac.sid = st.id
   WHERE ${onde}`
 
 /**
@@ -1572,10 +1774,10 @@ const SQL_SITIO = (esq: string, sigla: string, onde: string) => `
  * com a segunda passada do IPIAO, 2 s no navegador para abrir Sítios e o mapa. Os «do texto» não se contam aqui: o cartão do
  * mapa os conta dos objetos carregados, com os das mesclas e o livro de cada um (Tarefa 6, revisão da Tarefa 26, M3).
  */
-const SQL_OBJETOS_POR_SITIO = (esq: string) => `
+const SQL_OBJETOS_POR_SITIO = (esq: string, semAbb = false) => `
   SELECT a.site_id AS sid, count(DISTINCT coalesce(om.object_id, a.subject_id)) AS objetos
   FROM ${esq}.assertion a LEFT JOIN main.object_member om ON om.item_id = a.subject_id
-  WHERE a.subject_type = 'item' AND a.field = 'findspot' AND a.site_id IS NOT NULL
+  WHERE a.subject_type = 'item' AND a.field = 'findspot' AND a.site_id IS NOT NULL${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb, 'a.subject_id')}
   GROUP BY a.site_id`
 
 function sitioResumoDe(l: L): SitioResumo {
@@ -1593,7 +1795,9 @@ function sitioResumoDe(l: L): SitioResumo {
 
 /** Os sítios de todas as publicações, em ordem alfabética. O id é "<SIGLA>-<n>". */
 export async function sitios(): Promise<SitioResumo[]> {
-  const linhas = await linhasPorPublicacao((esq, sigla) => SQL_SITIO(esq, sigla, '1'))
+  // a Abb. do livro em capítulos nunca é objeto de um sítio (decisão 106; revisão do branch da Nunn, M4)
+  const capitulos = await livrosEmCapitulos()
+  const linhas = await linhasPorPublicacao((esq, sigla) => SQL_SITIO(esq, sigla, '1', capitulos.has(sigla)))
   return linhas.map(sitioResumoDe).sort((x, y) => x.nome.localeCompare(y.nome, 'pt'))
 }
 
@@ -1601,11 +1805,12 @@ export async function sitio(id: string): Promise<Sitio | null> {
   const partes = /^(.+)-(\d+)$/.exec(id)
   const pub = partes && (await publicacoesAbertas()).find((p) => p.sigla === partes[1])
   if (!partes || !pub) return null
-  const [l] = await executar<L>(SQL_SITIO(pub.esquema, pub.sigla, 'st.id = $id'), { $id: Number(partes[2]) })
+  const semAbb = (await livrosEmCapitulos()).has(pub.sigla)
+  const [l] = await executar<L>(SQL_SITIO(pub.esquema, pub.sigla, 'st.id = $id', semAbb), { $id: Number(partes[2]) })
   if (!l) return null
   const itens = await executar<L>(
-    `SELECT DISTINCT subject_id AS item_id FROM ${pub.esquema}.assertion
-     WHERE site_id = $id AND subject_type = 'item' AND field = 'findspot'`,
+    `SELECT DISTINCT a.subject_id AS item_id FROM ${pub.esquema}.assertion a
+     WHERE a.site_id = $id AND a.subject_type = 'item' AND a.field = 'findspot'${SQL_FORA_AS_ABBILDUNGEN(pub.esquema, semAbb, 'a.subject_id')}`,
     { $id: Number(partes[2]) },
   )
   const { id: idDoSitio, nome, literal, glId, lat, lon, regiao } = sitioResumoDe(l)
@@ -1641,6 +1846,7 @@ export async function objetosDosSitios(idsDosSitios: readonly string[]): Promise
   })
   // item → o sítio pedido mais perto do topo em que ele está
   const sitioDoItem = new Map<string, string>()
+  const capitulos = await livrosEmCapitulos()
   for (const p of pubs) {
     const numeros = idsDosSitios.flatMap((id) => {
       const partes = /^(.+)-(\d+)$/.exec(id)
@@ -1648,8 +1854,8 @@ export async function objetosDosSitios(idsDosSitios: readonly string[]): Promise
     })
     if (numeros.length === 0) continue
     const linhas = await executar<L>(
-      `SELECT DISTINCT subject_id AS item_id, site_id FROM ${p.esquema}.assertion
-       WHERE site_id IN ${EM_IDS} AND subject_type = 'item' AND field = 'findspot'`,
+      `SELECT DISTINCT a.subject_id AS item_id, a.site_id FROM ${p.esquema}.assertion a
+       WHERE a.site_id IN ${EM_IDS} AND a.subject_type = 'item' AND a.field = 'findspot'${SQL_FORA_AS_ABBILDUNGEN(p.esquema, capitulos.has(p.sigla), 'a.subject_id')}`,
       { $ids: JSON.stringify(numeros) },
     )
     for (const l of linhas) {
@@ -1671,6 +1877,44 @@ export async function objetosDosSitios(idsDosSitios: readonly string[]): Promise
   }
   for (const r of resumos) saida.get(sitioDoObjeto.get(r.numero)!)?.push(r)
   return saida
+}
+
+/**
+ * Os números dos objetos do pacote achados em cada árvore de sítios, na ordem das árvores: o que `objetosDosSitios(arvore)` dá, só
+ * os números (`o.numero`), para todas as árvores de uma vez (Tarefa 25b da Nunn): uma consulta por publicação e uma pelos números,
+ * em vez das ~85 rodadas de achado, resumo, apelidos e números do pacote real. As árvores podem ter sítios em comum (uma parte
+ * com partes é uma árvore e está na do todo): o objeto conta em cada uma em que foi achado.
+ */
+export async function numerosDosObjetosNasArvores(arvores: readonly (readonly string[])[]): Promise<ReadonlySet<Numero>[]> {
+  const pedidos = [...new Set(arvores.flat())]
+  const sitiosDoItem = new Map<string, Set<string>>()
+  const capitulos = await livrosEmCapitulos()
+  for (const p of await publicacoesAbertas()) {
+    const numeros = pedidos.flatMap((id) => {
+      const partes = /^(.+)-(\d+)$/.exec(id)
+      return partes && partes[1] === p.sigla ? [Number(partes[2])] : []
+    })
+    if (numeros.length === 0) continue
+    // o item precisa existir (como no resumo de `objetosDosSitios`)
+    const linhas = await executar<L>(
+      `SELECT DISTINCT a.subject_id AS item_id, a.site_id FROM ${p.esquema}.assertion a JOIN ${p.esquema}.item i ON i.id = a.subject_id
+       WHERE a.site_id IN ${EM_IDS} AND a.subject_type = 'item' AND a.field = 'findspot'${SQL_FORA_AS_ABBILDUNGEN(p.esquema, capitulos.has(p.sigla), 'a.subject_id')}`,
+      { $ids: JSON.stringify(numeros) },
+    )
+    for (const l of linhas) {
+      const item = s(l.item_id)!
+      const sitios = sitiosDoItem.get(item) ?? new Set<string>()
+      sitios.add(`${p.sigla}-${n(l.site_id)}`)
+      sitiosDoItem.set(item, sitios)
+    }
+  }
+  const numeros = await numerosDosItens([...sitiosDoItem.keys()])
+  return arvores.map((arvore) => {
+    const na = new Set(arvore)
+    const saida = new Set<Numero>()
+    for (const [item, sitios] of sitiosDoItem) if ([...sitios].some((x) => na.has(x))) saida.add(numeros.get(item)!)
+    return saida
+  })
 }
 
 /** `<polygon points="x,y x,y …"/>` → [[x, y], …]; vazio se o formato não é esse. */
@@ -1856,7 +2100,7 @@ export async function fontesDosObjetos(numeros: readonly string[]): Promise<Refe
   // Por número: sem linhas de membro, o "número" pode ser o próprio item (como em quantasImagensDoObjeto).
   const comMembros = new Set(membros.map((m) => s(m.object_id)!))
   const doItem = [...membros.map((m) => s(m.item_id)!), ...numeros.filter((nr) => !comMembros.has(nr))]
-  const itens = await linhasPorPublicacao(SQL_ITEM, { $ids: ids(doItem) })
+  const itens = await comApelidos(await linhasPorPublicacao(SQL_ITEM, { $ids: ids(doItem) }))
   return itens.sort(await comparadorDeFonte()).map(referenciaDe)
 }
 
@@ -1987,12 +2231,12 @@ export async function alvosDoPacote(refs: readonly string[]): Promise<Map<string
 export async function trechosDoObjeto(numero: string): Promise<TrechoDaFonte[]> {
   const m = await membros(numero)
   if (!m) return []
-  const linhas = await linhasPorPublicacao(
-    (esq) => `SELECT p.id, p.text FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
-              WHERE pi.role = 'describes' AND pi.item_id IN ${EM_IDS}`,
+  const linhas = await linhasComCaminho(
+    (esq, sigla, caminho) => `SELECT p.id, p.text, ${caminho} AS heading_path, '${sigla}' AS sigla FROM ${esq}.passage_item pi
+              JOIN ${esq}.passage p ON p.id = pi.passage_id WHERE pi.role = 'describes' AND pi.item_id IN ${EM_IDS}`,
     { $ids: ids(m.itens.map((l) => s(l.id)!)) },
   )
-  return linhas.map((l) => ({ id: s(l.id)!, texto: s(l.text) ?? '' })).sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+  return linhas.map(trechoDaFonteDe).sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
 }
 
 /**
@@ -2002,24 +2246,132 @@ export async function trechosDoObjeto(numero: string): Promise<TrechoDaFonte[]> 
 export async function trechosDaFonte(trechos: readonly string[]): Promise<TrechoDaFonte[] | null> {
   if (trechos.length === 0) return []
   if ((await publicacoesAbertas()).length === 0) return null
-  const linhas = await linhasPorPublicacao((esq) => `SELECT id, text FROM ${esq}.passage WHERE id IN ${EM_IDS}`, { $ids: ids([...new Set(trechos)]) })
-  return linhas.map((l) => ({ id: s(l.id)!, texto: s(l.text) ?? '' }))
+  const linhas = await linhasComCaminho(
+    (esq, sigla, caminho) => `SELECT p.id, p.text, ${caminho} AS heading_path, '${sigla}' AS sigla FROM ${esq}.passage p WHERE p.id IN ${EM_IDS}`,
+    { $ids: ids([...new Set(trechos)]) },
+  )
+  return linhas.map(trechoDaFonteDe)
+}
+
+const trechoDaFonteDe = (l: L): TrechoDaFonte => ({ id: s(l.id)!, texto: s(l.text) ?? '', caminho: caminhoDoTrecho(l.heading_path, s(l.sigla)) })
+
+/** Como `linhasPorPublicacao`, com a coluna do caminho de títulos de cada esquema (`colunaDoCaminho`) para a montagem. */
+async function linhasComCaminho(montar: (esq: string, sigla: string, caminho: string) => string, parametros: Params = {}): Promise<L[]> {
+  const pubs = await publicacoesAbertas()
+  if (pubs.length === 0) return []
+  const partes = await Promise.all(pubs.map(async (p) => montar(p.esquema, p.sigla, await colunaDoCaminho(p.esquema))))
+  return executar<L>(partes.join('\nUNION ALL\n'), parametros)
+}
+
+/**
+ * Os apelidos de cada item (`item_alias`, pacote 7+; a Nunn: «Tf. 44,12», «Gl. 12», «AI/Nr. 907»): o de prancha primeiro, depois
+ * o de catálogo. Item sem apelido (ou pacote sem a tabela) fica fora do mapa.
+ */
+export async function apelidosDosItens(itens: readonly string[]): Promise<Map<string, string[]>> {
+  const saida = new Map<string, string[]>()
+  if (itens.length === 0) return saida
+  const pubs = []
+  for (const p of await publicacoesAbertas()) if (await temTabela(p.esquema, 'item_alias')) pubs.push(p)
+  if (pubs.length === 0) return saida
+  const linhas = await executar<L>(
+    pubs.map((p) => `SELECT item_id, alias, kind FROM ${p.esquema}.item_alias WHERE item_id IN ${EM_IDS}`).join(' UNION ALL '),
+    { $ids: ids(itens) },
+  )
+  linhas.sort((x, y) => Number(x.kind !== 'prancha') - Number(y.kind !== 'prancha') || (s(x.alias)! < s(y.alias)! ? -1 : 1))
+  for (const l of linhas) saida.set(s(l.item_id)!, [...(saida.get(s(l.item_id)!) ?? []), s(l.alias)!])
+  return saida
+}
+
+let livrosEmCapitulosGuardado: { motor: number; pedido: Promise<Set<string>> } | null = null
+aoReabrir(() => {
+  livrosEmCapitulosGuardado = null
+})
+
+/**
+ * As publicações abertas que são livros em capítulos (a Nunn; Tarefa 22 da Nunn): nem tradução nem livro em parágrafos, com
+ * texto corrido de localizador de caminho de títulos (`LIVRO_EM_CAPITULOS`, a mesma regra da ordem dos livros). Uma vez por
+ * pacote.
+ */
+export async function livrosEmCapitulos(): Promise<Set<string>> {
+  const motor = geracaoDoBanco()
+  if (livrosEmCapitulosGuardado?.motor === motor) return livrosEmCapitulosGuardado.pedido
+  const pedido = (async () => {
+    const saida = new Set<string>()
+    const emParagrafos = await livrosEmParagrafos()
+    const traducoes = new Set((await traducoesAbertas()).map((x) => x.pub.sigla))
+    for (const p of await publicacoesAbertas()) {
+      if (emParagrafos.has(p.sigla) || traducoes.has(p.sigla)) continue
+      const [l] = await executar<L>(`SELECT EXISTS (SELECT 1 FROM ${p.esquema}.passage WHERE ${LIVRO_EM_CAPITULOS}) AS tem`)
+      if (n(l?.tem)) saida.add(p.sigla)
+    }
+    return saida
+  })()
+  const entrada = { motor, pedido }
+  livrosEmCapitulosGuardado = entrada
+  pedido.catch(() => {
+    if (livrosEmCapitulosGuardado === entrada) livrosEmCapitulosGuardado = null
+  })
+  return pedido
+}
+
+/**
+ * Os trechos `ids` do esquema como trechos do § (o português, os termos, o caminho de títulos e as correções de leitura em
+ * UTF-16), na ordem pedida; o inglês alinhado fica vazio. `pagina` converte a página do banco na impressa. Para a seção do
+ * livro em capítulos (src/banco/leitura.ts).
+ */
+export async function trechosDoLivro(esq: string, sigla: string, idsDosTrechos: readonly string[], pagina: (p: number | null) => number | null = (p) => p): Promise<TrechoDoParagrafo[]> {
+  if (idsDosTrechos.length === 0) return []
+  const [linhas, correcoes] = await Promise.all([
+    executar<L>(
+      `SELECT p.id, p.kind, p.ordinal, p.text, p.page, p.translation_state, p.translation_stale, r.texto, r.termos, ${await colunaDoCaminho(esq)} AS heading_path
+       FROM ${esq}.passage p LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id WHERE p.id IN ${EM_IDS}`,
+      { $ids: ids(idsDosTrechos) },
+    ),
+    correcoesDosTrechos(esq, idsDosTrechos),
+  ])
+  const porId = new Map(linhas.map((l) => [s(l.id)!, l]))
+  return idsDosTrechos.flatMap((id) => {
+    const l = porId.get(id)
+    if (!l) return []
+    const texto = s(l.text) ?? ''
+    return [
+      {
+        id,
+        texto,
+        caminho: caminhoDoTrecho(l.heading_path, sigla),
+        ordinal: n(l.ordinal) ?? 0,
+        pagina: pagina(n(l.page)),
+        portugues: s(l.texto),
+        termos: termos(l.termos),
+        estado: s(l.translation_state) as TrechoDoParagrafo['estado'],
+        desatualizada: b(l.translation_stale),
+        ingles: null,
+        correcoes: correcoesEmUtf16(texto, correcoes.get(id) ?? []),
+        correcoesDoIngles: [],
+        paginaDoIngles: null,
+      },
+    ]
+  })
 }
 
 // ---------------------------------------------------------------------------
 // O livro em parágrafos (etapa 4: o GGG e a tradução inglesa, o GGIG; pacote 11)
 // ---------------------------------------------------------------------------
 
-/** O esquema tem a tabela? (`correcao_de_leitura` falta num pacote 5–10.) */
-async function temTabela(esq: string, nome: string): Promise<boolean> {
-  const [l] = await executar<L>(`SELECT count(*) AS n FROM ${esq}.sqlite_master WHERE type = 'table' AND name = $nome`, { $nome: nome })
-  return !!n(l?.n)
+/** O esquema tem a tabela? (`correcao_de_leitura` falta num pacote 5–10.) Uma vez por pacote aberto (`doEsquema`). */
+function temTabela(esq: string, nome: string): Promise<boolean> {
+  return doEsquema(`tabela|${esq}|${nome}`, async () => {
+    const [l] = await executar<L>(`SELECT count(*) AS n FROM ${esq}.sqlite_master WHERE type = 'table' AND name = $nome`, { $nome: nome })
+    return !!n(l?.n)
+  })
 }
 
-/** A tabela do esquema tem a coluna? */
-export async function temColuna(esq: string, tabela: string, coluna: string): Promise<boolean> {
-  const [l] = await executar<L>('SELECT count(*) AS n FROM pragma_table_info($tabela, $esq) WHERE name = $coluna', { $tabela: tabela, $esq: esq, $coluna: coluna })
-  return !!n(l?.n)
+/** A tabela do esquema tem a coluna? Uma vez por pacote aberto (`doEsquema`). */
+export function temColuna(esq: string, tabela: string, coluna: string): Promise<boolean> {
+  return doEsquema(`coluna|${esq}|${tabela}|${coluna}`, async () => {
+    const [l] = await executar<L>('SELECT count(*) AS n FROM pragma_table_info($tabela, $esq) WHERE name = $coluna', { $tabela: tabela, $esq: esq, $coluna: coluna })
+    return !!n(l?.n)
+  })
 }
 
 /** Uma publicação aberta que é tradução de outra (`publication.translation_of`; o GGIG). */
@@ -2234,7 +2586,7 @@ export async function paragrafo(sigla: string, numero: number): Promise<Paragraf
   if (!pub || (await eTraducao(pub.sigla))) return null
   const esq = pub.esquema
   const linhas = await executar<L>(
-    `SELECT p.id, p.kind, p.ordinal, p.text, p.page, p.translation_state, p.translation_stale, r.texto, r.termos
+    `SELECT p.id, p.kind, p.ordinal, p.text, p.page, p.translation_state, p.translation_stale, r.texto, r.termos, ${await colunaDoCaminho(esq)} AS heading_path
      FROM ${esq}.passage p LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id WHERE p.locator = $locator`,
     { $locator: `§${numero}` },
   )
@@ -2267,6 +2619,7 @@ export async function paragrafo(sigla: string, numero: number): Promise<Paragraf
       termos: termos(l.termos),
       estado: s(l.translation_state) as TrechoDoParagrafo['estado'],
       desatualizada: b(l.translation_stale),
+      caminho: caminhoDoTrecho(l.heading_path, pub.sigla),
       ingles: en?.texto ?? null,
       correcoes: correcoesEmUtf16(texto, correcoes.get(id) ?? []),
       correcoesDoIngles: en?.correcoes ?? [],

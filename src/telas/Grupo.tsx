@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { estadoDoGrupo, estadoVindoDoPai } from '../app/origem'
 import { grupo, type GrupoDetalhe, type SubcolecaoResumo } from '../banco/consultas'
@@ -19,6 +19,8 @@ import { Subcolecao } from './Subcolecao'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
 import { caminhoNoGrupo, chaveDaObra, rotuloDaObra, rotuloDaSubcolecao, tituloDoGrupo } from './obras'
 import { LerOsParagrafos, numeroDaSecao, rotuloDaSecaoNaLista, rotuloDoCapitulo, textoDeFiguras, textoDoIntervalo } from './LivroEmParagrafos'
+import { AbbildungenDoGrupo, LerNoCapitulo, detalheDaSubcolecao, numeroNaLista, partesDaLista, pecasDe, rotuloDoCapituloNoLivro, textoDasPaginas, textoDePecas, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
+import type { ResumoNoCapitulo } from '../banco/leitura'
 import './Grupo.css'
 
 /**
@@ -73,6 +75,15 @@ function GrupoDoPacote({ id }: { id: string }) {
 
   // Uma subcoleção (schema 9) tem a sua página; a `key` zera o estado (a introdução aberta) ao ir à vizinha.
   if (g.pai) return <Subcolecao key={g.id} g={g} pai={g.pai} />
+
+  // O capítulo do livro em capítulos (a Nunn; Tarefa 24a, tela 5b): com seções, no computador, o grupo dividido; no celular, e no
+  // computador o capítulo sem seções (a Introdução, o Apêndice; revisão da Tarefa 24a, I1), a página do capítulo.
+  if (g.emCapitulos) {
+    if (computador && g.subcolecoes.length > 0) return <GrupoDividido key={g.id} g={g} />
+    const sub = g.subcolecoes.find((x) => x.id === params.get('sub'))
+    if (sub) return <Navigate replace to={caminhoNoGrupo(sub.id)} />
+    return <CapituloSemDivisao key={g.id} g={g} computador={computador} />
+  }
 
   // Com subcoleções, o computador mostra a lista e a grade lado a lado (`?sub=`); o celular, a página da escolhida.
   if (g.subcolecoes.length > 0) {
@@ -245,6 +256,143 @@ function ListaDeSubcolecoes({ pai, subcolecoes, livro }: { pai: string; subcolec
             </Link>
           </li>
         ))}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * O capítulo do livro em capítulos sem o grupo dividido: no celular, e no computador o capítulo sem seções (a Nunn; Tarefa 24a,
+ * tela 5b): «Nunn · Capítulo 3», o título, as contagens (peças
+ * ou figuras, seções, a faixa do catálogo ou as páginas), «Ler o capítulo», a lista das seções e, abaixo do cabeçalho do catálogo
+ * («C. Catálogo»), a dos blocos, e «Todas as peças».
+ */
+function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: boolean }) {
+  const { pathname, search } = useLocation()
+  const grade = useRef<HTMLElement>(null)
+  const resumo = useResumoDosCapitulos(g.publicacao)
+  const r: ResumoNoCapitulo | undefined = resumo.get(g.id)
+  const caminhoDasColecoes = `/colecoes?obra=${encodeURIComponent(chaveDaObra(g.publicacao, g.volume))}`
+  const estado = estadoDoGrupo(g.id, tituloDoGrupo(g).texto, `${pathname}${search}`)
+  const { secoes, blocos } = partesDaLista(g.subcolecoes, resumo)
+  const descer = () => grade.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const catalogo = !!r && r.catalogo > 0
+  // o Apêndice (os sítios do Anhang) não tem peças: os sítios no lugar delas, e sem a grade vazia
+  const sitios = !!r && r.sitios > 0 && pecasDe(r) === 0
+  return (
+    <div className="grupo">
+      <div className="grupo-alto">
+        <div className="grupo-capa" aria-hidden="true">
+          <ImagemDeCapa caminho={g.capa?.miniatura ?? null} />
+        </div>
+        <TopoDoCelular voltar={{ href: `#${caminhoDasColecoes}`, rotulo: 'Voltar às coleções' }} />
+        {computador && (
+          <nav aria-label="Trilha" className="grupo-trilha">
+            <Link className="hit" to={caminhoDasColecoes}>
+              Coleções
+            </Link>{' '}
+            · {rotuloDaObra(g.publicacao, g.volume)}
+          </nav>
+        )}
+        <main className="grupo-apresentacao">
+          <span className="grupo-etiqueta">{rotuloDoCapituloNoLivro(g.publicacao, g.numero)}</span>
+          <div className="grupo-titulo">
+            <h1>{tituloDoGrupo(g).texto}</h1>
+            <span className="grupo-filete" aria-hidden="true" />
+          </div>
+          <dl className="grupo-contagens" role="group" aria-label="O que há no capítulo">
+            <div>
+              <dt>{catalogo || !r ? 'Peças' : sitios ? 'Sítios' : 'Figuras'}</dt>
+              <dd>{numeroPtBr(r ? (catalogo ? pecasDe(r) : sitios ? r.sitios : r.figuras) : g.objetos)}</dd>
+            </div>
+            <div>
+              <dt>Seções</dt>
+              <dd>{numeroPtBr(r?.secoes ?? g.subcolecoes.length)}</dd>
+            </div>
+            {r && (catalogo ? r.faixa : r.paginas) && (
+              <div>
+                <dt>{catalogo ? 'Catálogo' : 'Páginas'}</dt>
+                <dd>{catalogo ? r.faixa : textoDasPaginas(r.paginas!)}</dd>
+              </div>
+            )}
+          </dl>
+          <LerNoCapitulo rota={r?.leitura ?? null} rotulo="Ler o capítulo" paginas={r?.paginas ?? null} />
+          {g.objetos > 0 && (
+            <button type="button" className="grupo-descer" onClick={descer}>
+              <Icon name="descer" size={18} />
+              {textoDePecas(g.objetos)}
+            </button>
+          )}
+        </main>
+      </div>
+
+      {secoes.length > 0 && <ListaDoCapitulo titulo="Seções" pai={g.id} subcolecoes={secoes} resumo={resumo} />}
+      {blocos.map((b) => (
+        <ListaDoCapitulo key={b.cabecalho.texto} titulo={b.cabecalho.texto} lang={b.cabecalho.lang} pai={g.id} subcolecoes={b.subcolecoes} resumo={resumo} />
+      ))}
+
+      {g.objetos > 0 && (
+        <section className="grupo-objetos" id="objetos-do-grupo" aria-label="Peças do capítulo" ref={grade}>
+          <div className="grupo-objetos-topo">
+            <h2>
+              Todas as peças <span className="codigo">{numeroPtBr(g.objetos)}</span>
+            </h2>
+          </div>
+          <div className="grupo-grade">
+            {g.itens.map((o) => (
+              <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} state={estado} />
+            ))}
+          </div>
+        </section>
+      )}
+      {/* as Abbildungen do capítulo, à parte das peças (Tarefa 25b da Nunn; decisão 106) */}
+      <AbbildungenDoGrupo lista={g.abbildungen} estado={estado} />
+
+      <div className="grupo-notas">
+        <NotasDoAlvo tipo="grupo" ref_={g.id} variante="secao" />
+      </div>
+    </div>
+  )
+}
+
+/** Uma lista do capítulo no celular: as seções, ou os blocos de um cabeçalho do catálogo; cada linha abre a página dela. */
+function ListaDoCapitulo({
+  titulo,
+  lang,
+  pai,
+  subcolecoes,
+  resumo,
+}: {
+  titulo: string
+  lang?: 'de'
+  pai: string
+  subcolecoes: SubcolecaoResumo[]
+  resumo: ReadonlyMap<string, ResumoNoCapitulo>
+}) {
+  const id = useId()
+  return (
+    <section className="grupo-subcolecoes" aria-labelledby={id}>
+      <div className="grupo-objetos-topo">
+        <h2 id={id} lang={lang}>
+          {titulo}
+        </h2>
+      </div>
+      <ul className="grupo-subcolecoes-lista">
+        {subcolecoes.map((s) => {
+          const detalhe = detalheDaSubcolecao(resumo.get(s.id))
+          return (
+            <li key={s.id}>
+              <Link className="grupo-subcolecao" to={`/grupo/${encodeURIComponent(s.id)}`} state={estadoVindoDoPai(pai)} aria-label={`${tituloNaLista(s)}, ${textoDePecas(s.objetos)}`}>
+                <span className="grupo-subcolecao-numero codigo">{numeroNaLista(s.numero)}</span>
+                <span className="grupo-subcolecao-titulo">
+                  {s.titulo}
+                  {detalhe && <span className="secao-intervalo">{detalhe}</span>}
+                </span>
+                <span className="grupo-subcolecao-n">{numeroPtBr(s.objetos)}</span>
+              </Link>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
