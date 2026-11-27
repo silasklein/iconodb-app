@@ -1,0 +1,45 @@
+/* «Na CSSL» na Busca: como «Na sua camada (SKC)», com a miniatura do primeiro desenho. */
+.busca-cssl {
+  margin-bottom: 24px;
+}
+.busca-cssl-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.busca-cssl-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--alvo-toque);
+  padding: 8px 0;
+  border-top: 1px solid var(--filete);
+}
+.busca-cssl-linha:last-child {
+  border-bottom: 1px solid var(--filete);
+}
+.busca-cssl-miniatura {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--superficie);
+  overflow: hidden;
+}
+.busca-cssl-miniatura img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.busca-cssl-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.busca-cssl-detalhe {
+  font-size: 12px;
+  color: var(--secundario);
+}

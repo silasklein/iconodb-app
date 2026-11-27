@@ -1,0 +1,68 @@
+/* A seção «CSSL» da página do objeto (tema escuro do item; preto e branco, sem cor de destaque). */
+.cssl {
+  display: grid;
+  gap: 20px;
+}
+.cssl-registro + .cssl-registro {
+  border-top: 1px solid var(--filete);
+  padding-top: 16px;
+}
+.cssl-identificador {
+  margin: 0 0 8px;
+  font-family: var(--fonte-titulo);
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+}
+.cssl-identificador a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+}
+.cssl-sigla {
+  font-family: var(--fonte-codigo);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--secundario);
+}
+.cssl-a-confirmar {
+  font-family: var(--fonte-texto);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--secundario);
+  border: 1px dashed var(--controle);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.cssl-iconografia p {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+.cssl-iconografia .termo {
+  color: inherit;
+  text-decoration-color: #6b6b6b;
+  text-underline-offset: 3px;
+}
+.cssl-aviso {
+  color: var(--secundario);
+  font-size: 13px;
+}
+.cssl-dados {
+  margin-top: 4px;
+}
+.cssl-notas {
+  margin: 0;
+  padding-left: 18px;
+}
+.cssl-credito {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--secundario);
+}

@@ -10,6 +10,9 @@ import type { ContextoDeNavegacao, Hipotese, ItemDetalhe, ReferenciaBibliografic
 import { NIVEIS } from '../banco/tipos'
 import { comImagemAberta, lerImagemAberta, semImagemAberta, type EstadoDoVisualizador } from '../imagem/estado'
 import { ImagemItem } from '../item/ImagemItem'
+import { csslDosItens, metaDaCssl, type RegistroCssl } from '../cssl/consultas'
+import { imagensComCssl } from '../cssl/ordem'
+import { SecaoCssl } from '../cssl/SecaoCssl'
 import { Leitura, type Idioma } from '../item/Leitura'
 import { acharLinks } from '../item/links'
 import { trechosEmUtf16 } from '../item/offsets'
@@ -168,6 +171,8 @@ interface Posicao {
 /** R17: a partir desta largura a hipótese abre no painel lateral (terceira coluna); abaixo, na folha de baixo. */
 export { LARGURA_DO_PAINEL_LATERAL }
 
+const SEM_CSSL: readonly RegistroCssl[] = []
+
 function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; ligados?: readonly string[]; ligadoDe?: string | null }) {
   const numeracao = useNumeracao()
   // As referências com as ligações do usuário (Parte 2C, bloco 3): a citação ligada abre a obra, no texto e na seção.
@@ -258,12 +263,18 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
 
   // As imagens do usuário (decisão 33): depois das do livro. As regiões marcadas pelo usuário valem nas duas.
   const { imagens: doUsuario, principal } = useImagensDoUsuario(d.numero)
-  const imagensExibidas = useMemo(() => juntarImagens(d.imagens, doUsuario), [d.imagens, doUsuario])
-  // A peça de mais de um livro (decisão 91, a2; desenho 6): a legenda de cada imagem diz de que livro ela é.
+  // A CSSL (o registro do Corpus ligado a um item do objeto): as imagens dela entram pela regra do usuário (a primeira é
+  // sempre um desenho de traço quando houver: src/cssl/ordem.ts), e a seção «CSSL» traz o registro.
+  const cargaDaCssl = useCarregar(() => csslDosItens(d.itens.map((i) => i.id)), d.numero)
+  const daCssl = cargaDaCssl.fase === 'ok' ? cargaDaCssl.dados : SEM_CSSL
+  const cargaDaMeta = useCarregar(() => metaDaCssl(), 'cssl')
+  const imagensExibidas = useMemo(() => juntarImagens(imagensComCssl(d.imagens, daCssl), doUsuario), [d.imagens, daCssl, doUsuario])
+  // A peça de mais de um livro (decisão 91, a2; desenho 6): a legenda de cada imagem diz de que livro ela é. A imagem da
+  // CSSL não: o crédito dela já diz o registro e a licença («© Teste/OBO · CSSL, Teste-CSSL 1 · CC BY-NC-ND 4.0»).
   const fonteDaImagem = useMemo(() => {
     if (new Set(d.itens.map((i) => i.publicacao)).size < 2) return undefined
     const origens = new Map(d.itens.map((i) => [i.id, i.origem]))
-    return (itemId: string) => origens.get(itemId) ?? null
+    return (itemId: string, imagemId?: string) => (imagemId?.startsWith('CSSL-') ? null : (origens.get(itemId) ?? null))
   }, [d.itens])
   const mapaDeRegioes = useEstado(useCallback((e: Estado) => e.registros.get('regiao'), []))
   const regioes = useMemo(() => {
@@ -627,8 +638,12 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   // O selo sem figura no livro (tela 2 da Nunn; q2 A): o painel tracejado no lugar da imagem.
   const comFigura = d.itens.find((i) => i.semFigura)
   const semFiguraNoLivro = comFigura && d.imagens.length === 0 ? nomeDoLivro(comFigura.publicacao) : null
+  // Quando a CSSL chega com imagens (uma consulta local, rápida), a vista recomeça na primeira da lista, que pode ser o
+  // desenho dela; sem CSSL, a vista nunca recomeça (nada muda para os objetos sem CSSL).
+  const comImagensDaCssl = daCssl.some((r) => r.imagens.length > 0)
   const imagem = (
     <ImagemItem
+      key={comImagensDaCssl ? 'com-cssl' : 'livro'}
       numero={d.numero}
       imagens={imagensExibidas}
       regioes={regioes}
@@ -787,6 +802,11 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         >
           <Relacoes relacoes={d.relacoes} />
         </Secao>
+        {daCssl.length > 0 && (
+          <Secao id="cssl" titulo="CSSL" contagem={daCssl.length} aberta={!!secoes.cssl} aoAlternar={() => alternar('cssl')}>
+            <SecaoCssl registros={daCssl} meta={cargaDaMeta.fase === 'ok' ? cargaDaMeta.dados : null} idioma={idioma} />
+          </Secao>
+        )}
         <Secao id="bibliografia" titulo="Bibliografia" contagem={d.bibliografia.length || null} aberta={!!secoes.bibliografia} aoAlternar={() => alternar('bibliografia')}>
           <BibliografiaDoObjeto referencias={bibliografia} />
         </Secao>

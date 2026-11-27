@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { temEntradaAnterior } from '../ui/useVoltar'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAtalhos } from '../app/useAtalhos'
+import { imagemDaCssl } from '../cssl/consultas'
 import { elementosDoObjeto, imagem as buscarImagem, quantasImagensDoObjeto, regioes as buscarRegioes } from '../banco/consultas'
 import { DesenhoDeRegiao } from '../imagem/DesenhoDeRegiao'
 import { desfazer as desfazerPasso, fechar as fecharDesenho, novaEdicao, type Edicao } from '../imagem/desenhar'
@@ -66,6 +67,8 @@ export function Imagem() {
   const origem = lerEstadoDoVisualizador(state)
   // Uma imagem do usuário (decisão 33) vem da camada do usuário; as do livro, do pacote.
   if (/^IM-/.test(id)) return <ImagemDoUsuarioNoVisualizador key={id} id={id} origem={origem} />
+  // Uma imagem da CSSL (`CSSL-<registro>-<n>`): do banco da CSSL, com o crédito e a licença dela.
+  if (/^CSSL-/.test(id)) return <ImagemDaCsslNoVisualizador key={id} id={id} origem={origem} />
   return <ImagemDoLivro key={id} id={id} origem={origem} />
 }
 
@@ -109,6 +112,22 @@ function ImagemDoUsuarioNoVisualizador({ id, origem }: { id: string; origem: Est
   const exibida: ImagemComNumero = { ...comoImagemExibida(img, livro + posicao + 1), numero: img.alvo, total: livro + todas.length }
   return <Visualizador img={exibida} regioes={regioes} origem={origem} />
 }
+
+function ImagemDaCsslNoVisualizador({ id, origem }: { id: string; origem: EstadoDoVisualizador | null }) {
+  const carga = useCarregar(() => imagemDaCssl(id), id)
+  if (carga.fase === 'carregando') return <Casca origem={origem} ocupada />
+  if (carga.fase === 'erro') {
+    return (
+      <Casca origem={origem}>
+        <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />
+      </Casca>
+    )
+  }
+  if (carga.dados === null) return <Casca origem={origem}>{NAO_ENCONTRADA}</Casca>
+  return <Visualizador key={carga.dados.id} img={carga.dados} regioes={SEM_REGIOES} origem={origem} />
+}
+
+const SEM_REGIOES: Regiao[] = []
 
 function ImagemDoLivro({ id, origem }: { id: string; origem: EstadoDoVisualizador | null }) {
   const carga = useCarregar(() => buscarImagem(id), id)

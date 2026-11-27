@@ -23,6 +23,9 @@ import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { IconButton } from '../ui/IconButton'
 import { useBreakpoint } from '../ui/useBreakpoint'
+import { useCarregar } from '../ui/useCarregar'
+import { buscarNaCssl, type AchadoCssl } from '../cssl/consultas'
+import { AchadosDaCssl } from '../cssl/AchadosDaCssl'
 import { CampoDeBusca } from './CampoDeBusca'
 import { Facetas } from './Facetas'
 import './Busca.css'
@@ -82,6 +85,8 @@ function useBusca(q: string, escopo: Escopo, filtros: Filtros, limite: number): 
   return estado
 }
 
+const SEM_CSSL: AchadoCssl[] = []
+
 export function Busca() {
   const [params, setParams] = useSearchParams()
   const { pathname, search } = useLocation()
@@ -96,6 +101,9 @@ export function Busca() {
   const [folha, setFolha] = useState(false)
 
   const estado = useBusca(q, escopo, filtros, limite)
+  // A CSSL (o identificador «Teste-CSSL 1» ou o DOI): no «Tudo», um bloco à parte, antes dos objetos.
+  const cargaDaCssl = useCarregar(() => (escopo === 'tudo' ? buscarNaCssl(q) : Promise.resolve(SEM_CSSL)), `${escopo}|${q}`)
+  const daCssl = cargaDaCssl.fase === 'ok' ? cargaDaCssl.dados : SEM_CSSL
 
   // O endereço mudou por fora (Início, voltar, limpar filtros): o campo acompanha.
   useEffect(() => {
@@ -375,8 +383,9 @@ export function Busca() {
                         </div>
                       )}
 
+                      {daCssl.length > 0 && <AchadosDaCssl achados={daCssl} />}
                       {resultado.total === 0 && resultado.usuario.length === 0 ? (
-                        resultado.paragrafos.length === 0 && (
+                        resultado.paragrafos.length === 0 && daCssl.length === 0 && (
                           <SemResultado q={q} escopo={escopo} resultado={resultado} aoTudo={() => ir({ escopo: 'tudo' })} aoLimpar={limparFiltros} />
                         )
                       ) : (

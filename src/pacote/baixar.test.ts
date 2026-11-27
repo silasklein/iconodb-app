@@ -28,7 +28,8 @@ import { cacheMemoria, type CacheImagens } from './imagens'
 const MANIFESTO = 'nucleo/manifest.json'
 const NUCLEO = ['nucleo/busca.sqlite', 'nucleo/comum.sqlite', 'nucleo/fold.json', 'nucleo/pub-TESTE.sqlite']
 /** O núcleo inteiro do pacote sintético de agora (pacote 12): mais o livro em parágrafos, a tradução dele e o livro em capítulos. */
-const NUCLEO_DO_PACOTE = [...NUCLEO, 'nucleo/pub-TESTEG.sqlite', 'nucleo/pub-TESTEGEN.sqlite', 'nucleo/pub-TESTEN.sqlite']
+// o banco da CSSL (opcional; src/cssl) é um arquivo do núcleo como os outros
+const NUCLEO_DO_PACOTE = [...NUCLEO, 'nucleo/cssl.sqlite', 'nucleo/pub-TESTEG.sqlite', 'nucleo/pub-TESTEGEN.sqlite', 'nucleo/pub-TESTEN.sqlite']
 
 function doDisco(caminho: string): Uint8Array {
   return new Uint8Array(readFileSync(join(RAIZ_DO_PACOTE_SINTETICO, caminho)))
@@ -280,7 +281,7 @@ describe('sincronizarPacote', () => {
     const primeira = observar(fonteDeTeste(), { falharNoDownload: 3 })
 
     await expect(sincronizarPacote(primeira.fonte, semProgresso, opcoes)).rejects.toThrow('conexão interrompida')
-    expect(primeira.baixados).toEqual(['nucleo/busca.sqlite', 'nucleo/comum.sqlite', 'nucleo/fold.json'])
+    expect(primeira.baixados).toEqual(['nucleo/busca.sqlite', 'nucleo/comum.sqlite', 'nucleo/cssl.sqlite'])
     // Sem estado, o app não abre banco nenhum, nem os 2 arquivos já conferidos.
     expect(await lerEstado(armazem)).toBeNull()
     expect(await lerArquivoDoPacote('nucleo/busca.sqlite', armazem)).toBeNull()

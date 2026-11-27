@@ -44,7 +44,8 @@ interface Props {
    * O livro de cada imagem do livro, pelo item dela («TESTE I: 4», «GGG: 5a»): a legenda o põe antes do crédito. Só na peça
    * de mais de um livro (Tarefa 26, desenho 6); sem isto, a legenda é só o crédito.
    */
-  fonteDaImagem?: (itemId: string) => string | null
+  /** A fonte da imagem na legenda (o livro, na peça de mais de um livro); recebe também o id da imagem. */
+  fonteDaImagem?: (itemId: string, imagemId?: string) => string | null
   /**
    * Tarefa 10, computador (PC-ItemNovaHipotese.dc.html): marcar a região nova da hipótese aqui mesmo, na coluna da
    * imagem, com o formulário aberto ao lado. Concluir entrega a imagem e os pontos; Esc (ou o botão) cancela.
@@ -337,8 +338,8 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
           )}
         </div>
       )}
-      {!atual.skc && (atual.credito || fonteDaImagem?.(atual.itemId)) && (
-        <p className="imagem-item-credito">{[fonteDaImagem?.(atual.itemId), atual.credito].filter(Boolean).join(' · ')}</p>
+      {!atual.skc && (atual.credito || fonteDaImagem?.(atual.itemId, atual.id)) && (
+        <p className="imagem-item-credito">{[fonteDaImagem?.(atual.itemId, atual.id), atual.credito].filter(Boolean).join(' · ')}</p>
       )}
     </div>
   )

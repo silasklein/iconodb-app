@@ -6,6 +6,8 @@ import type { Manifesto } from '../pacote/manifesto'
 import type { PublicacaoAberta } from './protocolo'
 
 export const ESQUEMA_DA_BUSCA = 'busca'
+/** A CSSL (`nucleo/cssl.sqlite`, opcional): o esquema `cssl` (src/cssl/consultas.ts). */
+export const ESQUEMA_DA_CSSL = 'cssl'
 
 /** `pub_<SIGLA>`. A sigla entra no SQL como identificador: só letras, dígitos e `_`. */
 export function esquemaDaPublicacao(sigla: string): string {
@@ -53,7 +55,7 @@ export function ordenarPorTipoDeLivro<T>(pubs: readonly T[], tipo: (p: T) => Tip
     .map((x) => x.p)
 }
 
-/** Os arquivos do banco no manifesto: comum (main), um por publicação e a busca. */
+/** Os arquivos do banco no manifesto: comum (main), um por publicação, a busca e, se houver, a CSSL. */
 export function arquivosDoBanco(manifesto: Manifesto): { arquivos: ArquivoDoBanco[]; publicacoes: PublicacaoAberta[] } {
   const arquivo = (caminho: string, esquema: string): ArquivoDoBanco | null => {
     const a = manifesto.arquivos[caminho]
@@ -72,6 +74,9 @@ export function arquivosDoBanco(manifesto: Manifesto): { arquivos: ArquivoDoBanc
   }
   const busca = arquivo('nucleo/busca.sqlite', ESQUEMA_DA_BUSCA)
   if (busca) arquivos.push(busca)
+  // A CSSL é opcional: o pacote sem ela abre como sempre, e as consultas dela dão listas vazias.
+  const cssl = arquivo('nucleo/cssl.sqlite', ESQUEMA_DA_CSSL)
+  if (cssl) arquivos.push(cssl)
   return { arquivos, publicacoes }
 }
 

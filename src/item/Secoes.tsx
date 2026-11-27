@@ -303,7 +303,7 @@ export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[
   )
 }
 
-function TextoComTermos({ texto, termos }: { texto: string; termos: CampoDoCatalogo['termos'] }) {
+export function TextoComTermos({ texto, termos }: { texto: string; termos: CampoDoCatalogo['termos'] }) {
   // Como na Leitura: o termo inteiro aparece com a forma em uso do usuário (Tarefa 11); aqui não há posições a guardar.
   const formas = useFormasEmUso()
   const doPacote = useFormasDoPacote()
