@@ -331,6 +331,7 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
     })
     if (doTexto && emCapitulos.has(s(doTexto[5]) ?? s(l.publication)!)) noCapitulo.set(resumos.length - 1, s(doTexto[6]))
   }
+  await sitioDeOutroMembro(resumos)
   // o achado «do texto» do livro em capítulos: a seção ou a entrada de onde veio (Tarefa 25a da Nunn; `lugarDoAchado`)
   if (noCapitulo.size > 0) {
     const { lugarDoAchado } = await import('./leitura')
@@ -344,6 +345,49 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
     )
   }
   return resumos
+}
+
+const SQL_ACHADO_DO_MEMBRO = (esq: string, sigla: string) => `
+  SELECT i.id, i.publication, i.kind, i.number, i.suffix, coalesce(i.volume, p.volume) AS volume,
+    (SELECT json_array(coalesce(g.pt, st.literal_name), '${sigla}-' || st.id)
+       FROM ${esq}.assertion a
+       JOIN ${esq}.site st ON st.id = a.site_id
+       LEFT JOIN main.glossary_entry g ON g.id = st.name_entry_id
+     WHERE a.subject_type = 'item' AND a.subject_id = i.id AND a.field = 'findspot'
+     ORDER BY a.is_primary DESC, a.id LIMIT 1) AS achado
+  FROM ${esq}.item i
+  LEFT JOIN ${esq}.publication p ON p.sigla = i.publication
+  WHERE i.id IN ${EM_IDS}`
+
+/**
+ * O sítio do objeto quando o item do resumo não o tem e outro item do mesmo objeto tem (relato do usuário de 27/11/2026: o
+ * F200318 aparecia «sem sítio» pelo GGG 236, e o IPIAO 1528 dá Ḫ. el-Kōm): o achado do primeiro outro membro, na ordem das
+ * fontes. Muda os resumos no lugar; o objeto SKC e o que já tem sítio ficam como estão.
+ */
+async function sitioDeOutroMembro(resumos: ObjetoResumo[]): Promise<void> {
+  const sem = resumos.filter((r) => !r.sitio && !r.skc)
+  if (sem.length === 0) return
+  const membros = await executar<L>(`SELECT object_id, item_id FROM main.object_member WHERE object_id IN ${EM_IDS}`, { $ids: ids(sem.map((r) => r.numero)) })
+  const usados = new Set(sem.map((r) => r.itemId))
+  const outros = membros.filter((l) => !usados.has(s(l.item_id)!))
+  if (outros.length === 0) return
+  const objetoDe = new Map(outros.map((l) => [s(l.item_id)!, s(l.object_id)!]))
+  const linhas = await linhasPorPublicacao(SQL_ACHADO_DO_MEMBRO, { $ids: ids([...objetoDe.keys()]) })
+  linhas.sort(await comparadorDeFonte())
+  const achadoDe = new Map<string, [string | null, string | null]>()
+  for (const l of linhas) {
+    const achado = json<[unknown, unknown] | null>(l.achado, null)
+    const numero = objetoDe.get(s(l.id)!)
+    if (!numero || !Array.isArray(achado) || achadoDe.has(numero)) continue
+    achadoDe.set(numero, [s(achado[0]), s(achado[1])])
+  }
+  for (const r of sem) {
+    const a = achadoDe.get(r.numero)
+    if (a) {
+      r.sitio = a[0]
+      r.sitioId = a[1]
+    }
+  }
 }
 
 /**

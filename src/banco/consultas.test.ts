@@ -41,6 +41,7 @@ import {
   paresSugeridos,
   partesDoPacote,
   redirecionamentos,
+  resumosDosItens,
   regioes,
   regioesDoLivro,
   regioesDoLivroParaExportar,
@@ -61,6 +62,15 @@ describe('consultas sobre o pacote sintético', () => {
     usarMotor(await bancoDeTeste())
   })
   afterAll(() => usarMotor(null))
+
+  it('o objeto sem sítio no item do resumo leva o sítio de outro item dele (o CA00004 pelo TESTEG-0001b)', async () => {
+    const [porFigura] = await resumosDosItens(['TESTEG-0001b'], 'dada')
+    const [porCatalogo] = await resumosDosItens(['TESTE-0004'], 'dada')
+    expect(porFigura!.numero).toBe('CA00004')
+    expect(porFigura!.itemId).toBe('TESTEG-0001b')
+    expect(porCatalogo!.sitio).toBeTruthy()
+    expect([porFigura!.sitio, porFigura!.sitioId]).toEqual([porCatalogo!.sitio, porCatalogo!.sitioId])
+  })
 
   it('abre o pacote com uma publicação por esquema anexado', async () => {
     // pacote 11 (etapa 4): mais o livro em parágrafos (TESTEG) e a tradução dele (TESTEGEN), na ordem do manifesto
