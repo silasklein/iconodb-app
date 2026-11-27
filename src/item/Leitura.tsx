@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
+import { LinkComOrigem } from '../app/OrigemDosLinks'
 import type { Ancora, Modalidade, Nivel, Termo } from '../banco/tipos'
 import { eHipoteseSkc } from '../hipoteses/modelo'
 import { useFormasEmUso } from '../glossario/doUsuario'
@@ -11,7 +12,7 @@ import { MarcadorDeNivel } from '../ui/MarcadorDeNivel'
 import { usePodePassarOMouse } from '../ui/usePodePassarOMouse'
 import { posicaoDaPrevia, type Retangulo } from './posicaoDaPrevia'
 import { partesDaFonte, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, type ResumoDaHipotese } from './rotulos'
-import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto, type Peca } from './trechos'
+import { chaveDoTermo, chavesDosTermos, montarTrechos, type ItemDaAncora, type LinkNoTexto, type ParteDaAncora, type Peca } from './trechos'
 import './Leitura.css'
 
 export type Idioma = 'pt' | 'de'
@@ -163,27 +164,85 @@ function focoVisivel(el: HTMLElement): boolean {
   }
 }
 
-/**
- * O trecho de uma hipótese (um link pontilhado que abre o painel). Em aparelhos com mouse, ao passar ou focar, abre a
- * prévia (decisão 35, PC-ItemNiveis.dc.html): uma caixa só, que também traz a dica do termo (forma em uso, texto do
- * tradutor), logo abaixo da linha do trecho. WCAG 1.4.13: dispensável com Esc (sem chegar ao painel), pairável (a caixa
- * é filha do link: o mouse pode ir até ela) e persistente enquanto o mouse ou o foco ficam. No toque nunca abre.
- */
-function AncoraNoTexto({
-  peca,
-  b,
-  ativa,
-  aoAbrir,
-  exibir,
-  resumoDaHipotese,
-}: {
+const SEM_FORMA = (_glId: string, guardado: string): TermoExibido => ({ texto: guardado, dica: null, nome: null, apoio: null })
+
+type PropsDaAncora = {
   peca: Extract<Peca, { tipo: 'ancora' }>
   b: number
   ativa: string | null
   aoAbrir?: Props['aoAbrirHipotese']
-  exibir: (glId: string, guardado: string, b: number) => TermoExibido
+  exibir?: (glId: string, guardado: string, b: number) => TermoExibido
   resumoDaHipotese?: Props['resumoDaHipotese']
-}) {
+  /** Aonde o trecho leva (a figura da hipótese); sem ele, abre o painel nesta tela. */
+  destino?: (id: string) => string
+}
+
+/**
+ * O trecho de uma ou mais hipóteses no texto. As citações que se cruzam ou se tocam são um trecho só (decisão 116, a9;
+ * `unirAncoras`, ./trechos.ts): com uma hipótese, `AncoraDeUma` (o link que abre a hipótese); com várias, `AncoraDeVarias`
+ * (o trecho abre a prévia, que lista todas, cada uma com o seu link).
+ *
+ * Com `destino` (a página do §, segunda passada do GGG, q8), o trecho não abre painel nesta tela: leva à página da figura
+ * com a hipótese aberta (`/item/<objeto>?hipotese=<id>`), com a origem (decisão 85), e entra no histórico. A prévia é a
+ * mesma; a dica de clique diz aonde ele leva. O texto em volta precisa da classe `com-hipoteses` (a prévia se posiciona
+ * em relação a ele).
+ */
+export function AncoraNoTexto(props: PropsDaAncora) {
+  return props.peca.itens.length > 1 ? <AncoraDeVarias {...props} /> : <AncoraDeUma {...props} />
+}
+
+/** «pré-iconográfico, afirmada»: o nível e a certeza, para o leitor de tela. */
+const notaDoNivel = (nivel: Nivel | null, modalidade: Modalidade | null) =>
+  [nivel ? ROTULO_DO_NIVEL[nivel].toLowerCase() : 'sem nível', modalidade ? ROTULO_DA_MODALIDADE[modalidade] : null].filter(Boolean).join(', ')
+
+/** As dicas dos termos marcados no trecho (a forma em uso, o texto do tradutor), cada uma uma vez. */
+const dicasDasPartes = (partes: readonly [ParteDaAncora, number][], exibir: NonNullable<PropsDaAncora['exibir']>) => [
+  ...new Set(partes.flatMap(([parte, pb]) => (parte.tipo === 'termo' ? [exibir(parte.glId, parte.texto, pb).dica] : [])).filter((d): d is string => d !== null)),
+]
+
+/** O texto do trecho: as partes (o termo, só marcado) com as posições no texto guardado. */
+function PartesDoTrecho({ partes, exibir }: { partes: readonly [ParteDaAncora, number][]; exibir: NonNullable<PropsDaAncora['exibir']> }) {
+  return (
+    <>
+      {partes.map(([parte, pb], i) =>
+        parte.tipo === 'termo' ? (
+          <TermoMarcado key={i} glId={parte.glId} guardado={parte.texto} b={pb} exibir={exibir} />
+        ) : (
+          <span key={i} data-b={pb}>
+            {parte.texto}
+          </span>
+        ),
+      )}
+    </>
+  )
+}
+
+/**
+ * A Esc é da prévia enquanto ela está aberta: não fecha o painel nem chega às outras teclas (WCAG 1.4.13, dispensável).
+ */
+function useEscDaPrevia(aberta: boolean, aoDispensar: () => void) {
+  const dispensar = useRef(aoDispensar)
+  dispensar.current = aoDispensar
+  useEffect(() => {
+    if (!aberta) return
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      e.stopPropagation()
+      dispensar.current()
+    }
+    document.addEventListener('keydown', aoTeclar, true)
+    return () => document.removeEventListener('keydown', aoTeclar, true)
+  }, [aberta])
+}
+
+/**
+ * O trecho de uma hipótese só (um link pontilhado que abre o painel). Em aparelhos com mouse, ao passar ou focar, abre a
+ * prévia (decisão 35, PC-ItemNiveis.dc.html): uma caixa só, que também traz a dica do termo (forma em uso, texto do
+ * tradutor), logo abaixo da linha do trecho. WCAG 1.4.13: dispensável com Esc (sem chegar ao painel), pairável (a caixa
+ * é filha do link: o mouse pode ir até ela) e persistente enquanto o mouse ou o foco ficam. No toque nunca abre.
+ */
+function AncoraDeUma({ peca, b, ativa, aoAbrir, exibir = SEM_FORMA, resumoDaHipotese, destino }: PropsDaAncora) {
   const { pathname, state } = useLocation()
   const comMouse = usePodePassarOMouse()
   // Três coisas separadas (T17-C-22): o mouse em cima (com a altura em que entrou), o foco visível no trecho e a dispensa por Esc. A
@@ -192,19 +251,7 @@ function AncoraNoTexto({
   const [focado, setFocado] = useState(false)
   const [dispensada, setDispensada] = useState(false)
   const aberta = comMouse && (pairando !== null || focado) && !dispensada
-
-  useEffect(() => {
-    if (!aberta) return
-    const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      // A Esc é da prévia enquanto ela está aberta: não fecha o painel nem chega às outras teclas (WCAG 1.4.13).
-      e.preventDefault()
-      e.stopPropagation()
-      setDispensada(true)
-    }
-    document.addEventListener('keydown', aoTeclar, true)
-    return () => document.removeEventListener('keydown', aoTeclar, true)
-  }, [aberta])
+  useEscDaPrevia(aberta, () => setDispensada(true))
 
   const sairDoMouse = () => {
     setPairando(null)
@@ -216,18 +263,18 @@ function AncoraNoTexto({
   }
   const id = peca.hipoteses[0]!
   const aberto = ativa !== null && peca.hipoteses.includes(ativa)
-  const nota = [peca.nivel ? ROTULO_DO_NIVEL[peca.nivel].toLowerCase() : 'sem nível', peca.modalidade ? ROTULO_DA_MODALIDADE[peca.modalidade] : null].filter(Boolean).join(', ')
-  const mais = peca.hipoteses.length > 1 ? `; mais ${peca.hipoteses.length - 1} no mesmo trecho` : ''
   const skc = eHipoteseSkc(id)
   const partes = partesComInicios(peca.partes, b)
+  // na página do §: um link comum à figura (com a origem); na leitura: o painel desta tela, trocando a entrada do histórico
+  const comoLink =
+    destino === undefined
+      ? { to: { pathname, search: `?hipotese=${encodeURIComponent(id)}` }, state, replace: true, 'aria-haspopup': 'dialog' as const, 'aria-expanded': aberto }
+      : { to: destino(id) }
+  const Elo = destino === undefined ? Link : LinkComOrigem
   return (
-    <Link
+    <Elo
       className={`ancora${skc ? ' ancora-skc' : ''}${aberto ? ' ancora-ativa' : ''}`}
-      to={{ pathname, search: `?hipotese=${encodeURIComponent(id)}` }}
-      state={state}
-      replace
-      aria-haspopup="dialog"
-      aria-expanded={aberto}
+      {...comoLink}
       data-hipotese={id}
       data-hipoteses={peca.hipoteses.join(' ')}
       onClick={(e: MouseEvent<HTMLAnchorElement>) => aoAbrir?.(id, e.currentTarget)}
@@ -244,62 +291,192 @@ function AncoraNoTexto({
       }}
       onBlur={sairDoFoco}
     >
-      {partes.map(([parte, pb], i) =>
-        parte.tipo === 'termo' ? (
-          <TermoMarcado key={i} glId={parte.glId} guardado={parte.texto} b={pb} exibir={exibir} />
-        ) : (
-          <span key={i} data-b={pb}>
-            {parte.texto}
-          </span>
-        ),
-      )}
-      <span className="so-leitor">{`, hipótese${skc ? ' SKC' : ''}: ${nota}${mais}`}</span>
+      <PartesDoTrecho partes={partes} exibir={exibir} />
+      <span className="so-leitor">{`, hipótese${skc ? ' SKC' : ''}: ${notaDoNivel(peca.nivel, peca.modalidade)}`}</span>
       {aberta && (
         <PreviaDaHipotese
-          nivel={peca.nivel}
-          modalidade={peca.modalidade}
-          outras={peca.hipoteses.length - 1}
-          resumo={resumoDaHipotese?.(id) ?? null}
-          dicas={[...new Set(partes.flatMap(([parte, pb]) => (parte.tipo === 'termo' ? [exibir(parte.glId, parte.texto, pb).dica] : [])).filter((d): d is string => d !== null))]}
+          itens={peca.itens}
+          resumo={(h) => resumoDaHipotese?.(h) ?? null}
+          dicas={dicasDasPartes(partes, exibir)}
           y={pairando?.y ?? null}
+          dica={destino === undefined ? 'Clique no trecho para fixar o painel' : 'Clique no trecho para abrir a figura'}
         />
       )}
-    </Link>
+    </Elo>
   )
 }
 
 /**
- * A caixa da prévia: o marcador do nível, «Nível · certeza», «Termo: … · sobre …», a dica do termo (se há), quantas mais
- * hipóteses no trecho e a dica de clique. Fica logo abaixo da linha do trecho em que o mouse está (ou acima, se embaixo não
- * cabe na janela), dentro da coluna do parágrafo. É só visual (aria-hidden): o leitor de tela já ouve o nível e a certeza
- * na nota do link e a forma em uso no nome do termo.
+ * O trecho de várias hipóteses (citações que se cruzam ou se tocam; decisão 116, a9): uma marca só, que não leva a uma
+ * hipótese, mas abre a prévia com TODAS, na ordem do texto, cada uma com o seu link (na página do §, a figura com aquela
+ * hipótese aberta; na leitura, o painel dela). É um botão (não um link: a prévia tem links, e não se aninha um elemento
+ * interativo em outro); a prévia vem logo depois dele, no mesmo grupo, e o Tab entra nela.
+ *
+ * O clique (ou o toque, ou Enter e espaço) abre a prévia e a deixa fixa; com mouse, passar por cima ou focar pelo teclado
+ * também a mostra, como na hipótese só. Fecha com Esc (o foco volta ao trecho), com um toque fora ou quando o foco sai do
+ * grupo; a caixa é pairável (filha do grupo).
+ */
+function AncoraDeVarias({ peca, b, ativa, aoAbrir, exibir = SEM_FORMA, resumoDaHipotese, destino }: PropsDaAncora) {
+  const { pathname, state } = useLocation()
+  const comMouse = usePodePassarOMouse()
+  const idDaPrevia = useId()
+  const grupo = useRef<HTMLSpanElement>(null)
+  const gatilho = useRef<HTMLSpanElement>(null)
+  const [pairando, setPairando] = useState<{ y: number } | null>(null)
+  const [focado, setFocado] = useState(false)
+  const [fixada, setFixada] = useState(false)
+  const [dispensada, setDispensada] = useState(false)
+  const aberta = (fixada || (comMouse && (pairando !== null || focado))) && !dispensada
+  useEscDaPrevia(aberta, () => {
+    setFixada(false)
+    setDispensada(true)
+    if (grupo.current?.contains(document.activeElement)) gatilho.current?.focus()
+  })
+  // fixa, um toque ou clique fora a fecha
+  useEffect(() => {
+    if (!fixada) return
+    const aoTocar = (e: PointerEvent) => {
+      if (!grupo.current?.contains(e.target as Node | null)) setFixada(false)
+    }
+    document.addEventListener('pointerdown', aoTocar)
+    return () => document.removeEventListener('pointerdown', aoTocar)
+  }, [fixada])
+
+  const abrir = () => {
+    setDispensada(false)
+    setFixada(true)
+  }
+  // no toque e pelo teclado, o trecho abre e fecha a prévia fixa
+  const alternar = () => {
+    if (fixada) {
+      setFixada(false)
+      setDispensada(true)
+    } else abrir()
+  }
+  const sairDoMouse = () => {
+    setPairando(null)
+    if (!focado && !fixada) setDispensada(false)
+  }
+  const aberto = ativa !== null && peca.hipoteses.includes(ativa)
+  const skc = peca.hipoteses.some(eHipoteseSkc)
+  const partes = partesComInicios(peca.partes, b)
+  const notas = peca.itens.map((h) => `${eHipoteseSkc(h.hipoteseId) ? 'SKC, ' : ''}${notaDoNivel(h.nivel, h.modalidade)}`).join('; ')
+  const Elo = destino === undefined ? Link : LinkComOrigem
+  const linkDa = (h: string) =>
+    destino === undefined
+      ? { to: { pathname, search: `?hipotese=${encodeURIComponent(h)}` }, state, replace: true, 'aria-haspopup': 'dialog' as const }
+      : { to: destino(h) }
+  return (
+    <span
+      ref={grupo}
+      className="ancora-grupo"
+      onMouseEnter={(e: MouseEvent<HTMLSpanElement>) => {
+        if (!comMouse) return
+        setDispensada(false)
+        setPairando({ y: e.clientY })
+      }}
+      onMouseLeave={sairDoMouse}
+      onFocus={(e: FocusEvent<HTMLSpanElement>) => {
+        if (e.target === gatilho.current) e.currentTarget.querySelectorAll<HTMLElement>('.termo-marcado[data-tip]').forEach(ajustarDica)
+        if (comMouse && focoVisivel(e.target)) setFocado(true)
+      }}
+      onBlur={(e: FocusEvent<HTMLSpanElement>) => {
+        if (grupo.current?.contains(e.relatedTarget as Node | null)) return
+        setFocado(false)
+        setFixada(false)
+        if (pairando === null) setDispensada(false)
+      }}
+    >
+      <span
+        ref={gatilho}
+        role="button"
+        tabIndex={0}
+        className={`ancora ancora-varias${skc ? ' ancora-skc' : ''}${aberto ? ' ancora-ativa' : ''}`}
+        aria-expanded={aberta}
+        aria-controls={aberta ? idDaPrevia : undefined}
+        data-hipotese={peca.hipoteses[0]}
+        data-hipoteses={peca.hipoteses.join(' ')}
+        onClick={() => (comMouse ? abrir() : alternar())}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return
+          e.preventDefault()
+          alternar()
+        }}
+      >
+        <PartesDoTrecho partes={partes} exibir={exibir} />
+        <span className="so-leitor">{`, ${peca.itens.length} hipóteses: ${notas}`}</span>
+      </span>
+      {aberta && (
+        <PreviaDaHipotese
+          id={idDaPrevia}
+          gatilho={gatilho}
+          itens={peca.itens}
+          resumo={(h) => resumoDaHipotese?.(h) ?? null}
+          dicas={dicasDasPartes(partes, exibir)}
+          y={pairando?.y ?? null}
+          dica={destino === undefined ? 'Escolha a hipótese para abrir o painel' : 'Escolha a hipótese para abrir a figura'}
+          linha={(h, conteudo) => (
+            <Elo
+              key={h}
+              className={`ancora-previa-hipotese${ativa === h ? ' ancora-previa-hipotese-ativa' : ''}`}
+              {...linkDa(h)}
+              data-hipotese-da-previa={h}
+              onClick={() => {
+                if (gatilho.current) aoAbrir?.(h, gatilho.current)
+                setFixada(false)
+                setDispensada(true)
+              }}
+            >
+              {conteudo}
+            </Elo>
+          )}
+        />
+      )}
+    </span>
+  )
+}
+
+/**
+ * A caixa da prévia: para cada hipótese do trecho, na ordem do texto, o marcador do nível, «Nível · certeza» e «Termo: … ·
+ * sobre …»; depois a dica do termo (se há) e a dica de clique. Fica logo abaixo da linha do trecho em que o mouse está (ou
+ * acima, se embaixo não cabe na janela), dentro da coluna do parágrafo. Com uma hipótese é só visual (aria-hidden): o
+ * leitor de tela já ouve o nível e a certeza na nota do link e a forma em uso no nome do termo. Com várias (`linha`), cada
+ * hipótese é um link (`linha` o monta), e a caixa é um grupo que o leitor de tela e o Tab alcançam.
  */
 function PreviaDaHipotese({
-  nivel,
-  modalidade,
-  outras,
+  id,
+  gatilho,
+  itens,
   resumo,
   dicas,
   y,
+  dica,
+  linha,
 }: {
-  nivel: Nivel | null
-  modalidade: Modalidade | null
-  outras: number
-  resumo: ResumoDaHipotese | null
+  id?: string
+  /** O trecho, se não é o pai da caixa (o de várias hipóteses): a caixa fica junto da linha dele. */
+  gatilho?: RefObject<HTMLElement | null>
+  itens: readonly ItemDaAncora[]
+  resumo: (id: string) => ResumoDaHipotese | null
   dicas: readonly string[]
   y: number | null
+  /** A última linha: o que o clique faz. */
+  dica: string
+  /** Com várias hipóteses: o link de cada uma, em volta do conteúdo dela. */
+  linha?: (id: string, conteudo: ReactNode) => ReactNode
 }) {
   const caixa = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const el = caixa.current
-    const link = el?.parentElement
-    const pai = el?.closest<HTMLElement>('.leitura-texto')
-    if (!el || !link || !pai) return
+    // o trecho de uma hipótese só é o pai da caixa (o link do react-router troca o ref a cada desenho: aqui ele ainda é null)
+    const trecho = gatilho ? gatilho.current : el?.parentElement
+    const pai = el?.closest<HTMLElement>('.leitura-texto, .com-hipoteses')
+    if (!el || !trecho || !pai) return
     const posicionar = () => {
-      const linhas = [...link.getClientRects()].filter((r) => r.width > 0 && r.height > 0)
-      const linha: Retangulo | undefined = (y === null ? undefined : linhas.find((r) => y >= r.top - 1 && y <= r.bottom + 1)) ?? linhas[0]
-      if (!linha) return
-      const { top, left } = posicaoDaPrevia({ linha, pai: pai.getBoundingClientRect(), caixa: { largura: el.offsetWidth, altura: el.offsetHeight }, alturaDaJanela: window.innerHeight })
+      const linhas = [...trecho.getClientRects()].filter((r) => r.width > 0 && r.height > 0)
+      const linhaDoTrecho: Retangulo | undefined = (y === null ? undefined : linhas.find((r) => y >= r.top - 1 && y <= r.bottom + 1)) ?? linhas[0]
+      if (!linhaDoTrecho) return
+      const { top, left } = posicaoDaPrevia({ linha: linhaDoTrecho, pai: pai.getBoundingClientRect(), caixa: { largura: el.offsetWidth, altura: el.offsetHeight }, alturaDaJanela: window.innerHeight })
       el.style.top = `${top}px`
       el.style.left = `${left}px`
     }
@@ -313,33 +490,57 @@ function PreviaDaHipotese({
       window.removeEventListener('resize', posicionar)
       observador?.disconnect()
     }
-  }, [y])
-  const texto = [nivel ? ROTULO_DO_NIVEL[nivel] : 'Sem nível', modalidade ? ROTULO_DA_MODALIDADE[modalidade] : null].filter(Boolean).join(' · ')
-  return (
-    <span ref={caixa} className="ancora-previa" aria-hidden="true" data-fora-do-texto="">
-      <span className="ancora-previa-caixa">
+  }, [y, gatilho])
+  const conteudo = (h: ItemDaAncora) => {
+    const r = resumo(h.hipoteseId)
+    return (
+      <>
         <span className="ancora-previa-nivel">
-          <MarcadorDeNivel nivel={nivel} comTexto={false} />
-          {texto}
+          <MarcadorDeNivel nivel={h.nivel} comTexto={false} />
+          {[h.nivel ? ROTULO_DO_NIVEL[h.nivel] : 'Sem nível', h.modalidade ? ROTULO_DA_MODALIDADE[h.modalidade] : null].filter(Boolean).join(' · ')}
         </span>
-        {resumo && (
-          <span>
-            {resumo.termo ? (
+        {r && (
+          <span className="ancora-previa-sobre">
+            {r.termo ? (
               <>
-                Termo: <strong>{resumo.termo}</strong> · sobre {resumo.sobre}
+                Termo: <strong>{r.termo}</strong> · sobre {r.sobre}
               </>
             ) : (
-              <>Sobre {resumo.sobre}</>
+              <>Sobre {r.sobre}</>
             )}
           </span>
+        )}
+      </>
+    )
+  }
+  return (
+    <span
+      ref={caixa}
+      id={id}
+      className={`ancora-previa${linha ? ' ancora-previa-varias' : ''}`}
+      aria-hidden={linha ? undefined : 'true'}
+      role={linha ? 'group' : undefined}
+      aria-label={linha ? `As ${itens.length} hipóteses deste trecho` : undefined}
+      data-fora-do-texto=""
+    >
+      <span className="ancora-previa-caixa">
+        {linha ? (
+          <span className="ancora-previa-lista" role="list">
+            {itens.map((h) => (
+              <span key={h.hipoteseId} role="listitem" className="ancora-previa-item">
+                {linha(h.hipoteseId, conteudo(h))}
+              </span>
+            ))}
+          </span>
+        ) : (
+          itens.map((h) => <Fragment key={h.hipoteseId}>{conteudo(h)}</Fragment>)
         )}
         {dicas.map((d) => (
           <span key={d} className="ancora-previa-termo">
             {d}
           </span>
         ))}
-        {outras > 0 && <span className="ancora-previa-dica">{`mais ${outras} no mesmo trecho`}</span>}
-        <span className="ancora-previa-dica">Clique no trecho para fixar o painel</span>
+        <span className="ancora-previa-dica">{dica}</span>
       </span>
     </span>
   )

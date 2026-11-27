@@ -92,7 +92,7 @@ describe('Exportar', () => {
     expect(within(copia).getByRole('button', { name: 'Baixar cópia' })).toHaveAccessibleDescription('4 eventos de 2 aparelhos · 1 por enviar')
 
     const regioes = secao('Regiões (W3C Web Annotation)')
-    expect(await within(regioes).findByText('2 regiões: 1 sua, 1 dos livros')).toBeInTheDocument()
+    expect(await within(regioes).findByText('3 regiões: 1 sua, 2 dos livros')).toBeInTheDocument()
     expect(within(regioes).getByRole('button', { name: 'Exportar regiões' })).toBeInTheDocument()
 
     const hip = secao('Hipóteses para o MEDIATION')
@@ -107,7 +107,7 @@ describe('Exportar', () => {
     abrir()
     const copia = secao('Cópia de segurança')
     expect(await within(copia).findByText('nada ainda')).toBeInTheDocument()
-    expect(await within(secao('Regiões (W3C Web Annotation)')).findByText('suas: nada ainda · 1 dos livros')).toBeInTheDocument()
+    expect(await within(secao('Regiões (W3C Web Annotation)')).findByText('suas: nada ainda · 2 dos livros')).toBeInTheDocument()
     expect(await within(secao('Hipóteses para o MEDIATION')).findByText('nada ainda')).toBeInTheDocument()
 
     await userEvent.click(within(copia).getByRole('button', { name: 'Baixar cópia' }))
@@ -124,7 +124,7 @@ describe('Exportar', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Exportar regiões' }))
     await waitFor(() => expect(entregarArquivo).toHaveBeenCalledTimes(3))
-    expect((await entregue(2)).json).toMatchObject({ type: 'AnnotationCollection', total: 1 })
+    expect((await entregue(2)).json).toMatchObject({ type: 'AnnotationCollection', total: 2 })
   })
 
   it('baixar a cópia: todos os eventos (os por enviar também) e o estado; a mensagem diz o nome do arquivo', async () => {
@@ -150,7 +150,12 @@ describe('Exportar', () => {
     expect(r.nome).toMatch(/^iconodb-regioes-.*\.jsonld$/)
     expect(r.tipo).toBe('application/ld+json')
     const itens = (r.json.first as { items: { id: string; target: { selector: { value: string } } }[] }).items
-    expect(itens.map((a) => a.id)).toEqual(['urn:iconodb:regiao:RG-bbbbbbbb-1', 'urn:iconodb:regiao-do-livro:EL-900001:IMG-TESTE-0003-1'])
+    // a do livro em parágrafos: o elemento EL-900201 da figura TESTEG-0001b (segunda passada do GGG, q8)
+    expect(itens.map((a) => a.id)).toEqual([
+      'urn:iconodb:regiao:RG-bbbbbbbb-1',
+      'urn:iconodb:regiao-do-livro:EL-900001:IMG-TESTE-0003-1',
+      'urn:iconodb:regiao-do-livro:EL-900201:IMG-TESTEG-0001b-1',
+    ])
     // A região do usuário numa imagem do livro: em pixels (900 × 1200).
     expect(itens[0]!.target.selector.value).toContain('viewBox="0 0 900 1200"')
 

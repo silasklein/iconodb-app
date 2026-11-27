@@ -1,6 +1,6 @@
 {
  "schema": 12,
- "gerado_em": "2026-11-23T06:02:44+00:00",
+ "gerado_em": "2026-11-26T15:48:16+00:00",
  "publicacoes": [
   {
    "sigla": "TESTE",
@@ -185,8 +185,8 @@
    "bytes": 1462
   },
   "nucleo/busca.sqlite": {
-   "sha256": "cc9237d4075c46c688a295a17d4508980147a010d6997d668bb16e0a5b03e977",
-   "bytes": 49152
+   "sha256": "9fa1ff1793f3f90f169083db4cf0e29e558e4e3f050e62f413a1ea3d2031b038",
+   "bytes": 53248
   },
   "nucleo/comum.sqlite": {
    "sha256": "ba3b52e8a8cb20390e3bd5cb3b08f55ab874882207f46131ef24b5896b83fe5e",
@@ -201,7 +201,7 @@
    "bytes": 405504
   },
   "nucleo/pub-TESTEG.sqlite": {
-   "sha256": "515b57cd59cb2ce97fbb372d305e2712a3635c8df5b85879a62a28e7a6eb0d1c",
+   "sha256": "7ad5f8f5aca83474fdcc840701a45e69c790bb1615d31d48b401c04ba079515d",
    "bytes": 389120
   },
   "nucleo/pub-TESTEGEN.sqlite": {

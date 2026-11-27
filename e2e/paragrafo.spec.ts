@@ -64,7 +64,9 @@ test('da figura ao § 2: o português, o alemão corrigido com o cartão do lido
   await semRolagemHorizontal(page, 'o § em português')
 
   const de = await abrirAlemao(page)
-  await expect(de).toContainText('Zwei Probesiegel aus Maḥteṣ Teste zeigen einen Testlöwen (Abb. 1a)')
+  // a citação de HY-900201 é uma âncora com a nota do leitor de tela (segunda passada do GGG, q8): o texto, em dois pedaços
+  await expect(de).toContainText('Zwei Probesiegel aus Maḥteṣ Teste zeigen einen Testlöwen')
+  await expect(de).toContainText('(Abb. 1a) und seine Rückseite')
   const chave = de.getByRole('switch', { name: /Mostrar o que foi corrigido/ })
   await chave.click()
   await expect(chave).toHaveAttribute('aria-checked', 'true')

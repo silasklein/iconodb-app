@@ -41,7 +41,7 @@ describe('Início', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })).toBeInTheDocument()
     const contagens = screen.getByRole('group', { name: 'O que há no banco' })
     await waitFor(() => expect(within(contagens).getByText('Objetos').nextElementSibling).toHaveTextContent('14')) // pacote 11: com as figuras F200001 e F200002; pacote 12: com as 6 peças do TESTEN (a Abb. 1 não é peça)
-    expect(within(contagens).getByText('Hipóteses').nextElementSibling).toHaveTextContent('9')
+    expect(within(contagens).getByText('Hipóteses').nextElementSibling).toHaveTextContent('15') // com as 6 dos §§ do TESTEG (HY-900206, Tarefa 5b)
     expect(within(contagens).getByText('Verbetes').nextElementSibling).toHaveTextContent('10') // com o GL-900010 (Tarefa 16)
   })
 

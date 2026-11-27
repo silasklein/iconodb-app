@@ -89,10 +89,11 @@ describe('consultas sobre o pacote sintético', () => {
     // o pacote sintético traz o verbete GL-900010 e o sítio TESTE-3 publicados da camada do usuário (Tarefa 16)
     // pacote 11: mais as figuras F200001 e F200002 do TESTEG (a TESTEG-0001b é o CA00004, a mesma peça que TESTE-0004)
     // pacote 12: mais as 6 peças do TESTEN (PE00001–PE00006; a Abb. 1 não é peça, Tarefa 25b da Nunn)
-    expect(await contagens()).toEqual({ objetos: 14, hipoteses: 9, verbetes: 10 })
+    // segunda passada do GGG (q8): mais as 6 hipóteses dos §§ do TESTEG (HY-900201–HY-900206; a 206, Tarefa 5b)
+    expect(await contagens()).toEqual({ objetos: 14, hipoteses: 15, verbetes: 10 })
     // e com o que está nos bancos, contado à parte
     const [o] = await executar<{ n: number }>('SELECT count(*) AS n FROM main.object')
-    const [h] = await executar<{ n: number }>('SELECT count(*) AS n FROM pub_TESTE.hypothesis')
+    const [h] = await executar<{ n: number }>('SELECT (SELECT count(*) FROM pub_TESTE.hypothesis) + (SELECT count(*) FROM pub_TESTEG.hypothesis) AS n')
     const [v] = await executar<{ n: number }>('SELECT count(*) AS n FROM main.glossary_entry')
     expect(await contagens()).toEqual({ objetos: o!.n, hipoteses: h!.n, verbetes: v!.n })
   })
@@ -149,16 +150,17 @@ describe('consultas sobre o pacote sintético', () => {
   it('traducoesNaoRevisadasNoPacote() traz só as de máquina, trechos e campos do catálogo (id#categoria)', async () => {
     const l = await traducoesNaoRevisadasNoPacote()
     // pacote 9: mais os três trechos das introduções das subcoleções (I.S.10 e I.S.11)
-    // pacote 11: mais os seis trechos do TESTEG (§§ 1–3 e as duas notas); o inglês do TESTEGEN não tem tradução
+    // pacote 11: mais os seis trechos do TESTEG (§§ 1–3 e as duas notas); o inglês do TESTEGEN não tem tradução; mais a
+    // nota 307 do § 3 (Tarefa 5b da segunda passada do GGG)
     // pacote 12: mais os 20 trechos traduzidos do TESTEN (a lista de cacos fica sem tradução) e os 7 campos 3 e 5 dele
-    expect(l.filter((t) => t.entidade === 'passage')).toHaveLength(38) // com o 2º trecho de I.S.3 (Tarefa 23 da Nunn)
-    expect(l.filter((t) => t.entidadeId.startsWith('PA-TESTEG-'))).toHaveLength(6)
+    expect(l.filter((t) => t.entidade === 'passage')).toHaveLength(39) // com o 2º trecho de I.S.3 (Tarefa 23 da Nunn)
+    expect(l.filter((t) => t.entidadeId.startsWith('PA-TESTEG-'))).toHaveLength(7)
     expect(l.filter((t) => t.entidadeId.startsWith('PA-TESTEN-'))).toHaveLength(20)
     expect(l.filter((t) => t.entidade === 'catalog_field')).toHaveLength(25)
     expect(l.filter((t) => t.entidade === 'catalog_field').every((t) => /^TESTEN?-[A-Z]?\d+[a-z]?#\d$/.test(t.entidadeId))).toBe(true)
     const [revisado] = await executar<{ id: string }>("SELECT id FROM pub_TESTE.passage WHERE translation_state = 'reviewed'")
     expect(l.some((t) => t.entidadeId === revisado!.id)).toBe(false)
-    expect(l.length).toBe(63)
+    expect(l.length).toBe(64) // com a nota 307 do TESTEG (Tarefa 5b)
   })
 
   it('verbetesAReverNoPacote() traz os verbetes propostos com a forma original', async () => {
@@ -564,11 +566,21 @@ describe('consultas sobre o pacote sintético', () => {
       imagem: 'IMG-TESTE-0003-1',
       seletor: '<polygon points="0.30,0.25 0.70,0.25 0.62,0.75 0.38,0.75"/>',
     }
-    expect(d.regioes).toEqual([regiao])
+    // a região do elemento EL-900201 da figura TESTEG-0001b (segunda passada do GGG, q8)
+    const doParagrafo = {
+      sigla: 'TESTEG',
+      elementoId: 'EL-900201',
+      rotulo: 'estrela de prova',
+      rotuloDe: 'Probestern',
+      imagem: 'IMG-TESTEG-0001b-1',
+      seletor: '<polygon points="0.55,0.20 0.80,0.20 0.80,0.45 0.55,0.45"/>',
+    }
+    expect(d.regioes).toEqual([regiao, doParagrafo])
     // O tamanho das imagens das regiões do livro e das pedidas (as imagens do livro onde o usuário desenhou).
     expect([...d.tamanhos.entries()].sort()).toEqual([
       ['IMG-TESTE-0001-2', { largura: 1200, altura: 900 }],
       ['IMG-TESTE-0003-1', { largura: 900, altura: 1200 }],
+      ['IMG-TESTEG-0001b-1', { largura: 900, altura: 1200 }],
     ])
     // HY-900005 é sobre o elemento EL-900001, com o verbete GL-900002.
     expect([...d.termosDosElementos.entries()]).toEqual([['EL-900001', ['GL-900002']]])
@@ -582,7 +594,7 @@ describe('consultas sobre o pacote sintético', () => {
       ['TESTEGEN', { obra: 'TESTEGEN', autores: ['Autorin, Dritte Teste'], lingua: 'en' }],
     ])
     // Só para contar, a tela lê só as regiões (sem termos nem obras).
-    expect(await regioesDoLivro()).toEqual([regiao])
+    expect(await regioesDoLivro()).toEqual([regiao, doParagrafo])
   })
 
   it('localizadoresDosObjetos (Tarefa 15, MEDIATION): o localizador de cada objeto no estilo do pacote, «TESTE I, Nr. 3»', async () => {
@@ -808,7 +820,9 @@ describe('decisão 40: as citações no texto do usuário', () => {
     const { elementosDoObjeto } = await import('./consultas')
     expect(await elementosDoObjeto('CA00001')).toEqual([{ id: 'EL-900002', rotulo: 'leão-de-teste', rotuloDe: 'Testlöwe', pai: null }])
     expect(await elementosDoObjeto('CA00003')).toEqual([{ id: 'EL-900001', rotulo: 'figura denteada', rotuloDe: 'Zackenfigur', pai: null }])
-    expect(await elementosDoObjeto('CA00004')).toEqual([])
+    // a TESTEG-0001b (o mesmo objeto que TESTE-0004) tem o elemento da hipótese HY-900203 (segunda passada do GGG, q8)
+    expect(await elementosDoObjeto('CA00004')).toEqual([{ id: 'EL-900201', rotulo: 'estrela de prova', rotuloDe: 'Probestern', pai: null }])
+    expect(await elementosDoObjeto('CA00002')).toEqual([])
     expect(await elementosDoObjeto('ZZ99999')).toEqual([])
   })
 })

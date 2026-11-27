@@ -11,7 +11,8 @@ import { ROTAS } from '../app/routes'
 import { executar, usarMotor } from '../banco/cliente'
 import { ROTA_DO_PARAGRAFO } from '../banco/paragrafos'
 import { instalarMatchMedia } from '../test/larguraDeTela'
-import { esquecerAbaDoCelular, Paragrafo } from './Paragrafo'
+import { aVista } from '../test/textoAVista'
+import { algarismosDasNotas, esquecerAbaDoCelular, Paragrafo } from './Paragrafo'
 import { esquecerLinguasDaMemoria } from './textoDoParagrafo'
 
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
@@ -203,10 +204,10 @@ describe('a página do § (tela 2)', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Abrir o Alemão · TESTEG 2021' }))
       const de = coluna('Alemão')
       expect(de).toHaveAttribute('lang', 'de')
-      expect(de).toHaveTextContent('Zwei Probesiegel aus Maḥteṣ Teste zeigen einen Testlöwen (Abb. 1a) und seine Rückseite (Abb. 1b); vgl. Pl. 3.')
+      expect(aVista(de)).toHaveTextContent('Zwei Probesiegel aus Maḥteṣ Teste zeigen einen Testlöwen (Abb. 1a) und seine Rückseite (Abb. 1b); vgl. Pl. 3.')
       expect(de).toHaveTextContent('TESTEG 2021, p. 6 · lido e corrigido')
       expect(within(de).getAllByRole('link', { name: 'Abb. 1b' })[0]!).toHaveAttribute('href', '/item/CA00004')
-      expect(within(within(de).getByRole('list', { name: 'Notas' })).getByRole('listitem')).toHaveTextContent('Probenote zur Testgravur, erfunden für den Test der App.')
+      expect(aVista(within(within(de).getByRole('list', { name: 'Notas' })).getByRole('listitem'))).toHaveTextContent('Probenote zur Testgravur, erfunden für den Test der App.')
       expect(screen.queryByRole('button', { name: 'Abrir o Alemão · TESTEG 2021' })).toBeNull()
 
       await userEvent.click(screen.getByRole('button', { name: 'Abrir o Inglês · TESTEGEN 2022' }))
@@ -246,7 +247,7 @@ describe('a página do § (tela 2)', () => {
       expect(screen.queryByRole('button', { name: 'Abrir o Alemão · TESTEG 2021' })).toBeNull()
 
       await userEvent.click(within(abas).getByRole('tab', { name: 'DE' }))
-      expect(coluna('Alemão')).toHaveTextContent('Die Testgravur beider Probesiegel ist flach')
+      expect(aVista(coluna('Alemão'))).toHaveTextContent('Die Testgravur beider Probesiegel ist flach')
       expect(screen.queryByRole('region', { name: 'Português' })).toBeNull()
       // no celular não há X: a aba troca
       expect(screen.queryByRole('button', { name: 'Fechar o alemão' })).toBeNull()
@@ -266,7 +267,7 @@ describe('a página do § (tela 2)', () => {
       await userEvent.click(within(screen.getByRole('navigation', { name: '§§ vizinhos' })).getByRole('link', { name: '§ 3' }))
       expect(await screen.findByRole('heading', { level: 1, name: 'TESTEG § 3' })).toBeInTheDocument()
       expect(screen.getByRole('tab', { name: 'DE' })).toHaveAttribute('aria-selected', 'true')
-      expect(coluna('Alemão')).toHaveTextContent('Ein Testskarabäus aus Tell Achado Teste (Abb. 2) schließt die Probereihe ab.')
+      expect(aVista(coluna('Alemão'))).toHaveTextContent('Ein Testskarabäus aus Tell Achado Teste (Abb. 2) schließt die Probereihe ab.')
     })
   })
 
@@ -297,7 +298,7 @@ describe('a página do § (tela 2)', () => {
       const marcadas = [...de.querySelectorAll('.paragrafo-corrigido')].map((e) => e.textContent)
       expect(marcadas).toEqual(['Maḥteṣ', 'Pl.'])
       // o texto continua o mesmo (o corrigido)
-      expect(de).toHaveTextContent('Zwei Probesiegel aus Maḥteṣ Teste zeigen einen Testlöwen (Abb. 1a) und seine Rückseite (Abb. 1b); vgl. Pl. 3.')
+      expect(aVista(de)).toHaveTextContent('Zwei Probesiegel aus Maḥteṣ Teste zeigen einen Testlöwen (Abb. 1a) und seine Rückseite (Abb. 1b); vgl. Pl. 3.')
 
       await userEvent.click(within(de).getByRole('button', { name: 'Maḥteṣ' }))
       const cartao = screen.getByRole('dialog', { name: 'O que foi lido' })
@@ -443,5 +444,26 @@ describe('fix round 1 da Tarefa 27 (M2): a aba EN do celular num § sem inglês'
     await userEvent.keyboard('{ArrowRight}')
     expect(within(abas).getByRole('tab', { name: 'DE' })).toHaveAttribute('aria-selected', 'true')
     expect(within(abas).getByRole('tab', { name: 'DE' })).toHaveFocus()
+  })
+  it('a nota de número com três algarismos (Tarefa 5b): a coluna do número cresce só na lista que a tem', async () => {
+    instalarMatchMedia(1280)
+    abrir('/paragrafo/TESTEG/3')
+    await screen.findByRole('heading', { level: 1, name: 'TESTEG § 3' })
+    const notas = await within(coluna('Português')).findByRole('list', { name: 'Notas' })
+    expect(notas.style.getPropertyValue('--nota-algarismos')).toBe('3')
+    const [nota] = within(notas).getAllByRole('listitem')
+    expect(nota!.firstElementChild).toHaveTextContent(/^307$/)
+    expect(nota).toHaveTextContent(/^307Um número de teste de três algarismos/)
+    expect(algarismosDasNotas([1, 2, 99])).toBeUndefined()
+    expect(algarismosDasNotas([])).toBeUndefined()
+    expect(algarismosDasNotas([2, 1234])).toEqual({ '--nota-algarismos': 4 })
+  })
+
+  it('as notas de um e dois algarismos ficam como antes: sem a variável', async () => {
+    instalarMatchMedia(1280)
+    abrir('/paragrafo/TESTEG/2')
+    await screen.findByRole('heading', { level: 1, name: 'TESTEG § 2' })
+    const notas = await within(coluna('Português')).findByRole('list', { name: 'Notas' })
+    expect(notas.style.getPropertyValue('--nota-algarismos')).toBe('')
   })
 })

@@ -16,7 +16,93 @@ export type Peca =
   | { tipo: 'texto'; texto: string }
   | { tipo: 'termo'; texto: string; glId: string }
   | { tipo: 'link'; texto: string; destino: string; rotulo: string }
-  | { tipo: 'ancora'; hipoteses: string[]; nivel: Nivel | null; modalidade: Modalidade | null; partes: ParteDaAncora[] }
+  | {
+      tipo: 'ancora'
+      /** As hipóteses do trecho, na ordem do texto (cada uma uma vez). */
+      hipoteses: string[]
+      /** O nível e a certeza da primeira. */
+      nivel: Nivel | null
+      modalidade: Modalidade | null
+      /** Cada hipótese do trecho com o nível e a certeza dela, na ordem de `hipoteses` (a prévia lista todas; decisão 116, a9). */
+      itens: ItemDaAncora[]
+      partes: ParteDaAncora[]
+    }
+
+/** Uma hipótese de um trecho marcado. */
+export interface ItemDaAncora {
+  hipoteseId: string
+  nivel: Nivel | null
+  modalidade: Modalidade | null
+}
+
+/** A peça de um trecho de hipótese. */
+export type PecaDeAncora = Extract<Peca, { tipo: 'ancora' }>
+
+/** Onde a montagem das peças está: a chave da última peça e a da última parte da âncora (para juntar pedaços iguais). */
+export interface MontagemDasPecas {
+  chave: string
+  parte: string
+}
+
+/** Um trecho marcado: a união das citações que se cruzam ou se tocam, [a, b), com elas na ordem do texto. */
+export interface UniaoDeAncoras<S> {
+  a: number
+  b: number
+  membros: S[]
+}
+
+/**
+ * As citações que se cruzam ou se tocam (uma começa onde a outra acaba, ou antes) formam um trecho só, a união delas
+ * (decisão 116, a9): no texto, uma marca só, sem pedaços. `faixas` já em ordem (do começo; no empate, a ordem de chegada).
+ */
+export function unirAncoras<S extends { a: number; b: number }>(faixas: readonly S[]): UniaoDeAncoras<S>[] {
+  const unioes: UniaoDeAncoras<S>[] = []
+  for (const f of faixas) {
+    const ultima = unioes[unioes.length - 1]
+    if (ultima && f.a <= ultima.b) {
+      ultima.b = Math.max(ultima.b, f.b)
+      ultima.membros.push(f)
+    } else unioes.push({ a: f.a, b: f.b, membros: [f] })
+  }
+  return unioes
+}
+
+/**
+ * Um pedaço do texto dentro de um trecho marcado entra numa peça de âncora: na última, se ela é do mesmo trecho (a mesma
+ * chave), senão numa nova, com as hipóteses do trecho (na ordem do texto, cada uma uma vez) e o nível e a certeza da
+ * primeira; dentro dela, o pedaço de um termo é parte marcada (`termo`) e o resto, texto, cada um junto do anterior igual.
+ * Usado por `montarTrechos` e pela página do § (`pecasDoParagrafo`, src/telas/textoDoParagrafo.ts), que passa `nova` para
+ * a peça dela, com o texto inteiro. `naAncora`: as citações do trecho (`unirAncoras`), na ordem; `estado` é atualizado.
+ * Devolve a peça em que o pedaço entrou.
+ */
+export function juntarNaAncora<A extends PecaDeAncora = PecaDeAncora>(
+  pecas: (A | { tipo: string })[],
+  estado: MontagemDasPecas,
+  naAncora: readonly { i: number; dado: Ancora }[],
+  termo: { i: number; dado: { glId: string } } | undefined,
+  pedaco: string,
+  nova: (base: PecaDeAncora) => A = (base) => base as A,
+): A {
+  const chave = `a:${naAncora.map((s) => s.i).join(',')}`
+  let peca = pecas[pecas.length - 1] as A | undefined
+  if (chave !== estado.chave || peca?.tipo !== 'ancora') {
+    const itens: ItemDaAncora[] = []
+    for (const { dado } of naAncora) {
+      if (!itens.some((x) => x.hipoteseId === dado.hipoteseId)) itens.push({ hipoteseId: dado.hipoteseId, nivel: dado.nivel, modalidade: dado.modalidade })
+    }
+    const primeira = itens[0]!
+    peca = nova({ tipo: 'ancora', hipoteses: itens.map((x) => x.hipoteseId), nivel: primeira.nivel, modalidade: primeira.modalidade, itens, partes: [] })
+    pecas.push(peca)
+    estado.parte = ''
+  }
+  const chaveDaParte = termo ? `t:${termo.i}` : 'x'
+  const ultima = peca.partes[peca.partes.length - 1]
+  if (ultima && chaveDaParte === estado.parte) ultima.texto += pedaco
+  else peca.partes.push(termo ? { tipo: 'termo', texto: pedaco, glId: termo.dado.glId } : { tipo: 'texto', texto: pedaco })
+  estado.parte = chaveDaParte
+  estado.chave = chave
+  return peca
+}
 
 interface Entrada {
   /** Em code points, como no banco. */
@@ -37,9 +123,9 @@ interface Span<T> {
 /**
  * Corta o texto em peças para desenhar. A ordem de desenho, quando os trechos se cruzam:
  *
- * 1. **Âncora por fora** (sublinhado pontilhado; abre a hipótese). Trechos de âncora que se
- *    cruzam viram peças vizinhas, cada uma com as hipóteses que a cobrem, da que começa antes
- *    para a que começa depois (duas hipóteses no mesmo trecho = uma peça com as duas).
+ * 1. **Âncora por fora** (sublinhado pontilhado; abre a hipótese). Citações que se cruzam ou
+ *    se tocam formam um trecho só, a união delas (decisão 116, a9): uma peça, com todas as
+ *    hipóteses, da que começa antes para a que começa depois (`unirAncoras`).
  * 2. **Termo por dentro**: dentro da âncora o termo é só marcado (`partes`), não é um link à
  *    parte, porque não se aninha um elemento interativo em outro; o verbete se abre pelo painel
  *    da hipótese. A parte de um termo que sai da âncora é um link de termo normal.
@@ -56,7 +142,7 @@ export function montarTrechos(texto: string, { termos = [], ancoras = [], links 
     lista
       .map((d, i) => ({ a: paraUtf16(mapa, d.inicio), b: paraUtf16(mapa, d.fim), i, dado: d }))
       .filter((s): s is Span<T> => s.a !== null && s.b !== null && s.a < s.b)
-  const sAncoras = doBanco(ancoras).sort((x, y) => x.a - y.a || x.i - y.i)
+  const uAncoras = unirAncoras(doBanco(ancoras).sort((x, y) => x.a - y.a || x.i - y.i))
   const sTermos = doBanco(termos).sort((x, y) => x.a - y.a || x.i - y.i)
   const sLinks = links
     .map((d, i) => ({ a: Math.max(0, d.inicio), b: Math.min(texto.length, d.fim), i, dado: d }))
@@ -64,49 +150,35 @@ export function montarTrechos(texto: string, { termos = [], ancoras = [], links 
     .sort((x, y) => x.a - y.a || x.i - y.i)
 
   const cortes = new Set<number>([0, texto.length])
-  for (const s of [...sAncoras, ...sTermos, ...sLinks]) {
+  for (const s of [...uAncoras, ...sTermos, ...sLinks]) {
     cortes.add(s.a)
     cortes.add(s.b)
   }
   const pontos = [...cortes].sort((x, y) => x - y)
 
   const pecas: Peca[] = []
-  let chaveAnterior = ''
-  let parteAnterior = ''
+  const estado: MontagemDasPecas = { chave: '', parte: '' }
   for (let k = 0; k + 1 < pontos.length; k++) {
     const x = pontos[k]!
     const y = pontos[k + 1]!
     const pedaco = texto.slice(x, y)
-    const cobre = <T>(s: Span<T>) => s.a <= x && s.b >= y
-    const naAncora = sAncoras.filter(cobre)
+    const cobre = (s: { a: number; b: number }) => s.a <= x && s.b >= y
+    const uniao = uAncoras.find(cobre)
     const termo = sTermos.find(cobre)
 
-    if (naAncora.length > 0) {
-      const chave = `a:${naAncora.map((s) => s.i).join(',')}`
-      let peca = pecas[pecas.length - 1]
-      if (chave !== chaveAnterior || peca?.tipo !== 'ancora') {
-        const primeira = naAncora[0]!.dado
-        peca = { tipo: 'ancora', hipoteses: naAncora.map((s) => s.dado.hipoteseId), nivel: primeira.nivel, modalidade: primeira.modalidade, partes: [] }
-        pecas.push(peca)
-        parteAnterior = ''
-      }
-      const chaveDaParte = termo ? `t:${termo.i}` : 'x'
-      const ultima = peca.partes[peca.partes.length - 1]
-      if (ultima && chaveDaParte === parteAnterior) ultima.texto += pedaco
-      else peca.partes.push(termo ? { tipo: 'termo', texto: pedaco, glId: termo.dado.glId } : { tipo: 'texto', texto: pedaco })
-      parteAnterior = chaveDaParte
-      chaveAnterior = chave
+    if (uniao) {
+      juntarNaAncora(pecas, estado, uniao.membros, termo, pedaco)
       continue
     }
 
     const link = termo ? undefined : sLinks.find(cobre)
     const chave = termo ? `t:${termo.i}` : link ? `l:${link.i}` : 'x'
     const ultima = pecas[pecas.length - 1]
-    if (ultima && ultima.tipo !== 'ancora' && chave === chaveAnterior) ultima.texto += pedaco
+    if (ultima && ultima.tipo !== 'ancora' && chave === estado.chave) ultima.texto += pedaco
     else if (termo) pecas.push({ tipo: 'termo', texto: pedaco, glId: termo.dado.glId })
     else if (link) pecas.push({ tipo: 'link', texto: pedaco, destino: link.dado.destino, rotulo: link.dado.rotulo })
     else pecas.push({ tipo: 'texto', texto: pedaco })
-    chaveAnterior = chave
+    estado.chave = chave
   }
   return pecas
 }

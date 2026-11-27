@@ -127,6 +127,78 @@ describe('pecasDoParagrafo: o texto em peças (termo, link de figura, correção
   })
 })
 
+describe('segunda passada do GGG (q8): as citações das hipóteses no texto do §', () => {
+  const ancora = (hipoteseId: string, t: string, trecho: string, extra: Partial<{ nivel: 'iconographic'; glId: string }> = {}) => {
+    const inicio = [...t.slice(0, t.indexOf(trecho))].length
+    return { hipoteseId, glId: extra.glId ?? '', inicio, fim: inicio + [...trecho].length, nivel: extra.nivel ?? ('pre_iconographic' as const), modalidade: 'asserted' as const }
+  }
+
+  it('a âncora vem de code points, recompõe o texto e engole o link da figura (fica texto dentro dela)', () => {
+    const t = '𓀀 Zwei Probesiegel zeigen einen Testlöwen (Abb. 1a) und seine Rückseite.'
+    const links = [{ inicio: t.indexOf('Abb.'), fim: t.indexOf('Abb.') + 7, destino: '/item/F200001', rotulo: 'Abb. 1a' }]
+    const pecas = pecasDoParagrafo(t, { links, ancoras: [ancora('HY-1', t, 'einen Testlöwen (Abb. 1a)'), ancora('HY-2', t, 'seine Rückseite', { nivel: 'iconographic' })] })
+    expect(pecas.map((p) => p.texto).join('')).toBe(t)
+    expect(pecas.filter((p) => p.tipo !== 'texto').map((p) => [p.tipo, p.texto, p.tipo === 'ancora' ? p.hipoteses : null])).toEqual([
+      ['ancora', 'einen Testlöwen (Abb. 1a)', ['HY-1']],
+      ['ancora', 'seine Rückseite', ['HY-2']],
+    ])
+    const [a1, a2] = pecas.filter((p) => p.tipo === 'ancora')
+    expect(a1).toMatchObject({ nivel: 'pre_iconographic', modalidade: 'asserted', partes: [{ tipo: 'texto', texto: 'einen Testlöwen (Abb. 1a)' }] })
+    expect(a2).toMatchObject({ nivel: 'iconographic' })
+    // sem âncoras: as peças de antes
+    expect(pecasDoParagrafo(t, { links, ancoras: [] })).toEqual(pecasDoParagrafo(t, { links }))
+  })
+
+  it('duas hipóteses no mesmo trecho: uma peça com as duas; as que se cruzam ou se tocam, um trecho só (decisão 116, a9)', () => {
+    const t = 'Ein Testlöwe mit Probestern.'
+    const mesma = pecasDoParagrafo(t, { ancoras: [ancora('HY-1', t, 'Testlöwe'), ancora('HY-2', t, 'Testlöwe')] })
+    expect(mesma.filter((p) => p.tipo === 'ancora').map((p) => [p.texto, p.tipo === 'ancora' && p.hipoteses])).toEqual([['Testlöwe', ['HY-1', 'HY-2']]])
+    const cruzadas = pecasDoParagrafo(t, { ancoras: [ancora('HY-1', t, 'Testlöwe mit'), ancora('HY-2', t, 'mit Probestern')] })
+    expect(cruzadas.filter((p) => p.tipo === 'ancora').map((p) => [p.texto, p.tipo === 'ancora' && p.hipoteses])).toEqual([['Testlöwe mit Probestern', ['HY-1', 'HY-2']]])
+    const [peca] = cruzadas.filter((p) => p.tipo === 'ancora')
+    expect(peca).toMatchObject({ itens: [{ hipoteseId: 'HY-1' }, { hipoteseId: 'HY-2' }], partes: [{ tipo: 'texto', texto: 'Testlöwe mit Probestern' }] })
+    // as que se tocam («Ein » acaba onde «Testlöwe» começa)
+    const tocam = pecasDoParagrafo(t, { ancoras: [ancora('HY-2', t, 'Testlöwe'), ancora('HY-1', t, 'Ein ')] })
+    expect(tocam.filter((p) => p.tipo !== 'texto').map((p) => [p.texto, p.tipo === 'ancora' && p.hipoteses])).toEqual([['Ein Testlöwe', ['HY-1', 'HY-2']]])
+    // separadas por um espaço: duas, como antes
+    const separadas = pecasDoParagrafo(t, { ancoras: [ancora('HY-1', t, 'Testlöwe'), ancora('HY-2', t, 'Probestern')] })
+    expect(separadas.filter((p) => p.tipo === 'ancora').map((p) => p.texto)).toEqual(['Testlöwe', 'Probestern'])
+    // o link da figura dentro do trecho fica texto; a correção o parte (a prioridade de antes)
+    const u = 'Ein Testlöwe (Abb. 1a) aus Maḥteṣ.'
+    const links = linksDasFiguras(u, [{ itemId: 'X-1a', objeto: 'F1', numero: 1, sufixo: 'a' }])
+    const correcoes = [{ inicio: u.indexOf('Maḥteṣ'), fim: u.indexOf('Maḥteṣ') + 6, lido: 'Mahtes', regra: 'ACENTO' }]
+    const comLink = pecasDoParagrafo(u, { links, correcoes, ancoras: [ancora('HY-1', u, 'Testlöwe (Abb. 1'), ancora('HY-2', u, '1a) aus Maḥteṣ')] })
+    expect(comLink.map((p) => p.texto).join('')).toBe(u)
+    expect(comLink.filter((p) => p.tipo !== 'texto').map((p) => [p.tipo, p.texto, p.tipo === 'ancora' ? p.hipoteses : null])).toEqual([
+      ['ancora', 'Testlöwe (Abb. 1a) aus ', ['HY-1', 'HY-2']],
+      ['correcao', 'Maḥteṣ', null],
+    ])
+  })
+
+  it('a correção ligada e a chamada de nota ganham da âncora (um botão ou um link não vão dentro de outro link): a âncora se parte', () => {
+    const t = 'Zwei Probesiegel aus Maḥteṣ Teste¹ zeigen.'
+    const correcoes = [{ inicio: t.indexOf('Maḥteṣ'), fim: t.indexOf('Maḥteṣ') + 6, lido: 'Mahtes', regra: 'ACENTO' }]
+    const pecas = pecasDoParagrafo(t, { correcoes, notas: [1], ancoras: [ancora('HY-1', t, 'Probesiegel aus Maḥteṣ Teste¹ zeigen')] })
+    expect(pecas.map((p) => p.texto).join('')).toBe(t)
+    expect(pecas.filter((p) => p.tipo !== 'texto').map((p) => [p.tipo, p.texto])).toEqual([
+      ['ancora', 'Probesiegel aus '],
+      ['correcao', 'Maḥteṣ'],
+      ['ancora', ' Teste'],
+      ['chamada', '¹'],
+      ['ancora', ' zeigen'],
+    ])
+  })
+
+  it('o termo dentro da âncora é parte marcada (não link); fora dela, link de termo', () => {
+    const t = 'Ein Testlöwe steht.'
+    const termos = [{ glId: 'GL-900001', inicio: 4, fim: 12 }]
+    const pecas = pecasDoParagrafo(t, { termos, ancoras: [ancora('HY-1', t, 'Ein Testlöwe')] })
+    expect(pecas.filter((p) => p.tipo === 'ancora')).toEqual([
+      expect.objectContaining({ texto: 'Ein Testlöwe', partes: [{ tipo: 'texto', texto: 'Ein ' }, { tipo: 'termo', texto: 'Testlöwe', glId: 'GL-900001' }] }),
+    ])
+  })
+})
+
 describe('fix 1, I1: as chamadas de nota', () => {
   it('chamadasDeNota: as sequências de algarismos sobrescritos, com o número; pecasDoParagrafo dá a peça só às notas que o § tem', () => {
     const t = 'Ein Probesiegel¹ aus Abb. 12²⁰ und ein Testsatz⁹.'

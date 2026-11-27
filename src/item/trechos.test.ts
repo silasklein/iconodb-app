@@ -1,5 +1,5 @@
 import type { Ancora, Termo } from '../banco/tipos'
-import { chaveDoTermo, chavesDosTermos, formaNoTexto, montarTrechos, verbetesDaAncora, type Peca } from './trechos'
+import { chaveDoTermo, chavesDosTermos, formaNoTexto, montarTrechos, unirAncoras, verbetesDaAncora, type Peca } from './trechos'
 
 /** Posição em code points (como o pipeline grava) de `trecho` dentro de `texto`. */
 function cp(texto: string, trecho: string): { inicio: number; fim: number } {
@@ -50,6 +50,7 @@ describe('montarTrechos', () => {
         hipoteses: ['HY-1'],
         nivel: 'iconographic',
         modalidade: 'probable',
+        itens: [{ hipoteseId: 'HY-1', nivel: 'iconographic', modalidade: 'probable' }],
         partes: [
           { tipo: 'termo', texto: 'leão-de-teste', glId: 'GL-1' },
           { tipo: 'texto', texto: ' de cauda erguida' },
@@ -83,19 +84,70 @@ describe('montarTrechos', () => {
     expect(pecas.filter((p) => p.tipo === 'ancora')).toEqual([expect.objectContaining({ hipoteses: ['HY-1', 'HY-2'] })])
   })
 
-  it('âncoras que se cruzam viram trechos vizinhos; o do meio abre a que começa antes', () => {
-    const texto = 'abcdefghij'
-    const pecas = montarTrechos(texto, {
-      ancoras: [
-        { hipoteseId: 'A', glId: 'g', inicio: 0, fim: 6, nivel: 'iconographic', modalidade: 'asserted' },
-        { hipoteseId: 'B', glId: 'g', inicio: 4, fim: 10, nivel: 'iconological', modalidade: 'possible' },
-      ],
+  describe('decisão 116, a9: as citações que se cruzam ou se tocam são um trecho só', () => {
+    const a = (hipoteseId: string, inicio: number, fim: number, nivel: Ancora['nivel'] = 'iconographic'): Ancora => ({ hipoteseId, glId: 'g', inicio, fim, nivel, modalidade: 'asserted' })
+    const marcas = (pecas: Peca[]) => pecas.map((p) => [textoDe(p), p.tipo === 'ancora' ? p.hipoteses : null])
+
+    it('que se cruzam: uma peça, a união, com as duas na ordem do texto (cada uma com o seu nível)', () => {
+      const pecas = montarTrechos('abcdefghij', { ancoras: [a('B', 4, 10, 'iconological'), a('A', 0, 6)] })
+      expect(marcas(pecas)).toEqual([['abcdefghij', ['A', 'B']]])
+      expect(pecas[0]).toMatchObject({
+        nivel: 'iconographic',
+        itens: [
+          { hipoteseId: 'A', nivel: 'iconographic', modalidade: 'asserted' },
+          { hipoteseId: 'B', nivel: 'iconological', modalidade: 'asserted' },
+        ],
+        partes: [{ tipo: 'texto', texto: 'abcdefghij' }],
+      })
     })
-    expect(pecas.map((p) => [textoDe(p), p.tipo === 'ancora' ? p.hipoteses : null])).toEqual([
-      ['abcd', ['A']],
-      ['ef', ['A', 'B']],
-      ['ghij', ['B']],
-    ])
+
+    it('que se tocam (uma acaba onde a outra começa): um trecho só', () => {
+      expect(marcas(montarTrechos('abcdefghij', { ancoras: [a('A', 0, 4), a('B', 4, 8)] }))).toEqual([
+        ['abcdefgh', ['A', 'B']],
+        ['ij', null],
+      ])
+    })
+
+    it('uma dentro da outra: o trecho da maior, com as duas; três em cadeia: um só', () => {
+      expect(marcas(montarTrechos('abcdefghij', { ancoras: [a('A', 1, 9), a('B', 3, 5)] }))).toEqual([
+        ['a', null],
+        ['bcdefghi', ['A', 'B']],
+        ['j', null],
+      ])
+      expect(marcas(montarTrechos('abcdefghij', { ancoras: [a('A', 0, 3), a('B', 2, 6), a('C', 5, 10)] }))).toEqual([['abcdefghij', ['A', 'B', 'C']]])
+    })
+
+    it('sem se cruzar (um caractere entre elas): como antes, duas peças', () => {
+      expect(marcas(montarTrechos('abcdefghij', { ancoras: [a('A', 0, 4), a('B', 5, 9)] }))).toEqual([
+        ['abcd', ['A']],
+        ['e', null],
+        ['fghi', ['B']],
+        ['j', null],
+      ])
+    })
+
+    it('a mesma hipótese em duas citações que se cruzam entra uma vez; o termo dentro do trecho continua marcado', () => {
+      const pecas = montarTrechos('abcdefghij', { ancoras: [a('A', 0, 5), a('A', 3, 8), a('B', 6, 9)], termos: [{ glId: 'GL-1', inicio: 4, fim: 7 }] })
+      expect(marcas(pecas)).toEqual([
+        ['abcdefghi', ['A', 'B']],
+        ['j', null],
+      ])
+      expect(pecas[0]).toMatchObject({
+        partes: [
+          { tipo: 'texto', texto: 'abcd' },
+          { tipo: 'termo', texto: 'efg', glId: 'GL-1' },
+          { tipo: 'texto', texto: 'hi' },
+        ],
+      })
+    })
+
+    it('unirAncoras: as faixas em ordem viram uniões, com os membros', () => {
+      expect(unirAncoras([{ a: 0, b: 2 }, { a: 2, b: 3 }, { a: 5, b: 9 }, { a: 6, b: 7 }]).map((u) => [u.a, u.b, u.membros.length])).toEqual([
+        [0, 3, 2],
+        [5, 9, 2],
+      ])
+      expect(unirAncoras([])).toEqual([])
+    })
   })
 
   it('links do texto (citação, número) ficam como peças próprias, em UTF-16', () => {

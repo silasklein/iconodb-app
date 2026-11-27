@@ -2635,7 +2635,7 @@ export async function paragrafo(sigla: string, numero: number): Promise<Paragraf
     numerosDosItens(mencoes.map((l) => s(l.item_id)!)),
   ])
   const vizinho = (x: number | null) => (x === null ? null : { numero: x, frase: frases.get(x) ?? null })
-  const figuras = await resumosDosItens(mencoes.map((l) => s(l.item_id)!), 'fonte')
+  const [figuras, hipoteses] = await Promise.all([resumosDosItens(mencoes.map((l) => s(l.item_id)!), 'fonte'), hipotesesDosTrechos(esq, [...linhas.filter((l) => l.kind !== 'footnote'), ...linhas.filter((l) => l.kind === 'footnote')].map((l) => s(l.id)!))])
   // as referências na ordem das figuras (a das fontes), e cada item com o objeto dele
   const ordem = new Map(figuras.map((f, i) => [f.numero, i]))
   const referencias = mencoes
@@ -2653,9 +2653,22 @@ export async function paragrafo(sigla: string, numero: number): Promise<Paragraf
     trechos: linhas.filter((l) => l.kind !== 'footnote').map(trechoDe),
     notas: linhas.filter((l) => l.kind === 'footnote').map(trechoDe),
     figuras,
+    hipoteses,
     anterior: vizinho(anterior),
     seguinte: vizinho(seguinte),
   }
+}
+
+/**
+ * As hipóteses sustentadas pelos trechos `ids` (`hypothesis.passage_id`) do banco `esq` (segunda passada do GGG, q8), na ordem
+ * dos trechos em `ids` e, em cada um, pela posição da citação.
+ */
+async function hipotesesDosTrechos(esq: string, idsDosTrechos: readonly string[]): Promise<Hipotese[]> {
+  const linhas = await executar<L>(SQL_HIPOTESE(esq, `h.passage_id IN ${EM_IDS}`, await temNivelAutomatico()), { $ids: ids(idsDosTrechos) })
+  const ordem = new Map(idsDosTrechos.map((id, i) => [id, i]))
+  return linhas
+    .map(hipoteseDe)
+    .sort((x, y) => (ordem.get(x.passagemId!) ?? 0) - (ordem.get(y.passagemId!) ?? 0) || (x.citacaoInicio ?? Infinity) - (y.citacaoInicio ?? Infinity) || x.id.localeCompare(y.id))
 }
 
 /** A tradução aberta de `sigla` (`publication.translation_of`): a sigla e o ano; null sem. */

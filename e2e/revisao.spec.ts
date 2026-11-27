@@ -178,10 +178,11 @@ test('Revisão: ações por tipo, Deixar como está e Desfazer, a mesma conta no
   await expect(traducoes).toBeVisible()
   await expect(page.getByText('Só para consulta: não entra no total.')).toBeVisible()
   // pacote 9: 26 + os 3 trechos das introduções das subcoleções
-  // pacote 11: mais os seis trechos do TESTEG; pacote 12 (Tarefas 22–23 da Nunn): mais os 28 do livro em capítulos TESTEN
-  await expect(page.getByRole('button', { name: /^Traduções não revisadas/ })).toContainText('63')
+  // pacote 11: mais os seis trechos do TESTEG; pacote 12 (Tarefas 22–23 da Nunn): mais os 28 do livro em capítulos TESTEN;
+  // a nota 307 do TESTEG (Tarefa 5b da segunda passada do GGG)
+  await expect(page.getByRole('button', { name: /^Traduções não revisadas/ })).toContainText('64')
   await expect(traducoes.getByRole('listitem')).toHaveCount(25)
-  await expect(page.getByRole('button', { name: 'Mostrar mais 38 (25 de 63)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mostrar mais 39 (25 de 64)' })).toBeVisible()
   await expect(traducoes.getByRole('button', { name: /Deixar como está/ })).toHaveCount(0)
   expect(await total(page)).toBe(14)
   await foto(page, 'revisao-8-traducoes-so-consulta', page.getByRole('button', { name: /^Traduções não revisadas/ }))

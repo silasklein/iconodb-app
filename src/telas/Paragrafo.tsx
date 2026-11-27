@@ -4,7 +4,9 @@ import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/Ori
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { paragrafo as consultarParagrafo } from '../banco/consultas'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
-import type { CorrecaoDeLeitura, ParagrafoDetalhe, ReferenciaDoParagrafo, Termo, TrechoDoParagrafo } from '../banco/tipos'
+import type { Ancora, CorrecaoDeLeitura, ParagrafoDetalhe, ReferenciaDoParagrafo, Termo, TrechoDoParagrafo } from '../banco/tipos'
+import { AncoraNoTexto } from '../item/Leitura'
+import { nomeDaHipotese, type ResumoDaHipotese } from '../item/rotulos'
 import type { LinkNoTexto } from '../item/trechos'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
@@ -123,6 +125,8 @@ function PaginaDoParagrafo({ p }: { p: ParagrafoDetalhe }) {
   const [corrigido, setCorrigido] = useState<Record<Lingua, boolean>>({ de: false, pt: false, en: false })
   const raiz = useRef<HTMLDivElement>(null)
   const cartao = useCartaoDoLido(raiz)
+  const formas = useFormasEmUso()
+  const hipoteses = useMemo(() => hipotesesDoParagrafo(p, formas), [p, formas])
 
   const mudarAberta = (l: 'de' | 'en', aberta: boolean) => {
     const nova = { ...abertas, [l]: aberta }
@@ -156,6 +160,7 @@ function PaginaDoParagrafo({ p }: { p: ParagrafoDetalhe }) {
           aoMostrarCorrigido={(sim) => mostrarCorrigido(l, sim)}
           aoFechar={l === 'pt' ? undefined : () => mudarAberta(l, false)}
           cartao={cartao}
+          hipoteses={l === 'de' ? hipoteses : null}
         />
       ))}
     </>
@@ -226,6 +231,44 @@ interface PropsDaColuna {
   aoMostrarCorrigido: (sim: boolean) => void
   aoFechar?: () => void
   cartao: CartaoDoLido
+  /** As citações das hipóteses (só no alemão, q8); null: nenhuma. */
+  hipoteses: HipotesesNoTexto | null
+}
+
+/**
+ * As citações das hipóteses de um § no alemão (segunda passada do GGG, decisão 115, q8): as âncoras de cada trecho e nota
+ * (pelo id, em code points), aonde cada uma leva (a página da figura com a hipótese aberta) e o que a prévia diz dela.
+ */
+export interface HipotesesNoTexto {
+  ancoras: ReadonlyMap<string, readonly Ancora[]>
+  destino: (id: string) => string
+  resumo: (id: string) => ResumoDaHipotese | null
+}
+
+/**
+ * As citações das hipóteses do § (q8). Só entram as que têm figura (o objeto do alvo: a página para onde o toque leva) e
+ * citação; a prévia diz o termo (a forma em uso) e a figura de que a hipótese fala («TESTEG: 1a»; o elemento com a figura
+ * dele). Sem hipótese, null: a página fica como antes.
+ */
+export function hipotesesDoParagrafo(p: ParagrafoDetalhe, formas: ReadonlyMap<string, string>): HipotesesNoTexto | null {
+  const ancoras = new Map<string, Ancora[]>()
+  const destinos = new Map<string, string>()
+  const resumos = new Map<string, ResumoDaHipotese>()
+  const rotuloDaFigura = (itemId: string | null, numero: string) => {
+    const r = p.referencias.find((x) => x.itemId === itemId)
+    return r ? `${p.sigla}: ${r.numero}${r.sufixo}` : (p.figuras.find((f) => f.itemId === itemId || f.numero === numero)?.origem ?? numero)
+  }
+  for (const h of p.hipoteses) {
+    if (!h.passagemId || !h.alvo.numero || h.citacaoInicio === null || h.citacaoFim === null) continue
+    const lista = ancoras.get(h.passagemId) ?? []
+    lista.push({ hipoteseId: h.id, glId: h.termos[0]?.glId ?? '', inicio: h.citacaoInicio, fim: h.citacaoFim, nivel: h.nivel, modalidade: h.modalidade })
+    ancoras.set(h.passagemId, lista)
+    destinos.set(h.id, `/item/${encodeURIComponent(h.alvo.numero)}?hipotese=${encodeURIComponent(h.id)}`)
+    const figura = rotuloDaFigura(h.alvo.itemId, h.alvo.numero)
+    resumos.set(h.id, { termo: h.termos.length > 0 ? nomeDaHipotese(h, formas) : null, sobre: h.alvo.tipo === 'element' && h.alvo.rotulo ? `${h.alvo.rotulo} (${figura})` : figura })
+  }
+  if (ancoras.size === 0) return null
+  return { ancoras, destino: (id) => destinos.get(id)!, resumo: (id) => resumos.get(id) ?? null }
 }
 
 /** As correções do trecho na língua (o português não tem: a tradução é do texto já corrigido). */
@@ -239,7 +282,7 @@ export const correcoesDe = (t: TrechoDoParagrafo, l: Lingua): readonly CorrecaoD
  * Uma língua: o cabeçalho, os trechos e as notas. No computador ela ocupa uma coluna da grade das línguas e as suas linhas
  * são as da grade (subgrid): cada trecho e cada nota ficam na mesma linha nas três línguas.
  */
-function Coluna({ lingua, p, computador, linhas, corrigido, aoMostrarCorrigido, aoFechar, cartao }: PropsDaColuna) {
+function Coluna({ lingua, p, computador, linhas, corrigido, aoMostrarCorrigido, aoFechar, cartao, hipoteses }: PropsDaColuna) {
   const idNotas = useId()
   // As chamadas de nota (fix 1, I1): no alemão e no português, a chamada leva à nota e a nota volta à primeira chamada dela.
   // O inglês (o GGIG) numera as notas por capítulo, e os números não batem com os do GGG: as chamadas dele ficam texto.
@@ -273,14 +316,25 @@ function Coluna({ lingua, p, computador, linhas, corrigido, aoMostrarCorrigido, 
         )}
       </div>
       {p.trechos.map((t) => (
-        <TextoNaLingua key={t.id} t={t} lingua={lingua} referencias={p.referencias} corrigido={corrigido} cartao={cartao} classe="paragrafo-trecho" notas={notas} saltos={saltos} />
+        <TextoNaLingua
+          key={t.id}
+          t={t}
+          lingua={lingua}
+          referencias={p.referencias}
+          corrigido={corrigido}
+          cartao={cartao}
+          classe="paragrafo-trecho"
+          notas={notas}
+          saltos={saltos}
+          hipoteses={hipoteses}
+        />
       ))}
       {p.notas.length > 0 && (
         <>
           <h3 className="paragrafo-notas-cab" id={idNotas} lang="pt-BR">
             Notas
           </h3>
-          <ol className="paragrafo-notas" aria-labelledby={idNotas} style={computador ? { gridRow: `span ${p.notas.length}` } : undefined}>
+          <ol className="paragrafo-notas" aria-labelledby={idNotas} style={{ ...(computador ? { gridRow: `span ${p.notas.length}` } : undefined), ...algarismosDasNotas(p.notas.map((n) => n.ordinal)) }}>
             {p.notas.map((t) => (
               <li key={t.id} className="paragrafo-nota" id={saltos.nota(t.ordinal)} tabIndex={-1}>
                 {saltos.primeiraChamada.has(t.ordinal) ? (
@@ -290,7 +344,7 @@ function Coluna({ lingua, p, computador, linhas, corrigido, aoMostrarCorrigido, 
                 ) : (
                   <b>{t.ordinal}</b>
                 )}
-                <TextoNaLingua t={t} lingua={lingua} referencias={p.referencias} corrigido={corrigido} cartao={cartao} classe="paragrafo-nota-texto" nota />
+                <TextoNaLingua t={t} lingua={lingua} referencias={p.referencias} corrigido={corrigido} cartao={cartao} classe="paragrafo-nota-texto" nota hipoteses={hipoteses} />
               </li>
             ))}
           </ol>
@@ -298,6 +352,15 @@ function Coluna({ lingua, p, computador, linhas, corrigido, aoMostrarCorrigido, 
       )}
     </section>
   )
+}
+
+/**
+ * A coluna do número das notas cabe o maior número da lista (Tarefa 5b): com três algarismos ou mais, a lista ganha
+ * `--nota-algarismos` e a coluna cresce (Paragrafo.css), igual em todas as notas dela; com um ou dois, nada muda.
+ */
+export function algarismosDasNotas(ordinais: readonly number[]): CSSProperties | undefined {
+  const algarismos = Math.max(0, ...ordinais.map((n) => String(n).length))
+  return algarismos >= 3 ? ({ '--nota-algarismos': algarismos } as CSSProperties) : undefined
 }
 
 /** As âncoras das notas e das chamadas de uma coluna (os ids, únicos na página) e o trecho da primeira chamada de cada nota. */
@@ -376,19 +439,35 @@ interface PropsDoTexto {
   antes?: ReactNode
   /** A língua do parágrafo, quando não é a da página (a bibliografia impressa do sítio do Anhang, no português). */
   lang?: string
+  /**
+   * As citações das hipóteses (q8): as do trecho (`ancoras` pelo `t.id`) ficam marcadas como na leitura do IPIAO. Só no
+   * texto do livro (o alemão); null ou sem âncora no trecho, o texto fica como antes.
+   */
+  hipoteses?: HipotesesNoTexto | null
 }
 
 /** Um trecho (ou uma nota) numa língua, com os termos (no português), os links das figuras e, ligadas, as correções. */
-export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota = false, notas = NENHUM, saltos, links, chamadaEmSup = false, antes, lang }: PropsDoTexto) {
+export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota = false, notas = NENHUM, saltos, links, chamadaEmSup = false, antes, lang, hipoteses = null }: PropsDoTexto) {
   const Tag = nota ? 'span' : 'p'
   const semTraducao = lingua === 'pt' && t.portugues === null
   const texto = lingua === 'de' || semTraducao ? t.texto : lingua === 'pt' ? t.portugues! : t.ingles
   const correcoes = corrigido ? correcoesDe(t, lingua) : NENHUM
   const termos: readonly Termo[] = lingua === 'pt' && !semTraducao ? t.termos : NENHUM
+  // as citações ficam só na coluna do alemão (q8); o português (mesmo o original no lugar da tradução que falta) fica sem
+  const citacoes: readonly Ancora[] = (lingua === 'de' && hipoteses?.ancoras.get(t.id)) || NENHUM
   const pecas = useMemo(
-    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: links ? links(texto) : linksDasFiguras(texto, referencias), correcoes, notas })),
-    [texto, termos, referencias, correcoes, notas, links],
+    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: links ? links(texto) : linksDasFiguras(texto, referencias), correcoes, notas, ancoras: citacoes })),
+    [texto, termos, referencias, correcoes, notas, links, citacoes],
   )
+  // onde cada peça começa no texto (o `data-b` das partes da âncora, como na leitura)
+  const inicios = useMemo(() => {
+    let b = 0
+    return pecas.map((peca) => {
+      const inicio = b
+      b += peca.texto.length
+      return inicio
+    })
+  }, [pecas])
   // a primeira chamada de cada nota na coluna recebe a âncora para a qual a nota volta
   const vistas = new Set<number>()
   const ancoras = pecas.map((peca) => {
@@ -399,7 +478,7 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   if (texto === null)
     return <Tag className={`${classe} paragrafo-falta`}>{nota ? 'Sem inglês para esta nota.' : 'Sem inglês para este trecho.'}</Tag>
   return (
-    <Tag className={classe} lang={semTraducao ? 'de' : lang}>
+    <Tag className={citacoes.length > 0 ? `${classe} com-hipoteses` : classe} lang={semTraducao ? 'de' : lang}>
       {semTraducao && <small className="paragrafo-sem-traducao" lang="pt-BR">sem tradução ainda; o original: </small>}
       {antes}
       {pecas.map((peca, i) => (
@@ -413,6 +492,8 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
           ancora={ancoras[i]}
           proprios={links !== undefined}
           emSup={chamadaEmSup}
+          b={inicios[i]!}
+          hipoteses={hipoteses}
         />
       ))}
     </Tag>
@@ -431,9 +512,12 @@ interface PropsDaPeca {
   proprios?: boolean
   /** A chamada em `<sup>` com o número (a leitura da Nunn). */
   emSup?: boolean
+  /** Onde a peça começa no texto (UTF-16). */
+  b: number
+  hipoteses: HipotesesNoTexto | null
 }
 
-function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, proprios = false, emSup = false }: PropsDaPeca) {
+function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, proprios = false, emSup = false, b, hipoteses }: PropsDaPeca) {
   const formas = useFormasEmUso()
   const doPacote = useFormasDoPacote()
   switch (peca.tipo) {
@@ -461,6 +545,9 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
           {peca.texto}
         </LinkComOrigem>
       )
+    case 'ancora':
+      // a citação de uma hipótese (q8): a âncora da leitura do IPIAO, que leva à figura
+      return <AncoraNoTexto peca={peca} b={b} ativa={null} destino={hipoteses?.destino} resumoDaHipotese={hipoteses?.resumo} />
     case 'correcao': {
       const aberto = cartao.aberto?.chave === chave
       return (

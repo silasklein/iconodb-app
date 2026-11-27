@@ -44,7 +44,8 @@
   text-decoration-color: #6b6b6b;
   text-underline-offset: 3px;
 }
-.leitura-texto .ancora {
+.leitura-texto .ancora,
+.com-hipoteses .ancora {
   color: inherit;
   text-decoration: underline dotted;
   text-decoration-thickness: 1px;
@@ -63,7 +64,8 @@
 .leitura-texto .ancora-skc.ancora-ativa {
   text-decoration: none;
 }
-.leitura-texto .ancora .termo-marcado {
+.leitura-texto .ancora .termo-marcado,
+.com-hipoteses .ancora .termo-marcado {
   text-decoration: underline dotted;
   text-decoration-color: var(--texto);
   text-underline-offset: 4px;
@@ -78,8 +80,14 @@
 .leitura-texto .ancora-ativa .termo-marcado {
   text-decoration: none;
 }
+/* O trecho de várias hipóteses (decisão 116, a9) é um botão que abre a prévia: a mesma marca. */
+.ancora-varias {
+  cursor: pointer;
+}
 @media (hover: hover) {
-  .leitura-texto a:hover {
+  .leitura-texto a:hover,
+  .leitura-texto .ancora-varias:hover,
+  .com-hipoteses .ancora:hover {
     text-decoration-color: currentColor;
   }
 }
@@ -102,6 +110,14 @@
 ::highlight(trecho-da-hipotese) {
   background-color: rgba(237, 237, 237, 0.28);
   color: var(--texto-item);
+}
+
+/*
+ * As citações das hipóteses na página do § (segunda passada do GGG, q8): o mesmo pontilhado e a mesma prévia, no texto
+ * alemão do § (a classe `com-hipoteses`, posta só no trecho que tem citação: sem hipótese, a página fica como antes).
+ */
+.com-hipoteses {
+  position: relative;
 }
 
 /*
@@ -159,11 +175,13 @@
 
 /*
  * A prévia da hipótese (decisão 35, PC-ItemNiveis.dc.html): só onde há mouse (o componente nem a monta no toque), ao passar
- * ou focar o trecho. É filha do link e se posiciona em relação ao PARÁGRAFO (nunca sai da coluna de leitura); a posição
+ * ou focar o trecho; a do trecho de várias hipóteses (decisão 116, a9) também com o clique ou o toque. É filha do link (ou
+ * do grupo do trecho de várias) e se posiciona em relação ao PARÁGRAFO (nunca sai da coluna de leitura); a posição
  * (top/left) vem de `posicaoDaPrevia`, logo abaixo da linha do trecho em que o mouse está. O espaço transparente de 4 px em
  * cima e embaixo faz parte dela: o mouse pode ir do trecho até a caixa sem passar por um vão (WCAG 1.4.13, pairável).
  */
-.leitura-texto .ancora-previa {
+.leitura-texto .ancora-previa,
+.com-hipoteses .ancora-previa {
   position: absolute;
   top: 0;
   left: 0;
@@ -207,4 +225,60 @@
 .ancora-previa-termo,
 .ancora-previa-dica {
   color: #5e5e5e;
+}
+/*
+ * Com várias hipóteses no trecho (decisão 116, a9): cada uma é uma linha da caixa, um link (à figura no §, ao painel na
+ * leitura), separadas por um filete; o sublinhado aparece ao passar o mouse ou focar.
+ */
+.ancora-previa-lista {
+  display: flex;
+  flex-direction: column;
+}
+.ancora-previa-item {
+  display: block;
+}
+.ancora-previa-item + .ancora-previa-item {
+  border-top: 1px solid #d9d9d9;
+}
+.ancora-previa-hipotese {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ancora-previa-item:first-child .ancora-previa-hipotese {
+  padding-top: 0;
+}
+.ancora-previa-hipotese:hover .ancora-previa-sobre,
+.ancora-previa-hipotese:focus-visible .ancora-previa-sobre {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.ancora-previa-hipotese:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/*
+ * Na página do § (fundo claro; q8), a caixa da prévia é a mesma, invertida como a dica (a caixa clara da leitura, que fica
+ * sobre o fundo escuro do objeto, sumiria sobre o branco): o fundo, o texto e a borda da dica, os tons do tema escuro.
+ */
+.com-hipoteses .ancora-previa-caixa {
+  border: 1px solid var(--tip-borda);
+  background: var(--tip-fundo);
+  color: var(--tip-texto);
+  --marcador-cheio: var(--tip-texto);
+  --marcador-vazio: var(--controle);
+}
+.com-hipoteses .ancora-previa-termo,
+.com-hipoteses .ancora-previa-dica {
+  color: var(--secundario-item);
+}
+.com-hipoteses .ancora-previa-item + .ancora-previa-item {
+  border-top-color: var(--tip-borda);
 }

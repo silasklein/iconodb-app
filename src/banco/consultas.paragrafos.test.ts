@@ -180,6 +180,29 @@ describe('o livro em parágrafos no pacote sintético', () => {
     ])
   })
 
+  it('segunda passada do GGG (q8): as hipóteses dos trechos e das notas do §, na ordem de leitura, com a citação no alemão e a figura do alvo', async () => {
+    const p = (await paragrafo('TESTEG', 2))!
+    expect(
+      p.hipoteses.map((h) => [h.id, h.passagemId, h.nivel, h.modalidade, h.citacaoInicio, h.citacaoFim, h.alvo.tipo, h.alvo.itemId, h.alvo.numero, h.alvo.rotulo]),
+    ).toEqual([
+      ['HY-900201', 'PA-TESTEG-§2-txt-1', 'pre_iconographic', 'asserted', 34, 56, 'item', 'TESTEG-0001a', 'F200001', null],
+      ['HY-900202', 'PA-TESTEG-§2-txt-1', 'iconographic', 'probable', 71, 86, 'item', 'TESTEG-0001b', 'CA00004', null],
+      ['HY-900205', 'PA-TESTEG-§2-txt-2', 'iconological', 'possible', 0, 43, 'item', 'TESTEG-0001a', 'F200001', null],
+      ['HY-900203', 'PA-TESTEG-§2-txt-2', 'iconographic', 'possible', 45, 65, 'element', 'TESTEG-0001b', 'CA00004', 'estrela de prova'],
+      ['HY-900204', 'PA-TESTEG-§2-nota-2', 'pre_iconographic', 'asserted', 0, 24, 'item', 'TESTEG-0001b', 'CA00004', null],
+      // a citação que cruza a de HY-900204 (Tarefa 5b; decisão 116, a9)
+      ['HY-900206', 'PA-TESTEG-§2-nota-2', 'iconographic', 'probable', 10, 34, 'item', 'TESTEG-0001a', 'F200001', null],
+    ])
+    // a citação é o texto do trecho nas posições guardadas (code points; aqui sem caractere fora do BMP)
+    const textos = new Map([...p.trechos, ...p.notas].map((t) => [t.id, t.texto]))
+    expect(p.hipoteses.map((h) => textos.get(h.passagemId!)!.slice(h.citacaoInicio!, h.citacaoFim!))).toEqual(p.hipoteses.map((h) => h.citacao))
+    // sem verbete no pacote sintético (as contagens dos verbetes do TESTE ficam como estavam)
+    expect(p.hipoteses.flatMap((h) => h.termos)).toEqual([])
+    // os §§ sem hipótese: a lista vazia
+    expect((await paragrafo('TESTEG', 1))!.hipoteses).toEqual([])
+    expect((await paragrafo('TESTEG', 3))!.hipoteses).toEqual([])
+  })
+
   it('o primeiro e o último §; o § que não existe, a obra que não está aberta e o livro sem §: null', async () => {
     const um = (await paragrafo('TESTEG', 1))!
     expect(um).toMatchObject({ anterior: null, seguinte: { numero: 2 }, figuras: [], referencias: [] })
@@ -191,7 +214,9 @@ describe('o livro em parágrafos no pacote sintético', () => {
     expect(um.trechos[0]!.ingles).toBe('This invented test book arranges its probe images in paragraphs; every sentence is a test sentence.')
     expect(um.notas.map((n) => n.id)).toEqual(['PA-TESTEG-§1-nota-1'])
     const tres = (await paragrafo('TESTEG', 3))!
-    expect(tres).toMatchObject({ anterior: { numero: 2 }, seguinte: null, notas: [] })
+    expect(tres).toMatchObject({ anterior: { numero: 2 }, seguinte: null })
+    // a nota de número com três algarismos (Tarefa 5b), sem chamada no texto do § 3
+    expect(tres.notas.map((n) => [n.id, n.ordinal])).toEqual([['PA-TESTEG-§3-nota-307', 307]])
     expect(tres.secao).toEqual({ id: 'GR-TESTEG-01-01', subcolecao: true, paragrafos: [2, 3] })
     expect(tres.figuras.map((f) => f.numero)).toEqual(['F200002'])
     expect(await paragrafo('TESTEG', 4)).toBeNull()

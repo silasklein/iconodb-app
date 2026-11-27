@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { registrarAtalhos } from '../app/atalhos'
 import { instalarMatchMedia } from '../test/larguraDeTela'
+import { aVista } from '../test/textoAVista'
 import type { Ancora, Termo } from '../banco/tipos'
 import { Leitura } from './Leitura'
 
@@ -236,11 +237,6 @@ describe('Leitura', () => {
         expect(previa()).toHaveTextContent(`${rotulo} · provável`)
       })
 
-      it('várias hipóteses no mesmo trecho: a prévia diz quantas mais', async () => {
-        desenhar({ ancoras: [ANCORA, { ...ANCORA, hipoteseId: 'HY-900009', nivel: 'iconological' }], resumoDaHipotese: RESUMO })
-        await userEvent.hover(ancora())
-        expect(previa()).toHaveTextContent('mais 1 no mesmo trecho')
-      })
 
       it('a caixa é filha do link e fica dentro do parágrafo (o CSS a posiciona junto da linha do trecho)', async () => {
         desenhar({ ancoras: [ANCORA], resumoDaHipotese: RESUMO })
@@ -263,6 +259,132 @@ describe('Leitura', () => {
         await userEvent.click(ancora())
         expect(previa()).toBeNull()
       })
+    })
+  })
+  describe('decisão 116, a9: citações que se cruzam são uma marca só, e a prévia lista todas as hipóteses', () => {
+    // «leão-de-teste» (HY-900003, iconográfica) e «leão-de-teste de cauda» (HY-900009, iconológica), que se cruzam
+    const OUTRA: Ancora = { ...ANCORA, hipoteseId: 'HY-900009', inicio: INICIO + 4, fim: INICIO + 22, nivel: 'iconological', modalidade: 'possible' }
+    const RESUMOS: Record<string, { termo: string | null; sobre: string }> = {
+      'HY-900003': { termo: 'leão-de-teste', sobre: 'o objeto inteiro' },
+      'HY-900009': { termo: null, sobre: 'a cauda' },
+    }
+    const resumo = (id: string) => RESUMOS[id] ?? null
+    const trecho = () => screen.getByRole('button', { name: /^leão-de-teste ?de cauda, 2 hipóteses/ })
+    const previa = () => document.querySelector<HTMLElement>('.ancora-previa')
+    const linhas = () => within(screen.getByRole('group', { name: 'As 2 hipóteses deste trecho' })).getAllByRole('link')
+    function Local() {
+      const { pathname, search } = useLocation()
+      return <output data-testid="local">{`${pathname}${search}`}</output>
+    }
+    function desenharVarias(aoAbrirHipotese = vi.fn()) {
+      render(
+        <MemoryRouter initialEntries={['/item/CA00002']}>
+          <Leitura fonte="TESTE I: 2" publicacao="TESTE" texto={TEXTO} original={ORIGINAL} termos={[TERMO]} ancoras={[OUTRA, ANCORA]} resumoDaHipotese={resumo} aoAbrirHipotese={aoAbrirHipotese} />
+          <Local />
+        </MemoryRouter>,
+      )
+      return aoAbrirHipotese
+    }
+    let desfazer: (() => void) | null = null
+    afterEach(() => desfazer?.())
+
+    it('uma marca só, a união, com as duas na ordem do texto; o nome diz as duas; o termo continua marcado dentro', () => {
+      instalarMatchMedia(1280, { hover: true })
+      desenharVarias()
+      expect(document.querySelectorAll('.ancora')).toHaveLength(1)
+      const t = trecho()
+      expect(t).toHaveClass('ancora')
+      expect(t).toHaveAttribute('data-hipoteses', 'HY-900003 HY-900009')
+      expect(t).toHaveAttribute('aria-expanded', 'false')
+      // (o cálculo do nome no jsdom come o espaço do começo de uma parte; o navegador não)
+      expect(t).toHaveAccessibleName(/^leão-de-teste ?de cauda, 2 hipóteses: iconográfico, provável; iconológico, possível$/)
+      expect(within(t).getByText('leão-de-teste')).toHaveClass('termo-marcado')
+      expect(within(t).queryByRole('link')).toBeNull()
+      // o texto do parágrafo continua inteiro
+      expect(aVista(t.closest('p')!)).toHaveTextContent(/de um leão-de-teste de cauda erguida\.$/)
+    })
+
+    it('com mouse: passar mostra a prévia com as duas (sem «mais N»); cada linha é um link ao painel daquela hipótese', async () => {
+      instalarMatchMedia(1280, { hover: true })
+      const aoAbrir = desenharVarias()
+      await userEvent.hover(trecho())
+      expect(previa()).not.toBeNull()
+      expect(previa()).not.toHaveAttribute('aria-hidden')
+      expect(previa()).not.toHaveTextContent(/mais \d+ no mesmo trecho/)
+      const [l1, l2] = linhas()
+      expect(l1).toHaveTextContent('Iconográfico · provável')
+      expect(l1).toHaveTextContent('Termo: leão-de-teste · sobre o objeto inteiro')
+      expect(l2).toHaveTextContent('Iconológico · possível')
+      expect(l2).toHaveTextContent('Sobre a cauda')
+      expect(l1).toHaveAttribute('href', '/item/CA00002?hipotese=HY-900003')
+      expect(l2).toHaveAttribute('href', '/item/CA00002?hipotese=HY-900009')
+      expect(previa()).toHaveTextContent('Escolha a hipótese para abrir o painel')
+      await userEvent.click(l2!)
+      expect(screen.getByTestId('local')).toHaveTextContent('/item/CA00002?hipotese=HY-900009')
+      expect(aoAbrir).toHaveBeenCalledWith('HY-900009', trecho())
+      expect(previa()).toBeNull()
+    })
+
+    it('com mouse: o clique no trecho fixa a prévia (não abre hipótese nenhuma); a Esc a fecha', async () => {
+      instalarMatchMedia(1280, { hover: true })
+      const aoFechar = vi.fn()
+      desfazer = registrarAtalhos({ Escape: aoFechar }, 'hipotese')
+      const aoAbrir = desenharVarias()
+      await userEvent.click(trecho())
+      expect(aoAbrir).not.toHaveBeenCalled()
+      expect(screen.getByTestId('local')).toHaveTextContent(/^\/item\/CA00002$/)
+      await userEvent.unhover(trecho())
+      expect(previa()).not.toBeNull()
+      expect(trecho()).toHaveAttribute('aria-expanded', 'true')
+      expect(trecho()).toHaveAttribute('aria-controls', previa()!.id)
+      await userEvent.keyboard('{Escape}')
+      expect(previa()).toBeNull()
+      // a Esc é da prévia: não chega ao painel
+      expect(aoFechar).not.toHaveBeenCalled()
+    })
+
+    it('pelo teclado: Tab chega ao trecho, Enter abre, Tab entra nas linhas, Esc fecha e devolve o foco ao trecho', async () => {
+      instalarMatchMedia(375, { hover: false })
+      desenharVarias()
+      await userEvent.tab()
+      expect(trecho()).toHaveFocus()
+      expect(previa()).toBeNull()
+      await userEvent.keyboard('{Enter}')
+      expect(previa()).not.toBeNull()
+      await userEvent.tab()
+      expect(linhas()[0]).toHaveFocus()
+      await userEvent.tab()
+      expect(linhas()[1]).toHaveFocus()
+      await userEvent.keyboard('{Escape}')
+      expect(previa()).toBeNull()
+      expect(trecho()).toHaveFocus()
+      // o espaço também abre; e sair do grupo pelo Tab fecha
+      await userEvent.keyboard(' ')
+      expect(previa()).not.toBeNull()
+      await userEvent.tab()
+      await userEvent.tab()
+      await userEvent.tab()
+      expect(previa()).toBeNull()
+    })
+
+    it('no toque: o toque no trecho abre a prévia (as duas, com os links); outro toque fora a fecha', async () => {
+      instalarMatchMedia(375, { hover: false })
+      desenharVarias()
+      await userEvent.click(trecho())
+      expect(linhas()).toHaveLength(2)
+      await userEvent.click(trecho())
+      expect(previa()).toBeNull()
+      await userEvent.click(trecho())
+      expect(previa()).not.toBeNull()
+      await userEvent.click(screen.getByTestId('leitura-fonte'))
+      expect(previa()).toBeNull()
+    })
+
+    it('com uma hipótese só, como antes: o link abre a hipótese', () => {
+      instalarMatchMedia(375, { hover: false })
+      desenhar({ ancoras: [ANCORA] })
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.getByRole('link', { name: /^leão-de-teste, hipótese/ })).toHaveAttribute('href', '/item/CA00002?hipotese=HY-900003')
     })
   })
 })

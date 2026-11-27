@@ -193,7 +193,7 @@ test('a tela pelo Menu e pela Sincronização; camada vazia e sem internet: os t
   // Sem internet: tudo é local.
   await context.setOffline(true)
   await expect(numeros(page, 'Cópia de segurança')).toHaveText('nada ainda')
-  await expect(numeros(page, 'Regiões (W3C Web Annotation)')).toHaveText('suas: nada ainda · 1 dos livros')
+  await expect(numeros(page, 'Regiões (W3C Web Annotation)')).toHaveText('suas: nada ainda · 2 dos livros')
   await expect(numeros(page, 'Hipóteses para o MEDIATION')).toHaveText('nada ainda')
   await expect(numeros(page, 'Cópia completa, com fotos')).toHaveText('nenhuma foto ainda')
   await semRolagemHorizontal(page, 'Exportar vazia')
@@ -208,7 +208,7 @@ test('a tela pelo Menu e pela Sincronização; camada vazia e sem internet: os t
 
   const regioes = await baixar(page, 'Exportar regiões')
   expect(regioes.nome).toMatch(/^iconodb-regioes-.*\.jsonld$/)
-  expect(regioes.json).toMatchObject({ '@context': 'http://www.w3.org/ns/anno.jsonld', type: 'AnnotationCollection', total: 1 })
+  expect(regioes.json).toMatchObject({ '@context': 'http://www.w3.org/ns/anno.jsonld', type: 'AnnotationCollection', total: 2 })
   expect(Object.keys(regioes.json)[0]).toBe('@context')
   await expect(mensagem(page)).toHaveText(`Pronto: ${regioes.nome} foi baixado.`)
 
@@ -241,7 +241,7 @@ test('com dados de dois aparelhos (um por enviar): os números e os três arquiv
   // A sincronização ao abrir traz os 3 eventos do outro aparelho.
   await page.goto('#/copias')
   await expect(numeros(page, 'Cópia de segurança')).toHaveText('3 eventos de 1 aparelho', { timeout: 30_000 })
-  await expect(numeros(page, 'Regiões (W3C Web Annotation)')).toHaveText('2 regiões: 1 sua, 1 dos livros')
+  await expect(numeros(page, 'Regiões (W3C Web Annotation)')).toHaveText('3 regiões: 1 sua, 2 dos livros')
   await expect(numeros(page, 'Hipóteses para o MEDIATION')).toHaveText('1 hipótese SKC')
 
   // Uma imagem que não consegue subir (a rede falha só para usuario/imagens/): fica na fila deste aparelho (OPFS).
@@ -284,7 +284,12 @@ test('com dados de dois aparelhos (um por enviar): os números e os três arquiv
   // As regiões: a do usuário (em pixels, com o rótulo intacto e o termo novo) e a do livro.
   const regioes = await baixar(page, 'Exportar regiões')
   const itens = (regioes.json.first as { items: { id: string; body: { type: string; value?: string; source?: string }[]; target: { source: string; selector: { type: string; value: string } } }[] }).items
-  expect(itens.map((a) => a.id)).toEqual(['urn:iconodb:regiao:RG-zzzzzzzz-1', 'urn:iconodb:regiao-do-livro:EL-900001:IMG-TESTE-0003-1'])
+  // a última: o elemento EL-900201 da figura TESTEG-0001b (segunda passada do GGG, q8)
+  expect(itens.map((a) => a.id)).toEqual([
+    'urn:iconodb:regiao:RG-zzzzzzzz-1',
+    'urn:iconodb:regiao-do-livro:EL-900001:IMG-TESTE-0003-1',
+    'urn:iconodb:regiao-do-livro:EL-900201:IMG-TESTEG-0001b-1',
+  ])
   // A região (um elemento novo) é do usuário, e cada corpo diz de quem é: aqui, tudo do usuário (decisão 46).
   const usuario = { id: 'urn:iconodb:usuario', type: 'Person', name: 'SKC' }
   expect(itens[0]!.body).toEqual([

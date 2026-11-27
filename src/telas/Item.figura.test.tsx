@@ -86,11 +86,18 @@ describe.each([
     // sem o prefixo da figura («1a-b»), como no desenho aprovado
     expect(within(ficha()).getAllByRole('definition')[0]).toHaveTextContent(/^Autor 1999: 22 Abb\. 4 \(Testkredit\)$/)
     expect(screen.queryByRole('button', { name: /^Catálogo/ })).toBeNull()
-    // «Hipóteses por nível» vazia não aparece (as hipóteses do GGG vêm num pacote depois, decisão 89), nem o ícone dela
-    expect(screen.queryByRole('button', { name: /^Hipóteses por nível/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Ver todas as hipóteses por nível', hidden: true })).toBeNull()
+    // as hipóteses dos §§ (segunda passada do GGG, q8): HY-900201, HY-900205 e HY-900206 (Tarefa 5b) são sobre a 1a
+    expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('3')
     // as outras seções ficam
     expect(screen.getByRole('button', { name: /^Paralelos e relações/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Bibliografia/ })).toBeInTheDocument()
+  })
+
+  it('a figura sem hipótese (a 2): «Hipóteses por nível» vazia não aparece, nem o ícone dela', async () => {
+    abrir('/item/F200002')
+    expect(await titulo()).toHaveTextContent('TESTEG: 2')
+    expect(screen.queryByRole('button', { name: /^Hipóteses por nível/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ver todas as hipóteses por nível', hidden: true })).toBeNull()
     expect(screen.getByRole('button', { name: /^Bibliografia/ })).toBeInTheDocument()
   })
 
@@ -139,8 +146,9 @@ describe.each([
     expect(within(voz).getByRole('link', { name: /§ 2/ })).toHaveAttribute('href', '/paragrafo/TESTEG/2')
     // o crédito da figura vem na voz dela, não na ficha do TESTE
     expect(voz).toHaveTextContent('Crédito: 1a-b Autor 1999: 22 Abb. 4 (Testkredit)')
-    // a peça juntada tem hipótese do TESTE: a seção fica
-    expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('1')
+    // a peça juntada tem hipótese do TESTE e, desde a segunda passada do GGG (q8), as três dos §§ sobre a 1b (HY-900202,
+    // HY-900203, no elemento, e HY-900204)
+    expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('4')
     // o Catálogo é o do TESTE: os seis campos, sem o da figura
     expect(screen.getByRole('button', { name: /^Catálogo/ })).toHaveTextContent('6')
   })

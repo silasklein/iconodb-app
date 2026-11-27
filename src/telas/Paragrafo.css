@@ -162,9 +162,11 @@
   margin: 0;
   padding: 0;
 }
+/* A coluna do número: 22 px cabem um ou dois algarismos; com três ou mais (a lista com `--nota-algarismos`, Tarefa 5b), um
+   «0» por algarismo e o mesmo respiro antes do texto. */
 .paragrafo-nota {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-columns: max(22px, calc(var(--nota-algarismos, 0) * 1ch + 8px)) minmax(0, 1fr);
   margin: 0 0 10px;
   font-size: 14px;
   line-height: 1.55;

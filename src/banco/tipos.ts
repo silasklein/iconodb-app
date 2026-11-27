@@ -661,6 +661,12 @@ export interface ParagrafoDetalhe {
   notas: TrechoDoParagrafo[]
   /** As figuras citadas no § (`passage_item 'mentions'`), uma por objeto, na ordem das fontes. */
   figuras: ObjetoResumo[]
+  /**
+   * As hipóteses sustentadas por um trecho ou uma nota do § (`hypothesis.passage_id`; segunda passada do GGG, q8), na ordem de
+   * leitura (os trechos, depois as notas; em cada um, pela posição da citação): a citação em `texto` (code points) e o alvo,
+   * uma figura citada no § ou um elemento dela. [] no § sem hipótese (e no pacote de antes).
+   */
+  hipoteses: Hipotese[]
   anterior: VizinhoDoParagrafo | null
   seguinte: VizinhoDoParagrafo | null
 }

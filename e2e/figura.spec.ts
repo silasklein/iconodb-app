@@ -37,7 +37,8 @@ test('abrir a figura TESTEG-0001a pela busca: o rótulo no título, o sítio, o 
   await expect(ficha.getByRole('link', { name: 'Tell Probe Teste' })).toHaveAttribute('href', /#\/sitio\/TESTEG-2$/)
   await expect(ficha.getByTestId('marca-do-texto').getByRole('link', { name: /§ 2/ })).toHaveAttribute('href', /#\/paragrafo\/TESTEG\/2$/)
   await expect(ficha.getByRole('definition').nth(1)).toHaveText('Autor 1999: 22 Abb. 4 (Testkredit)')
-  await expect(page.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveCount(0)
+  // as hipóteses dos §§ sobre a 1a (segunda passada do GGG, q8: HY-900201 e HY-900205; e HY-900206, Tarefa 5b)
+  await expect(page.getByRole('button', { name: /^Hipóteses por nível/ })).toContainText('3')
   await expect(page.getByRole('button', { name: /^Catálogo/ })).toHaveCount(0)
 
   const voz = page.getByRole('region', { name: 'Leituras' }).getByRole('group', { name: 'TESTEG: 1a' })

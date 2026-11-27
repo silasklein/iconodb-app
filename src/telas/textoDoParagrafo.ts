@@ -4,9 +4,9 @@
  * seção, o que cada regra de correção fez, e as línguas abertas no computador, lembradas neste aparelho.
  */
 import { destaqueDaFigura, parteCitaAFigura, referenciasDeFiguras } from '../banco/paragrafos'
-import type { CorrecaoDeLeitura, ReferenciaDoParagrafo, SecaoDoParagrafo, Termo } from '../banco/tipos'
+import type { Ancora, CorrecaoDeLeitura, Modalidade, Nivel, ReferenciaDoParagrafo, SecaoDoParagrafo, Termo } from '../banco/tipos'
 import { mapaDeCodepoints, paraUtf16 } from '../item/offsets'
-import type { LinkNoTexto } from '../item/trechos'
+import { juntarNaAncora, unirAncoras, type ItemDaAncora, type LinkNoTexto, type MontagemDasPecas, type ParteDaAncora } from '../item/trechos'
 
 export { destaqueDaFigura, referenciasDeFiguras }
 
@@ -30,6 +30,13 @@ export type PecaDoParagrafo =
   | { tipo: 'link'; texto: string; destino: string }
   | { tipo: 'correcao'; texto: string; lido: string; regra: string; indice: number }
   | { tipo: 'chamada'; texto: string; numero: number }
+  /**
+   * A citação de uma ou mais hipóteses (segunda passada do GGG, q8): a mesma peça da leitura do IPIAO (`Peca` de ../item/trechos,
+   * desenhada por `AncoraNoTexto`), com o texto inteiro dela em `texto`.
+   */
+  | { tipo: 'ancora'; texto: string; hipoteses: string[]; nivel: Nivel | null; modalidade: Modalidade | null; itens: ItemDaAncora[]; partes: ParteDaAncora[] }
+
+type PecaDeAncoraDoParagrafo = Extract<PecaDoParagrafo, { tipo: 'ancora' }>
 
 const SOBRESCRITOS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 
@@ -55,15 +62,20 @@ interface Entrada {
   correcoes?: readonly CorrecaoDeLeitura[]
   /** Os números das notas do § (`ordinal`): a chamada a uma delas vira a peça `chamada`; vazio (o inglês), nenhuma. */
   notas?: readonly number[]
+  /** As citações das hipóteses do trecho (q8), em CODE POINTS, como no banco. */
+  ancoras?: readonly Ancora[]
 }
 
 /**
  * O texto de um trecho do § em peças para desenhar: a correção de leitura (quando se mostram) ganha de tudo o que ela cruza,
  * porque não se aninha um botão num link; depois a chamada de uma nota que o § tem (a que cruza uma correção fica texto);
- * depois o termo; depois o link da figura. As peças, juntas, recompõem o texto, e
- * nenhuma é vazia. Trechos vazios, invertidos ou fora do texto somem.
+ * depois a citação de uma hipótese (q8; como na leitura do IPIAO, `montarTrechos`: o termo dentro dela é só parte marcada, o
+ * link da figura dentro dela fica texto, e as que se cruzam ou se tocam são um trecho só, decisão 116, a9; a correção e a
+ * chamada a partem); depois o
+ * termo; depois o link da figura. As peças, juntas, recompõem o texto, e nenhuma é vazia. Trechos vazios, invertidos ou fora
+ * do texto somem.
  */
-export function pecasDoParagrafo(texto: string, { termos = [], links = [], correcoes = [], notas = [] }: Entrada): PecaDoParagrafo[] {
+export function pecasDoParagrafo(texto: string, { termos = [], links = [], correcoes = [], notas = [], ancoras = [] }: Entrada): PecaDoParagrafo[] {
   if (texto === '') return []
   const mapa = mapaDeCodepoints(texto)
   const corte = (a: number | null, b: number | null) => (a === null || b === null ? null : { a: Math.max(0, a), b: Math.min(texto.length, b) })
@@ -76,34 +88,41 @@ export function pecasDoParagrafo(texto: string, { termos = [], links = [], corre
   const fCorrecoes = faixas(correcoes, (c) => corte(c.inicio, c.fim))
   const fTermos = faixas(termos, (t) => corte(paraUtf16(mapa, t.inicio), paraUtf16(mapa, t.fim)))
   const fLinks = faixas(links, (l) => corte(l.inicio, l.fim))
+  const uAncoras = unirAncoras(faixas(ancoras, (a) => corte(paraUtf16(mapa, a.inicio), paraUtf16(mapa, a.fim))).sort((x, y) => x.a - y.a || x.i - y.i))
   const fChamadas = notas.length === 0
     ? []
     : faixas(
         chamadasDeNota(texto).filter((ch) => notas.includes(ch.numero)),
         (ch) => (fCorrecoes.some((c) => c.a < ch.fim && c.b > ch.inicio) ? null : { a: ch.inicio, b: ch.fim }),
       )
-  const pontos = [...new Set([0, texto.length, ...[...fCorrecoes, ...fChamadas, ...fTermos, ...fLinks].flatMap((f) => [f.a, f.b])])].sort((x, y) => x - y)
+  const pontos = [...new Set([0, texto.length, ...[...fCorrecoes, ...fChamadas, ...uAncoras, ...fTermos, ...fLinks].flatMap((f) => [f.a, f.b])])].sort((x, y) => x - y)
 
   const pecas: PecaDoParagrafo[] = []
-  let chaveAnterior = ''
+  const estado: MontagemDasPecas = { chave: '', parte: '' }
   for (let k = 0; k + 1 < pontos.length; k++) {
     const x = pontos[k]!
     const y = pontos[k + 1]!
-    const cobre = <T>(f: Faixa<T>) => f.a <= x && f.b >= y
+    const cobre = (f: { a: number; b: number }) => f.a <= x && f.b >= y
     const pedaco = texto.slice(x, y)
     const c = fCorrecoes.find(cobre)
     const n = c ? undefined : fChamadas.find(cobre)
+    const uniao = c || n ? undefined : uAncoras.find(cobre)
+    if (uniao) {
+      // a mesma montagem da leitura do IPIAO (`juntarNaAncora`); a peça do § leva também o texto inteiro
+      juntarNaAncora<PecaDeAncoraDoParagrafo>(pecas, estado, uniao.membros, fTermos.find(cobre), pedaco, (base) => ({ ...base, texto: '' })).texto += pedaco
+      continue
+    }
     const t = c || n ? undefined : fTermos.find(cobre)
     const l = c || n || t ? undefined : fLinks.find(cobre)
     const chave = c ? `c${c.i}` : n ? `n${n.i}` : t ? `t${t.i}` : l ? `l${l.i}` : 'x'
     const ultima = pecas[pecas.length - 1]
-    if (ultima && chave === chaveAnterior) ultima.texto += pedaco
+    if (ultima && chave === estado.chave) ultima.texto += pedaco
     else if (c) pecas.push({ tipo: 'correcao', texto: pedaco, lido: c.dado.lido, regra: c.dado.regra, indice: c.i })
     else if (n) pecas.push({ tipo: 'chamada', texto: pedaco, numero: n.dado.numero })
     else if (t) pecas.push({ tipo: 'termo', texto: pedaco, glId: t.dado.glId })
     else if (l) pecas.push({ tipo: 'link', texto: pedaco, destino: l.dado.destino })
     else pecas.push({ tipo: 'texto', texto: pedaco })
-    chaveAnterior = chave
+    estado.chave = chave
   }
   return pecas
 }
