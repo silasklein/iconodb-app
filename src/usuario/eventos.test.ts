@@ -24,7 +24,7 @@ describe('validarEvento', () => {
   })
 
   it('tem os 16 tipos e as 4 operações do contrato (bloco 3: obra, citacao, nivel; o prefixo BIB)', () => {
-    expect(TIPOS).toEqual(['nota', 'colecao', 'hipotese', 'regiao', 'posicao', 'verbete', 'sitio', 'item-sitio', 'revisao', 'objeto', 'imagem', 'ligacao', 'comparar', 'obra', 'citacao', 'nivel'])
+    expect(TIPOS).toEqual(['nota', 'colecao', 'hipotese', 'regiao', 'posicao', 'verbete', 'sitio', 'item-sitio', 'revisao', 'objeto', 'imagem', 'ligacao', 'comparar', 'obra', 'citacao', 'nivel', 'ordem'])
     expect(OPS).toEqual(['criar', 'alterar', 'excluir', 'restaurar'])
     expect(PREFIXOS).toEqual(['NT', 'CO', 'HY', 'RG', 'SI', 'OB', 'IM', 'GL', 'BIB'])
   })

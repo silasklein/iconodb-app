@@ -263,6 +263,7 @@ export const camposIndexaveis: Record<Tipo, CampoIndexavel> = {
   },
   citacao: () => null,
   nivel: () => null,
+  ordem: () => null,
 }
 
 /**

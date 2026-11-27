@@ -1,0 +1,274 @@
+/*
+ * «Ordenar as imagens» (27/11/2026): folha de baixo no celular, diálogo no meio da tela no computador, com as cores das
+ * telas de consulta sobre a tela escura do item (como «Sítio deste objeto», src/sitios/Sitios.css).
+ */
+.ordem-imagens-camada {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.ordem-imagens-fundo {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+.ordem-imagens {
+  --texto: var(--texto-consulta);
+  --secundario: var(--secundario-consulta);
+  --filete: var(--filete-consulta);
+  --fundo: var(--fundo-consulta);
+  color-scheme: light;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--fundo-consulta);
+  color: var(--texto-consulta);
+  font-family: var(--fonte-texto);
+  box-sizing: border-box;
+}
+.ordem-imagens:focus {
+  outline: none;
+}
+.ordem-imagens :focus-visible {
+  outline: 2px solid var(--texto-consulta);
+  outline-offset: 2px;
+}
+.ordem-imagens-alca {
+  align-self: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #c4c4c4;
+}
+.ordem-imagens-folha {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: calc(100dvh - 52px);
+  border-radius: 16px 16px 0 0;
+  padding: 10px 0 0;
+  overflow: hidden;
+}
+.ordem-imagens-dialogo {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 48px));
+  max-height: calc(100dvh - 48px);
+  border-radius: 12px;
+  padding: 16px 0 0;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.ordem-imagens-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 24px;
+}
+.ordem-imagens-topo .icon-button {
+  margin-right: -12px;
+  color: var(--texto-consulta);
+}
+.ordem-imagens-etiqueta {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ordem-imagens-rolagem {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 24px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ordem-imagens-ajuda {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--secundario-consulta);
+}
+.ordem-imagens-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 2px solid var(--texto-consulta);
+}
+.ordem-imagens-lista[data-arrastando] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ordem-imagens-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--filete-consulta);
+  background: var(--fundo-consulta);
+}
+.ordem-imagens-pegada {
+  outline: 2px solid var(--texto-consulta);
+  outline-offset: -2px;
+}
+.ordem-imagens-arrastando {
+  opacity: 0.85;
+  outline: 2px dashed var(--texto-consulta);
+  outline-offset: -2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.ordem-imagens-puxador {
+  flex-shrink: 0;
+  color: var(--texto-consulta);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ordem-imagens-puxador:active {
+  cursor: grabbing;
+}
+.ordem-imagens-miniatura {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 56px;
+  padding: 4px;
+  box-sizing: border-box;
+  background: var(--superficie);
+  overflow: hidden;
+}
+.ordem-imagens-texto {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ordem-imagens-nome {
+  font-size: 15px;
+  font-weight: 500;
+}
+.ordem-imagens-posicao {
+  display: inline-block;
+  min-width: 1.4em;
+  font-family: var(--fonte-codigo);
+  font-size: 13px;
+  color: var(--secundario-consulta);
+}
+.ordem-imagens-credito {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--secundario-consulta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ordem-imagens-acoes {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.ordem-imagens-acoes .icon-button {
+  color: var(--texto-consulta);
+}
+.ordem-imagens-primeiro {
+  min-height: var(--alvo-toque);
+  padding: 0 12px;
+  border: 1px solid var(--controle);
+  border-radius: 8px;
+  background: var(--fundo-consulta);
+  color: var(--texto-consulta);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ordem-imagens-pe {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 24px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--filete-consulta);
+}
+.ordem-imagens-botao {
+  flex: 1 1 0;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--texto-consulta);
+  border-radius: 8px;
+  background: var(--fundo-consulta);
+  color: var(--texto-consulta);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.ordem-imagens-botao-forte {
+  background: var(--texto-consulta);
+  color: var(--fundo-consulta);
+}
+@media (min-width: 768px) {
+  .ordem-imagens-botao {
+    flex: 0 0 auto;
+  }
+  .ordem-imagens-padrao {
+    margin-right: auto;
+  }
+}
+@media (pointer: fine) {
+  .ordem-imagens-botao,
+  .ordem-imagens-primeiro {
+    min-height: 40px;
+  }
+}
+/* Celular estreito: a ação desce para baixo do nome, e o nome fica inteiro numa linha. */
+@media (max-width: 480px) {
+  .ordem-imagens-linha {
+    display: grid;
+    grid-template-columns: auto 60px minmax(0, 1fr);
+    grid-template-areas:
+      'puxador miniatura texto'
+      'puxador miniatura acoes';
+    column-gap: 10px;
+    row-gap: 4px;
+  }
+  .ordem-imagens-puxador {
+    grid-area: puxador;
+  }
+  .ordem-imagens-miniatura {
+    grid-area: miniatura;
+    width: 60px;
+    height: 48px;
+  }
+  .ordem-imagens-texto {
+    grid-area: texto;
+  }
+  .ordem-imagens-acoes {
+    grid-area: acoes;
+  }
+  .ordem-imagens-acoes:empty {
+    display: none;
+  }
+  .ordem-imagens-credito {
+    -webkit-line-clamp: 1;
+  }
+  .ordem-imagens-primeiro {
+    min-height: 36px;
+    font-size: 14px;
+  }
+}

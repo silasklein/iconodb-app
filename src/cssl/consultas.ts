@@ -217,6 +217,13 @@ export async function csslDosItens(itens: readonly string[]): Promise<RegistroCs
 }
 
 /** Uma imagem da CSSL pelo id (`CSSL-<uuid>-<n>`), com o objeto a que o registro se liga e quantas imagens ele tem. */
+/** A miniatura (caminho no pacote) de uma imagem da CSSL, pelo id; null sem ela (a capa da ordem escolhida). */
+export async function miniaturaDaImagemDaCssl(id: string): Promise<string | null> {
+  if (!/^CSSL-/.test(id) || !(await temCssl())) return null
+  const [l] = await executar<L>(`SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem WHERE id = $id`, { $id: id })
+  return l ? s(l.thumb_path) : null
+}
+
 export async function imagemDaCssl(id: string): Promise<(ImagemCssl & { numero: string; total: number; identificador: string }) | null> {
   if (!/^CSSL-/.test(id) || !(await temCssl())) return null
   const [l] = await executar<L>(

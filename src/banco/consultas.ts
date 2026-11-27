@@ -245,6 +245,12 @@ function imagemDe(l: L): Imagem {
   }
 }
 
+/** A miniatura (caminho no pacote) de uma imagem dos livros, pelo id; null se nenhum livro aberto a tem (a capa da ordem escolhida). */
+export async function miniaturaDaImagemDoLivro(id: string): Promise<string | null> {
+  const [l] = await linhasPorPublicacao((esq) => `SELECT thumb_path FROM ${esq}.image WHERE id = $id`, { $id: id })
+  return l ? s(l.thumb_path) : null
+}
+
 /** Item → número do objeto (o próprio id quando o item ainda não tem número). */
 export async function numerosDosItens(itens: readonly string[]): Promise<Map<string, Numero>> {
   const mapa = new Map<string, Numero>(itens.map((i) => [i, i]))

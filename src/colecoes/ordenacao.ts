@@ -21,6 +21,9 @@ export const LIMIAR_DO_ARRASTO_PX = 4
 const FAIXA_DA_ROLAGEM_PX = 56
 const PASSO_DA_ROLAGEM_PX = 14
 
+/** «movido» / «movida», «o primeiro» / «a primeira»: a palavra que concorda com o item. */
+const flexao = (feminino: boolean, masculino: string) => (feminino ? masculino.replace(/o$/, 'a') : masculino)
+
 export const movido = <T,>(lista: readonly T[], de: number, para: number): T[] => {
   const nova = lista.slice()
   const [x] = nova.splice(de, 1)
@@ -67,6 +70,21 @@ export interface Ordenacao {
 }
 
 export function useOrdenacao(colecaoId: string, refs: readonly string[]): Ordenacao {
+  const mover = useCallback((ref: string, para: number) => moverMembroPara(colecaoId, ref, para), [colecaoId])
+  return useOrdenacaoDe(refs, mover)
+}
+
+/**
+ * A mesma ordenação para outra lista (a das imagens de um objeto, 27/11/2026): `mover` grava a posição nova de `ref` e
+ * devolve onde ficou; `nome` diz o item nos avisos (padrão: a própria ref), e `feminino` concorda os avisos com ele
+ * («A foto da CSSL movida para a posição 1 de 3»).
+ */
+export function useOrdenacaoDe(
+  refs: readonly string[],
+  mover: (ref: string, para: number) => Promise<{ para: number; total: number }>,
+  nome: (ref: string) => string = (ref) => ref,
+  feminino: (ref: string) => boolean = () => false,
+): Ordenacao {
   const lista = useRef<HTMLUListElement>(null)
   const [provisoria, setProvisoria] = useState<string[] | null>(null)
   const [previa, setPrevia] = useState<{ de: number; para: number } | null>(null)
@@ -77,8 +95,8 @@ export function useOrdenacao(colecaoId: string, refs: readonly string[]): Ordena
   const [foco, setFoco] = useState<{ ref: string; n: number } | null>(null)
   const arrasto = useRef<Arrasto | null>(null)
   const suprimirClique = useRef(false)
-  const atual = useRef({ refs, colecaoId })
-  atual.current = { refs, colecaoId }
+  const atual = useRef({ refs, mover, nome, feminino })
+  atual.current = { refs, mover, nome, feminino }
 
   const base = provisoria ?? refs
   const ordem = previa ? movido(base, previa.de, previa.para) : base
@@ -98,15 +116,15 @@ export function useOrdenacao(colecaoId: string, refs: readonly string[]): Ordena
   const anunciar = setAnuncio
 
   const gravar = useCallback(async (ref: string, para: number) => {
-    const { colecaoId: id } = atual.current
+    const { mover: gravarPosicao, nome: nomeDe } = atual.current
     const de = atual.current.refs.indexOf(ref)
     if (de < 0 || de === para) return
     setProvisoria(movido(atual.current.refs, de, para))
     try {
-      const r = await moverMembroPara(id, ref, para)
-      setAnuncio(`${ref} movido para a posição ${r.para + 1} de ${r.total}`)
+      const r = await gravarPosicao(ref, para)
+      setAnuncio(`${nomeDe(ref)} ${flexao(atual.current.feminino(ref), 'movido')} para a posição ${r.para + 1} de ${r.total}`)
     } catch {
-      setAnuncio(`Não foi possível guardar a nova ordem de ${ref}; tente de novo.`)
+      setAnuncio(`Não foi possível guardar a nova ordem de ${nomeDe(ref)}; tente de novo.`)
     } finally {
       setProvisoria(null)
       setFoco((f) => ({ ref, n: (f?.n ?? 0) + 1 }))
@@ -119,8 +137,8 @@ export function useOrdenacao(colecaoId: string, refs: readonly string[]): Ordena
       const i = todas.indexOf(ref)
       if (i < 0) return
       const para = i + passo
-      if (para < 0) return setAnuncio(`${ref} já é o primeiro`)
-      if (para >= todas.length) return setAnuncio(`${ref} já é o último`)
+      if (para < 0) return setAnuncio(`${atual.current.nome(ref)} já é ${flexao(atual.current.feminino(ref), 'o')} ${flexao(atual.current.feminino(ref), 'primeiro')}`)
+      if (para >= todas.length) return setAnuncio(`${atual.current.nome(ref)} já é ${flexao(atual.current.feminino(ref), 'o')} ${flexao(atual.current.feminino(ref), 'último')}`)
       await gravar(ref, para)
     },
     [gravar, provisoria, setAnuncio],
@@ -217,7 +235,7 @@ export function useOrdenacao(colecaoId: string, refs: readonly string[]): Ordena
       }
       setPegado((p) => {
         const novo = p === ref ? null : ref
-        setAnuncio(novo ? `${ref} pego. Use as setas para mover, Esc para soltar.` : `${ref} solto`)
+        setAnuncio(novo ? `${atual.current.nome(ref)} ${flexao(atual.current.feminino(ref), 'pego')}. Use as setas para mover, Esc para soltar.` : `${atual.current.nome(ref)} ${flexao(atual.current.feminino(ref), 'solto')}`)
         return novo
       })
     },
@@ -227,7 +245,7 @@ export function useOrdenacao(colecaoId: string, refs: readonly string[]): Ordena
         e.preventDefault()
         e.stopPropagation()
         setPegado(null)
-        setAnuncio(`${ref} solto`)
+        setAnuncio(`${atual.current.nome(ref)} ${flexao(atual.current.feminino(ref), 'solto')}`)
         return
       }
       if (pegado !== ref) return

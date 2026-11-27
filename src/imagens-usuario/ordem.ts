@@ -1,0 +1,137 @@
+/**
+ * A ordem das imagens de um objeto escolhida pela pessoa (pedido do usuário de 27/11/2026): qualquer imagem (do livro, da
+ * CSSL ou do usuário) pode ir para qualquer lugar, e a primeira é também a capa do objeto nas grades. FORMATO DO EVENTO
+ * (o porte em Python, `iconodb/usuario.py`, aceita o tipo e o deixa na camada):
+ *
+ *   tipo "ordem", reg = o alvo (o número do objeto, «CA00023», ou o id de um objeto SKC, «OB-…»), campos:
+ *     imagens   [id, …]   os ids na ordem escolhida (os do pacote, «IPIAO-0001-1», «CSSL-<uuid>-1», e os do usuário, «IM-…»)
+ *   op "criar" / "alterar": a lista inteira (o campo é um só: a última gravação vale, como a ordem de uma coleção).
+ *   op "excluir": volta à ordem padrão (a das regras: o desenho primeiro, depois as da CSSL, depois as do usuário).
+ *
+ * Na tela, as imagens da lista vêm primeiro, na ordem dela; as que a lista não tem (uma imagem nova, um pacote novo) vêm
+ * depois, na ordem padrão. Um id da lista que o objeto não tem mais é ignorado.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { miniaturaDaImagemDoLivro } from '../banco/consultas'
+import { miniaturaDaImagemDaCssl } from '../cssl/consultas'
+import { estadoAtual, registrarVarios, useEstado } from '../usuario/estado'
+import type { Estado } from '../usuario/fusao'
+import { imagensDoObjeto } from './registro'
+
+const eListaDeIds = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string' && v.length > 0)
+
+/** A ordem escolhida para o objeto, ou null (vale a padrão). */
+export function ordemDoObjeto(estado: Estado, alvo: string): readonly string[] | null {
+  const r = estado.registro('ordem', alvo)
+  if (!r || r.excluido) return null
+  return eListaDeIds(r.campos.imagens) ? r.campos.imagens : null
+}
+
+/** A ordem escolhida para o objeto (re-renderiza só quando ela muda). */
+export function useOrdemDasImagens(alvo: string): readonly string[] | null {
+  return useEstado(useCallback((e: Estado) => ordemDoObjeto(e, alvo), [alvo]))
+}
+
+/** As imagens na ordem escolhida (as da lista primeiro; as outras depois, na ordem dada), com o `ordinal` renumerado. */
+export function aplicarOrdem<T extends { id: string; ordinal: number }>(imagens: readonly T[], ordem: readonly string[] | null): T[] {
+  if (!ordem || ordem.length === 0) return imagens.slice()
+  const posicao = new Map<string, number>()
+  ordem.forEach((id, i) => {
+    if (!posicao.has(id)) posicao.set(id, i)
+  })
+  const escolhidas = imagens.filter((i) => posicao.has(i.id)).sort((a, b) => posicao.get(a.id)! - posicao.get(b.id)!)
+  const resto = imagens.filter((i) => !posicao.has(i.id))
+  return [...escolhidas, ...resto].map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
+}
+
+/** As imagens do objeto na ordem escolhida (a mesma lista enquanto nada muda) e se há uma escolha. */
+export function useImagensNaOrdem<T extends { id: string; ordinal: number }>(alvo: string, imagens: readonly T[]): { imagens: T[]; escolhida: boolean } {
+  const ordem = useOrdemDasImagens(alvo)
+  return useMemo(() => ({ imagens: aplicarOrdem(imagens, ordem), escolhida: ordem !== null }), [imagens, ordem])
+}
+
+/**
+ * Grava a ordem nova (a lista inteira, como está na tela). Um registro que este aparelho não conhece, ou que voltou à ordem
+ * padrão, grava também um `restaurar` na mesma gravação (a escolha mais nova vence a volta à padrão feita noutro aparelho).
+ */
+export async function gravarOrdem(alvo: string, ids: readonly string[]): Promise<void> {
+  if (!alvo) throw new Error('ordem sem alvo')
+  if (!eListaDeIds(ids) || new Set(ids).size !== ids.length) throw new Error('ordem com id vazio ou repetido')
+  const r = estadoAtual().registro('ordem', alvo)
+  await registrarVarios([
+    { tipo: 'ordem', reg: alvo, op: r ? 'alterar' : 'criar', campos: { imagens: [...ids] } },
+    ...(!r || r.excluido ? [{ tipo: 'ordem' as const, reg: alvo, op: 'restaurar' as const, campos: {} }] : []),
+  ])
+}
+
+/** Move a imagem `id` para a posição `para` (0 = a primeira) da lista `atual` (a ordem na tela) e grava. */
+export async function moverImagemPara(alvo: string, atual: readonly string[], id: string, para: number): Promise<{ para: number; total: number }> {
+  const de = atual.indexOf(id)
+  if (de < 0) throw new Error(`a imagem ${id} não é deste objeto`)
+  const destino = Math.max(0, Math.min(atual.length - 1, para))
+  const nova = atual.slice()
+  nova.splice(de, 1)
+  nova.splice(destino, 0, id)
+  await gravarOrdem(alvo, nova)
+  return { para: destino, total: nova.length }
+}
+
+/** Volta à ordem padrão (exclui a escolha). Sem escolha viva, não grava nada. */
+export async function voltarAOrdemPadrao(alvo: string): Promise<boolean> {
+  const r = estadoAtual().registro('ordem', alvo)
+  if (!r || r.excluido) return false
+  await registrarVarios([{ tipo: 'ordem', reg: alvo, op: 'excluir', campos: {} }])
+  return true
+}
+
+// ---------------------------------------------------------------------------------------------------------------- capa
+
+/** A capa do objeto pela ordem escolhida: a primeira imagem da lista (a do usuário pelo id; a do pacote pela miniatura). */
+export type CapaDaOrdem = { tipo: 'usuario'; id: string } | { tipo: 'pacote'; caminho: string } | null
+
+const caminhos = new Map<string, Promise<string | null>>()
+/** A miniatura de uma imagem do pacote (do livro ou da CSSL), pelo id; null se o pacote não a tem. Guardada por id. */
+export function miniaturaDaImagemDoPacote(id: string): Promise<string | null> {
+  let p = caminhos.get(id)
+  if (!p) {
+    p = (id.startsWith('CSSL-') ? miniaturaDaImagemDaCssl(id) : miniaturaDaImagemDoLivro(id)).catch(() => null)
+    caminhos.set(id, p)
+  }
+  return p
+}
+/** Esquece as miniaturas guardadas (um pacote novo). */
+export function esquecerMiniaturasDaOrdem(): void {
+  caminhos.clear()
+}
+
+/** A primeira imagem da ordem que o objeto ainda tem (uma do usuário excluída é pulada); null sem ordem. */
+export function primeiraDaOrdem(estado: Estado, alvo: string): string | null {
+  const ordem = ordemDoObjeto(estado, alvo)
+  if (!ordem) return null
+  const vivas = new Set(imagensDoObjeto(estado, alvo).map((i) => i.id))
+  return ordem.find((id) => !id.startsWith('IM-') || vivas.has(id)) ?? null
+}
+
+/**
+ * A capa do objeto pela ordem escolhida. `undefined` enquanto procura a miniatura de uma imagem do pacote; null sem ordem
+ * (ou com uma primeira que o pacote não tem mais: vale a capa de sempre).
+ */
+export function useCapaDaOrdem(alvo: string): CapaDaOrdem | undefined {
+  const primeira = useEstado(useCallback((e: Estado) => primeiraDaOrdem(e, alvo), [alvo]))
+  const doUsuario = primeira?.startsWith('IM-') ?? false
+  const [achada, setAchada] = useState<{ id: string; caminho: string | null } | null>(null)
+  useEffect(() => {
+    if (!primeira || doUsuario) return
+    let vivo = true
+    void miniaturaDaImagemDoPacote(primeira).then((caminho) => {
+      if (vivo) setAchada({ id: primeira, caminho })
+    })
+    return () => {
+      vivo = false
+    }
+  }, [primeira, doUsuario])
+  if (!primeira) return null
+  if (doUsuario) return { tipo: 'usuario', id: primeira }
+  if (achada?.id !== primeira) return undefined
+  return achada.caminho ? { tipo: 'pacote', caminho: achada.caminho } : null
+}

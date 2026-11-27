@@ -7,6 +7,7 @@ import { FolhaDeColecao } from '../colecoes/FolhaDeColecao'
 import { useAdicionarAComparar } from '../comparar/AdicionarAComparar'
 import { useObjetosSkc } from '../colecoes/objetosSkc'
 import { juntarImagens, useImagensDoUsuario } from '../imagens-usuario/exibicao'
+import { useOrdenarAsImagens } from '../imagens-usuario/OrdemDasImagens'
 import { restaurarImagem } from '../imagens-usuario/operacoes'
 import { regioesDoUsuario } from '../imagens-usuario/regioes'
 import { campoDoCredito, CreditoDaFigura, figurasDe, VozDaFigura } from '../item/Figura'
@@ -134,7 +135,9 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
   const caminhoDe = (o: { numero: string; semNumero?: true; itemId: string }) => `/item/${encodeURIComponent(o.semNumero ? o.itemId : o.numero)}`
 
   const { imagens: doUsuario, principal } = useImagensDoUsuario(id)
-  const imagensExibidas = useMemo(() => juntarImagens([], doUsuario), [doUsuario])
+  const imagensNaOrdemPadrao = useMemo(() => juntarImagens([], doUsuario), [doUsuario])
+  const ordemDasImagens = useOrdenarAsImagens({ alvo: id, numero: info?.numero ?? id, imagens: imagensNaOrdemPadrao, computador })
+  const imagensExibidas = ordemDasImagens.imagens
   const mapaDeRegioes = useEstado((e) => e.registros.get('regiao'))
   const regioes = useMemo(() => {
     const r: Record<string, ReturnType<typeof regioesDoUsuario>> = {}
@@ -344,7 +347,7 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
       imagens={imagensExibidas}
       regioes={regioes}
       comDica={computador}
-      principal={principal?.id ?? null}
+      principal={ordemDasImagens.escolhida ? null : (principal?.id ?? null)}
       elementoAceso={elementoAceso}
       marcar={marcarNoItem}
       aoMostrar={(img) => {
@@ -354,6 +357,7 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
         gatilho.current = e.currentTarget
         setAdicionando(true)
       }}
+      aoOrdenar={ordemDasImagens.aoOrdenar}
       aoEditar={(img, e) => {
         gatilho.current = e.currentTarget
         setEditandoImagem(img)
@@ -494,6 +498,7 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
 
   const folhas = (
     <>
+      {ordemDasImagens.dialogo}
       {folha && <FolhaDeColecao objeto={id} variante={computador ? 'painel' : 'folha'} aoFechar={() => setFolha(false)} devolverFoco={devolverFoco} />}
       {adicionando && (
         <AdicionarImagem

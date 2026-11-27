@@ -55,6 +55,7 @@ const TIPOS: Record<Tipo, { nome: string; feminino: boolean }> = {
   obra: { nome: 'Obra', feminino: true },
   citacao: { nome: 'Ligação de citação', feminino: true },
   nivel: { nome: 'Nível revisto', feminino: false },
+  ordem: { nome: 'Ordem das imagens', feminino: true },
 }
 
 const PARTICIPIOS: Record<Op, [string, string]> = {
@@ -137,6 +138,8 @@ export function descreverRegistro(tipo: Tipo, reg: string, campos?: Readonly<Cam
     }
     case 'nivel':
       return `${nome} de ${reg}`
+    case 'ordem':
+      return `${nome} de ${numeroDe?.(reg) ?? reg}`
     default:
       return padrao
   }

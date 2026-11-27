@@ -45,6 +45,7 @@ import { useAdicionarAComparar } from '../comparar/AdicionarAComparar'
 import { useSitiosVivos } from '../sitios/doUsuario'
 import { TrocarSitio } from '../sitios/TrocarSitio'
 import { juntarImagens, useImagensDoUsuario } from '../imagens-usuario/exibicao'
+import { useOrdenarAsImagens } from '../imagens-usuario/OrdemDasImagens'
 import { excluirImagem, restaurarImagem } from '../imagens-usuario/operacoes'
 import { regioesDoUsuario } from '../imagens-usuario/regioes'
 import type { ImagemDoUsuario } from '../imagens-usuario/registro'
@@ -268,7 +269,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const cargaDaCssl = useCarregar(() => csslDosItens(d.itens.map((i) => i.id)), d.numero)
   const daCssl = cargaDaCssl.fase === 'ok' ? cargaDaCssl.dados : SEM_CSSL
   const cargaDaMeta = useCarregar(() => metaDaCssl(), 'cssl')
-  const imagensExibidas = useMemo(() => juntarImagens(imagensComCssl(d.imagens, daCssl), doUsuario), [d.imagens, daCssl, doUsuario])
+  const imagensNaOrdemPadrao = useMemo(() => juntarImagens(imagensComCssl(d.imagens, daCssl), doUsuario), [d.imagens, daCssl, doUsuario])
   // A peça de mais de um livro (decisão 91, a2; desenho 6): a legenda de cada imagem diz de que livro ela é. A imagem da
   // CSSL não: o crédito dela já diz o registro e a licença («© Teste/OBO · CSSL, Teste-CSSL 1 · CC BY-NC-ND 4.0»).
   const fonteDaImagem = useMemo(() => {
@@ -276,6 +277,9 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
     const origens = new Map(d.itens.map((i) => [i.id, i.origem]))
     return (itemId: string, imagemId?: string) => (imagemId?.startsWith('CSSL-') ? null : (origens.get(itemId) ?? null))
   }, [d.itens])
+  // A ordem escolhida pela pessoa (27/11/2026): com ela, o item abre na primeira (a principal não manda mais).
+  const ordemDasImagens = useOrdenarAsImagens({ alvo: d.numero, numero: d.numero, imagens: imagensNaOrdemPadrao, computador, fonteDaImagem })
+  const imagensExibidas = ordemDasImagens.imagens
   const mapaDeRegioes = useEstado(useCallback((e: Estado) => e.registros.get('regiao'), []))
   const regioes = useMemo(() => {
     const r: Record<string, Regiao[]> = { ...(regioesDoLivro ?? {}) }
@@ -651,7 +655,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       comDica={computador}
       aoAmpliar={ampliarImagem}
       inicial={imagemAberta}
-      principal={principal?.id ?? null}
+      principal={ordemDasImagens.escolhida ? null : (principal?.id ?? null)}
       mostrar={mostrar}
       aoMostrar={(id) => {
         imagemAtual.current = id
@@ -660,6 +664,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       semFiguraNoLivro={semFiguraNoLivro}
       marcar={marcarNoItem}
       aoAdicionar={abb ? undefined : (e) => abrirAdicionar(e.currentTarget)}
+      aoOrdenar={abb ? undefined : ordemDasImagens.aoOrdenar}
       aoEditar={(id, e) => {
         gatilhoDaImagem.current = e.currentTarget
         setEditando(id)
@@ -821,6 +826,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const rotuloDoLivro = d.itens[0]?.referencia.obra || undefined
   const folhasDaImagem = (
     <>
+      {ordemDasImagens.dialogo}
       {adicionando && (
         <AdicionarImagem
           objeto={d.numero}

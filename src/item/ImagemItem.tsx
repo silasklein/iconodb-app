@@ -36,6 +36,8 @@ interface Props {
   mostrar?: { id: string; vez: number } | null
   /** "Adicionar imagem" (A): abre a folha ou o diálogo. */
   aoAdicionar?: (e: MouseEvent<HTMLButtonElement>) => void
+  /** «Ordenar as imagens» (27/11/2026): abre a lista para pôr as imagens na ordem; só aparece com mais de uma imagem. */
+  aoOrdenar?: (e: MouseEvent<HTMLButtonElement>) => void
   /** "Editar a imagem" de uma imagem do usuário. */
   aoEditar?: (id: string, e: MouseEvent<HTMLButtonElement>) => void
   /** A imagem à vista mudou (Tarefa 10: onde marcar a região nova). */
@@ -80,7 +82,7 @@ function indiceInicial(imagens: readonly ImagemExibida[], inicial: Props['inicia
  * cima, com as coordenadas de 0 a 1 do banco (viewBox 0 0 1 1 sobre a caixa exata da imagem).
  * "Ampliar a imagem" leva ao visualizador (`#/imagem/<id>`, Tarefa 9).
  */
-export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null, comDica = false, aoAmpliar, inicial = null, principal = null, mostrar = null, aoAdicionar, aoEditar, aoMostrar, fonteDaImagem, marcar = null, atalhos = true, devolverFoco = true, semFiguraNoLivro = null }: Props) {
+export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null, comDica = false, aoAmpliar, inicial = null, principal = null, mostrar = null, aoAdicionar, aoOrdenar, aoEditar, aoMostrar, fonteDaImagem, marcar = null, atalhos = true, devolverFoco = true, semFiguraNoLivro = null }: Props) {
   const ampliar = useRef<HTMLDivElement>(null)
   const [indice, setIndice] = useState(() => Math.max(indiceInicial(imagens, inicial, principal), 0))
   const [original, setOriginal] = useState(() => (inicial && indiceInicial(imagens, inicial) >= 0 ? (inicial.original ?? false) : false))
@@ -190,6 +192,7 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
   )
 
   const adicionar = aoAdicionar && <IconButton icon="adicionarImagem" label="Adicionar imagem" shortcut="A" tipAbove onClick={aoAdicionar} />
+  const ordenar = aoOrdenar && imagens.length > 1 && <IconButton icon="ordenar" label="Ordenar as imagens" tipAbove onClick={aoOrdenar} />
 
   if (!atual) {
     return (
@@ -311,6 +314,7 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
           </p>
         )}
         <div className="imagem-item-ampliar" ref={ampliar}>
+          {ordenar}
           {adicionar}
           <IconButton icon="ampliar" label="Ampliar a imagem" shortcut={atalhos ? 'Z' : undefined} href={`#/imagem/${encodeURIComponent(atual.id)}`} tipAbove onClick={aoAmpliar && ((e) => clicouEmAmpliar(e, atual.id))} />
         </div>

@@ -17,9 +17,10 @@ import { validoHlc } from './hlc'
  * Os tipos de registro. Parte 2C, bloco 3 (Tarefa 7): `obra` (a obra do usuário, `BIB-<aparelho>-<n>`, campos `csl` e `curta`;
  * src/bibliografia/modelo.ts), `citacao` (a ligação de uma citação a uma obra; o id é a chave da citação ou a ocorrência;
  * src/revisao/ligacoes.ts) e `nivel` (o nível revisto de uma hipótese dos livros; o id é o `HY-…` do livro, campo `nivel`;
- * src/hipoteses/niveis.ts). O porte em Python (`iconodb/usuario.py`, `TIPOS`) já os tem, na mesma ordem.
+ * src/hipoteses/niveis.ts). `ordem` (27/11/2026): a ordem das imagens de um objeto escolhida pela pessoa (o id é o alvo, campo
+ * `imagens`; src/imagens-usuario/ordem.ts). O porte em Python (`iconodb/usuario.py`, `TIPOS`) já os tem, na mesma ordem.
  */
-export const TIPOS = ['nota', 'colecao', 'hipotese', 'regiao', 'posicao', 'verbete', 'sitio', 'item-sitio', 'revisao', 'objeto', 'imagem', 'ligacao', 'comparar', 'obra', 'citacao', 'nivel'] as const
+export const TIPOS = ['nota', 'colecao', 'hipotese', 'regiao', 'posicao', 'verbete', 'sitio', 'item-sitio', 'revisao', 'objeto', 'imagem', 'ligacao', 'comparar', 'obra', 'citacao', 'nivel', 'ordem'] as const
 export type Tipo = (typeof TIPOS)[number]
 
 export const OPS = ['criar', 'alterar', 'excluir', 'restaurar'] as const

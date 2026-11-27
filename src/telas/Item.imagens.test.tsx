@@ -146,6 +146,53 @@ describe('Item com imagens do usuário', () => {
   })
 })
 
+describe('ordenar as imagens (27/11/2026)', () => {
+  it('«Ordenar as imagens» só com mais de uma imagem; «Pôr em primeiro» grava, o item abre nela, «Ordem padrão» desfaz', async () => {
+    abrir('/item/F200001')
+    await pronto()
+    expect(within(painel()).queryByRole('button', { name: 'Ordenar as imagens' })).toBeNull()
+    await act(async () => void (await adicionarImagem({ objeto: 'F200001' }, processadaFalsa(), dados)))
+    const botao = await within(painel()).findByRole('button', { name: 'Ordenar as imagens' })
+    await userEvent.click(botao)
+    const dialogo = await screen.findByRole('dialog', { name: 'Ordenar as imagens de F200001' })
+    const linhas = () => within(within(dialogo).getByRole('list', { name: 'Imagens do objeto, na ordem' })).getAllByRole('listitem')
+    expect(linhas()).toHaveLength(2)
+    expect(within(linhas()[1]!).getByText('Sua imagem')).toBeInTheDocument()
+    expect(within(dialogo).queryByRole('button', { name: 'Ordem padrão' })).toBeNull()
+    await userEvent.click(within(linhas()[1]!).getByRole('button', { name: 'Pôr em primeiro' }))
+    await waitFor(() => expect(within(linhas()[0]!).getByText('Sua imagem')).toBeInTheDocument())
+    expect(within(dialogo).getByTestId('anuncio-ordem')).toHaveTextContent('Sua imagem posta em primeiro, de 2')
+    const [id] = imagensDoObjeto(estadoAtual(), 'F200001').map((i) => i.id)
+    expect(estadoAtual().registro('ordem', 'F200001')?.campos.imagens).toEqual([id, 'IMG-TESTEG-0001a-1'])
+    // a imagem à vista no painel continua a mesma; a lista agora começa na do usuário
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Concluir' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(botao).toHaveFocus()
+    expect(within(painel()).getByText('2 / 2')).toBeInTheDocument()
+    // «Ordem padrão» volta ao livro primeiro
+    await userEvent.click(botao)
+    const outra = await screen.findByRole('dialog', { name: 'Ordenar as imagens de F200001' })
+    await userEvent.click(within(outra).getByRole('button', { name: 'Ordem padrão' }))
+    await waitFor(() => expect(estadoAtual().registro('ordem', 'F200001')?.excluido).toBe(true))
+    expect(within(within(outra).getAllByRole('listitem')[1]!).getByText('Sua imagem')).toBeInTheDocument()
+  })
+
+  it('com uma ordem escolhida, o item abre na primeira dela (e não na principal)', async () => {
+    await adicionarImagem({ objeto: 'BA00002' }, processadaFalsa(), { ...dados, principal: true })
+    // sem ordem, abre na principal (a do usuário, a 2ª)
+    const primeiro = abrir('/item/BA00002')
+    await pronto()
+    expect(await within(painel()).findByText('2 / 2')).toBeInTheDocument()
+    primeiro.unmount()
+    // com a ordem «o desenho do livro primeiro», abre nele
+    await registrar('ordem', 'BA00002', 'criar', { imagens: ['IMG-TESTE-0006-1'] })
+    abrir('/item/BA00002')
+    await pronto()
+    expect(await within(painel()).findByText('1 / 2')).toBeInTheDocument()
+    expect(within(painel()).getByRole('img', { name: /^Imagem 1 de BA00002/ })).toHaveAttribute('src', expect.stringMatching(/^blob:imagens\//))
+  })
+})
+
 describe('o visualizador numa imagem do usuário', () => {
   it('abre a imagem (cópia local), com o número, a posição, a marca SKC e o crédito; o zoom funciona; as regiões aparecem', async () => {
     const id = await adicionarImagem({ objeto: 'CA00001' }, processadaFalsa(), { ...dados, tipo: 'traco' })

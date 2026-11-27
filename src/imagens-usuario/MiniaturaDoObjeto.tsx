@@ -1,10 +1,12 @@
 /**
- * A miniatura de um objeto nas grades (grupo, busca, coleções, sugestões). "Usar como principal" (decisão 33): se
- * o objeto tem uma imagem do usuário marcada como principal, ela é a capa; senão, a miniatura do livro.
+ * A miniatura de um objeto nas grades (grupo, busca, coleções, sugestões). A ordem das imagens escolhida pela pessoa
+ * (27/11/2026) vem primeiro: a primeira dela é a capa. Sem ordem, "Usar como principal" (decisão 33): se o objeto tem uma
+ * imagem do usuário marcada como principal, ela é a capa; senão, a miniatura do livro.
  */
 import { useCallback } from 'react'
 import { useEstado, type Estado } from '../usuario/estado'
 import { Miniatura, MSG_IMAGEM_OFFLINE } from '../ui/Miniatura'
+import { useCapaDaOrdem } from './ordem'
 import { principalDoObjeto } from './registro'
 import { useUrlDoUsuario } from './urls'
 
@@ -20,12 +22,17 @@ interface Props {
 
 export function MiniaturaDoObjeto({ numero, caminho, alt, semFigura = false }: Props) {
   const principal = useEstado(useCallback((e: Estado) => principalDoObjeto(e, numero), [numero]))
+  const capa = useCapaDaOrdem(numero)
+  if (capa === undefined) return <span className="miniatura-aviso" aria-hidden="true" />
+  if (capa?.tipo === 'usuario') return <MiniaturaDoUsuario id={capa.id} alt={alt} />
+  if (capa?.tipo === 'pacote') return <Miniatura caminho={capa.caminho} alt={alt} />
   if (!principal && semFigura && !caminho) return <span className="sem-figura-cartao">sem figura no livro</span>
   if (!principal) return <Miniatura caminho={caminho} alt={alt} />
   return <MiniaturaDoUsuario id={principal.id} alt={alt} />
 }
 
-function MiniaturaDoUsuario({ id, alt }: { id: string; alt: string }) {
+/** A miniatura de uma imagem do usuário (também na lista de «Ordenar as imagens»). */
+export function MiniaturaDoUsuario({ id, alt }: { id: string; alt: string }) {
   const r = useUrlDoUsuario(id, 'miniatura')
   if (r.estado === 'ok') return <img className="miniatura-imagem" src={r.url} alt={alt} decoding="async" />
   if (r.estado === 'carregando') return <span className="miniatura-aviso" aria-hidden="true" />
