@@ -14,7 +14,7 @@ import { nomeDaHipoteseSkc, type HipoteseSkc } from '../hipoteses/modelo'
 import type { Idioma } from './Leitura'
 import { ajustarDica } from './posicaoDaDica'
 import { LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora } from './rotulos'
-import { chaveDoTermo, chavesDosTermos, montarTrechos } from './trechos'
+import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto } from './trechos'
 import './Secoes.css'
 
 interface PropsDaSecao {
@@ -303,7 +303,11 @@ export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[
   )
 }
 
-export function TextoComTermos({ texto, termos }: { texto: string; termos: CampoDoCatalogo['termos'] }) {
+/**
+ * O texto com as marcas dos verbetes e, quando há, os links das remissões (`links`, em UTF-16; a CSSL): a rota do app
+ * abre no app, a URL externa (o DOI) numa aba nova.
+ */
+export function TextoComTermos({ texto, termos, links = [] }: { texto: string; termos: CampoDoCatalogo['termos']; links?: readonly LinkNoTexto[] }) {
   // Como na Leitura: o termo inteiro aparece com a forma em uso do usuário (Tarefa 11); aqui não há posições a guardar.
   const formas = useFormasEmUso()
   const doPacote = useFormasDoPacote()
@@ -311,9 +315,19 @@ export function TextoComTermos({ texto, termos }: { texto: string; termos: Campo
   let b = 0
   return (
     <>
-      {montarTrechos(texto, { termos }).map((p, i) => {
+      {montarTrechos(texto, { termos, links }).map((p, i) => {
         const inicio = b
         b += p.tipo === 'ancora' ? p.partes.reduce((n, x) => n + x.texto.length, 0) : p.texto.length
+        if (p.tipo === 'link')
+          return p.destino.startsWith('/') ? (
+            <Link key={i} className="item-ficha-link" to={p.destino} aria-label={p.rotulo}>
+              {p.texto}
+            </Link>
+          ) : (
+            <a key={i} className="item-ficha-link" href={p.destino} target="_blank" rel="noopener noreferrer" aria-label={`${p.rotulo} (abre a CSSL)`}>
+              {p.texto}
+            </a>
+          )
         if (p.tipo !== 'termo') return <Fragment key={i}>{p.tipo === 'ancora' ? p.partes.map((x) => x.texto).join('') : p.texto}</Fragment>
         const forma = formas.get(p.glId)
         const { texto: mostrado, dica, nome } = forma !== undefined && inteiros.has(chaveDoTermo(inicio, inicio + p.texto.length, p.glId)) ? exibirTermo(p.texto, forma, doPacote?.get(p.glId)) : { texto: p.texto, dica: null, nome: null }

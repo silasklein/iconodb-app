@@ -449,6 +449,8 @@ describe('consultas sobre o pacote sintético', () => {
       expect.objectContaining({ id: 'BIB-900002', curta: 'Autora 2004', origem: 'TESTE I', objetos: 2 }),
       // pacote 10: a obra do usuário publicada (origin 'SKC'), citada pela «Imaginária 2010: 3» de BA00002
       expect.objectContaining({ id: 'BIB-900090', curta: 'Imaginária 2010', origem: 'SKC', objetos: 1 }),
+      // a bibliografia da CSSL: a obra que só a CSSL cita, pelo objeto do registro que a cita (PE00005)
+      expect.objectContaining({ id: 'BIB-990001', curta: 'Teste 2030', origem: 'CSSL', objetos: 1 }),
     ])
 
     const ss = await sitios()

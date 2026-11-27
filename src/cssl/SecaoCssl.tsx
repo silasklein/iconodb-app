@@ -7,16 +7,22 @@
 import { Fragment } from 'react'
 import { TextoComTermos } from '../item/Secoes'
 import type { Idioma } from '../item/Leitura'
+import type { LinkNoTexto } from '../item/trechos'
 import type { MetaCssl, RegistroCssl, TextoPt } from './consultas'
 import './SecaoCssl.css'
 
 const NOME_DA_LINGUA: Record<string, string> = { de: 'alemão', en: 'inglês', fr: 'francês' }
 const LANG: Record<string, string> = { de: 'de', en: 'en', fr: 'fr' }
 
-/** O campo: em português quando há tradução e o idioma da página é o português; senão o original. */
-function Campo({ pt, original, idioma, lingua }: { pt: TextoPt | undefined; original: string; idioma: Idioma; lingua: string }) {
-  if (idioma === 'pt' && pt) return <span lang="pt-BR"><TextoComTermos texto={pt.texto} termos={pt.termos} /></span>
-  return <span lang={lingua}>{original}</span>
+type LinksDoCampo = { original: LinkNoTexto[]; pt: LinkNoTexto[] } | undefined
+
+/**
+ * O campo: em português quando há tradução e o idioma da página é o português; senão o original. Os números citados do
+ * IPIAO, do GGG, da Nunn e do Corpus são links (`links`, os do texto mostrado).
+ */
+function Campo({ pt, original, idioma, lingua, links }: { pt: TextoPt | undefined; original: string; idioma: Idioma; lingua: string; links: LinksDoCampo }) {
+  if (idioma === 'pt' && pt) return <span lang="pt-BR"><TextoComTermos texto={pt.texto} termos={pt.termos} links={links?.pt} /></span>
+  return <span lang={lingua}><TextoComTermos texto={original} termos={[]} links={links?.original} /></span>
 }
 
 export function SecaoCssl({ registros, meta, idioma }: { registros: readonly RegistroCssl[]; meta: MetaCssl | null; idioma: Idioma }) {
@@ -39,12 +45,12 @@ function RegistroDaCssl({ r, idioma }: { r: RegistroCssl; idioma: Idioma }) {
   const aConfirmar = r.ligacoes.filter((l) => l.estado === 'a_confirmar')
   const lingua = r.lingua ?? 'de'
   const iconografiaPt = idioma === 'pt' ? r.pt.iconografia : undefined
-  const campos: [string, keyof RegistroCssl['pt'] | null, string | null][] = [
-    ['Objeto', 'objeto', r.objeto],
-    ['Datação', 'datacao', r.datacao],
-    ['Contexto', 'contexto', r.contexto],
-    ['Acervo', 'acervo', r.acervo],
-    ['Bibliografia', null, r.bibliografia],
+  const campos: [string, keyof RegistroCssl['pt'] | null, keyof RegistroCssl['links'], string | null][] = [
+    ['Objeto', 'objeto', 'objeto', r.objeto],
+    ['Datação', 'datacao', 'datacao', r.datacao],
+    ['Contexto', 'contexto', 'contexto', r.contexto],
+    ['Acervo', 'acervo', 'acervo', r.acervo],
+    ['Bibliografia', null, 'bibliografia', r.bibliografia],
   ]
   return (
     <article className="cssl-registro" aria-label={`CSSL ${r.identificador}`}>
@@ -67,25 +73,27 @@ function RegistroDaCssl({ r, idioma }: { r: RegistroCssl; idioma: Idioma }) {
         <div className="cssl-iconografia">
           {iconografiaPt ? (
             <p lang="pt-BR">
-              <TextoComTermos texto={iconografiaPt.texto} termos={iconografiaPt.termos} />
+              <TextoComTermos texto={iconografiaPt.texto} termos={iconografiaPt.termos} links={r.links.iconografia?.pt} />
               {iconografiaPt.desatualizada && <span className="cssl-aviso"> (tradução de uma versão anterior do texto)</span>}
             </p>
           ) : (
             <>
               {idioma === 'pt' && <p className="cssl-aviso">Sem tradução ainda; o original, em {NOME_DA_LINGUA[lingua] ?? lingua}.</p>}
-              <p lang={LANG[lingua] ?? lingua}>{r.iconografia}</p>
+              <p lang={LANG[lingua] ?? lingua}>
+                <TextoComTermos texto={r.iconografia} termos={[]} links={r.links.iconografia?.original} />
+              </p>
             </>
           )}
         </div>
       )}
       <dl className="catalogo cssl-dados">
         {campos
-          .filter(([, , valor]) => valor)
-          .map(([rotulo, campo, valor]) => (
+          .filter(([, , , valor]) => valor)
+          .map(([rotulo, campo, campoDosLinks, valor]) => (
             <Fragment key={rotulo}>
               <dt>{rotulo}</dt>
               <dd>
-                <Campo pt={campo ? r.pt[campo] : undefined} original={valor!} idioma={idioma} lingua="en" />
+                <Campo pt={campo ? r.pt[campo] : undefined} original={valor!} idioma={idioma} lingua="en" links={r.links[campoDosLinks]} />
               </dd>
             </Fragment>
           ))}

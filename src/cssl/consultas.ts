@@ -6,6 +6,7 @@
  * CSSL, no processamento: `iconodb.cssl.ligacoes`). As imagens vêm na ordem da regra do usuário (desenhos primeiro) e o
  * desenho é mostrado como traço, como os desenhos dos livros.
  */
+import type { LinkNoTexto } from '../item/trechos'
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { aoReabrir, executar } from '../banco/cliente'
 import { termos as termosDe, type Imagem, type ModoDeExibicao, type Termo } from '../banco/consultas'
@@ -86,8 +87,27 @@ export interface RegistroCssl {
   /** A língua da descrição iconográfica ('de', 'en'…). */
   lingua: string | null
   pt: Partial<Record<'iconografia' | 'objeto' | 'contexto' | 'datacao' | 'acervo', TextoPt>>
+  /**
+   * As remissões de cada texto (`cssl_remissao`): os números citados do IPIAO, do GGG, da Nunn e do Corpus que levam à
+   * peça do app (ou ao DOI do registro), no original e no português. Posições em UTF-16. Vazio num pacote sem a tabela.
+   */
+  links: Partial<Record<CampoComLinks, { original: LinkNoTexto[]; pt: LinkNoTexto[] }>>
   ligacoes: LigacaoCssl[]
   imagens: ImagemCssl[]
+}
+
+export type CampoComLinks = 'iconografia' | 'objeto' | 'contexto' | 'datacao' | 'acervo' | 'bibliografia'
+
+/** As remissões dos registros, se o banco da CSSL tem a tabela (um pacote anterior não a tem). */
+async function remissoesDe(uuids: readonly string[]): Promise<L[]> {
+  const [tem] = await executar<L>(
+    `SELECT 1 AS tem FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = 'cssl_remissao'`,
+  )
+  if (!tem) return []
+  return executar<L>(
+    `SELECT uuid, campo, versao, inicio, fim, destino, rotulo FROM ${ESQUEMA_DA_CSSL}.cssl_remissao WHERE uuid IN ${EM_IDS} ORDER BY inicio`,
+    { $ids: JSON.stringify(uuids) },
+  )
 }
 
 export interface MetaCssl {
@@ -129,10 +149,11 @@ export async function metaDaCssl(): Promise<MetaCssl | null> {
 async function registros(uuids: readonly string[], ligacoes: Map<string, LigacaoCssl[]>): Promise<RegistroCssl[]> {
   if (uuids.length === 0) return []
   const $ids = JSON.stringify(uuids)
-  const [regs, imgs, pts] = await Promise.all([
+  const [regs, imgs, pts, rems] = await Promise.all([
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_registro WHERE uuid IN ${EM_IDS} ORDER BY identificador`, { $ids }),
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_imagem WHERE uuid IN ${EM_IDS} ORDER BY uuid, ordinal`, { $ids }),
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt WHERE uuid IN ${EM_IDS}`, { $ids }),
+    remissoesDe(uuids),
   ])
   return regs.map((r) => {
     const uuid = s(r.uuid)!
@@ -142,8 +163,19 @@ async function registros(uuids: readonly string[], ligacoes: Map<string, Ligacao
     for (const p of pts.filter((x) => x.uuid === uuid)) {
       pt[s(p.campo) as keyof RegistroCssl['pt']] = { texto: s(p.texto) ?? '', termos: termosDe(p.termos), desatualizada: n(p.desatualizada) === 1 }
     }
+    const links: RegistroCssl['links'] = {}
+    for (const x of rems.filter((y) => y.uuid === uuid)) {
+      const campo = s(x.campo) as CampoComLinks
+      const versao = s(x.versao) === 'pt' ? 'pt' : 'original'
+      const destino = s(x.destino)
+      const inicio = n(x.inicio)
+      const fim = n(x.fim)
+      if (!destino || inicio === null || fim === null || !(destino.startsWith('/') || destino.startsWith('https://'))) continue
+      ;(links[campo] ??= { original: [], pt: [] })[versao].push({ inicio, fim, destino, rotulo: s(x.rotulo) ?? destino })
+    }
     return {
       uuid,
+      links,
       identificador: s(r.identificador)!,
       doi: s(r.doi),
       sitio: s(r.sitio) ?? '',

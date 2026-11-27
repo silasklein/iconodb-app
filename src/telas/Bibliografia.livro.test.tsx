@@ -30,7 +30,7 @@ describe('o livro em parágrafos na Bibliografia (Tarefa 26)', () => {
     const traducao = screen.getByRole('link', { name: /Autorin 2022/ })
     expect(traducao).toHaveAttribute('href', '/obra/LIVRO-TESTEGEN')
     expect(within(traducao).getByText('TESTEGEN')).toBeInTheDocument()
-    expect(screen.getByText('5 obras · Chicago autor-data')).toBeInTheDocument()
+    expect(screen.getByText('6 obras · Chicago autor-data')).toBeInTheDocument()
   })
 
   describe.each([

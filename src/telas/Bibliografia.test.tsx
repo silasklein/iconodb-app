@@ -37,11 +37,11 @@ describe('Bibliografia (celular)', () => {
     await screen.findByRole('link', { name: /Autor 1999/ })
     // pacote 10: a obra do usuário publicada (BIB-900090, «Imaginária 2010») vem por último, pelo autor; pacote 11 (Tarefa 26):
     // o livro em parágrafos e a tradução dele (`LIVRO-…`), pela citação curta do CSL
-    expect(linhas().map((a) => a.getAttribute('href'))).toEqual(['/obra/BIB-900001', '/obra/BIB-900002', '/obra/LIVRO-TESTEG', '/obra/LIVRO-TESTEGEN', '/obra/BIB-900090'])
+    expect(linhas().map((a) => a.getAttribute('href'))).toEqual(['/obra/BIB-900001', '/obra/BIB-900002', '/obra/LIVRO-TESTEG', '/obra/LIVRO-TESTEGEN', '/obra/BIB-900090', '/obra/BIB-990001'])
     const primeira = screen.getByRole('link', { name: /Autor 1999/ })
     expect(within(primeira).getByText('Achados de teste no vale de prova')).toBeInTheDocument()
     expect(within(primeira).getByText('4')).toBeInTheDocument()
-    expect(screen.getByText('5 obras · Chicago autor-data')).toBeInTheDocument()
+    expect(screen.getByText('6 obras · Chicago autor-data')).toBeInTheDocument()
   })
 
   it('busca por autor, ano ou título, com a dobra do pacote', async () => {
@@ -71,8 +71,9 @@ describe('Bibliografia (celular)', () => {
       '/obra/BIB-900090?ordem=ano',
       '/obra/LIVRO-TESTEG?ordem=ano',
       '/obra/LIVRO-TESTEGEN?ordem=ano',
+      '/obra/BIB-990001?ordem=ano',
     ])
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['1999', '2004', '2010', '2021', '2022'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['1999', '2004', '2010', '2021', '2022', '2030'])
   })
 
   it('por ano a ordem segue o ano da citação, não o autor', async () => {
@@ -86,11 +87,12 @@ describe('Bibliografia (celular)', () => {
       '/obra/BIB-900090?ordem=ano',
       '/obra/LIVRO-TESTEG?ordem=ano',
       '/obra/LIVRO-TESTEGEN?ordem=ano',
+      '/obra/BIB-990001?ordem=ano',
     ])
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['2004', '2010', '2021', '2022'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['2004', '2010', '2021', '2022', '2030'])
     await userEvent.click(screen.getByRole('button', { name: 'Ordenar por autor' }))
     await waitFor(() =>
-      expect(linhas().map((a) => a.getAttribute('href'))).toEqual(['/obra/BIB-900001', '/obra/BIB-900002', '/obra/LIVRO-TESTEG', '/obra/LIVRO-TESTEGEN', '/obra/BIB-900090']),
+      expect(linhas().map((a) => a.getAttribute('href'))).toEqual(['/obra/BIB-900001', '/obra/BIB-900002', '/obra/LIVRO-TESTEG', '/obra/LIVRO-TESTEGEN', '/obra/BIB-900090', '/obra/BIB-990001']),
     )
     usarMotor(await bancoDeTeste())
   })
@@ -294,7 +296,7 @@ describe('Tarefa 6c: a lista com 5 000 obras (sintéticas, geradas no teste) é 
   it('celular: a contagem diz todas, mas só as primeiras linhas estão no documento', { timeout: 20_000 }, async () => {
     instalarMatchMedia(375)
     renderizarRota('/bibliografia')
-    expect(await screen.findByText(`${(TOTAL + 5).toLocaleString('pt-BR')} obras · Chicago autor-data`, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText(`${(TOTAL + 6).toLocaleString('pt-BR')} obras · Chicago autor-data`, {}, { timeout: 5000 })).toBeInTheDocument()
     expect(linhas().length).toBeGreaterThan(0)
     expect(linhas().length).toBeLessThanOrEqual(300)
   })

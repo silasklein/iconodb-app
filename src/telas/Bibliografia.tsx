@@ -416,7 +416,7 @@ export function ObraDetalhe({ id, pagina, voltarPara, computador }: Props) {
       </p>
       <AvisoDeCopia aviso={aviso} />
       {citadas.length > 0 && (
-        <p className="obra-citada">{citadas.map(([sigla, curtas]) => `Citada como ${curtas.map((c) => `«${c}»`).join(', ')} no ${sigla}`).join(' · ')}</p>
+        <p className="obra-citada">{citadas.map(([sigla, curtas]) => `Citada como ${curtas.map((c) => `«${c}»`).join(', ')} ${sigla === 'CSSL' ? 'na' : 'no'} ${sigla}`).join(' · ')}</p>
       )}
       <EsteLivroDaObra obraId={o.id} />
       {(cslDaCamada || curtaDaCamada) && (

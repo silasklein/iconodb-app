@@ -6,7 +6,7 @@
  * tabelas de publicação são lidas por UNION ALL sobre todos os esquemas abertos.
  * Os deslocamentos de texto ficam em code points (ver tipos.ts).
  */
-import { LIVRO_EM_CAPITULOS } from './arquivos'
+import { ESQUEMA_DA_CSSL, LIVRO_EM_CAPITULOS } from './arquivos'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type Parametro, type PublicacaoAberta } from './cliente'
 import { chaveDaFonte, formatarReferencias, type ReferenciaDeFonte } from './referencias'
 import { rotuloDoLivro } from '../leitura/rotulos'
@@ -1696,12 +1696,28 @@ const tituloDoCsl = (csl: Record<string, unknown> | null) => (csl && typeof csl.
 const SQL_REFS = (esq: string) => `SELECT bib_entry_id, item_id FROM ${esq}.bib_ref WHERE bib_entry_id IS NOT NULL AND item_id IS NOT NULL`
 
 /**
+ * As citações das obras pela CSSL (a bibliografia de cada registro, `cssl_obra_citada`, pelos itens a que o registro se
+ * liga, `cssl_ligacao`), como linhas `(bib_entry_id, item_id)` iguais às do `bib_ref`; null num pacote sem elas.
+ */
+async function sqlDasCitacoesDaCssl(): Promise<string | null> {
+  try {
+    const [anexado] = await executar<L>(`SELECT count(*) AS n FROM pragma_database_list WHERE name = '${ESQUEMA_DA_CSSL}'`)
+    if (!n(anexado?.n)) return null
+    const [tabela] = await executar<L>(`SELECT count(*) AS n FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = 'cssl_obra_citada'`)
+    if (!n(tabela?.n)) return null
+    return `SELECT c.bib_id AS bib_entry_id, l.item_id AS item_id FROM ${ESQUEMA_DA_CSSL}.cssl_obra_citada c JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = c.uuid`
+  } catch {
+    return null
+  }
+}
+
+/**
  * As obras da bibliografia DO PACOTE, pela citação curta, com quantos objetos citam cada uma. NÃO traz as obras do usuário
  * (`BIB-<aparelho>-<n>`, que moram na camada): a lista viva das telas é `useObrasDaBibliografia()` (src/bibliografia/
  * doUsuario.ts), que junta as duas e tira a obra do usuário já publicada (o redirecionamento `obra`).
  */
 export async function obras(): Promise<ObraResumo[]> {
-  const refs = porPublicacao(await publicacoesAbertas(), SQL_REFS)
+  const refs = [porPublicacao(await publicacoesAbertas(), SQL_REFS), await sqlDasCitacoesDaCssl()].filter((x) => x).join('\nUNION ALL\n') || null
   const linhas = await executar<L>(
     `SELECT b.id, b.csl_json, b.short_cites, b.origin,
        ${refs ? `(SELECT count(DISTINCT coalesce(om.object_id, r.item_id)) FROM (${refs}) r
@@ -1725,10 +1741,14 @@ export async function obras(): Promise<ObraResumo[]> {
 export async function objetosDasObrasComLigados(ligados: ReadonlyMap<string, readonly string[]>): Promise<Map<string, { itens: string[]; objetos: number }>> {
   const saida = new Map<string, { itens: string[]; objetos: number }>()
   if (ligados.size === 0) return saida
-  const linhas = await linhasPorPublicacao(
-    (esq) => `SELECT DISTINCT bib_entry_id, item_id FROM ${esq}.bib_ref WHERE bib_entry_id IN ${EM_IDS} AND item_id IS NOT NULL`,
-    { $ids: ids([...ligados.keys()]) },
-  )
+  const daCssl = await sqlDasCitacoesDaCssl()
+  const linhas = [
+    ...(await linhasPorPublicacao(
+      (esq) => `SELECT DISTINCT bib_entry_id, item_id FROM ${esq}.bib_ref WHERE bib_entry_id IN ${EM_IDS} AND item_id IS NOT NULL`,
+      { $ids: ids([...ligados.keys()]) },
+    )),
+    ...(daCssl ? await executar<L>(`SELECT DISTINCT bib_entry_id, item_id FROM (${daCssl}) WHERE bib_entry_id IN ${EM_IDS}`, { $ids: ids([...ligados.keys()]) }) : []),
+  ]
   const doPacote = new Map<string, string[]>()
   for (const l of linhas) doPacote.set(s(l.bib_entry_id)!, [...(doPacote.get(s(l.bib_entry_id)!) ?? []), s(l.item_id)!])
   const porObra = [...ligados].map(([obra, itens]): [string, string[]] => [obra, [...new Set([...(doPacote.get(obra) ?? []), ...itens])]])
@@ -1745,7 +1765,11 @@ export async function obra(bibId: string): Promise<Obra | null> {
   if (!l) return null
   const csl = json<Record<string, unknown> | null>(l.csl_json, null)
   const citadaComo = citadaComoDe(l.short_cites)
-  const refs = await linhasPorPublicacao((esq) => `SELECT item_id FROM ${esq}.bib_ref WHERE bib_entry_id = $id AND item_id IS NOT NULL`, { $id: bibId })
+  const daCssl = await sqlDasCitacoesDaCssl()
+  const refs = [
+    ...(await linhasPorPublicacao((esq) => `SELECT item_id FROM ${esq}.bib_ref WHERE bib_entry_id = $id AND item_id IS NOT NULL`, { $id: bibId })),
+    ...(daCssl ? await executar<L>(`SELECT item_id FROM (${daCssl}) WHERE bib_entry_id = $id`, { $id: bibId }) : []),
+  ]
   return {
     id: s(l.id)!,
     curta: primeiraCitacao(citadaComo),

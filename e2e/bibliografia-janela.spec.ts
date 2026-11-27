@@ -69,7 +69,7 @@ test('a obra do meio aberta a frio: a janela em volta dela; subindo, as de cima 
   await page.goto('#/obra/BIB-T02500')
   const atual = painel(page).locator('a[aria-current="page"]')
   await expect(atual).toHaveAttribute('href', /BIB-T02500/)
-  await expect(page.getByText(`${(TOTAL + 5).toLocaleString('pt-BR')} obras · Chicago autor-data`)).toBeVisible()
+  await expect(page.getByText(`${(TOTAL + 6).toLocaleString('pt-BR')} obras · Chicago autor-data`)).toBeVisible()
   // a janela, não a lista toda; a linha marcada à vista no painel
   expect(await linhas(page).count()).toBeLessThanOrEqual(300)
   await expect(atual).toBeInViewport()
@@ -119,8 +119,9 @@ test('arrastar a barra até o fim: no máximo 1 000 linhas a mais por quadro; ro
       },
       { timeout: 15_000 },
     )
-    .toBe(TOTAL + 5)
-  await expect(linhas(page).last()).toHaveAttribute('href', /BIB-T05000/)
+    .toBe(TOTAL + 6)
+  // a última na ordem do autor: a obra da CSSL do pacote sintético («Teste 2030») vem depois das «Sintética»
+  await expect(linhas(page).last()).toHaveAttribute('href', /BIB-990001/)
 })
 
 test('voltando (POP) a uma obra com a lista rolada: a lista volta à mesma posição, com as mesmas linhas à vista', async ({ page, dropbox }, info) => {

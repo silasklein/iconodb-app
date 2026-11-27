@@ -37,6 +37,18 @@ describe('a CSSL no pacote sintético', () => {
     expect(u1!.lingua).toBe('de')
   })
 
+  it('as remissões de cada texto, no original e no português', async () => {
+    const [u1] = await csslDosItens(['TESTEN-G0013'])
+    expect(u1!.links.iconografia).toEqual({
+      original: [{ inicio: 45, fim: 46, destino: '/item/F200002', rotulo: 'CSSL Teste-CSSL 2' }],
+      pt: [{ inicio: 44, fim: 45, destino: '/item/F200002', rotulo: 'CSSL Teste-CSSL 2' }],
+    })
+    expect(u1!.links.bibliografia?.original).toEqual([
+      { inicio: 0, fim: 10, destino: '/obra/BIB-990001', rotulo: 'Obra Teste 2030' },
+      { inicio: 16, fim: 17, destino: 'https://doi.org/10.0000/teste-9', rotulo: 'CSSL Teste-CSSL 9' },
+    ])
+  })
+
   it('a ligação a confirmar vem com o motivo; item sem CSSL dá lista vazia', async () => {
     const [r] = await csslDosItens(['TESTEN-G0013a'])
     expect(r!.ligacoes[0]).toMatchObject({ estado: 'a_confirmar', motivo: 'inventado' })

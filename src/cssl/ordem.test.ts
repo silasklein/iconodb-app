@@ -15,7 +15,7 @@ const cssl = (n: number, tipo: 'desenho' | 'foto'): ImagemCssl => ({
 })
 const registro = (imagens: ImagemCssl[]): RegistroCssl => ({
   uuid: 'U', identificador: 'Teste-CSSL 1', doi: null, sitio: 'Tell Teste', objeto: null, contexto: null, datacao: null, acervo: null, bibliografia: null,
-  iconografia: null, lingua: 'de', pt: {}, ligacoes: [], imagens,
+  iconografia: null, lingua: 'de', pt: {}, links: {}, ligacoes: [], imagens,
 })
 
 describe('imagensComCssl', () => {

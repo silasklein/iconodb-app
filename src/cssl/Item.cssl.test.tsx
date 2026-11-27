@@ -67,6 +67,21 @@ describe('a CSSL na página do objeto', () => {
     expect(within(secao).getByText('Ein Testlöwe mit Probe und der Göttin (Teste 3).')).toHaveAttribute('lang', 'de')
   })
 
+  it('as remissões viram links: a peça do app abre no app, o registro fora do pacote abre o DOI numa aba nova', async () => {
+    abrir('/item/PE00005')
+    const secao = await abrirSecao()
+    const interno = within(secao).getByRole('link', { name: 'CSSL Teste-CSSL 2' })
+    expect(interno).toHaveTextContent('1')
+    expect(interno).toHaveAttribute('href', '/item/F200002')
+    expect(interno).not.toHaveAttribute('target')
+    const externo = within(secao).getByRole('link', { name: 'CSSL Teste-CSSL 9 (abre a CSSL)' })
+    expect(externo).toHaveTextContent('4')
+    expect(externo).toHaveAttribute('href', 'https://doi.org/10.0000/teste-9')
+    expect(externo).toHaveAttribute('target', '_blank')
+    expect(within(secao).getByRole('link', { name: 'Obra Teste 2030' })).toHaveAttribute('href', '/obra/BIB-990001')
+    expect(externo.closest('dd')).toHaveTextContent('Teste 1997: No. 4.')
+  })
+
   it('objeto sem CSSL: nenhuma seção CSSL', async () => {
     abrir('/item/CA00001')
     await within(await painel()).findByRole('img', { name: /^Imagem 1 de CA00001/ })
