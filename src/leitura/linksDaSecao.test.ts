@@ -59,7 +59,7 @@ describe('linksDaSecao', () => {
 
 describe('as medidas da entrada', () => {
   it('a escala da prancha que o processamento junta às medidas sai à parte', () => {
-    expect(escalaDasMedidas('1,7 x 1,3 x 0,9 (prancha 2:1)')).toEqual({ medida: '1,7 x 1,3 x 0,9', escala: '(prancha 2:1)' })
+    expect(escalaDasMedidas('1,9 x 1,4 x 0,6 (prancha 2:1)')).toEqual({ medida: '1,9 x 1,4 x 0,6', escala: '(prancha 2:1)' })
     expect(escalaDasMedidas('Maße?')).toEqual({ medida: 'Maße?', escala: null })
   })
   it('em português, o «x» entre os números vira «×»', () => {

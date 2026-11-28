@@ -884,6 +884,17 @@ export interface SecaoDetalhe {
   /** As peças citadas, uma por objeto, na ordem das fontes. */
   figuras: ObjetoResumo[]
   remissoes: RemissaoDaSecao[]
+  /**
+   * As hipóteses sustentadas por um trecho, uma legenda ou uma nota da seção (`hypothesis.passage_id`; segunda passada da Nunn,
+   * n8), na ordem de leitura (os trechos, as legendas, depois as notas; em cada um, pela posição da citação), como as do §
+   * (`ParagrafoDetalhe.hipoteses`). [] na seção sem hipótese (e no pacote de antes).
+   */
+  hipoteses: Hipotese[]
+  /**
+   * As peças das hipóteses que a seção não cita (fora de `figuras`), uma por objeto: a figura de subtipo de que fala a hipótese
+   * da seção do tipo-pai (regra s2). A prévia da citação tira daqui o rótulo da peça. [] quando todas as peças estão citadas.
+   */
+  alvos: ObjetoResumo[]
   /** k de m entre as seções irmãs (o mesmo título acima); `de`: esse título («III. …», «Anhang»), null no texto do capítulo. */
   posicao: { n: number; total: number; de: string | null }
   /** A rota da seção na leitura (`/ler/<sigla>/trecho/<1º trecho>`). */

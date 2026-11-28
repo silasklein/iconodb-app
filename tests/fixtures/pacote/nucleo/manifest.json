@@ -225,8 +225,8 @@
    "bytes": 1462
   },
   "nucleo/busca.sqlite": {
-   "sha256": "19fa6a68df616bbf3d3fa98941a3b15a9ee5bfe969c3763bd9e90e945dd0451a",
-   "bytes": 49152
+   "sha256": "f136d714f746c958e279af2debf2a8de077589a45865cfd007da507d68cc2872",
+   "bytes": 53248
   },
   "nucleo/comum.sqlite": {
    "sha256": "9d5e76fa590b5b7d3be10ecb6605cfaea61eea60bfdaa562a984372b760f12c0",
@@ -253,7 +253,7 @@
    "bytes": 389120
   },
   "nucleo/pub-TESTEN.sqlite": {
-   "sha256": "cc42255ead38d02081c65b4f9ef63485cbc57e2b2a2820c244ecc1103dc02902",
+   "sha256": "91489449f82c2f11a11dd5f2461c6780557e667157446d603a990286a64ecd88",
    "bytes": 397312
   }
  }

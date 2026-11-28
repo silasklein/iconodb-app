@@ -72,7 +72,7 @@ test('a entrada G (tela 1b) e a sem figura (tela 1c): o título pelo apelido, a 
   await expect(page.getByTestId('ler-meta')).toHaveText('p. 118 · entrada 1 de 3 do bloco «A. I. 1» (Gl. 12–13a)')
   await expect(page.locator('.ler-peca-imagem small')).toHaveText('TESTEN Tf. 44,12')
   await expect(portugues(page).locator('.medida-escala')).toHaveText('(prancha 2:1)')
-  await expect(portugues(page).getByText(/1,7 × 1,3 × 0,9 cm/)).toBeVisible()
+  await expect(portugues(page).getByText(/1,9 × 1,4 × 0,6 cm/)).toBeVisible()
   await semRolagemHorizontal(page, 'a entrada G 12')
 
   await page.getByRole('navigation', { name: 'Passos vizinhos' }).getByRole('link', { name: 'Seguinte: TESTEN Gl. 13' }).click()

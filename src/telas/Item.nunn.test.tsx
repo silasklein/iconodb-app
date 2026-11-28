@@ -75,7 +75,7 @@ describe.each([
     abrir('/item/PE00004')
     await titulo()
     expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^TESTEN Gl\. 12$/)
-    expect(valorDaFicha('Medidas')).toHaveTextContent(/^1,7 × 1,3 × 0,9 cm \(prancha 2:1\)$/)
+    expect(valorDaFicha('Medidas')).toHaveTextContent(/^1,9 × 1,4 × 0,6 cm \(prancha 2:1\)$/)
     expect(within(valorDaFicha('Medidas')).getByText('(prancha 2:1)')).toHaveClass('medida-escala')
   })
 

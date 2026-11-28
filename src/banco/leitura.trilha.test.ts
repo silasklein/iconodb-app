@@ -70,7 +70,7 @@ describe('a leitura do livro em capítulos e os títulos das partes (Tarefa 23 d
     expect(e.semFigura).toBe(false)
     const medidas = e.linhas.find((l) => l.rotulo === 'Medidas')!
     // o catálogo G dá as medidas em centímetros (a nota 270 da Nunn): o português leva «cm», como na tela 1b
-    expect(medidas).toMatchObject({ texto: '1,7 x 1,3 x 0,9', portugues: '1,7 × 1,3 × 0,9 cm', escala: '(prancha 2:1)' })
+    expect(medidas).toMatchObject({ texto: '1,9 x 1,4 x 0,6', portugues: '1,9 × 1,4 × 0,6 cm', escala: '(prancha 2:1)' })
     const sem = (await passoDaLeitura('TESTEN', { entrada: 'G13a' }))!
     expect(sem).toMatchObject({ semFigura: true, prancha: null, bloco: { rotulo: 'A. I. 1', faixa: 'Gl. 12–13a' } })
     // «Maße?» não é número: sem português, como um campo sem tradução

@@ -118,7 +118,7 @@ describe('a leitura da Nunn e os títulos das partes do IPIAO (Tarefa 23 da Nunn
       const pt = screen.getByRole('region', { name: 'Português' })
       expect(within(pt).getByText('Medidas')).toBeInTheDocument()
       expect(within(pt).getByText('(prancha 2:1)', { selector: '.medida-escala' })).toBeInTheDocument()
-      expect(within(pt).getByText(/1,7 × 1,3 × 0,9 cm/)).toBeInTheDocument()
+      expect(within(pt).getByText(/1,9 × 1,4 × 0,6 cm/)).toBeInTheDocument()
       expect(within(screen.getByRole('navigation', { name: 'Passos vizinhos' })).getByRole('link', { name: 'Seguinte: TESTEN Gl. 13' })).toBeInTheDocument()
     })
 

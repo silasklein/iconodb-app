@@ -30,7 +30,7 @@ import {
   type Lingua,
   type VizinhoNoPe,
 } from '../paragrafo/pecas'
-import { CartaoDoLido, correcoesDe, saltosDasNotas, Salto, TextoNaLingua, useCartaoDoLido, type CartaoDoLido as Cartao } from './Paragrafo'
+import { CartaoDoLido, correcoesDe, hipotesesNoTexto, saltosDasNotas, Salto, TextoNaLingua, useCartaoDoLido, type CartaoDoLido as Cartao, type HipotesesNoTexto } from './Paragrafo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
@@ -202,6 +202,9 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
   // a seção do livro em capítulos: as correções de leitura do alemão, como no § (o cartão «Lido · Corrigido · Regra»)
   const cartao = useCartaoDoLido(raiz)
   const [corrigido, setCorrigido] = useState(false)
+  // as citações das hipóteses da seção (segunda passada da Nunn, n8): no alemão, como no § do GGG; null sem nenhuma
+  const formas = useFormasEmUso()
+  const hipoteses = useMemo(() => (p.secao ? hipotesesDaSecao(p.secao, formas) : null), [p.secao, formas])
   const mostrarCorrigido = (sim: boolean) => {
     setCorrigido(sim)
     if (!sim && cartao.aberto) cartao.fechar()
@@ -331,6 +334,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
                 corrigido={l === 'de' && corrigido}
                 aoMostrarCorrigido={mostrarCorrigido}
                 cartao={cartao}
+                hipoteses={l === 'de' ? hipoteses : null}
               />
             ) : (
               <Coluna key={l} lingua={l} p={p} computador={computador} linhas={linhas} aoFechar={l === 'de' ? () => mudarAberta(false) : undefined} />
@@ -555,15 +559,27 @@ interface PropsDaColunaDaSecao {
   corrigido: boolean
   aoMostrarCorrigido: (sim: boolean) => void
   cartao: Cartao
+  /** As citações das hipóteses (só no alemão, n8); null: nenhuma, e a coluna fica como antes. */
+  hipoteses: HipotesesNoTexto | null
+}
+
+/**
+ * As citações das hipóteses da seção (segunda passada da Nunn, n8): as mesmas âncoras do § do GGG (`hipotesesNoTexto`), com a
+ * peça da prévia como o livro a imprime, o rótulo das figuras citadas («TESTEN Tf. 9,1», «TESTEN Gl. 12») ou, quando a seção
+ * não cita a peça (a figura de subtipo na seção do tipo-pai, regra s2), o dela (`alvos`; revisão final, M1).
+ */
+export function hipotesesDaSecao(s: SecaoDetalhe, formas: ReadonlyMap<string, string>): HipotesesNoTexto | null {
+  const pecas = [...s.figuras, ...s.alvos]
+  return hipotesesNoTexto(s.hipoteses, formas, (itemId, numero) => (pecas.find((f) => f.itemId === itemId) ?? pecas.find((f) => f.numero === numero))?.origem ?? numero)
 }
 
 /**
  * Uma língua da seção: o cabeçalho (no alemão, «Mostrar o que foi corrigido» quando há correções de leitura, como no §), os
  * trechos com as chamadas de nota em `<sup>` e as menções do próprio livro em negrito (`linksDaSecao`: «Tf. 9,1–2», «Nr. 12»,
  * a remissão ao § do outro livro), as legendas das Abb. e as notas do capítulo com a numeração dele (37, 38), cada uma
- * voltando à sua chamada.
+ * voltando à sua chamada; no alemão, as citações das hipóteses de cada trecho e nota (n8), como no § do GGG.
  */
-function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigido, aoMostrarCorrigido, cartao }: PropsDaColunaDaSecao) {
+function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigido, aoMostrarCorrigido, cartao, hipoteses }: PropsDaColunaDaSecao) {
   const idNotas = useId()
   const notas = useMemo(() => secao.notas.map((n) => n.ordinal), [secao.notas])
   const saltos = useMemo(() => saltosDasNotas(secao.trechos, lingua, notas, idNotas), [secao.trechos, lingua, notas, idNotas])
@@ -595,6 +611,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
       saltos={nota ? undefined : saltos}
       links={links}
       chamadaEmSup
+      hipoteses={hipoteses}
     />
   )
   return (

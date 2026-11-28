@@ -14,6 +14,7 @@ import {
   caminhoDoTrecho,
   colunaDoCaminho,
   grafiasDoPacote,
+  hipotesesDosTrechos,
   livrosEmCapitulos,
   livrosEmParagrafos,
   numerosDosItens,
@@ -537,7 +538,7 @@ const SO_NUMEROS = /^[\d\s,.xX×]+$/
 /**
  * As medidas da entrada do livro em capítulos (tela 1b da Nunn): a escala da prancha que o processamento junta a elas
  * («(prancha 2:1)») sai do alemão (não é do livro) e vai à parte; o português é a tradução, se houver, ou as próprias medidas
- * quando são só números («1,7 × 1,3 × 0,9 cm»); senão («Maße?»), nenhum. A unidade: o catálogo G da Nunn dá as medidas em
+ * quando são só números («1,9 × 1,4 × 0,6 cm»); senão («Maße?»), nenhum. A unidade: o catálogo G da Nunn dá as medidas em
  * centímetros (uma nota do capítulo do catálogo diz que as medidas são em centímetros), e o campo não a repete; `emCentimetros` a põe no
  * português (revisão da Tarefa 23, menor 1). Nas outras séries, sem unidade.
  */
@@ -1374,8 +1375,11 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     vizinho(ordem, ordem.passos[i + 1], p.volume, p),
   ])
   const kindDe = new Map(kinds.map((l) => [s(l.id)!, s(l.kind)]))
+  const corridos = trechos.filter((t) => kindDe.get(t.id) === 'running_text')
+  const legendas = trechos.filter((t) => kindDe.get(t.id) === 'caption')
+  const notas = trechos.filter((t) => kindDe.get(t.id) === 'footnote')
   const itens = mencoes.map((l) => s(l.item_id)!)
-  const [objetos, apelidos, figuras, remissoes] = await Promise.all([
+  const [objetos, apelidos, figuras, remissoes, hipoteses] = await Promise.all([
     numerosDosItens(itens),
     apelidosDosItens(itens),
     resumosDosItens(itens, 'fonte'),
@@ -1391,7 +1395,14 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
         }),
       ),
     ),
+    // as hipóteses dos trechos da seção (segunda passada da Nunn, n8), na ordem em que a coluna os mostra
+    hipotesesDosTrechos(esq, [...corridos, ...legendas, ...notas].map((t) => t.id)),
   ])
+  // as peças das hipóteses que a seção não cita (a figura de subtipo na seção do tipo-pai, regra s2; revisão final, M1): o
+  // resumo dela, para a prévia dizer a peça como o livro a imprime e não o número do objeto
+  const citados = new Set(itens)
+  const fora = [...new Set(hipoteses.map((h) => h.alvo.itemId).filter((x): x is string => x !== null && !citados.has(x)))]
+  const alvos = await resumosDosItens(fora, 'dada')
   const referencias: ReferenciaDaSecao[] = mencoes
     .map((l) => ({
       itemId: s(l.item_id)!,
@@ -1402,7 +1413,6 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
       apelidos: apelidos.get(s(l.item_id)!) ?? [],
     }))
     .sort((a, b) => cmpTexto(a.serie, b.serie) || a.numero - b.numero || cmpTexto(a.sufixo, b.sufixo) || cmpTexto(a.itemId, b.itemId))
-  const corridos = trechos.filter((t) => kindDe.get(t.id) === 'running_text')
   const paginas = corridos.map((t) => t.pagina).filter((x): x is number => x !== null)
   return {
     sigla: ordem.sigla,
@@ -1415,11 +1425,13 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     grupos: grupo.grupos,
     paginas: { primeira: paginas.length > 0 ? Math.min(...paginas) : null, ultima: paginas.length > 0 ? Math.max(...paginas) : null },
     trechos: corridos,
-    legendas: trechos.filter((t) => kindDe.get(t.id) === 'caption'),
-    notas: trechos.filter((t) => kindDe.get(t.id) === 'footnote'),
+    legendas,
+    notas,
     referencias,
     figuras,
     remissoes,
+    hipoteses,
+    alvos,
     posicao: { n: p.posicao.n, total: p.posicao.total, de: caminho.length > 1 ? caminho[caminho.length - 2]! : null },
     rota: rotaDoTrecho(ordem.sigla, p.chave),
     anterior,

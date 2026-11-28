@@ -4,7 +4,7 @@ import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/Ori
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { paragrafo as consultarParagrafo } from '../banco/consultas'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
-import type { Ancora, CorrecaoDeLeitura, ParagrafoDetalhe, ReferenciaDoParagrafo, Termo, TrechoDoParagrafo } from '../banco/tipos'
+import type { Ancora, CorrecaoDeLeitura, Hipotese, ParagrafoDetalhe, ReferenciaDoParagrafo, Termo, TrechoDoParagrafo } from '../banco/tipos'
 import { AncoraNoTexto } from '../item/Leitura'
 import { nomeDaHipotese, type ResumoDaHipotese } from '../item/rotulos'
 import type { LinkNoTexto } from '../item/trechos'
@@ -251,14 +251,26 @@ export interface HipotesesNoTexto {
  * dele). Sem hipótese, null: a página fica como antes.
  */
 export function hipotesesDoParagrafo(p: ParagrafoDetalhe, formas: ReadonlyMap<string, string>): HipotesesNoTexto | null {
+  return hipotesesNoTexto(p.hipoteses, formas, (itemId, numero) => {
+    const r = p.referencias.find((x) => x.itemId === itemId)
+    return r ? `${p.sigla}: ${r.numero}${r.sufixo}` : (p.figuras.find((f) => f.itemId === itemId || f.numero === numero)?.origem ?? numero)
+  })
+}
+
+/**
+ * As citações de hipóteses sustentadas por trechos (`passagemId`), em qualquer livro: o § do GGG (`hipotesesDoParagrafo`) e
+ * a seção do livro em capítulos (`hipotesesDaSecao`, segunda passada da Nunn, n8). `rotuloDaFigura` diz a figura (ou a peça)
+ * do alvo na prévia, do item e do número do objeto. Sem hipótese com figura e citação, null: a página fica como antes.
+ */
+export function hipotesesNoTexto(
+  hipoteses: readonly Hipotese[],
+  formas: ReadonlyMap<string, string>,
+  rotuloDaFigura: (itemId: string | null, numero: string) => string,
+): HipotesesNoTexto | null {
   const ancoras = new Map<string, Ancora[]>()
   const destinos = new Map<string, string>()
   const resumos = new Map<string, ResumoDaHipotese>()
-  const rotuloDaFigura = (itemId: string | null, numero: string) => {
-    const r = p.referencias.find((x) => x.itemId === itemId)
-    return r ? `${p.sigla}: ${r.numero}${r.sufixo}` : (p.figuras.find((f) => f.itemId === itemId || f.numero === numero)?.origem ?? numero)
-  }
-  for (const h of p.hipoteses) {
+  for (const h of hipoteses) {
     if (!h.passagemId || !h.alvo.numero || h.citacaoInicio === null || h.citacaoFim === null) continue
     const lista = ancoras.get(h.passagemId) ?? []
     lista.push({ hipoteseId: h.id, glId: h.termos[0]?.glId ?? '', inicio: h.citacaoInicio, fim: h.citacaoFim, nivel: h.nivel, modalidade: h.modalidade })

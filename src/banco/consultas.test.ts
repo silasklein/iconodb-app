@@ -100,10 +100,11 @@ describe('consultas sobre o pacote sintético', () => {
     // pacote 11: mais as figuras F200001 e F200002 do TESTEG (a TESTEG-0001b é o CA00004, a mesma peça que TESTE-0004)
     // pacote 12: mais as 6 peças do TESTEN (PE00001–PE00006; a Abb. 1 não é peça, Tarefa 25b da Nunn)
     // segunda passada do GGG (q8): mais as 6 hipóteses dos §§ do TESTEG (HY-900201–HY-900206; a 206, Tarefa 5b)
-    expect(await contagens()).toEqual({ objetos: 14, hipoteses: 15, verbetes: 10 })
+    // segunda passada da Nunn (n8): mais as 4 da seção K2.B.III.2 do TESTEN (HY-900301–HY-900304)
+    expect(await contagens()).toEqual({ objetos: 14, hipoteses: 19, verbetes: 10 })
     // e com o que está nos bancos, contado à parte
     const [o] = await executar<{ n: number }>('SELECT count(*) AS n FROM main.object')
-    const [h] = await executar<{ n: number }>('SELECT (SELECT count(*) FROM pub_TESTE.hypothesis) + (SELECT count(*) FROM pub_TESTEG.hypothesis) AS n')
+    const [h] = await executar<{ n: number }>('SELECT (SELECT count(*) FROM pub_TESTE.hypothesis) + (SELECT count(*) FROM pub_TESTEG.hypothesis) + (SELECT count(*) FROM pub_TESTEN.hypothesis) AS n')
     const [v] = await executar<{ n: number }>('SELECT count(*) AS n FROM main.glossary_entry')
     expect(await contagens()).toEqual({ objetos: o!.n, hipoteses: h!.n, verbetes: v!.n })
   })

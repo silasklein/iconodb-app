@@ -2735,9 +2735,10 @@ export async function paragrafo(sigla: string, numero: number): Promise<Paragraf
 
 /**
  * As hipóteses sustentadas pelos trechos `ids` (`hypothesis.passage_id`) do banco `esq` (segunda passada do GGG, q8), na ordem
- * dos trechos em `ids` e, em cada um, pela posição da citação.
+ * dos trechos em `ids` e, em cada um, pela posição da citação. Vale para qualquer livro: o § do GGG e a seção da Nunn
+ * (segunda passada da Nunn, n8; `detalheDaSecao`).
  */
-async function hipotesesDosTrechos(esq: string, idsDosTrechos: readonly string[]): Promise<Hipotese[]> {
+export async function hipotesesDosTrechos(esq: string, idsDosTrechos: readonly string[]): Promise<Hipotese[]> {
   const linhas = await executar<L>(SQL_HIPOTESE(esq, `h.passage_id IN ${EM_IDS}`, await temNivelAutomatico()), { $ids: ids(idsDosTrechos) })
   const ordem = new Map(idsDosTrechos.map((id, i) => [id, i]))
   return linhas

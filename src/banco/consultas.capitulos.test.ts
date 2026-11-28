@@ -165,6 +165,26 @@ describe('o livro em capítulos no pacote sintético', () => {
     expect(s.seguinte).toMatchObject({ rota: rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.3-txt-1'), rotulo: 'B. III. 3' })
   })
 
+  it('secaoDaObra: as hipóteses dos trechos e das notas da seção (`passage_id`; segunda passada da Nunn, n8), na ordem do texto', async () => {
+    const s = (await secaoDaObra('TESTEN', 'K2.B.III.2'))!
+    expect(s.hipoteses.map((h) => [h.id, h.passagemId, h.citacao, h.alvo.numero, h.locator])).toEqual([
+      ['HY-900301', 'PA-TESTEN-K2.B.III.2-txt-1', 'vgl. Musterglyptik', 'PE00004', 'TESTEN, Kap. 2 · B. III. 2'],
+      ['HY-900302', 'PA-TESTEN-K2.B.III.2-txt-2', 'Die Musterfiguren mit Kind fehlen im Hinterland', 'PE00002', 'TESTEN, Kap. 2 · B. III. 2'],
+      ['HY-900303', 'PA-TESTEN-K2.B.III.2-txt-2', 'fehlen im Hinterland; sie bleiben eine Gruppe der Musterküste', 'PE00001', 'TESTEN, Kap. 2 · B. III. 2'],
+      ['HY-900304', 'PA-TESTEN-K2-nota-1', 'Die Farbe der Musterfigur ist heute verblasst', 'PE00001', 'TESTEN, Kap. 2 · B. III. 2'],
+    ])
+    // a citação cai no texto do trecho (code points; o texto do TESTEN fica no BMP)
+    for (const h of s.hipoteses) {
+      const t = [...s.trechos, ...s.notas].find((x) => x.id === h.passagemId)!
+      expect(t.texto.slice(h.citacaoInicio!, h.citacaoFim!)).toBe(h.citacao)
+    }
+    // as peças das 4 são citadas na seção: nenhuma à parte
+    expect(s.alvos).toEqual([])
+    // as outras seções, sem hipótese
+    expect((await secaoDaObra('TESTEN', 'K2.B.III.1'))!.hipoteses).toEqual([])
+    expect((await secaoDaObra('TESTEN', 'ANH.musterhugel'))!.hipoteses).toEqual([])
+  })
+
   it('secaoDaObra: o texto do capítulo antes da 1ª seção, a seção com a legenda, o sítio do Anhang; null fora', async () => {
     expect(await secaoDaObra('TESTEN', 'K2')).toMatchObject({ titulo: 'Kap. 2', tituloDaSecao: null, caminho: [CAP2], posicao: { n: 1, total: 1, de: null } })
     const a = (await secaoDaObra('TESTEN', 'K2.A'))!
@@ -259,5 +279,23 @@ describe('o pacote 11 de antes (tests/fixtures/pacote-11) continua a abrir: sem 
     expect(await secoesQueCitam('TESTE-0001')).toEqual([])
     expect((await item('TESTE-0001'))!.itens[0]).toMatchObject({ semFigura: false, apelidos: [] })
     expect((await passoDaLeitura('TESTE', { trecho: 'PA-TESTE-I.S.10-ovw-1' }))!.linhas[0]!.caminho).toBeNull()
+  })
+})
+
+describe('a hipótese da seção sobre uma peça que a seção não cita (revisão final da segunda passada da Nunn, M1)', () => {
+  // na Nunn, a hipótese da seção do tipo-pai fala de uma figura de subtipo (regra s2), que a seção não cita; no pacote
+  // sintético, a HY-900304 passa a falar da figura K 7 (Tf. 89,7 = PE00003), que a seção K2.B.III.2 não cita
+  beforeAll(async () => {
+    usarMotor(await bancoDeTeste({ escrita: true }))
+    await abrirBanco()
+    await executar("UPDATE pub_TESTEN.hypothesis SET target_id = 'TESTEN-K007' WHERE id = 'HY-900304'")
+  })
+  afterAll(() => usarMotor(null))
+
+  it('secaoDaObra: a peça vem em `alvos`, com o rótulo como o livro a imprime; `figuras` continua só com as citadas', async () => {
+    const s = (await secaoDaObra('TESTEN', 'K2.B.III.2'))!
+    expect(s.hipoteses.find((h) => h.id === 'HY-900304')!.alvo).toMatchObject({ itemId: 'TESTEN-K007', numero: 'PE00003' })
+    expect(s.alvos.map((f) => [f.itemId, f.numero, f.origem])).toEqual([['TESTEN-K007', 'PE00003', 'TESTEN Tf. 89,7']])
+    expect(s.figuras.map((f) => f.itemId)).not.toContain('TESTEN-K007')
   })
 })
