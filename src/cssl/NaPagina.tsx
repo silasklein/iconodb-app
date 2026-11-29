@@ -6,8 +6,9 @@
 import { Fragment, useId, type ReactNode } from 'react'
 import { htmlComItalico, TextoComTermos } from '../item/Secoes'
 import type { Idioma } from '../item/Leitura'
+import type { Termo } from '../banco/tipos'
 import type { MetaCssl, RegistroCssl } from './consultas'
-import { cabeEm, linguaDoCampo, marcaDoRegistro, mesmoTexto, textoMostrado, type CampoDaFicha, type LinhaDaBibliografiaCssl } from './integracao'
+import { cabeEm, frases, frasesRepetidas, linguaDoCampo, marcaDoRegistro, mesmoTexto, recortar, textoMostrado, type Trecho, type CampoDaFicha, type LinhaDaBibliografiaCssl } from './integracao'
 import './Integracao.css'
 
 /** A marca da fonte: «CSSL», ou «CSSL Prova 7» quando a peça tem mais de um registro. */
@@ -77,9 +78,18 @@ export function CsslNaCabeca({ registros }: { registros: readonly RegistroCssl[]
 }
 
 /** O campo da CSSL como a página o mostra: o português (com verbetes e links) ou o original, com o `lang` certo. */
-export function CampoDaCssl({ r, campo, idioma }: { r: RegistroCssl; campo: CampoDaFicha; idioma: Idioma }) {
+export function CampoDaCssl({ r, campo, idioma, fora }: { r: RegistroCssl; campo: CampoDaFicha; idioma: Idioma; fora?: readonly Trecho[] }) {
   const pt = idioma === 'pt' ? r.pt[campo] : undefined
   const links = r.links[campo]
+  if (fora && fora.length > 0) {
+    // sem as frases que o livro já diz (mesclagem por frase): o resto, com os verbetes e os links que ficam inteiros
+    const c = pt ? recortar(pt.texto, fora, pt.termos, links?.pt) : recortar(r[campo]!, fora, [], links?.original)
+    return (
+      <span lang={pt ? 'pt-BR' : linguaDoCampo(r, campo)}>
+        <TextoComTermos texto={c.texto} termos={c.termos} links={c.links} />
+      </span>
+    )
+  }
   if (pt)
     return (
       <span lang="pt-BR">
@@ -118,6 +128,8 @@ export interface ValorDoLivro {
   marca: string
   dica?: string
   testId?: string
+  /** O texto com os verbetes, para a mesclagem por frase poder tirar uma frase dele (sem isto, ele fica inteiro). */
+  fonte?: { texto: string; termos: readonly Termo[]; lang: string }
 }
 
 /**
@@ -141,12 +153,22 @@ export function ValorComFontes({
   idioma: Idioma
 }) {
   const comValor = campo ? registros.filter((r) => r[campo]) : []
-  const texto = (r: RegistroCssl) => textoMostrado(r, campo!, idioma)
+  const texto = (r: RegistroCssl) => textoMostrado(r, campo!, idioma) ?? ''
   // por valor do livro: os registros iguais; os mais diferenciados (que tomam o lugar dele); os que cabem nele
   const iguais = new Map<string, RegistroCssl[]>()
   const maiores = new Map<string, RegistroCssl[]>()
   const menores = new Map<string, RegistroCssl[]>()
   const grupos: RegistroCssl[][] = []
+  const parciais = new Map<string, { rs: RegistroCssl[]; daCssl: Trecho[]; doLivro: Trecho[] }>()
+  // as frases do livro que cabem numa frase MAIS rica da CSSL (as de mesmo conteúdo saem da CSSL, não do livro)
+  const livroFora = (l: string, c: string): Trecho[] => {
+    const deC = frases(c).map((f) => c.slice(f.inicio, f.fim))
+    return frasesRepetidas(l, c).filter((f) => {
+      const frase = l.slice(f.inicio, f.fim)
+      return deC.some((x) => cabeEm(frase, x) && !cabeEm(x, frase))
+    })
+  }
+  const trechosDe = (t: string, fs: readonly Trecho[]) => fs.map((f) => t.slice(f.inicio, f.fim).trim()).join(' ')
   const junto = (m: Map<string, RegistroCssl[]>, k: string, r: RegistroCssl) => m.set(k, [...(m.get(k) ?? []), r])
   for (const r of comValor) {
     const t = texto(r)
@@ -164,6 +186,12 @@ export function ValorComFontes({
     const cabeNoLivro = doLivro.find((v) => cabeEm(t, v.texto))
     if (cabeNoLivro) {
       junto(menores, cabeNoLivro.chave, r)
+      continue
+    }
+    // por frase: as frases de um que já estão numa frase do outro saem dele (a da CSSL, quando as duas dizem o mesmo)
+    const parcial = doLivro.find((v) => v.texto && !parciais.has(v.chave) && (frasesRepetidas(t, v.texto).length > 0 || (v.fonte && livroFora(v.texto, t).length > 0)))
+    if (parcial) {
+      parciais.set(parcial.chave, { rs: [r], daCssl: frasesRepetidas(t, parcial.texto!), doLivro: parcial.fonte ? livroFora(parcial.texto!, t) : [] })
       continue
     }
     const g = grupos.find((x) => mesmoTexto(texto(x[0]!), t))
@@ -188,6 +216,41 @@ export function ValorComFontes({
               </>
             )}
           </span>
+        )
+      }
+      const p = parciais.get(v.chave)
+      if (p) {
+        const r = p.rs[0]!
+        const t = texto(r)
+        const corte = p.doLivro.length && v.fonte ? recortar(v.fonte.texto, p.doLivro, v.fonte.termos) : null
+        return (
+          <Fragment key={v.chave}>
+            <span className="ficha-valor ficha-valor-do-livro">
+              {corte ? (
+                <span lang={v.fonte!.lang}>
+                  <TextoComTermos texto={corte.texto} termos={corte.termos} />
+                </span>
+              ) : (
+                v.conteudo
+              )}{' '}
+              <MarcaDaFonte texto={v.marca} dica={v.dica} testId={v.testId} />
+              {p.daCssl.length > 0 && (
+                <>
+                  {' '}
+                  <MarcaCssl texto={marcaCssl(p.rs)} dica={`${marcaCssl(p.rs)}: ${trechosDe(t, p.daCssl)}`} />
+                </>
+              )}
+            </span>{' '}
+            <span className="ficha-valor ficha-valor-cssl">
+              <CampoDaCssl r={r} campo={campo!} idioma={idioma} fora={p.daCssl} /> <MarcaCssl texto={marcaCssl(p.rs)} />
+              {p.doLivro.length > 0 && (
+                <>
+                  {' '}
+                  <MarcaDaFonte texto={v.marca} dica={`${v.marca}: ${trechosDe(v.fonte!.texto, p.doLivro)}`} />
+                </>
+              )}
+            </span>
+          </Fragment>
         )
       }
       return (

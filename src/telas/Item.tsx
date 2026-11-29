@@ -1174,6 +1174,7 @@ function Ficha({
           texto,
           marca: marcaDoItem(c.itemId),
           conteudo: <span lang={pt ? 'pt-BR' : 'de'}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(c.literal)}</span>,
+          fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : 'de' },
         }
       })
   const linha = (doLivro: ValorDoLivro[], campo: 'objeto' | 'contexto' | 'datacao' | 'acervo' | null): ReactNode | null =>
@@ -1215,6 +1216,7 @@ function Ficha({
           texto: sem.texto,
           marca: marcaDoItem(c.itemId),
           conteudo: <span lang={pt ? 'pt-BR' : 'de'}>{termos.length ? <TextoComTermos texto={sem.texto} termos={termos} /> : semPonto(sem.texto)}</span>,
+          fonte: { texto: sem.texto, termos, lang: pt ? 'pt-BR' : 'de' },
         },
       ]
     })

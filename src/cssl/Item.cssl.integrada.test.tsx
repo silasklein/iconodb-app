@@ -291,3 +291,42 @@ describe('as fontes na ficha (pedidos do usuário, 29/11)', () => {
     expect(campos.every((c) => /^(0|8) /.test(c ?? ''))).toBe(true)
   })
 })
+
+describe('a mesclagem por frase na ficha', () => {
+  it('«Túmulo J 9.» do livro está em «Tomb J 9 (…)» da CSSL: sai do livro, e a marca do livro vai ao lado da CSSL, com a frase na dica', () => {
+    const livro = 'Tell Probe Teste, no vale de prova. Túmulo J 9.'
+    const r = {
+      doi: null,
+      sitio: 'Tell Probe Teste',
+      objeto: null,
+      datacao: null,
+      acervo: null,
+      bibliografia: null,
+      iconografia: null,
+      lingua: 'de',
+      pt: {},
+      links: {},
+      ligacoes: [],
+      imagens: [],
+      uuid: 'a',
+      identificador: 'Teste-CSSL 1',
+      contexto: 'Tomb J 9 (Bronze Médio III), objeto nº 40.',
+    }
+    render(
+      <MemoryRouter>
+        <p data-testid="achado">
+          <ValorComFontes
+            doLivro={[{ chave: 'c3', texto: livro, marca: 'TESTE', conteudo: livro, fonte: { texto: livro, termos: [], lang: 'pt-BR' } }]}
+            registros={[r]}
+            campo="contexto"
+            idioma="pt"
+          />
+        </p>
+      </MemoryRouter>,
+    )
+    const achado = screen.getByTestId('achado')
+    expect(achado).toHaveTextContent(/^Tell Probe Teste, no vale de prova\. TESTE Tomb J 9 \(Bronze Médio III\), objeto nº 40\. CSSL TESTE \(TESTE: Túmulo J 9\.\)$/)
+    const marcas = within(achado).getAllByTestId('marca-da-fonte')
+    expect(marcas[1]!.querySelector('[data-tip]')).toHaveAttribute('data-tip', 'TESTE: Túmulo J 9.')
+  })
+})
