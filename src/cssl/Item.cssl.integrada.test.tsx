@@ -6,7 +6,7 @@
  * - a bibliografia: a citação da CSSL com a marca, embaixo da mesma obra do livro quando há (C-6);
  * - o botão dos originais diz as línguas que aparecem (C-12); a legenda da imagem diz a vista (C-10).
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
@@ -34,11 +34,15 @@ beforeAll(async () => {
 })
 afterAll(() => usarMotor(null))
 
-/** A linha da ficha pelo rótulo (o `dd` dela). */
-async function linhaDaFicha(rotulo: string, nome = 'Ficha') {
-  const ficha = await screen.findByRole('group', { name: nome })
-  const dt = await within(ficha).findByText(rotulo, { selector: 'dt' })
-  return dt.nextElementSibling as HTMLElement
+/** A linha da ficha pelo rótulo (o `dd` dela), nas sempre à vista ou nas de «Mais dados da ficha», mesmo fechadas (29/11). */
+async function linhaDaFicha(rotulo: string) {
+  await screen.findByRole('heading', { level: 1 })
+  let dt: Element | undefined
+  await waitFor(() => {
+    dt = [...document.querySelectorAll('.item-ficha dt')].find((t) => t.textContent === rotulo)
+    expect(dt).toBeDefined()
+  })
+  return dt!.nextElementSibling as HTMLElement
 }
 
 describe('a ficha com a CSSL (computador)', () => {
@@ -85,24 +89,26 @@ describe('a ficha com a CSSL (computador)', () => {
   })
 })
 
-describe('a ficha com a CSSL (celular)', () => {
-  beforeEach(() => instalarMatchMedia(390))
-
-  it('as linhas que só a CSSL tem ficam atrás de «Mais dados da ficha»; as divergências ficam à vista', async () => {
-    abrir('/item/PE00005')
-    await linhaDaFicha('Data')
-    const botao = await screen.findByRole('button', { name: 'Mais dados da ficha (2)' })
-    expect(botao).toHaveAttribute('aria-expanded', 'false')
-    const mais = document.getElementById(botao.getAttribute('aria-controls')!)!
-    expect(mais).not.toBeVisible()
-    expect(within(await screen.findByRole('group', { name: 'Ficha' })).queryByText('Achado')).toBeNull()
-    await userEvent.click(botao)
-    expect(botao).toHaveAttribute('aria-expanded', 'true')
-    expect(botao).toHaveTextContent('Menos dados da ficha')
-    expect(mais).toBeVisible()
-    expect(within(mais).getByText('Achado', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Tomb teste 1. CSSL')
-    expect(within(mais).getByText('Tipo', { selector: 'dt' })).toBeInTheDocument()
-  })
+describe('a ficha: o que fica à vista e o que começa fechado (pedido do usuário, 29/11)', () => {
+  for (const largura of [390, 1400]) {
+    it(`Sítio, Data e Medidas à vista; Achado, Tipo e Acervo atrás de «Mais dados da ficha» (${largura} px)`, async () => {
+      instalarMatchMedia(largura)
+      abrir('/item/PE00005')
+      await linhaDaFicha('Acervo')
+      const vista = screen.getByRole('group', { name: 'Ficha' })
+      expect(within(vista).getAllByRole('term').map((t) => t.textContent)).toEqual(['Sítio', 'Data', 'Medidas'])
+      const botao = screen.getByRole('button', { name: 'Mais dados da ficha (3)' })
+      expect(botao).toHaveAttribute('aria-expanded', 'false')
+      const mais = document.getElementById(botao.getAttribute('aria-controls')!)!
+      expect(mais).not.toBeVisible()
+      await userEvent.click(botao)
+      expect(botao).toHaveAttribute('aria-expanded', 'true')
+      expect(botao).toHaveTextContent('Menos dados da ficha')
+      expect(mais).toBeVisible()
+      expect(within(mais).getAllByRole('term').map((t) => t.textContent)).toEqual(['Achado', 'Tipo', 'Acervo'])
+      expect(within(mais).getByText('Achado', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Tomb teste 1. CSSL')
+    })
+  }
 })
 
 describe('a voz, o botão dos originais e a imagem', () => {

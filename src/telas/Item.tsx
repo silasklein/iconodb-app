@@ -16,7 +16,7 @@ import { imagensComCssl } from '../cssl/ordem'
 // a descrição é uma voz, os dados vão à cabeça e à ficha, a bibliografia e o crédito à Bibliografia.
 import { VozDaCssl } from '../cssl/VozDaCssl'
 import { CsslNaCabeca, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
-import { linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
+import { acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { Leitura, type Idioma } from '../item/Leitura'
 import { acharLinks } from '../item/links'
@@ -180,6 +180,8 @@ export { LARGURA_DO_PAINEL_LATERAL }
 const SEM_CSSL: readonly RegistroCssl[] = []
 /** Os campos do catálogo que a ficha mostra no topo (3 sítio e achado, 4 datação, 5 descrição, 6 medidas, 7 acervo e publicação). */
 const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7])
+/** As linhas da ficha sempre à vista; as outras começam fechadas em «Mais dados da ficha» (pedido do usuário, 29/11). */
+const SEMPRE_A_VISTA = new Set(['Sítio', 'Data', 'Medidas'])
 
 function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; ligados?: readonly string[]; ligadoDe?: string | null }) {
   const numeracao = useNumeracao()
@@ -749,7 +751,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         </p>
       )}
       <Cabeca d={d} skcLigados={skcLigados} livrosLigados={livrosLigados} daCssl={daCssl} />
-      {!abb && <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} computador={computador} />}
+      {!abb && <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} />
       {!computador && (
         <section className="item-imagem" aria-label="Imagem">
@@ -1117,7 +1119,6 @@ function Ficha({
   bibliografia = d.bibliografia,
   daCssl = [],
   idioma = 'pt',
-  computador = true,
 }: {
   d: ItemDetalhe
   doUsuario?: readonly ImagemDoUsuario[]
@@ -1125,7 +1126,6 @@ function Ficha({
   /** Os registros da CSSL do objeto: os dados deles entram na ficha com a marca «CSSL» (auditoria de 29/11/2026, 3.1). */
   daCssl?: readonly RegistroCssl[]
   idioma?: Idioma
-  computador?: boolean
 }) {
   const vivos = useSitiosVivos()
   const [params] = useSearchParams()
@@ -1198,8 +1198,35 @@ function Ficha({
         : []
   const dataNaFicha = linha(dataDoLivro, 'datacao')
   if (dataNaFicha) linhas.push(['Data', dataNaFicha, false])
-  // o acervo: o campo 7 (acervo e publicação, como impresso), senão o das afirmações
-  const acervo = linha(doCampo(7).length > 0 ? doCampo(7) : d.acervo ? [{ chave: 'acervo', texto: d.acervo, marca: siglaPrincipal, conteudo: d.acervo }] : [], 'acervo')
+  // o acervo: o campo 7 («acervo e publicação») sem as citações, que já estão na Bibliografia (pedido do usuário, 29/11); senão
+  // o das afirmações, também sem elas
+  const citacoesDoItem = (itemId: string | null) => d.bibliografia.filter((r) => r.categoria === 7 && (itemId === null || r.itemId === itemId)).map((r) => r.bruto)
+  const doAcervo: ValorDoLivro[] = doCatalogo
+    .filter((c) => c.categoria === 7)
+    .flatMap((c) => {
+      const pt = idioma === 'pt' && c.texto !== null
+      const bruto = pt ? c.texto! : c.literal
+      const sem = acervoSemCitacoes(bruto, citacoesDoItem(c.itemId))
+      if (!sem) return []
+      const termos = pt && sem.prefixo ? c.termos.filter((t) => t.fim <= sem.texto.length) : []
+      return [
+        {
+          chave: c.unidade,
+          texto: sem.texto,
+          marca: marcaDoItem(c.itemId),
+          conteudo: <span lang={pt ? 'pt-BR' : 'de'}>{termos.length ? <TextoComTermos texto={sem.texto} termos={termos} /> : semPonto(sem.texto)}</span>,
+        },
+      ]
+    })
+  const acervoDasAfirmacoes = d.acervo ? acervoSemCitacoes(d.acervo, citacoesDoItem(null)) : null
+  const acervo = linha(
+    doCatalogo.some((c) => c.categoria === 7)
+      ? doAcervo
+      : acervoDasAfirmacoes
+        ? [{ chave: 'acervo', texto: acervoDasAfirmacoes.texto, marca: siglaPrincipal, conteudo: semPonto(acervoDasAfirmacoes.texto) }]
+        : [],
+    'acervo',
+  )
   if (acervo) linhas.push(['Acervo', acervo, false])
   // as medidas: no livro em capítulos, com a escala da prancha; senão o campo 6, ou as das afirmações
   const medidas: ValorDoLivro[] =
@@ -1215,8 +1242,10 @@ function Ficha({
   if (capitulos) linhas.push(...creditos)
   if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario), false])
   if (linhas.length === 0) return null
-  const atras = computador ? [] : linhas.filter(([, , soDaCssl]) => soDaCssl)
-  const aVista = computador ? linhas : linhas.filter(([, , soDaCssl]) => !soDaCssl)
+  // Sempre à vista: Sítio, Data e Medidas; o resto começa fechado em «Mais dados da ficha», no celular e no computador
+  // (pedido do usuário, 29/11).
+  const atras = linhas.filter(([rotulo]) => !SEMPRE_A_VISTA.has(rotulo))
+  const aVista = linhas.filter(([rotulo]) => SEMPRE_A_VISTA.has(rotulo))
   const desenhar = (ls: typeof linhas) =>
     ls.map(([rotulo, valor]) => (
       <div key={rotulo}>
@@ -1226,9 +1255,11 @@ function Ficha({
     ))
   return (
     <>
-      <dl className="item-ficha" role="group" aria-label="Ficha">
-        {desenhar(aVista)}
-      </dl>
+      {aVista.length > 0 && (
+        <dl className="item-ficha" role="group" aria-label="Ficha">
+          {desenhar(aVista)}
+        </dl>
+      )}
       {atras.length > 0 && (
         <>
           <p className="ficha-mais">

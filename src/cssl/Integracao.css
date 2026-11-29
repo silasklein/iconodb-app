@@ -106,3 +106,9 @@
 .ficha-mais-lista[hidden] {
   display: none;
 }
+/* No computador a ficha não tem margem lateral: o botão «Mais dados da ficha» também não. */
+@media (min-width: 768px) {
+  .ficha-mais {
+    margin: 8px 0 0;
+  }
+}

@@ -73,7 +73,8 @@ describe('Item', () => {
       const ficha = screen.getByRole('group', { name: 'Ficha' })
       expect(within(ficha).getByRole('link', { name: 'Maḥteṣ Teste' })).toHaveAttribute('href', '/sitio/TESTE-1')
       expect(ficha).toHaveTextContent('Calcolítico inicial de teste (4500–4000 aEC)')
-      expect(ficha).toHaveTextContent('Musterstadt, Testmuseum, Inv. T-0001')
+      // o acervo começa fechado em «Mais dados da ficha» (29/11)
+      expect(document.querySelector('.ficha-mais-lista')).toHaveTextContent('Musterstadt, Testmuseum, Inv. T-0001')
       expect(ficha).toHaveTextContent('H 4,2; B 3,1')
       // ordem no documento: cabeça, ficha, imagem, leituras
       const ordem = [cabeca, ficha, screen.getByRole('region', { name: 'Imagem' }), leituras()]

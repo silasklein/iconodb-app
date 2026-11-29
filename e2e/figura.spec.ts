@@ -32,11 +32,15 @@ test('abrir a figura TESTEG-0001a pela busca: o rótulo no título, o sítio, o 
   await expect(cabeca.getByTestId('numeros-nas-fontes')).toHaveText('figura do TESTEG')
 
   const ficha = page.getByRole('group', { name: 'Ficha' })
-  await expect(ficha.getByRole('term')).toHaveText(['Sítio', 'Crédito'])
+  // o crédito começa fechado em «Mais dados da ficha» (29/11)
+  await expect(ficha.getByRole('term')).toHaveText(['Sítio'])
+  await page.getByRole('button', { name: 'Mais dados da ficha (1)' }).click()
+  const mais = page.getByRole('group', { name: 'Mais dados', exact: true })
+  await expect(mais.getByRole('term')).toHaveText(['Crédito'])
   // o sítio do achado «do texto» (M6): o nome do destino, o link ao sítio do livro e a marca com o link ao § 2
   await expect(ficha.getByRole('link', { name: 'Tell Probe Teste' })).toHaveAttribute('href', /#\/sitio\/TESTEG-2$/)
   await expect(ficha.getByTestId('marca-do-texto').getByRole('link', { name: /§ 2/ })).toHaveAttribute('href', /#\/paragrafo\/TESTEG\/2$/)
-  await expect(ficha.getByRole('definition').nth(1)).toHaveText('Autor 1999: 22 Abb. 4 (Testkredit)')
+  await expect(mais.getByRole('definition')).toHaveText('Autor 1999: 22 Abb. 4 (Testkredit)')
   // as hipóteses dos §§ sobre a 1a (segunda passada do GGG, q8: HY-900201 e HY-900205; e HY-900206, Tarefa 5b)
   await expect(page.getByRole('button', { name: /^Hipóteses por nível/ })).toContainText('3')
   await expect(page.getByRole('button', { name: /^Catálogo/ })).toHaveCount(0)

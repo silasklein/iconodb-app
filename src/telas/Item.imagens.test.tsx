@@ -79,9 +79,10 @@ describe('Item com imagens do usuário', () => {
     expect(await within(painel()).findByRole('img', { name: 'Imagem 2 de CA00002' })).toHaveAttribute('src', expect.stringMatching(/^blob:usuario\//))
     expect(within(painel()).getByText('Museu de Teste · vista frontal')).toBeInTheDocument()
     expect(within(painel()).getByText('SKC')).toBeInTheDocument()
-    const ficha = screen.getByRole('group', { name: 'Ficha' })
-    expect(within(ficha).getByText('Imagens')).toBeInTheDocument()
-    expect(within(ficha).getByText('2 · 1 do livro; 1 SKC (Museu de Teste)')).toBeInTheDocument()
+    // a linha Imagens começa fechada em «Mais dados da ficha» (29/11)
+    const mais = document.querySelector<HTMLElement>('.ficha-mais-lista')!
+    expect(within(mais).getByText('Imagens')).toBeInTheDocument()
+    expect(within(mais).getByText('2 · 1 do livro; 1 SKC (Museu de Teste)')).toBeInTheDocument()
   })
 
   it('a principal abre primeiro', async () => {

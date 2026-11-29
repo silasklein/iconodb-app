@@ -7,14 +7,17 @@ import { Fragment, useId, type ReactNode } from 'react'
 import { htmlComItalico, TextoComTermos } from '../item/Secoes'
 import type { Idioma } from '../item/Leitura'
 import type { MetaCssl, RegistroCssl } from './consultas'
-import { linguaDoCampo, marcaDoRegistro, mesmoTexto, textoMostrado, type CampoDaFicha, type LinhaDaBibliografiaCssl } from './integracao'
+import { cabeEm, linguaDoCampo, marcaDoRegistro, mesmoTexto, textoMostrado, type CampoDaFicha, type LinhaDaBibliografiaCssl } from './integracao'
 import './Integracao.css'
 
 /** A marca da fonte: «CSSL», ou «CSSL Prova 7» quando a peça tem mais de um registro. */
-export function MarcaCssl({ texto = 'CSSL' }: { texto?: string }) {
+export function MarcaCssl({ texto = 'CSSL', dica }: { texto?: string; dica?: string }) {
   return (
     <small className="item-ficha-do-texto marca-cssl" data-testid="marca-cssl">
-      <span className="marca-skc">{texto}</span>
+      <span className={`marca-skc${dica ? ' tip-start' : ''}`} data-tip={dica}>
+        {texto}
+      </span>
+      {dica && <span className="so-leitor"> ({dica})</span>}
     </small>
   )
 }
@@ -118,10 +121,13 @@ export interface ValorDoLivro {
 }
 
 /**
- * O valor da ficha com as fontes (decisões do usuário, 29/11): cada valor na MESMA linha, com a marca da fonte no fim
- * («Período persa (séc. 6–4 aEC) [NUNN] Período persa (final do séc. 6–…). [CSSL]»); o do livro primeiro. O valor da CSSL
- * igual ao de um livro não se repete: o do livro leva as duas marcas. Registros da CSSL com o mesmo valor: um valor, com as
- * marcas de todos.
+ * O valor da ficha com as fontes (pedidos do usuário, 29/11): cada valor na MESMA linha, com a marca da fonte no fim; o do
+ * livro primeiro. Mescla:
+ * - valor igual: uma vez, com as marcas das duas fontes;
+ * - um cabe inteiro no outro (toda palavra de conteúdo de um está no outro: «Período persa (séc. 6–4 aEC)» e «Período persa
+ *   (final do séc. 6–final do séc. 4 aEC)»): fica só o mais diferenciado, com a marca da fonte dele; a marca da outra fonte
+ *   vem ao lado, com o texto dela na dica (nada se perde);
+ * - senão, os dois. Registros da CSSL com o mesmo valor: um valor, com as marcas de todos.
  */
 export function ValorComFontes({
   doLivro,
@@ -135,32 +141,73 @@ export function ValorComFontes({
   idioma: Idioma
 }) {
   const comValor = campo ? registros.filter((r) => r[campo]) : []
+  const texto = (r: RegistroCssl) => textoMostrado(r, campo!, idioma)
+  // por valor do livro: os registros iguais; os mais diferenciados (que tomam o lugar dele); os que cabem nele
   const iguais = new Map<string, RegistroCssl[]>()
+  const maiores = new Map<string, RegistroCssl[]>()
+  const menores = new Map<string, RegistroCssl[]>()
   const grupos: RegistroCssl[][] = []
+  const junto = (m: Map<string, RegistroCssl[]>, k: string, r: RegistroCssl) => m.set(k, [...(m.get(k) ?? []), r])
   for (const r of comValor) {
-    const t = textoMostrado(r, campo!, idioma)
-    const doMesmo = doLivro.find((v) => mesmoTexto(v.texto, t))
-    if (doMesmo) {
-      iguais.set(doMesmo.chave, [...(iguais.get(doMesmo.chave) ?? []), r])
+    const t = texto(r)
+    const igual = doLivro.find((v) => mesmoTexto(v.texto, t))
+    if (igual) {
+      junto(iguais, igual.chave, r)
       continue
     }
-    const g = grupos.find((x) => mesmoTexto(textoMostrado(x[0]!, campo!, idioma), t))
+    // o maior tem de ter o MESMO texto nos registros que tomam o lugar (senão, cada um fica no seu grupo)
+    const cabeNaCssl = doLivro.find((v) => cabeEm(v.texto, t) && (!maiores.get(v.chave) || mesmoTexto(texto(maiores.get(v.chave)![0]!), t)))
+    if (cabeNaCssl) {
+      junto(maiores, cabeNaCssl.chave, r)
+      continue
+    }
+    const cabeNoLivro = doLivro.find((v) => cabeEm(t, v.texto))
+    if (cabeNoLivro) {
+      junto(menores, cabeNoLivro.chave, r)
+      continue
+    }
+    const g = grupos.find((x) => mesmoTexto(texto(x[0]!), t))
     if (g) g.push(r)
     else grupos.push([r])
   }
   const marcaCssl = (rs: readonly RegistroCssl[]) => (registros.length > 1 ? `CSSL ${rs.map((r) => r.identificador).join(' · ')}` : 'CSSL')
+  const dicaDoLivro = (v: ValorDoLivro) => `${v.marca}${v.dica ? `, ${v.dica}` : ''}: ${v.texto ?? ''}`.trim()
   const pecas: ReactNode[] = [
-    ...doLivro.map((v) => (
-      <span key={v.chave} className="ficha-valor ficha-valor-do-livro">
-        {v.conteudo} <MarcaDaFonte texto={v.marca} dica={v.dica} testId={v.testId} />
-        {iguais.has(v.chave) && (
-          <>
-            {' '}
-            <MarcaCssl texto={marcaCssl(iguais.get(v.chave)!)} />
-          </>
-        )}
-      </span>
-    )),
+    ...doLivro.map((v) => {
+      const maior = maiores.get(v.chave)
+      if (maior) {
+        // o da CSSL é mais diferenciado: ele fica, e a marca do livro vem ao lado, com o texto do livro na dica
+        return (
+          <span key={v.chave} className="ficha-valor ficha-valor-mesclado">
+            <CampoDaCssl r={maior[0]!} campo={campo!} idioma={idioma} /> <MarcaCssl texto={marcaCssl(maior)} />{' '}
+            <MarcaDaFonte texto={v.marca} dica={dicaDoLivro(v)} testId={v.testId} />
+            {iguais.has(v.chave) && (
+              <>
+                {' '}
+                <MarcaCssl texto={marcaCssl(iguais.get(v.chave)!)} />
+              </>
+            )}
+          </span>
+        )
+      }
+      return (
+        <span key={v.chave} className="ficha-valor ficha-valor-do-livro">
+          {v.conteudo} <MarcaDaFonte texto={v.marca} dica={v.dica} testId={v.testId} />
+          {iguais.has(v.chave) && (
+            <>
+              {' '}
+              <MarcaCssl texto={marcaCssl(iguais.get(v.chave)!)} />
+            </>
+          )}
+          {(menores.get(v.chave) ?? []).map((r) => (
+            <Fragment key={r.uuid}>
+              {' '}
+              <MarcaCssl texto={marcaCssl([r])} dica={`${marcaCssl([r])}: ${texto(r)}`} />
+            </Fragment>
+          ))}
+        </span>
+      )
+    }),
     ...grupos.map((g) => (
       <span key={g[0]!.uuid} className="ficha-valor ficha-valor-cssl">
         <CampoDaCssl r={g[0]!} campo={campo!} idioma={idioma} /> <MarcaCssl texto={marcaCssl(g)} />

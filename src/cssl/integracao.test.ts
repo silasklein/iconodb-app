@@ -3,7 +3,7 @@
  * texto igual, quebrar a bibliografia do registro em linhas com os links e a obra, o rótulo do botão dos originais e as vistas.
  */
 import type { RegistroCssl } from './consultas'
-import { linhasDaBibliografia, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, vistaDaImagemCssl, vozesDaCssl } from './integracao'
+import { acervoSemCitacoes, cabeEm, linhasDaBibliografia, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, vistaDaImagemCssl, vozesDaCssl } from './integracao'
 
 function registro(campos: Partial<RegistroCssl> & Pick<RegistroCssl, 'uuid' | 'identificador'>): RegistroCssl {
   return {
@@ -120,5 +120,29 @@ describe('o rótulo do botão dos originais e as vistas', () => {
     expect(nomeDaVista('drawingTop')).toBe('drawingTop')
     expect(vistaDaImagemCssl({ id: 'CSSL-u-1', identificador: 'Teste-CSSL 4', vista: 'photoBase' })).toEqual({ identificador: 'Teste-CSSL 4', vista: 'photoBase' })
     expect(vistaDaImagemCssl({ id: 'IMG-TESTE-0023-1' })).toBeNull()
+  })
+})
+
+describe('mesclar valores (pedidos do usuário, 29/11)', () => {
+  it('cabe: toda palavra de conteúdo de um está no outro (sem acento, sem maiúsculas, sem pontuação)', () => {
+    expect(cabeEm('Período persa (séc. 6–4 aEC)', 'Período persa (final do séc. 6–final do séc. 4 aEC).')).toBe(true)
+    expect(cabeEm('Escaravelho. Jaspe', 'Escaravelho, tipo -/II+I/d5 (Tufnell/Keel). Material: jaspe; cor: verde-escura.')).toBe(true)
+    expect(cabeEm('Musterstadt, Testmuseum, 10.316.', 'Musterstadt; Testmuseum, nº de inv. IA 10.316.')).toBe(true)
+    // período diferente ou detalhe que o outro não tem: não cabe
+    expect(cabeEm('Bronze Médio IIB Antigo (1ª metade do séc. 17 aEC)', 'Bronze Médio II (meados do séc. 19–final do séc. 18 aEC)')).toBe(false)
+    expect(cabeEm('Escaravelho. Esteatita cozida com vestígios de vidrado verde.', 'Escaravelho, tipo X. Material: esteatita (queimada).')).toBe(false)
+    expect(cabeEm('', 'x')).toBe(false)
+  })
+})
+
+describe('o acervo sem as citações do campo 7', () => {
+  it('tira as citações (que estão na Bibliografia) e limpa a pontuação; só citação: nada; sem citação achada: igual', () => {
+    const t = 'Musterstadt, Testmuseum, 10.316. Autor et al. 1965: 633 fig.296,14; Autora 1989: No 41; Autor/Autora ⁵2001: Abb.2.'
+    expect(acervoSemCitacoes(t, ['Autor et al. 1965: 633 fig.296,14', 'Autora 1989: No 41', 'Autor/Autora ⁵2001: Abb.2'])).toEqual({
+      texto: 'Musterstadt, Testmuseum, 10.316.',
+      prefixo: true,
+    })
+    expect(acervoSemCitacoes('Musterfrau u. a., 1975, Nr. 16 (Musterstadt)', ['Musterfrau u. a., 1975, Nr. 16 (Musterstadt)'])).toBeNull()
+    expect(acervoSemCitacoes('Musterstadt, Testmuseum.', ['Autor 1999: 1'])).toEqual({ texto: 'Musterstadt, Testmuseum.', prefixo: true })
   })
 })

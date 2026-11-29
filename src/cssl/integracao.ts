@@ -208,3 +208,65 @@ function obraDaParte(parte: string, obras: readonly ObraCitadaCssl[], doLink: st
 
 /** «CSSL» com um registro; «CSSL Prova 7» quando a peça tem mais de um (a marca diz de qual). */
 export const marcaDoRegistro = (r: Pick<RegistroCssl, 'identificador'>, total: number): string => (total > 1 ? `CSSL ${r.identificador}` : 'CSSL')
+
+/** As palavras que não contam na comparação de conteúdo (artigos, preposições, conjunções). */
+const VAZIAS = new Set(['a', 'o', 'as', 'os', 'de', 'do', 'da', 'dos', 'das', 'e', 'em', 'no', 'na', 'nos', 'nas', 'com', 'um', 'uma', 'ou', 'the', 'of', 'and', 'in', 'with', 'or', 'und', 'der', 'die', 'das', 'mit', 'oder', 'im'])
+
+/** As palavras de conteúdo de um texto: sem acento, sem maiúsculas, sem pontuação, sem as palavras vazias. */
+export function palavras(t: string): Set<string> {
+  const limpo = t
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[ªº]/g, '')
+    .toLocaleLowerCase('pt-BR')
+  return new Set(limpo.split(/[^\p{L}\p{N}]+/u).filter((p) => p && !VAZIAS.has(p)))
+}
+
+/**
+ * O valor `a` cabe inteiro no `b`? (toda palavra de conteúdo de `a` está em `b`). É a regra do usuário (29/11) para mesclar:
+ * «Período persa (séc. 6–4 aEC)» cabe em «Período persa (final do séc. 6–final do séc. 4 aEC)», e «Escaravelho. Jaspe» em
+ * «Escaravelho, tipo … Material: jaspe; …»; aí fica só o mais diferenciado. «BM IIB Antigo (1ª metade do séc. 17 aEC)» não
+ * cabe em «BM II (meados do séc. 19–…)»: os dois ficam.
+ */
+export function cabeEm(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
+  const pa = palavras(a)
+  if (pa.size === 0) return false
+  const pb = palavras(b)
+  for (const p of pa) if (!pb.has(p)) return false
+  return true
+}
+
+/**
+ * O acervo do campo 7 sem as citações (pedido do usuário, 29/11): o campo 7 do catálogo é «acervo e publicação», e as
+ * citações dele já estão na Bibliografia. Tira cada citação do item (`bib_ref.raw`, como impressa) do texto e limpa a
+ * pontuação que sobra. Sem citação achada, o texto fica como está; só citação, nada (null). `prefixo`: o que ficou é o
+ * começo do texto (então os verbetes dentro dele continuam valendo).
+ */
+export function acervoSemCitacoes(texto: string, citacoes: readonly string[]): { texto: string; prefixo: boolean } | null {
+  const trechos: [number, number][] = []
+  for (const c of citacoes) {
+    const bruto = c.trim()
+    if (!bruto) continue
+    const i = texto.indexOf(bruto)
+    if (i >= 0) trechos.push([i, i + bruto.length])
+  }
+  if (trechos.length === 0) return { texto, prefixo: true }
+  trechos.sort((x, y) => x[0] - y[0])
+  let resto = ''
+  let fim = 0
+  for (const [i, j] of trechos) {
+    if (i >= fim) resto += texto.slice(fim, i)
+    fim = Math.max(fim, j)
+  }
+  resto += texto.slice(fim)
+  const limpo = resto
+    .replace(/\s*[;,]\s*(?=[;,.]|$)/g, '')
+    .replace(/\.(\s*\.)+/g, '.')
+    .replace(/^[\s;,.]+|[\s;,]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  if (!limpo || /^[.;,\s]*$/.test(limpo)) return null
+  const prefixo = texto.startsWith(limpo.replace(/\.$/, ''))
+  return { texto: limpo, prefixo }
+}
