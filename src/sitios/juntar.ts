@@ -8,6 +8,8 @@ import { dadosDoDestino, totalDeObjetos } from './contagem'
 import type { useResolucaoDaLista } from './doUsuario'
 import type { DadosDoSitio, SitioSkc } from './modelo'
 import { regiaoDe } from './regioes'
+import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
+import { CODIGOS_DE_PERIODO, soDoPeriodo, type PorPeriodo } from './periodos'
 
 /** Um sítio da lista: do livro (com a correção do usuário, se há) ou novo do usuário. */
 export interface SitioDaLista extends SitioResumo {
@@ -16,6 +18,18 @@ export interface SitioDaLista extends SitioResumo {
   coordenadaDoUsuario: boolean
   /** A região geográfica deduzida da coordenada (src/sitios/regioes.ts), ou «sem-coordenada». */
   regiaoGeo: string
+  /** Os objetos de cada período (só com `periodos` em `juntar`; a mesma conta de `objetos`, período a período). */
+  porPeriodo?: ReadonlyMap<CodigoDePeriodo, number>
+}
+
+/** As contagens por período que `juntar` precisa (o filtro de período dos Sítios, 29/11/2026). */
+export interface PeriodosParaJuntar {
+  /** Do pacote, por sítio (`objetosDosSitiosPorPeriodo`). */
+  doPacote: PorPeriodo
+  /** Os ligados pela pessoa (`objetosPorSitioEPeriodo`). */
+  daPessoa: PorPeriodo
+  /** Cada árvore sem repetir (`objetosDoPacoteSemRepetirPorPeriodo`); null enquanto não chegou (vale a soma, como `distintos`). */
+  distintos: PorPeriodo | null
 }
 
 /**
@@ -34,6 +48,7 @@ export function juntar(
   daLista: ReturnType<typeof useResolucaoDaLista>,
   todosSkc: readonly SitioSkc[],
   distintos: ReadonlyMap<string, number> | null,
+  periodos?: PeriodosParaJuntar,
 ): { itens: SitioDaLista[]; busca: Map<string, string> } {
   const busca = new Map<string, string>()
   const itens: SitioDaLista[] = []
@@ -64,6 +79,24 @@ export function juntar(
     const regiao = d.origem.regiao !== undefined ? dadosDe(d.origem.regiao).regiaoObjeto : null
     return { coordenada: d.coordenada, regiao, daPessoa, objetos: totalDeObjetos(daLista.resolucao, id, doPacote, daPessoaNoSitio, distintos) }
   }
+  // Os objetos de um sítio em cada período: a mesma conta de `linha(id).objetos`, com as contagens de um período só.
+  const porPeriodoDe = (() => {
+    if (!periodos) return () => undefined
+    const contas = CODIGOS_DE_PERIODO.map((p) => {
+      const pacote = soDoPeriodo(periodos.doPacote, p)
+      const pessoa = soDoPeriodo(periodos.daPessoa, p)
+      const semRepetir = periodos.distintos ? new Map([...periodos.distintos].map(([d, m]) => [d, m.get(p) ?? 0] as const)) : null
+      return { p, pacote: (id: string) => pacote.get(id) ?? 0, pessoa: (id: string) => pessoa.get(id) ?? 0, semRepetir }
+    })
+    return (id: string): ReadonlyMap<CodigoDePeriodo, number> => {
+      const saida = new Map<CodigoDePeriodo, number>()
+      for (const c of contas) {
+        const n = daLista ? totalDeObjetos(daLista.resolucao, id, c.pacote, c.pessoa, c.semRepetir) : c.pacote(id) + c.pessoa(id)
+        if (n > 0) saida.set(c.p, n)
+      }
+      return saida
+    }
+  })()
   for (const s of lista) {
     if (daLista?.destinos.has(s.id)) continue
     const c = correcoes.get(s.id)
@@ -79,6 +112,7 @@ export function juntar(
       doUsuario: false,
       coordenadaDoUsuario: l.daPessoa,
       regiaoGeo: regiaoDe(l.coordenada?.lat, l.coordenada?.lon),
+      ...(periodos ? { porPeriodo: porPeriodoDe(s.id) } : {}),
     })
   }
   for (const s of novos) {
@@ -96,6 +130,7 @@ export function juntar(
       doUsuario: true,
       coordenadaDoUsuario: l.coordenada === null || l.daPessoa,
       regiaoGeo: regiaoDe(l.coordenada?.lat, l.coordenada?.lon),
+      ...(periodos ? { porPeriodo: porPeriodoDe(s.id) } : {}),
     })
   }
   return { itens, busca }

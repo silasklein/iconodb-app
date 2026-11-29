@@ -10,6 +10,8 @@ import { useRedirecionamentos, type Redirecionamentos } from '../pacote/redireci
 import type { Estado } from '../usuario/fusao'
 import { useLido } from '../usuario/useLido'
 import { arvoreDoSitio, objetosDoPacoteNaArvore } from './contagem'
+import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
+import { periodoDoNumero, type PorPeriodo } from './periodos'
 import { eSitioSkc } from './modelo'
 import { pacoteDeSitios, pacoteDeSitiosPronto } from './pacote'
 import { PACOTE_VAZIO, resolverSitios, type PacoteDeSitios, type Resolucao } from './resolucao'
@@ -114,6 +116,48 @@ export type TrocasDosObjetos = ReadonlyMap<string, { sitio: string | null }>
  * uma fica guardada enquanto o mesmo pacote está aberto (o motor e a reabertura).
  */
 export async function objetosDoPacoteSemRepetir(r: Resolucao, trocas?: TrocasDosObjetos | null): Promise<ReadonlyMap<string, number>> {
+  const saida = new Map<string, number>()
+  for (const { d, arvore, numeros } of await numerosDasArvores(r)) saida.set(d, objetosDoPacoteNaArvore(r, arvore, numeros, trocas))
+  return saida
+}
+
+/**
+ * `objetosDoPacoteSemRepetir` por período (o filtro de período dos Sítios, 29/11/2026): para cada destino com absorvidos ou
+ * partes, os objetos do pacote da árvore de cada período, cada um uma vez, com a mesma regra das trocas. Todo destino da conta
+ * tem a sua entrada, mesmo vazia (um período sem objeto na árvore é 0, não a soma dos sítios).
+ */
+export async function objetosDoPacoteSemRepetirPorPeriodo(r: Resolucao, trocas?: TrocasDosObjetos | null): Promise<PorPeriodo> {
+  const saida = new Map<string, Map<CodigoDePeriodo, number>>()
+  for (const { d, arvore, numeros } of await numerosDasArvores(r)) {
+    const porPeriodo = new Map<CodigoDePeriodo, Set<string>>()
+    for (const numero of numeros) {
+      const p = periodoDoNumero(numero)
+      if (p) porPeriodo.set(p, (porPeriodo.get(p) ?? new Set()).add(numero))
+    }
+    saida.set(d, new Map([...porPeriodo].map(([p, ns]) => [p, objetosDoPacoteNaArvore(r, arvore, ns, trocas)] as const)))
+  }
+  return saida
+}
+
+/** `objetosDoPacoteSemRepetirPorPeriodo` para uma tela: null enquanto não chegou. */
+export function useObjetosDoPacoteSemRepetirPorPeriodo(r: Resolucao | null, trocas: TrocasDosObjetos | null): PorPeriodo | null {
+  const [mapa, setMapa] = useState<{ mapa: PorPeriodo } | null>(null)
+  useEffect(() => {
+    if (!r) return
+    let vivo = true
+    objetosDoPacoteSemRepetirPorPeriodo(r, trocas).then(
+      (m) => vivo && setMapa({ mapa: m }),
+      () => undefined,
+    )
+    return () => {
+      vivo = false
+    }
+  }, [r, trocas])
+  return mapa?.mapa ?? null
+}
+
+/** Os números dos objetos do pacote de cada árvore com absorvidos ou partes (guardados por pacote aberto). */
+async function numerosDasArvores(r: Resolucao): Promise<{ d: string; arvore: string[]; numeros: ReadonlySet<string> }[]> {
   const motor = geracaoDoBanco()
   if (semRepetir?.motor !== motor) semRepetir = { motor, porArvore: new Map() }
   const cache = semRepetir.porArvore
@@ -133,9 +177,7 @@ export async function objetosDoPacoteSemRepetir(r: Resolucao, trocas?: TrocasDos
       })
     })
   }
-  const saida = new Map<string, number>()
-  await Promise.all(arvores.map(async ({ d, arvore, chave }) => saida.set(d, objetosDoPacoteNaArvore(r, arvore, await cache.get(chave)!, trocas))))
-  return saida
+  return Promise.all(arvores.map(async ({ d, arvore, chave }) => ({ d, arvore, numeros: await cache.get(chave)! })))
 }
 
 /** `objetosDoPacoteSemRepetir` para uma tela: null enquanto não chegou (quem usa soma, como antes). */

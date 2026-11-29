@@ -17,6 +17,8 @@ import { useLido } from '../usuario/useLido'
 import type { Registro } from '../usuario/fusao'
 import { destinoDe, origensDe, useRedirecionamentos, type Redirecionamentos } from '../pacote/redirecionamentos'
 import { totalDeObjetos } from './contagem'
+import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
+import { periodoDoNumero, somar, type PorPeriodo } from './periodos'
 import { chaveDaGrafia, chaveDoNome, eSitioSkc, hlcDoSitio, lerDadosDoSitio, lerSitioSkc, lerTrocaDeSitio, textosDasGrafias, type DadosDoSitio, type SitioSkc, type TrocaDeSitio } from './modelo'
 import { useSitiosDoPacote, type SitiosDoPacote } from './pacote'
 import type { GrafiaDoPacote, Resolucao } from './resolucao'
@@ -240,6 +242,22 @@ export function objetosPorSitio(estado: Estado, redirecionados?: Redirecionament
     if (id !== '') mais(id)
   }
   for (const t of trocasDeSitio(estado).values()) if (t.sitio) mais(t.sitio)
+  return mapa
+}
+
+/**
+ * `objetosPorSitio` por período (o filtro de período dos Sítios, 29/11/2026): os mesmos objetos, cada um no período dele (o
+ * objeto SKC, o período da ficha; o do livro trocado de sítio, o do número). Os sem período ficam de fora.
+ */
+export function objetosPorSitioEPeriodo(estado: Estado, redirecionados?: Redirecionamentos | null): PorPeriodo {
+  const mapa = new Map<string, Map<CodigoDePeriodo, number>>()
+  for (const r of estado.registros.get('objeto')?.values() ?? []) {
+    if (r.excluido || !eObjetoSkc(r)) continue
+    const ficha = lerFicha(r.campos)
+    const id = ficha.sitio.trim()
+    if (id !== '') somar(mapa, destinoDe(redirecionados, id), ficha.periodo)
+  }
+  for (const [numero, t] of trocasDeSitio(estado)) if (t.sitio) somar(mapa, destinoDe(redirecionados, t.sitio), periodoDoNumero(numero))
   return mapa
 }
 
@@ -486,6 +504,11 @@ export function useObjetosPorSitio(): ReadonlyMap<string, number> {
 }
 /** Os sítios novos do usuário vivos (`sitiosSkc`), todos: também os publicados e os mesclados (os dados de um absorvido). */
 export const useTodosOsSitiosSkc = (): SitioSkc[] => useLido(['sitio'], 'skc', sitiosSkc)
+/** `objetosPorSitioEPeriodo` para uma tela. */
+export function useObjetosPorSitioEPeriodo(): PorPeriodo {
+  const redirecionados = useDestinosDosSitios()
+  return useLido(['objeto', 'item-sitio'], `contagem-periodo|${chaveDosRedirecionamentos(redirecionados)}`, (e) => objetosPorSitioEPeriodo(e, redirecionados))
+}
 
 /** Os sítios novos do usuário vivos (`sitiosSkc`), sem os que o pacote publicou (Tarefa 16) nem os mesclados em outro. */
 export function useSitiosSkc(): SitioSkc[] {

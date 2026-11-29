@@ -213,3 +213,61 @@ describe('Sítios: coordenada 0', () => {
     expect(screen.getByRole('button', { name: 'Mostrar Tell Probe Teste no mapa' })).toBeInTheDocument()
   })
 })
+
+describe('Sítios: o filtro de período (pedido do usuário, 29/11/2026)', () => {
+  beforeEach(async () => usarMotor(await bancoDeTeste()))
+
+  it('a faixa «Período» vem recolhida; aberta, as siglas com os sítios de cada período, o nome na dica e no rótulo', async () => {
+    renderizarRota('/sitios')
+    await screen.findAllByRole('link', { name: /^Tell Probe Teste/ })
+    const botao = screen.getByRole('button', { name: 'Período' })
+    expect(botao).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('group', { name: 'Filtrar por período' })).not.toBeInTheDocument()
+    await userEvent.click(botao)
+    expect(botao).toHaveAttribute('aria-expanded', 'true')
+    const grupo = screen.getByRole('group', { name: 'Filtrar por período' })
+    expect(within(grupo).getByRole('button', { name: 'Todos, 10 sítios' })).toHaveAttribute('aria-pressed', 'true')
+    // TESTE-1 e TESTE-2 têm CA e BA; TESTE-2 (com TESTEG-2 mesclado) e TESTEG-9 têm F2; TESTEN-10 tem PE
+    await waitFor(() => expect(within(grupo).getByRole('button', { name: 'Calcolítico, 2 sítios' })).toHaveTextContent(/^CA2$/))
+    expect(within(grupo).getByRole('button', { name: 'Bronze Antigo, 2 sítios' })).toBeInTheDocument()
+    expect(within(grupo).getByRole('button', { name: 'Ferro II, 2 sítios' })).toHaveAttribute('data-tip', 'Ferro II')
+    expect(within(grupo).getByRole('button', { name: 'Persa, 1 sítio' })).toBeInTheDocument()
+    const vazio = within(grupo).getByRole('button', { name: 'Natufiano, 0 sítios' })
+    expect(vazio).toHaveClass('regiao-chip-vazia')
+    expect(within(grupo).getAllByRole('button').map((b) => b.getAttribute('data-periodo')).filter(Boolean)).toEqual(['NT', 'NE', 'CA', 'BA', 'BI', 'BM', 'BT', 'F1', 'F2', 'F3', 'PE', 'HE', 'RO'])
+  })
+
+  it('marcar um período filtra a lista, a linha mostra «n/total», a faixa fechada diz o marcado e «Limpar filtro» desfaz', async () => {
+    renderizarRota('/sitios')
+    await screen.findAllByRole('link', { name: /^Tell Probe Teste/ })
+    await userEvent.click(screen.getByRole('button', { name: 'Período' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ferro II, 2 sítios' }))
+    await waitFor(() => expect(linhas().map((a) => a.getAttribute('href'))).toEqual(['/sitio/TESTEG-9', '/sitio/TESTE-2']))
+    const tell = document.querySelector('.sitio-linha[data-sitio="TESTE-2"]')!
+    expect(tell.querySelector('.lista-n')).toHaveTextContent(/^1\/4 objetos, 1 nos períodos marcados$/)
+    expect(screen.getByRole('status')).toHaveTextContent('2 sítios · F2')
+    await userEvent.click(screen.getByRole('button', { name: 'Período: Ferro II' }))
+    expect(screen.getByRole('button', { name: 'Período: Ferro II' })).toHaveTextContent('Período · F2')
+    // dois períodos somam; a região cruza
+    await userEvent.click(screen.getByRole('button', { name: 'Período: Ferro II' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Persa, 1 sítio' }))
+    await waitFor(() => expect(linhas()).toHaveLength(3))
+    await userEvent.click(screen.getByRole('button', { name: /^Levante Sul, / }))
+    await waitFor(() => expect(linhas().map((a) => a.getAttribute('href'))).not.toContain('/sitio/TESTEN-10'))
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar filtro' }))
+    await waitFor(() => expect(linhas()).toHaveLength(10))
+    expect(screen.getByRole('button', { name: 'Período' })).toBeInTheDocument()
+  })
+
+  it('o período vem do endereço (?periodos=) e conta como o total: o objeto do absorvido uma vez (Parte 2C)', async () => {
+    usarMotor(await bancoDeTeste({ escrita: true }))
+    await executar(`INSERT INTO pub_TESTE.assertion (subject_type, subject_id, field, value, site_id, publication) VALUES
+                      ('item', 'TESTE-0003', 'findspot', 'Tel Probe Teste', 4, 'TESTE'), ('item', 'TESTE-0001', 'findspot', 'Tel Probe Teste', 4, 'TESTE')`)
+    renderizarRota('/sitios?periodos=CA')
+    await screen.findByRole('link', { name: /^Tell Probe Teste/ })
+    const linha = () => document.querySelector('.sitio-linha[data-sitio="TESTE-2"] .lista-n')
+    // CA00003 e CA00004 do TESTE-2, CA00001 do absorvido TESTE-4 (o CA00003 de novo não conta): 3 de 5
+    await waitFor(() => expect(linha()).toHaveTextContent(/^3\/5 /))
+    expect(linhas().map((a) => a.getAttribute('href'))).toEqual(['/sitio/TESTE-1', '/sitio/TESTE-2'])
+  })
+})
