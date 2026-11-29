@@ -8,18 +8,22 @@
   white-space: nowrap;
 }
 
-/* Ficha: o valor do livro e o da CSSL, um embaixo do outro, na mesma linha da ficha. */
-.ficha-valor-do-livro,
-.ficha-valor-cssl,
+/*
+ * Ficha: os valores de cada fonte na MESMA linha, separados pela marca da fonte no fim de cada um (pedido do usuário, 29/11:
+ * «a anotação de proveniência já os separa»). O sítio da CSSL também fica em linha.
+ */
+.ficha-valor,
 .ficha-sitio-cssl {
-  display: block;
+  display: inline;
 }
-.ficha-valor-do-livro + .ficha-valor-cssl,
-.ficha-valor-cssl + .ficha-valor-cssl {
-  margin-top: 4px;
+.marca-da-fonte,
+.marca-cssl {
+  white-space: nowrap;
 }
-.ficha-sitio-cssl + .ficha-sitio-cssl {
-  margin-top: 2px;
+/* No sítio (uma linha flexível), a marca da fonte fica ao lado do nome, não numa linha própria como «do texto». */
+.item-ficha-sitio-nome .marca-da-fonte,
+.item-ficha-sitio-nome .marca-cssl {
+  flex-basis: auto;
 }
 
 /* «Mais dados da ficha» (só no celular): as linhas que só a CSSL tem (Achado, Tipo) ficam atrás deste botão. */
@@ -96,4 +100,15 @@
   font-size: 12px;
   line-height: 1.5;
   color: var(--secundario);
+}
+
+/* O `hidden` do grupo recolhido vale contra o `display: flex` da .item-ficha (sem isto, as linhas apareciam fechadas). */
+.ficha-mais-lista[hidden] {
+  display: none;
+}
+/* No computador a ficha não tem margem lateral: o botão «Mais dados da ficha» também não. */
+@media (min-width: 768px) {
+  .ficha-mais {
+    margin: 8px 0 0;
+  }
 }

@@ -37,7 +37,10 @@ function Local() {
 const titulo = () => screen.findByRole('heading', { level: 1 })
 const ficha = () => screen.getByRole('group', { name: 'Ficha' })
 const leituras = () => screen.getByRole('region', { name: 'Leituras' })
-const linhasDaFicha = () => within(ficha()).getAllByRole('term').map((t) => t.textContent)
+/** As linhas da ficha: as sempre à vista (Sítio, Data, Medidas) e depois as de «Mais dados da ficha», mesmo fechadas (29/11). */
+const fichas = () => [...document.querySelectorAll<HTMLElement>('.item-ficha')]
+const linhasDaFicha = () => fichas().flatMap((f) => [...f.querySelectorAll('dt')].map((t) => t.textContent))
+const valorDaFicha = (rotulo: string) => fichas().flatMap((f) => [...f.querySelectorAll('dt')]).find((t) => t.textContent === rotulo)!.nextElementSibling as HTMLElement
 
 describe.each([
   ['celular', 375],
@@ -84,7 +87,7 @@ describe.each([
     await titulo()
     expect(linhasDaFicha()).toEqual(['Crédito'])
     // sem o prefixo da figura («1a-b»), como no desenho aprovado
-    expect(within(ficha()).getAllByRole('definition')[0]).toHaveTextContent(/^Autor 1999: 22 Abb\. 4 \(Testkredit\)$/)
+    expect(valorDaFicha('Crédito')).toHaveTextContent(/^Autor 1999: 22 Abb\. 4 \(Testkredit\)$/)
     expect(screen.queryByRole('button', { name: /^Catálogo/ })).toBeNull()
     // as hipóteses dos §§ (segunda passada do GGG, q8): HY-900201, HY-900205 e HY-900206 (Tarefa 5b) são sobre a 1a
     expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('3')
@@ -137,7 +140,8 @@ describe.each([
   it('a peça juntada (decisão 91, a2): o título e a ficha do TESTE, as duas leituras como vozes, e o Catálogo sem o crédito da figura', async () => {
     abrir('/item/CA00004')
     expect(await titulo()).toHaveTextContent('Selo de teste. Pedra de prova.')
-    expect(linhasDaFicha()).toEqual(['Sítio', 'Data', 'Acervo', 'Medidas'])
+    // os campos 3 e 5 do catálogo subiram à ficha (29/11); no celular, Achado e Tipo ficam atrás de «Mais dados da ficha»
+    expect(linhasDaFicha()).toEqual(['Sítio', 'Data', 'Medidas', 'Achado', 'Tipo', 'Acervo'])
     expect(within(ficha()).queryByTestId('marca-do-texto')).toBeNull()
     const fontes = within(leituras()).getAllByTestId('leitura-fonte').map((f) => f.textContent)
     expect(fontes.slice(0, 2)).toEqual(['TESTEI: 4', 'TESTEG1b'])
@@ -149,8 +153,8 @@ describe.each([
     // a peça juntada tem hipótese do TESTE e, desde a segunda passada do GGG (q8), as três dos §§ sobre a 1b (HY-900202,
     // HY-900203, no elemento, e HY-900204)
     expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('4')
-    // o Catálogo é o do TESTE: os seis campos, sem o da figura
-    expect(screen.getByRole('button', { name: /^Catálogo/ })).toHaveTextContent('6')
+    // o Catálogo é o do TESTE, sem o da figura: dos seis campos, os de 3 a 7 subiram à ficha (29/11) e fica o outro
+    expect(screen.getByRole('button', { name: /^Catálogo/ })).toHaveTextContent('1')
   })
 
   it('fix 1 da Tarefa 26 (desenho 6): na peça de dois livros, a legenda de cada imagem diz de que livro ela é', async () => {

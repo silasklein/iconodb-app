@@ -6,13 +6,13 @@
  * - a bibliografia: a citação da CSSL com a marca, embaixo da mesma obra do livro quando há (C-6);
  * - o botão dos originais diz as línguas que aparecem (C-12); a legenda da imagem diz a vista (C-10).
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from '../banco/cliente'
 import { Bibliografia } from '../item/Secoes'
-import { ValorComCssl } from './NaPagina'
+import { ValorComFontes } from './NaPagina'
 import { instalarMatchMedia } from '../test/larguraDeTela'
 import { Item } from '../telas/Item'
 
@@ -34,11 +34,15 @@ beforeAll(async () => {
 })
 afterAll(() => usarMotor(null))
 
-/** A linha da ficha pelo rótulo (o `dd` dela). */
-async function linhaDaFicha(rotulo: string, nome = 'Ficha') {
-  const ficha = await screen.findByRole('group', { name: nome })
-  const dt = await within(ficha).findByText(rotulo, { selector: 'dt' })
-  return dt.nextElementSibling as HTMLElement
+/** A linha da ficha pelo rótulo (o `dd` dela), nas sempre à vista ou nas de «Mais dados da ficha», mesmo fechadas (29/11). */
+async function linhaDaFicha(rotulo: string) {
+  await screen.findByRole('heading', { level: 1 })
+  let dt: Element | undefined
+  await waitFor(() => {
+    dt = [...document.querySelectorAll('.item-ficha dt')].find((t) => t.textContent === rotulo)
+    expect(dt).toBeDefined()
+  })
+  return dt!.nextElementSibling as HTMLElement
 }
 
 describe('a ficha com a CSSL (computador)', () => {
@@ -85,24 +89,26 @@ describe('a ficha com a CSSL (computador)', () => {
   })
 })
 
-describe('a ficha com a CSSL (celular)', () => {
-  beforeEach(() => instalarMatchMedia(390))
-
-  it('as linhas que só a CSSL tem ficam atrás de «Mais dados da ficha»; as divergências ficam à vista', async () => {
-    abrir('/item/PE00005')
-    await linhaDaFicha('Data')
-    const botao = await screen.findByRole('button', { name: 'Mais dados da ficha (2)' })
-    expect(botao).toHaveAttribute('aria-expanded', 'false')
-    const mais = document.getElementById(botao.getAttribute('aria-controls')!)!
-    expect(mais).not.toBeVisible()
-    expect(within(await screen.findByRole('group', { name: 'Ficha' })).queryByText('Achado')).toBeNull()
-    await userEvent.click(botao)
-    expect(botao).toHaveAttribute('aria-expanded', 'true')
-    expect(botao).toHaveTextContent('Menos dados da ficha')
-    expect(mais).toBeVisible()
-    expect(within(mais).getByText('Achado', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Tomb teste 1. CSSL')
-    expect(within(mais).getByText('Tipo', { selector: 'dt' })).toBeInTheDocument()
-  })
+describe('a ficha: o que fica à vista e o que começa fechado (pedido do usuário, 29/11)', () => {
+  for (const largura of [390, 1400]) {
+    it(`Sítio, Data e Medidas à vista; Achado, Tipo e Acervo atrás de «Mais dados da ficha» (${largura} px)`, async () => {
+      instalarMatchMedia(largura)
+      abrir('/item/PE00005')
+      await linhaDaFicha('Acervo')
+      const vista = screen.getByRole('group', { name: 'Ficha' })
+      expect(within(vista).getAllByRole('term').map((t) => t.textContent)).toEqual(['Sítio', 'Data', 'Medidas'])
+      const botao = screen.getByRole('button', { name: 'Mais dados da ficha (3)' })
+      expect(botao).toHaveAttribute('aria-expanded', 'false')
+      const mais = document.getElementById(botao.getAttribute('aria-controls')!)!
+      expect(mais).not.toBeVisible()
+      await userEvent.click(botao)
+      expect(botao).toHaveAttribute('aria-expanded', 'true')
+      expect(botao).toHaveTextContent('Menos dados da ficha')
+      expect(mais).toBeVisible()
+      expect(within(mais).getAllByRole('term').map((t) => t.textContent)).toEqual(['Achado', 'Tipo', 'Acervo'])
+      expect(within(mais).getByText('Achado', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Tomb teste 1. CSSL')
+    })
+  }
 })
 
 describe('a voz, o botão dos originais e a imagem', () => {
@@ -221,10 +227,10 @@ describe('a ficha com dois registros', () => {
     render(
       <MemoryRouter>
         <p data-testid="data">
-          <ValorComCssl livro={null} textoDoLivro={null} registros={[a, b]} campo="datacao" idioma="pt" />
+          <ValorComFontes doLivro={[]} registros={[a, b]} campo="datacao" idioma="pt" />
         </p>
         <p data-testid="acervo">
-          <ValorComCssl livro={null} textoDoLivro={null} registros={[a, b]} campo="acervo" idioma="pt" />
+          <ValorComFontes doLivro={[]} registros={[a, b]} campo="acervo" idioma="pt" />
         </p>
       </MemoryRouter>,
     )
@@ -232,5 +238,95 @@ describe('a ficha com dois registros', () => {
     expect(data.children).toHaveLength(1)
     expect(data).toHaveTextContent('Iron Age IIA. CSSL Prova 7 · Prova 8')
     expect(screen.getByTestId('acervo').children).toHaveLength(2)
+  })
+})
+
+describe('as fontes na ficha (pedidos do usuário, 29/11)', () => {
+  const base = {
+    doi: null,
+    sitio: 'Tell Probe Teste',
+    objeto: null,
+    contexto: null,
+    acervo: null,
+    bibliografia: null,
+    iconografia: null,
+    lingua: 'de',
+    pt: {},
+    links: {},
+    ligacoes: [],
+    imagens: [],
+  }
+
+  it('convergem: o valor do livro uma vez, com as duas marcas; divergem: os dois, na mesma linha, cada um com a sua', () => {
+    const r = { ...base, uuid: 'a', identificador: 'Teste-CSSL 1', datacao: 'Período persa.', acervo: 'Museu de Teste; Inv. T-1.' }
+    render(
+      <MemoryRouter>
+        <p data-testid="data">
+          <ValorComFontes doLivro={[{ chave: 'd', texto: 'Período persa', marca: 'TESTEN', conteudo: 'Período persa' }]} registros={[r]} campo="datacao" idioma="pt" />
+        </p>
+        <p data-testid="acervo">
+          <ValorComFontes doLivro={[{ chave: 'a', texto: 'Musterfrau a.O. 7', marca: 'TESTEN', conteudo: 'Musterfrau a.O. 7' }]} registros={[r]} campo="acervo" idioma="pt" />
+        </p>
+      </MemoryRouter>,
+    )
+    const data = screen.getByTestId('data')
+    expect(data).toHaveTextContent(/^Período persa TESTEN CSSL$/)
+    expect(data.children).toHaveLength(1)
+    const acervo = screen.getByTestId('acervo')
+    expect(acervo).toHaveTextContent(/^Musterfrau a\.O\. 7 TESTEN Museu de Teste; Inv\. T-1\. CSSL$/)
+    // na mesma linha: os valores são `inline`, não blocos
+    for (const v of acervo.querySelectorAll('.ficha-valor')) expect(v.tagName).toBe('SPAN')
+  })
+
+  it('na página: cada dado do topo com a marca do livro; o Catálogo fica só com o que não subiu', async () => {
+    instalarMatchMedia(1400)
+    abrir('/item/CA00001')
+    const tipo = await linhaDaFicha('Tipo')
+    expect(tipo).toHaveTextContent(/^Pingente com leão-de-teste\. Pedra de teste\. TESTE$/)
+    expect(within(await linhaDaFicha('Achado')).getByTestId('marca-da-fonte')).toHaveTextContent('TESTE')
+    expect(within(await linhaDaFicha('Sítio')).getByTestId('marca-da-fonte')).toHaveTextContent('TESTE')
+    await userEvent.click(screen.getByRole('button', { name: /^Catálogo/ }))
+    const cat = screen.getByRole('region', { name: 'Catálogo' })
+    const campos = within(cat).getAllByRole('term').map((t) => t.textContent)
+    expect(campos.every((c) => /^(0|8) /.test(c ?? ''))).toBe(true)
+  })
+})
+
+describe('a mesclagem por frase na ficha', () => {
+  it('«Túmulo J 9.» do livro está em «Tomb J 9 (…)» da CSSL: sai do livro, e a marca do livro vai ao lado da CSSL, com a frase na dica', () => {
+    const livro = 'Tell Probe Teste, no vale de prova. Túmulo J 9.'
+    const r = {
+      doi: null,
+      sitio: 'Tell Probe Teste',
+      objeto: null,
+      datacao: null,
+      acervo: null,
+      bibliografia: null,
+      iconografia: null,
+      lingua: 'de',
+      pt: {},
+      links: {},
+      ligacoes: [],
+      imagens: [],
+      uuid: 'a',
+      identificador: 'Teste-CSSL 1',
+      contexto: 'Tomb J 9 (Bronze Médio III), objeto nº 40.',
+    }
+    render(
+      <MemoryRouter>
+        <p data-testid="achado">
+          <ValorComFontes
+            doLivro={[{ chave: 'c3', texto: livro, marca: 'TESTE', conteudo: livro, fonte: { texto: livro, termos: [], lang: 'pt-BR' } }]}
+            registros={[r]}
+            campo="contexto"
+            idioma="pt"
+          />
+        </p>
+      </MemoryRouter>,
+    )
+    const achado = screen.getByTestId('achado')
+    expect(achado).toHaveTextContent(/^Tell Probe Teste, no vale de prova\. TESTE Tomb J 9 \(Bronze Médio III\), objeto nº 40\. CSSL TESTE \(TESTE: Túmulo J 9\.\)$/)
+    const marcas = within(achado).getAllByTestId('marca-da-fonte')
+    expect(marcas[1]!.querySelector('[data-tip]')).toHaveAttribute('data-tip', 'TESTE: Túmulo J 9.')
   })
 })

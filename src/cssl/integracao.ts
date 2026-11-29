@@ -208,3 +208,190 @@ function obraDaParte(parte: string, obras: readonly ObraCitadaCssl[], doLink: st
 
 /** «CSSL» com um registro; «CSSL Prova 7» quando a peça tem mais de um (a marca diz de qual). */
 export const marcaDoRegistro = (r: Pick<RegistroCssl, 'identificador'>, total: number): string => (total > 1 ? `CSSL ${r.identificador}` : 'CSSL')
+
+/** As palavras que não contam na comparação de conteúdo (artigos, preposições, conjunções). */
+const VAZIAS = new Set(['a', 'o', 'as', 'os', 'de', 'do', 'da', 'dos', 'das', 'e', 'em', 'no', 'na', 'nos', 'nas', 'com', 'um', 'uma', 'ou', 'the', 'of', 'and', 'in', 'with', 'or', 'und', 'der', 'die', 'das', 'mit', 'oder', 'im'])
+
+/** As palavras de conteúdo de um texto: sem acento, sem maiúsculas, sem pontuação, sem as palavras vazias. */
+export function palavras(t: string): Set<string> {
+  const limpo = t
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[ªº]/g, '')
+    .toLocaleLowerCase('pt-BR')
+  return new Set(
+    limpo
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((p) => p && !VAZIAS.has(p))
+      .map((p) => palavraComparavel(p)),
+  )
+}
+
+/**
+ * O valor `a` cabe inteiro no `b`? (toda palavra de conteúdo de `a` está em `b`). É a regra do usuário (29/11) para mesclar:
+ * «Período persa (séc. 6–4 aEC)» cabe em «Período persa (final do séc. 6–final do séc. 4 aEC)», e «Escaravelho. Jaspe» em
+ * «Escaravelho, tipo … Material: jaspe; …»; aí fica só o mais diferenciado. «BM IIB Antigo (1ª metade do séc. 17 aEC)» não
+ * cabe em «BM II (meados do séc. 19–…)»: os dois ficam.
+ */
+export function cabeEm(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
+  const pa = palavras(a)
+  if (pa.size === 0) return false
+  const pb = palavras(b)
+  for (const p of pa) if (!pb.has(p)) return false
+  return true
+}
+
+/**
+ * O acervo do campo 7 sem as citações (pedido do usuário, 29/11): o campo 7 do catálogo é «acervo e publicação», e as
+ * citações dele já estão na Bibliografia. Tira cada citação do item (`bib_ref.raw`, como impressa) do texto e limpa a
+ * pontuação que sobra. Sem citação achada, o texto fica como está; só citação, nada (null). `prefixo`: o que ficou é o
+ * começo do texto (então os verbetes dentro dele continuam valendo).
+ */
+export function acervoSemCitacoes(texto: string, citacoes: readonly string[]): { texto: string; prefixo: boolean } | null {
+  const trechos: [number, number][] = []
+  for (const c of citacoes) {
+    const bruto = c.trim()
+    if (!bruto) continue
+    const i = texto.indexOf(bruto)
+    if (i >= 0) trechos.push([i, i + bruto.length])
+  }
+  if (trechos.length === 0) return { texto, prefixo: true }
+  trechos.sort((x, y) => x[0] - y[0])
+  let resto = ''
+  let fim = 0
+  for (const [i, j] of trechos) {
+    if (i >= fim) resto += texto.slice(fim, i)
+    fim = Math.max(fim, j)
+  }
+  resto += texto.slice(fim)
+  const limpo = resto
+    .replace(/\s*[;,]\s*(?=[;,.]|$)/g, '')
+    .replace(/\.(\s*\.)+/g, '.')
+    .replace(/^[\s;,.]+|[\s;,]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  if (!limpo || /^[.;,\s]*$/.test(limpo)) return null
+  const prefixo = texto.startsWith(limpo.replace(/\.$/, ''))
+  return { texto: limpo, prefixo }
+}
+
+/**
+ * Os termos de contexto que a CSSL deixa em inglês (regra de 27/11: designações como impressas) e os livros escrevem em
+ * português ou alemão: para comparar, valem como a mesma palavra («Tomb J 9» e «Túmulo J 9»; pedido do usuário, 29/11).
+ */
+const SINONIMOS: Record<string, string> = {
+  tomb: 'tumulo',
+  grab: 'tumulo',
+  cemetery: 'cemiterio',
+  friedhof: 'cemiterio',
+  necropole: 'cemiterio',
+  necropolis: 'cemiterio',
+  nekropole: 'cemiterio',
+  area: 'area',
+  areal: 'area',
+}
+
+/** A palavra comparável: o sinônimo da tabela, quando há. */
+export const palavraComparavel = (p: string): string => SINONIMOS[p] ?? p
+
+/** Um trecho do texto, em UTF-16. */
+export interface Trecho {
+  inicio: number
+  fim: number
+}
+
+/**
+ * As frases de um texto (UTF-16): termina numa frase o ponto ou o ponto e vírgula seguido de espaço e de maiúscula ou de
+ * algarismo circulado («… mar Morto. Túmulo J 9.»). «séc. 17», «No. 406» e «T. es-Sulṭān» não quebram (depois vem minúscula
+ * ou algarismo).
+ */
+export function frases(t: string): Trecho[] {
+  const saida: Trecho[] = []
+  const quebra = /[.;](\s+)(?=[\p{Lu}①-⑳])/gu
+  let inicio = 0
+  for (let m = quebra.exec(t); m; m = quebra.exec(t)) {
+    saida.push({ inicio, fim: m.index + 1 })
+    inicio = m.index + 1 + m[1]!.length
+  }
+  if (inicio < t.length) saida.push({ inicio, fim: t.length })
+  return saida.filter((f) => t.slice(f.inicio, f.fim).trim())
+}
+
+/** A frase diz algo por si (duas palavras de conteúdo ou mais, uma delas com três letras): «Túmulo J 9.» sim; «Escaravelho.» não. */
+function fraseQueConta(t: string): boolean {
+  const ps = [...palavras(t)]
+  return ps.length >= 2 && ps.some((p) => /\p{L}{3,}/u.test(p))
+}
+
+/**
+ * As frases de `a` que cabem inteiras numa frase de `b` (a mesclagem por frase, pedido do usuário, 29/11): em «Jericó, …,
+ * mar Morto. Túmulo J 9.» e «Tomb J 9 (BM III, …), objeto nº 40. …», a frase «Túmulo J 9.» já está na outra. Só frases que
+ * dizem algo por si contam.
+ */
+export function frasesRepetidas(a: string, b: string): Trecho[] {
+  const deB = frases(b).map((f) => b.slice(f.inicio, f.fim))
+  return frases(a).filter((f) => {
+    const frase = a.slice(f.inicio, f.fim)
+    return fraseQueConta(frase) && deB.some((x) => cabeEm(frase, x))
+  })
+}
+
+/** Posições em code points → UTF-16 (e de volta), para recortar termos (code points) e links (UTF-16) juntos. */
+function indiceUtf16(t: string): number[] {
+  const idx: number[] = []
+  let u = 0
+  for (const c of t) {
+    idx.push(u)
+    u += c.length
+  }
+  idx.push(u)
+  return idx
+}
+
+/**
+ * O texto sem os trechos `fora`, com os termos (code points) e os links (UTF-16) que ficam inteiros num pedaço que fica,
+ * nas posições novas. Os que cortam um trecho tirado saem.
+ */
+export function recortar<T extends { inicio: number; fim: number }, L extends { inicio: number; fim: number }>(
+  texto: string,
+  fora: readonly Trecho[],
+  termos: readonly T[] = [],
+  links: readonly L[] = [],
+): { texto: string; termos: T[]; links: L[] } {
+  const tirar = [...fora].sort((a, b) => a.inicio - b.inicio)
+  const ficam: Trecho[] = []
+  let p = 0
+  for (const f of tirar) {
+    if (f.inicio > p) ficam.push({ inicio: p, fim: f.inicio })
+    p = Math.max(p, f.fim)
+  }
+  if (p < texto.length) ficam.push({ inicio: p, fim: texto.length })
+  // o novo deslocamento de cada pedaço que fica
+  const pedacos = ficam.map((f, i) => ({ ...f, novo: ficam.slice(0, i).reduce((n, x) => n + (x.fim - x.inicio), 0) }))
+  const mover = (inicio: number, fim: number): [number, number] | null => {
+    const pd = pedacos.find((x) => inicio >= x.inicio && fim <= x.fim)
+    return pd ? [inicio - pd.inicio + pd.novo, fim - pd.inicio + pd.novo] : null
+  }
+  const novoTexto = ficam.map((f) => texto.slice(f.inicio, f.fim)).join('')
+  const u = indiceUtf16(texto)
+  const cpDe = new Map(indiceUtf16(novoTexto).map((x, i) => [x, i]))
+  const novosTermos = termos.flatMap((t) => {
+    const m = mover(u[t.inicio]!, u[t.fim]!)
+    if (!m) return []
+    const [a, b] = [cpDe.get(m[0]), cpDe.get(m[1])]
+    return a === undefined || b === undefined ? [] : [{ ...t, inicio: a, fim: b }]
+  })
+  const novosLinks = links.flatMap((l) => {
+    const m = mover(l.inicio, l.fim)
+    return m ? [{ ...l, inicio: m[0], fim: m[1] }] : []
+  })
+  // o espaço do começo sai, e as posições recuam junto (o do fim não muda posição nenhuma)
+  const lead = novoTexto.length - novoTexto.trimStart().length
+  const leadCp = [...novoTexto.slice(0, lead)].length
+  return {
+    texto: novoTexto.trim(),
+    termos: novosTermos.filter((t) => t.inicio >= leadCp).map((t) => ({ ...t, inicio: t.inicio - leadCp, fim: t.fim - leadCp })),
+    links: novosLinks.filter((l) => l.inicio >= lead).map((l) => ({ ...l, inicio: l.inicio - lead, fim: l.fim - lead })),
+  }
+}

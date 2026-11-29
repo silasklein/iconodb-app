@@ -3,7 +3,7 @@
  * texto igual, quebrar a bibliografia do registro em linhas com os links e a obra, o rótulo do botão dos originais e as vistas.
  */
 import type { RegistroCssl } from './consultas'
-import { linhasDaBibliografia, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, vistaDaImagemCssl, vozesDaCssl } from './integracao'
+import { acervoSemCitacoes, cabeEm, frases, frasesRepetidas, linhasDaBibliografia, recortar, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, vistaDaImagemCssl, vozesDaCssl } from './integracao'
 
 function registro(campos: Partial<RegistroCssl> & Pick<RegistroCssl, 'uuid' | 'identificador'>): RegistroCssl {
   return {
@@ -120,5 +120,69 @@ describe('o rótulo do botão dos originais e as vistas', () => {
     expect(nomeDaVista('drawingTop')).toBe('drawingTop')
     expect(vistaDaImagemCssl({ id: 'CSSL-u-1', identificador: 'Teste-CSSL 4', vista: 'photoBase' })).toEqual({ identificador: 'Teste-CSSL 4', vista: 'photoBase' })
     expect(vistaDaImagemCssl({ id: 'IMG-TESTE-0023-1' })).toBeNull()
+  })
+})
+
+describe('mesclar valores (pedidos do usuário, 29/11)', () => {
+  it('cabe: toda palavra de conteúdo de um está no outro (sem acento, sem maiúsculas, sem pontuação)', () => {
+    expect(cabeEm('Período persa (séc. 6–4 aEC)', 'Período persa (final do séc. 6–final do séc. 4 aEC).')).toBe(true)
+    expect(cabeEm('Escaravelho. Jaspe', 'Escaravelho, tipo -/II+I/d5 (Tufnell/Keel). Material: jaspe; cor: verde-escura.')).toBe(true)
+    expect(cabeEm('Musterstadt, Testmuseum, 10.316.', 'Musterstadt; Testmuseum, nº de inv. IA 10.316.')).toBe(true)
+    // período diferente ou detalhe que o outro não tem: não cabe
+    expect(cabeEm('Bronze Médio IIB Antigo (1ª metade do séc. 17 aEC)', 'Bronze Médio II (meados do séc. 19–final do séc. 18 aEC)')).toBe(false)
+    expect(cabeEm('Escaravelho. Esteatita cozida com vestígios de vidrado verde.', 'Escaravelho, tipo X. Material: esteatita (queimada).')).toBe(false)
+    expect(cabeEm('', 'x')).toBe(false)
+  })
+})
+
+describe('o acervo sem as citações do campo 7', () => {
+  it('tira as citações (que estão na Bibliografia) e limpa a pontuação; só citação: nada; sem citação achada: igual', () => {
+    const t = 'Musterstadt, Testmuseum, 10.316. Autor et al. 1965: 633 fig.296,14; Autora 1989: No 41; Autor/Autora ⁵2001: Abb.2.'
+    expect(acervoSemCitacoes(t, ['Autor et al. 1965: 633 fig.296,14', 'Autora 1989: No 41', 'Autor/Autora ⁵2001: Abb.2'])).toEqual({
+      texto: 'Musterstadt, Testmuseum, 10.316.',
+      prefixo: true,
+    })
+    expect(acervoSemCitacoes('Musterfrau u. a., 1975, Nr. 16 (Musterstadt)', ['Musterfrau u. a., 1975, Nr. 16 (Musterstadt)'])).toBeNull()
+    expect(acervoSemCitacoes('Musterstadt, Testmuseum.', ['Autor 1999: 1'])).toEqual({ texto: 'Musterstadt, Testmuseum.', prefixo: true })
+  })
+})
+
+describe('a mesclagem por frase (pedido do usuário, 29/11)', () => {
+  const livro = 'Tell Probe Teste (160.120), no vale de prova, 10 km ao norte do mar de teste. Túmulo J 9.'
+  const cssl = 'Tomb J 9 (Bronze Médio III, séc. 17 aEC), objeto nº 40. ① Grupo de túmulos nº 4. Itens achados no mesmo contexto: Teste No. 406–422.'
+
+  it('«Tomb» e «Túmulo» valem como a mesma palavra; as frases se separam sem quebrar «séc. 17», «No. 406» nem «T. es»', () => {
+    expect(cabeEm('Túmulo J 9.', 'Tomb J 9 (Bronze Médio III, séc. 17 aEC), objeto nº 40.')).toBe(true)
+    expect(frases(cssl).map((f) => cssl.slice(f.inicio, f.fim))).toEqual([
+      'Tomb J 9 (Bronze Médio III, séc. 17 aEC), objeto nº 40.',
+      '① Grupo de túmulos nº 4.',
+      'Itens achados no mesmo contexto: Teste No. 406–422.',
+    ])
+    expect(frases('Jericó, T. es-Teste (1.2). Túmulo J 9.')).toHaveLength(2)
+  })
+
+  it('a frase do livro que já está numa frase da CSSL sai do livro; o resto do livro fica; frase de uma palavra não conta', () => {
+    const fora = frasesRepetidas(livro, cssl)
+    expect(fora.map((f) => livro.slice(f.inicio, f.fim))).toEqual(['Túmulo J 9.'])
+    expect(recortar(livro, fora).texto).toBe('Tell Probe Teste (160.120), no vale de prova, 10 km ao norte do mar de teste.')
+    expect(frasesRepetidas('Escaravelho. Pedra de teste.', 'Escaravelho, tipo X.')).toEqual([])
+  })
+
+  it('recortar leva os verbetes (code points) e os links (UTF-16) para as posições novas e tira os que caíam no trecho tirado', () => {
+    const t = 'Um 𝔸 leão. Tomb J 9. Deusa de teste.'
+    const fora = [{ inicio: t.indexOf('Tomb'), fim: t.indexOf('Tomb') + 'Tomb J 9. '.length }]
+    const termos = [
+      { glId: 'GL-1', inicio: [...t].indexOf('l'), fim: [...t].indexOf('l') + 4 },
+      { glId: 'GL-2', inicio: [...t.slice(0, t.indexOf('Tomb'))].length, fim: [...t.slice(0, t.indexOf('Tomb'))].length + 4 },
+      { glId: 'GL-3', inicio: [...t.slice(0, t.indexOf('Deusa'))].length, fim: [...t.slice(0, t.indexOf('Deusa'))].length + 5 },
+    ]
+    const links = [{ inicio: t.indexOf('Deusa'), fim: t.indexOf('Deusa') + 5, destino: '/x', rotulo: 'x' }]
+    const r = recortar(t, fora, termos, links)
+    expect(r.texto).toBe('Um 𝔸 leão. Deusa de teste.')
+    expect(r.termos.map((x) => [x.glId, [...r.texto].slice(x.inicio, x.fim).join('')])).toEqual([
+      ['GL-1', 'leão'],
+      ['GL-3', 'Deusa'],
+    ])
+    expect(r.texto.slice(r.links[0]!.inicio, r.links[0]!.fim)).toBe('Deusa')
   })
 })

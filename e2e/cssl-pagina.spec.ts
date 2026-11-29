@@ -22,8 +22,7 @@ async function entrar(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })).toBeVisible()
 }
 
-test('a peça com CSSL (PE00005): cabeça, voz, ficha e bibliografia integradas; sem acordeão «CSSL»', async ({ page }, info) => {
-  const celular = info.project.name.startsWith('celular')
+test('a peça com CSSL (PE00005): cabeça, voz, ficha e bibliografia integradas; sem acordeão «CSSL»', async ({ page }) => {
   await entrar(page)
   await page.goto('#/item/PE00005')
 
@@ -36,17 +35,18 @@ test('a peça com CSSL (PE00005): cabeça, voz, ficha e bibliografia integradas;
   await expect(voz).toContainText('Um leão-de-teste com prova e a deusa (Teste 1).')
   await expect(voz.locator('[data-trecho-fonte]')).toHaveCount(0)
 
+  // Sítio, Data e Medidas à vista; Achado, Tipo e Acervo começam fechados em «Mais dados da ficha» (29/11), nos dois tamanhos
   const ficha = page.getByRole('group', { name: 'Ficha', exact: true })
+  await expect(ficha.getByRole('term')).toHaveText(['Sítio', 'Data', 'Medidas'])
   await expect(ficha).toContainText('Tell Probe Teste CSSL')
   await expect(ficha).toContainText('MB II B (teste) CSSL')
-  if (celular) {
-    const mais = page.getByRole('button', { name: 'Mais dados da ficha (2)' })
-    await expect(mais).toHaveAttribute('aria-expanded', 'false')
-    await mais.click()
-    await expect(page.getByRole('group', { name: 'Mais dados da ficha', exact: true })).toContainText('Tomb teste 1. CSSL')
-  } else {
-    await expect(ficha).toContainText('Tomb teste 1. CSSL')
-  }
+  const mais = page.getByRole('button', { name: 'Mais dados da ficha (3)' })
+  await expect(mais).toHaveAttribute('aria-expanded', 'false')
+  // fechado, o grupo não aparece (o `hidden` vence o display da ficha)
+  await expect(page.locator('.ficha-mais-lista')).toBeHidden()
+  await mais.click()
+  await expect(page.locator('.ficha-mais-lista')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Mais dados', exact: true })).toContainText('Tomb teste 1. CSSL')
 
   await expect(page.getByRole('button', { name: /^CSSL/ })).toHaveCount(0)
   await page.getByRole('button', { name: /^Bibliografia/ }).click()

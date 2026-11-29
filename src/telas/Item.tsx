@@ -15,8 +15,8 @@ import { imagensComCssl } from '../cssl/ordem'
 // A seção «CSSL» separada (SecaoCssl.tsx) ficou sem uso na fase 1 da integração (decisão 4 do usuário, 29/11: o arquivo fica):
 // a descrição é uma voz, os dados vão à cabeça e à ficha, a bibliografia e o crédito à Bibliografia.
 import { VozDaCssl } from '../cssl/VozDaCssl'
-import { CsslNaCabeca, FontesELicencas, LinhaDaCssl, SitiosDaCssl, ValorComCssl } from '../cssl/NaPagina'
-import { linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
+import { CsslNaCabeca, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
+import { acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { Leitura, type Idioma } from '../item/Leitura'
 import { acharLinks } from '../item/links'
@@ -27,7 +27,7 @@ import { NoLivro } from '../item/NoLivro'
 import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
 import { useResumoDasHipoteses } from '../item/resumoDasHipoteses'
-import { camposDoCatalogo, Catalogo, contarHipoteses, HipotesesPorNivel, Relacoes, Secao } from '../item/Secoes'
+import { camposDoCatalogo, Catalogo, contarHipoteses, HipotesesPorNivel, Relacoes, Secao, TextoComTermos } from '../item/Secoes'
 import { abbildungDe, campoDoCredito, CreditoDaFigura, figurasDe, MarcaDoTexto, numeroDaFigura, VozDaFigura } from '../item/Figura'
 import { BibliografiaDoObjeto } from '../revisao/BibliografiaDoObjeto'
 import { useReferenciasComLigacoes } from '../revisao/referencias'
@@ -178,6 +178,10 @@ interface Posicao {
 export { LARGURA_DO_PAINEL_LATERAL }
 
 const SEM_CSSL: readonly RegistroCssl[] = []
+/** Os campos do catálogo que a ficha mostra no topo (3 sítio e achado, 4 datação, 5 descrição, 6 medidas, 7 acervo e publicação). */
+const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7])
+/** As linhas da ficha sempre à vista; as outras começam fechadas em «Mais dados da ficha» (pedido do usuário, 29/11). */
+const SEMPRE_A_VISTA = new Set(['Sítio', 'Data', 'Medidas'])
 
 function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; ligados?: readonly string[]; ligadoDe?: string | null }) {
   const numeracao = useNumeracao()
@@ -209,6 +213,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const figuras = useMemo(() => figurasDe(d.itens), [d.itens])
   const soFigura = figuras.length > 0 && figuras.length === d.itens.length
   const catalogo = useMemo(() => camposDoCatalogo(d), [d])
+  const catalogoRestante = useMemo(() => catalogo.filter((c) => !CAMPOS_NA_FICHA.has(c.categoria)), [catalogo])
   // A Abbildung do livro em capítulos (Tarefa 25b da Nunn; decisão 106): não é peça; nenhuma parte de objeto na página.
   const abb = abbildungDe(d)
 
@@ -746,7 +751,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         </p>
       )}
       <Cabeca d={d} skcLigados={skcLigados} livrosLigados={livrosLigados} daCssl={daCssl} />
-      {!abb && <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} computador={computador} />}
+      {!abb && <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} />
       {!computador && (
         <section className="item-imagem" aria-label="Imagem">
@@ -822,10 +827,11 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
             />
           </Secao>
         )}
-        {/* A figura não tem ficha do catálogo (Tarefa 24): sem campo nenhum de catálogo, a seção some. */}
-        {(catalogo.length > 0 || figuras.length === 0) && (
-          <Secao id="catalogo" titulo="Catálogo" contagem={catalogo.length || null} aberta={!!secoes.catalogo} aoAlternar={() => alternar('catalogo')}>
-            <Catalogo campos={catalogo} idioma={idioma} />
+        {/* Os campos 3–7 do catálogo estão na ficha, no topo, com a marca do livro (pedido do usuário, 29/11, opção A): a seção
+            fica só com o que não sobe (0, o aparato, e 8, os paralelos), e some sem eles. A figura não tem ficha (Tarefa 24). */}
+        {catalogoRestante.length > 0 && (
+          <Secao id="catalogo" titulo="Catálogo" contagem={catalogoRestante.length} aberta={!!secoes.catalogo} aoAlternar={() => alternar('catalogo')}>
+            <Catalogo campos={catalogoRestante} idioma={idioma} />
           </Secao>
         )}
         <Secao
@@ -1073,6 +1079,8 @@ function SitioDaFicha({ d, figura = null, daCssl = [] }: { d: ItemDetalhe; figur
         )}
         {s.marca && <span className="marca-excluido">{s.marca}</span>}
         {s.trocado && <small className="item-ficha-no-livro">no livro: {d.sitio?.nome ?? 'sem sítio'}</small>}
+        {/* A fonte do sítio (pedido do usuário, 29/11): o livro do item que deu o sítio; o sítio escolhido pela pessoa, não. */}
+        {d.sitio && s.id && !s.trocado && <MarcaDaFonte texto={d.itens.find((i) => i.id === d.sitio!.itemId)?.publicacao ?? d.itens[0]?.publicacao ?? ''} />}
         {/* O achado «do texto» (decisão 90.1) é do sítio do livro: com o sítio trocado pela pessoa, a marca sai. */}
         {d.sitio && !s.trocado && <MarcaDoTexto sitio={d.sitio} figura={figura} />}
       </span>
@@ -1111,7 +1119,6 @@ function Ficha({
   bibliografia = d.bibliografia,
   daCssl = [],
   idioma = 'pt',
-  computador = true,
 }: {
   d: ItemDetalhe
   doUsuario?: readonly ImagemDoUsuario[]
@@ -1119,7 +1126,6 @@ function Ficha({
   /** Os registros da CSSL do objeto: os dados deles entram na ficha com a marca «CSSL» (auditoria de 29/11/2026, 3.1). */
   daCssl?: readonly RegistroCssl[]
   idioma?: Idioma
-  computador?: boolean
 }) {
   const vivos = useSitiosVivos()
   const [params] = useSearchParams()
@@ -1131,7 +1137,7 @@ function Ficha({
   const soFigura = figuras.length > 0 && figuras.length === d.itens.length
   const temSitio = !!vivos.doObjetoDoPacote(d.numero, { id: d.sitio?.id ?? null, nome: d.sitio?.nome ?? null }).id
   const data = textoDaData(d)
-  // [rótulo, valor, só da CSSL]: no celular, as linhas que só a CSSL tem (Achado, Tipo) ficam atrás de «Mais dados da ficha»
+  // [rótulo, valor, recolhível]: no celular, Achado e Tipo (textos longos) ficam atrás de «Mais dados da ficha»
   const linhas: [string, ReactNode, boolean][] = []
   // a figura cujo achado deu o sítio (a peça com duas figuras pode ter o lugar tirado da segunda; revisão do branch, M3)
   const figuraDoAchado = (d.sitio && figuras.find((f) => f.id === d.sitio!.itemId)) ?? figuras[0] ?? null
@@ -1145,34 +1151,103 @@ function Ficha({
       if (campo) creditos.push([figuras.length > 1 ? `Crédito ${numeroDaFigura(f)}` : 'Crédito', <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} />, false])
     }
   }
-  // A CSSL (decisões 1 e 2 do usuário, 29/11): o valor do livro primeiro e o da CSSL embaixo, com a marca; o sítio da CSSL
-  // aparece quando o objeto está «sem sítio». Sem valor no livro, só o da CSSL.
-  const tem = (campo: 'objeto' | 'contexto' | 'datacao' | 'acervo') => daCssl.some((r) => r[campo])
-  const comCssl = (livro: ReactNode, textoDoLivro: string | null, campo: 'objeto' | 'contexto' | 'datacao' | 'acervo') =>
-    daCssl.length === 0 ? livro : <ValorComCssl livro={livro} textoDoLivro={textoDoLivro} registros={daCssl} campo={campo} idioma={idioma} />
+  // As fontes de cada dado (pedidos do usuário, 29/11): os campos 3–7 do catálogo sobem à ficha, cada valor com a marca do
+  // livro no fim («NUNN»), e a CSSL ao lado, na mesma linha, com a marca «CSSL»; o valor igual não se repete. O sítio da CSSL
+  // aparece quando o objeto está «sem sítio» (decisão 2). Sem valor nenhum, a linha não aparece.
+  const doCatalogo = camposDoCatalogo(d)
+  const siglas = new Map(d.itens.map((i) => [i.id, i.publicacao] as const))
+  const repetida = (sigla: string) => doCatalogo.filter((c) => siglas.get(c.itemId) === sigla).length > new Set(doCatalogo.filter((c) => siglas.get(c.itemId) === sigla).map((c) => c.categoria)).size
+  const marcaDoItem = (itemId: string) => {
+    const sigla = siglas.get(itemId) ?? ''
+    // dois itens do mesmo livro no objeto: a marca diz qual («IPIAO II: 423»)
+    return repetida(sigla) ? (d.itens.find((i) => i.id === itemId)?.origem ?? sigla) : sigla
+  }
+  const siglaPrincipal = d.itens.find((i) => i.tipo !== 'figura')?.publicacao ?? d.itens[0]?.publicacao ?? ''
+  const doCampo = (categoria: number): ValorDoLivro[] =>
+    doCatalogo
+      .filter((c) => c.categoria === categoria)
+      .map((c) => {
+        const pt = idioma === 'pt' && c.texto !== null
+        const texto = pt ? c.texto! : c.literal
+        return {
+          chave: c.unidade,
+          texto,
+          marca: marcaDoItem(c.itemId),
+          conteudo: <span lang={pt ? 'pt-BR' : 'de'}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(c.literal)}</span>,
+          fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : 'de' },
+        }
+      })
+  const linha = (doLivro: ValorDoLivro[], campo: 'objeto' | 'contexto' | 'datacao' | 'acervo' | null): ReactNode | null =>
+    doLivro.length === 0 && !(campo && daCssl.some((r) => r[campo])) ? null : <ValorComFontes doLivro={doLivro} registros={daCssl} campo={campo} idioma={idioma} />
   const sitioDaCssl = daCssl.some((r) => r.sitio)
   if (!soFigura || temSitio || pedidoDeSitio || sitioDaCssl) linhas.push(['Sítio', <SitioDaFicha d={d} figura={figuraDoAchado} daCssl={daCssl} />, false])
-  if (tem('contexto')) linhas.push(['Achado', comCssl(null, null, 'contexto'), true])
-  if (capitulos) {
-    if (soFigura && d.descricao) linhas.push(['Tipo', comCssl(semPonto(d.descricao), d.descricao, 'objeto'), false])
-    else if (tem('objeto')) linhas.push(['Tipo', comCssl(null, null, 'objeto'), true])
-    const doCapitulo = dataDoCapitulo(d)
-    if (doCapitulo) linhas.push(['Data', comCssl(<DataDoCapitulo texto={doCapitulo} />, doCapitulo, 'datacao'), false])
-    else if (data || tem('datacao')) linhas.push(['Data', comCssl(data, data, 'datacao'), false])
-    if (d.acervo || tem('acervo')) linhas.push(['Acervo', comCssl(d.acervo, d.acervo, 'acervo'), false])
-    if (d.medidas?.texto) linhas.push(['Medidas', <MedidasDoCapitulo literal={d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} />, false])
-    linhas.push(...creditos)
-  } else {
-    if (tem('objeto')) linhas.push(['Tipo', comCssl(null, null, 'objeto'), true])
-    linhas.push(...creditos)
-    if (data || tem('datacao')) linhas.push(['Data', comCssl(data, data, 'datacao'), false])
-    if (d.acervo || tem('acervo')) linhas.push(['Acervo', comCssl(d.acervo, d.acervo, 'acervo'), false])
-    if (d.medidas?.texto) linhas.push(['Medidas', semPonto(d.medidas.texto), false])
-  }
+  const achado = linha(doCampo(3), 'contexto')
+  if (achado) linhas.push(['Achado', achado, true])
+  // o tipo: o campo 5; na figura do livro em capítulos (sem catálogo), o tipo da figura
+  const tipoDaFigura: ValorDoLivro[] = capitulos && soFigura && d.descricao ? [{ chave: 'tipo', texto: d.descricao, marca: siglaPrincipal, conteudo: semPonto(d.descricao) }] : []
+  const tipo = linha([...doCampo(5), ...tipoDaFigura], 'objeto')
+  if (tipo) linhas.push(['Tipo', tipo, !(capitulos && soFigura)])
+  if (!capitulos) linhas.push(...creditos)
+  // a data: a do capítulo (a marca diz o livro; a dica, que veio do texto do capítulo) ou o campo 4, senão a das afirmações
+  const doCapitulo = capitulos ? dataDoCapitulo(d) : null
+  const dataDoLivro: ValorDoLivro[] = doCapitulo
+    ? [{ chave: 'capitulo', texto: doCapitulo, marca: siglaPrincipal, dica: 'do texto do capítulo', testId: 'marca-do-capitulo', conteudo: doCapitulo }]
+    : doCampo(4).length > 0
+      ? doCampo(4)
+      : data
+        ? [{ chave: 'data', texto: data, marca: siglaPrincipal, conteudo: data }]
+        : []
+  const dataNaFicha = linha(dataDoLivro, 'datacao')
+  if (dataNaFicha) linhas.push(['Data', dataNaFicha, false])
+  // o acervo: o campo 7 («acervo e publicação») sem as citações, que já estão na Bibliografia (pedido do usuário, 29/11); senão
+  // o das afirmações, também sem elas
+  const citacoesDoItem = (itemId: string | null) => d.bibliografia.filter((r) => r.categoria === 7 && (itemId === null || r.itemId === itemId)).map((r) => r.bruto)
+  const doAcervo: ValorDoLivro[] = doCatalogo
+    .filter((c) => c.categoria === 7)
+    .flatMap((c) => {
+      const pt = idioma === 'pt' && c.texto !== null
+      const bruto = pt ? c.texto! : c.literal
+      const sem = acervoSemCitacoes(bruto, citacoesDoItem(c.itemId))
+      if (!sem) return []
+      const termos = pt && sem.prefixo ? c.termos.filter((t) => t.fim <= sem.texto.length) : []
+      return [
+        {
+          chave: c.unidade,
+          texto: sem.texto,
+          marca: marcaDoItem(c.itemId),
+          conteudo: <span lang={pt ? 'pt-BR' : 'de'}>{termos.length ? <TextoComTermos texto={sem.texto} termos={termos} /> : semPonto(sem.texto)}</span>,
+          fonte: { texto: sem.texto, termos, lang: pt ? 'pt-BR' : 'de' },
+        },
+      ]
+    })
+  const acervoDasAfirmacoes = d.acervo ? acervoSemCitacoes(d.acervo, citacoesDoItem(null)) : null
+  const acervo = linha(
+    doCatalogo.some((c) => c.categoria === 7)
+      ? doAcervo
+      : acervoDasAfirmacoes
+        ? [{ chave: 'acervo', texto: acervoDasAfirmacoes.texto, marca: siglaPrincipal, conteudo: semPonto(acervoDasAfirmacoes.texto) }]
+        : [],
+    'acervo',
+  )
+  if (acervo) linhas.push(['Acervo', acervo, false])
+  // as medidas: no livro em capítulos, com a escala da prancha; senão o campo 6, ou as das afirmações
+  const medidas: ValorDoLivro[] =
+    capitulos && d.medidas?.texto
+      ? [{ chave: 'medidas', texto: null, marca: siglaPrincipal, conteudo: <MedidasDoCapitulo literal={d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} /> }]
+      : doCampo(6).length > 0
+        ? doCampo(6)
+        : d.medidas?.texto
+          ? [{ chave: 'medidas', texto: null, marca: siglaPrincipal, conteudo: semPonto(d.medidas.texto) }]
+          : []
+  const medidasNaFicha = linha(medidas, null)
+  if (medidasNaFicha) linhas.push(['Medidas', medidasNaFicha, false])
+  if (capitulos) linhas.push(...creditos)
   if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario), false])
   if (linhas.length === 0) return null
-  const atras = computador ? [] : linhas.filter(([, , soDaCssl]) => soDaCssl)
-  const aVista = computador ? linhas : linhas.filter(([, , soDaCssl]) => !soDaCssl)
+  // Sempre à vista: Sítio, Data e Medidas; o resto começa fechado em «Mais dados da ficha», no celular e no computador
+  // (pedido do usuário, 29/11).
+  const atras = linhas.filter(([rotulo]) => !SEMPRE_A_VISTA.has(rotulo))
+  const aVista = linhas.filter(([rotulo]) => SEMPRE_A_VISTA.has(rotulo))
   const desenhar = (ls: typeof linhas) =>
     ls.map(([rotulo, valor]) => (
       <div key={rotulo}>
@@ -1182,9 +1257,11 @@ function Ficha({
     ))
   return (
     <>
-      <dl className="item-ficha" role="group" aria-label="Ficha">
-        {desenhar(aVista)}
-      </dl>
+      {aVista.length > 0 && (
+        <dl className="item-ficha" role="group" aria-label="Ficha">
+          {desenhar(aVista)}
+        </dl>
+      )}
       {atras.length > 0 && (
         <>
           <p className="ficha-mais">
@@ -1192,23 +1269,11 @@ function Ficha({
               {maisAberto ? 'Menos dados da ficha' : `Mais dados da ficha (${atras.length})`}
             </button>
           </p>
-          <dl className="item-ficha ficha-mais-lista" id={idDoMais} role="group" aria-label="Mais dados da ficha" hidden={!maisAberto}>
+          <dl className="item-ficha ficha-mais-lista" id={idDoMais} role="group" aria-label="Mais dados" hidden={!maisAberto}>
             {desenhar(atras)}
           </dl>
         </>
       )}
-    </>
-  )
-}
-
-/** A data «do capítulo» (tela 3 da Nunn): o período e os séculos, com a marca contornada que diz de onde ela vem. */
-function DataDoCapitulo({ texto }: { texto: string }) {
-  return (
-    <>
-      {texto}{' '}
-      <small className="item-ficha-do-texto" data-testid="marca-do-capitulo">
-        <span className="marca-skc">do capítulo</span>
-      </small>
     </>
   )
 }

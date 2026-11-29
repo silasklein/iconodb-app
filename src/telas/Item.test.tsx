@@ -73,7 +73,8 @@ describe('Item', () => {
       const ficha = screen.getByRole('group', { name: 'Ficha' })
       expect(within(ficha).getByRole('link', { name: 'Maḥteṣ Teste' })).toHaveAttribute('href', '/sitio/TESTE-1')
       expect(ficha).toHaveTextContent('Calcolítico inicial de teste (4500–4000 aEC)')
-      expect(ficha).toHaveTextContent('Musterstadt, Testmuseum, Inv. T-0001')
+      // o acervo começa fechado em «Mais dados da ficha» (29/11)
+      expect(document.querySelector('.ficha-mais-lista')).toHaveTextContent('Musterstadt, Testmuseum, Inv. T-0001')
       expect(ficha).toHaveTextContent('H 4,2; B 3,1')
       // ordem no documento: cabeça, ficha, imagem, leituras
       const ordem = [cabeca, ficha, screen.getByRole('region', { name: 'Imagem' }), leituras()]
@@ -643,8 +644,11 @@ describe('Item', () => {
       const bib = screen.getByRole('region', { name: 'Bibliografia' })
       expect(within(bib).getAllByRole('link', { name: /Autor 1999/ })[0]).toHaveAttribute('href', '/obra/BIB-900001')
       expect(within(bib).getAllByText('Achados de teste no vale de prova')[0]!.tagName).toBe('I')
+      // os campos 3–7 do catálogo subiram à ficha, com a marca do livro (pedido do usuário, 29/11); o Catálogo fica com o resto
       const cat = screen.getByRole('region', { name: 'Catálogo' })
-      expect(cat).toHaveTextContent('Escavação de teste de 1999')
+      expect(cat).not.toHaveTextContent('Escavação de teste de 1999')
+      const fichas = [...document.querySelectorAll('.item-ficha')].map((f) => f.textContent).join(' ')
+      expect(fichas).toContain('Escavação de teste de 1999')
     })
   })
 })
