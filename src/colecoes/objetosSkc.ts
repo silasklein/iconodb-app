@@ -39,6 +39,7 @@ export function resumoDeObjetoSkc(r: Registro, numeracao: Numeracao = numeracaoD
   if (info?.situacao === 'provisorio') resumo.provisorio = true
   if (!info?.numero) resumo.semNumero = true
   if (info?.nrSkc != null) resumo.nrSkc = info.nrSkc
+  if (ficha.periodo) resumo.periodo = ficha.periodo
   return resumo
 }
 

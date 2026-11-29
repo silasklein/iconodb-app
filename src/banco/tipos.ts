@@ -5,6 +5,7 @@
  * como o pipeline em Python os grava (R49); quem desenha o texto converte para UTF-16
  * (Tarefa 8, `codepointsParaUtf16`).
  */
+import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
 import type { ReferenciaDeFonte } from './referencias'
 import type { TipoDeTexto } from '../leitura/ordem'
 
@@ -349,6 +350,8 @@ export interface ObjetoResumo {
   semNumero?: true
   /** O SKC, Nr. do objeto SKC (decisão 38), se já tem. */
   nrSkc?: number
+  /** O período pedido na ficha do objeto SKC (o do rascunho sem número; o filtro de período dos Sítios, 29/11/2026). */
+  periodo?: CodigoDePeriodo | null
   /**
    * O achado do objeto é «do texto» (decisão 90.1): a marca no cartão do sítio e no mapa, com o trecho e o § de onde veio
    * (null quando o achado foi tirado do crédito, sem trecho). Ausente no achado comum.

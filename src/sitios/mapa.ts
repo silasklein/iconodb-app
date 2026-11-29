@@ -129,6 +129,8 @@ export interface SitioNoMapa {
   lat: number
   lon: number
   objetos: number
+  /** Com o filtro de período da lista, os objetos do sítio nos períodos marcados (o cartão diz «n/total»; 29/11/2026). */
+  nosPeriodos?: number
   /** O id da região geográfica (regioes.ts). */
   regiao: string
   doUsuario: boolean

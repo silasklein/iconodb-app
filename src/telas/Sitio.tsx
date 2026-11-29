@@ -16,6 +16,8 @@ import { usePacoteDeSitios, useResolucaoDeSitios } from '../sitios/useResolucao'
 import { excluirSitio, marcarComoParte, restaurarSitio, soltarParte } from '../sitios/operacoes'
 import { arvoreDasPartes, CaminhoDoSitio, MarcarComoParte, SecaoDePartes } from '../sitios/Partes'
 import { grupoDeCadaSitio, gruposDaArvore, objetosDaArvore, type ObjetoLigado } from '../sitios/objetosDaArvore'
+import { nosPeriodos, usePeriodosDoEndereco } from '../sitios/usePeriodos'
+import { nomeDoPeriodo } from '../objetos-skc/numeracao'
 import { campoEscrito, grafiasDoSitio, grafiasProprias, PACOTE_VAZIO, type GrafiaVista } from '../sitios/resolucao'
 import { useRascunhoDaCoordenada } from '../sitios/rascunho'
 import { Icon } from '../ui/Icon'
@@ -162,6 +164,13 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
   const registro = useDadosDoSitio(id)
   const rascunhoGuardado = useRascunhoDaCoordenada(id) // refeito quando o rascunho muda (gravar, descartar, outra aba)
   const objetos = useObjetosDoSitio(id, livro?.objetos ?? [])
+  // O filtro de período da lista (`?periodos=`, 29/11/2026): só os objetos desses períodos, até «Mostrar todos».
+  const periodos = usePeriodosDoEndereco()
+  const chaveDoFiltro = `${id}|${periodos.join(',')}`
+  const [todosDoFiltro, setTodosDoFiltro] = useState<string | null>(null)
+  const filtrando = periodos.length > 0 && todosDoFiltro !== chaveDoFiltro
+  const doPeriodo = useMemo(() => nosPeriodos(objetos, periodos), [objetos, periodos])
+  const mostrados = filtrando ? doPeriodo : objetos
   const todos = useSitiosParaComparar()
   const sobre = useSobreOsSitios()
   const pacoteDeSitios = usePacoteDeSitios()
@@ -328,10 +337,10 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
   // (contas simples, sem hooks: aqui já passaram os retornos de «não encontrado»)
   const ordemDasPartes = sobre ? arvoreDasPartes(sobre.resolucao, id, sobre.nome).map((x) => x.id) : []
   const posicao = (o: ObjetoDoSitio) => (o.parte === undefined ? -1 : ordemDasPartes.indexOf(o.parte))
-  const objetosEmOrdem = [...objetos].sort((a, b) => posicao(a) - posicao(b))
+  const objetosEmOrdem = [...mostrados].sort((a, b) => posicao(a) - posicao(b))
   const nasPartes = objetos.filter((o) => o.parte !== undefined).length
   const objetosEm = (p: string) =>
-    sobre ? objetos.filter((o) => o.parte !== undefined && (o.parte === p || sobre.resolucao.caminho(o.parte).includes(p))).length : 0
+    sobre ? mostrados.filter((o) => o.parte !== undefined && (o.parte === p || sobre.resolucao.caminho(o.parte).includes(p))).length : 0
   const soltar = () => {
     if (!sobre || todoDireto === null) return
     // o que a resolução lê agora (o registro dele, os `SI-…` publicados como ele, senão o pacote): o «Desfazer» grava de volta
@@ -616,6 +625,28 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
         titulo="Objetos"
         objetos={objetosEmOrdem}
         computador={computador}
+        {...(periodos.length > 0
+          ? {
+              contagem: (
+                <span className="codigo" data-testid="objetos-do-periodo">
+                  {filtrando ? `${numeroPtBr(doPeriodo.length)} de ${numeroPtBr(objetos.length)}` : numeroPtBr(objetos.length)}
+                  <span className="so-leitor"> {objetos.length === 1 ? 'objeto' : 'objetos'}</span>
+                  {filtrando && ` · ${periodos.join(', ')}`}
+                </span>
+              ),
+              acao: (
+                <button
+                  type="button"
+                  className="sitio-link-botao sitio-filtro-periodo"
+                  aria-label={filtrando ? `Mostrar todos os ${numeroPtBr(objetos.length)} objetos` : `Só ${periodos.map(nomeDoPeriodo).join(', ')}`}
+                  onClick={() => setTodosDoFiltro(filtrando ? chaveDoFiltro : null)}
+                >
+                  {filtrando ? 'Mostrar todos' : `Só ${periodos.join(', ')}`}
+                </button>
+              ),
+              vazio: filtrando ? `Nenhum objeto de ${periodos.map(nomeDoPeriodo).join(', ')} neste sítio.` : undefined,
+            }
+          : {})}
         em={(o) => (o.parte !== undefined && sobre ? sobre.nome(o.parte) : null)}
         apoio={explicacaoDoTexto(objetosEmOrdem.map((o) => o.achadoDoTexto)) ?? undefined}
         rodape={(o) => (o.achadoDoTexto ? <MarcaDoTextoNoCartao achado={o.achadoDoTexto} /> : null)}

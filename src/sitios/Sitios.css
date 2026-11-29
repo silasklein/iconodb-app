@@ -1230,3 +1230,17 @@ span.trocar-sitio-nome {
 .sitio-anhang-notas .paragrafo-nota-volta {
   font-weight: 600;
 }
+
+/* O filtro de período na página do sítio (29/11/2026): «1 de 39 · PE» e «Mostrar todos» juntos, à direita do título. */
+.detalhe-secao-topo:has(.sitio-filtro-periodo) {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.detalhe-secao-topo:has(.sitio-filtro-periodo) .codigo {
+  margin-left: auto;
+}
+.sitio-filtro-periodo {
+  font-size: 13px;
+  min-height: 44px;
+  margin: -12px 0;
+}

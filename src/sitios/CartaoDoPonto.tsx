@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { forwardRef, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
@@ -14,11 +14,14 @@ import type { ObjetoResumo } from '../banco/tipos'
 import { eSitioSkc } from './modelo'
 import type { PontoDoMapa, SitioNoMapa } from './mapa'
 import { nomeDaRegiao } from './regioes'
+import { nosPeriodos, usePeriodosDoEndereco } from './usePeriodos'
 import '../imagens-usuario/MarcaSkc.css'
 import './CartaoDoPonto.css'
 
 const SEM_OBJETOS: readonly ObjetoResumo[] = []
 const objetosEm = (n: number) => `${numeroPtBr(n)} ${n === 1 ? 'objeto' : 'objetos'}`
+/** Com o filtro de período (29/11/2026): «1/39 objetos», como a linha da lista. */
+const objetosNoFiltro = (n: number, total: number) => `${numeroPtBr(n)}/${numeroPtBr(total)} ${total === 1 ? 'objeto' : 'objetos'}`
 
 /** Quantos objetos de um sítio vêm do texto (decisão 90.1) e de que livros: «2 do texto do GGG» (Tarefa 26, tela 7). */
 export interface DoTexto {
@@ -48,6 +51,8 @@ export const CartaoDoPonto = forwardRef<HTMLDivElement, Props>(function CartaoDo
   const doUsuario = ponto.sitios.every((s) => s.doUsuario)
   const coordenada = doUsuario ? coordenadaAte5(ponto.lat, ponto.lon) : coordenadaEmGraus(ponto.lat, ponto.lon, 3)
   const Titulo = computador ? 'span' : 'h2'
+  const periodos = usePeriodosDoEndereco()
+  const contaDoPonto = periodos.length > 0 ? objetosNoFiltro(ponto.sitios.reduce((n, s) => n + (s.nosPeriodos ?? 0), 0), ponto.objetos) : objetosEm(ponto.objetos)
   // Os objetos «do texto» de cada sítio, contados quando os objetos dele chegam (a linha de cima diz quantos são)
   const [doTexto, setDoTexto] = useState<Record<string, DoTexto>>({})
   const aoContar = useCallback((id: string, d: DoTexto) => {
@@ -64,7 +69,7 @@ export const CartaoDoPonto = forwardRef<HTMLDivElement, Props>(function CartaoDo
           <Titulo className="cartao-ponto-nome">{ponto.nome}</Titulo>
           <span className="cartao-ponto-coord">{coordenada}</span>
           <span className="cartao-ponto-sub">
-            {varios ? `${numeroPtBr(ponto.sitios.length)} sítios neste ponto` : nomeDaRegiao(primeiro.regiao)} · {objetosEm(ponto.objetos)}
+            {varios ? `${numeroPtBr(ponto.sitios.length)} sítios neste ponto` : nomeDaRegiao(primeiro.regiao)} · {contaDoPonto}
             {!varios && textoDoTexto(doTexto[primeiro.id])}
           </span>
         </div>
@@ -94,7 +99,10 @@ function SitioDoCartao({
   const ehNovo = eSitioSkc(s.id)
   const carga = useCarregar(() => (ehNovo ? Promise.resolve(null) : sitio(s.id)), s.id)
   const livro = carga.fase === 'ok' ? carga.dados : null
-  const objetos = useObjetosDoSitio(s.id, livro?.objetos ?? SEM_OBJETOS)
+  const todos = useObjetosDoSitio(s.id, livro?.objetos ?? SEM_OBJETOS)
+  // Com o filtro de período da lista, só as miniaturas desses períodos (o «Abrir sítio» leva o filtro; 29/11/2026)
+  const periodos = usePeriodosDoEndereco()
+  const objetos = useMemo(() => nosPeriodos(todos, periodos), [todos, periodos])
   const mostrados = computador ? objetos.slice(0, 4) : objetos
   const mais = objetos.length - mostrados.length
   const comTexto = objetos.filter((o) => o.achadoDoTexto)
@@ -111,7 +119,7 @@ function SitioDoCartao({
           {s.nome}
           <span>
             {' '}
-            · {objetosEm(s.objetos)}
+            · {periodos.length > 0 ? objetosNoFiltro(s.nosPeriodos ?? objetos.length, s.objetos) : objetosEm(s.objetos)}
             {textoDoTexto(contagem)}
           </span>
         </p>
@@ -140,7 +148,9 @@ function SitioDoCartao({
           )}
         </ul>
       )}
-      {carga.fase !== 'erro' && objetos.length === 0 && carga.fase === 'ok' && <p className="cartao-ponto-vazio">Nenhum objeto neste sítio.</p>}
+      {carga.fase !== 'erro' && objetos.length === 0 && carga.fase === 'ok' && (
+        <p className="cartao-ponto-vazio">{periodos.length > 0 && todos.length > 0 ? 'Nenhum objeto desses períodos neste sítio.' : 'Nenhum objeto neste sítio.'}</p>
+      )}
       <Link className="cartao-ponto-abrir" to={`/sitio/${encodeURIComponent(s.id)}`} aria-label={comTitulo ? `Abrir sítio ${s.nome}` : undefined} data-abrir="">
         Abrir sítio
         {computador && !comTitulo && (
