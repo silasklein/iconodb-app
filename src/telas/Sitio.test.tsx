@@ -496,3 +496,41 @@ describe('o aviso de conflito (dois aparelhos decidiram o contrário)', () => {
     expect(screen.queryByText(/Neste aparelho você/)).not.toBeInTheDocument()
   })
 })
+
+describe('Sítio aberto da lista filtrada por período (pedido do usuário, 29/11/2026)', () => {
+  beforeEach(async () => usarMotor(await bancoDeTeste()))
+  const itens = (secao: HTMLElement) => within(secao).getAllByRole('link').map((a) => a.getAttribute('href')).filter((h) => h?.startsWith('/item/'))
+
+  it('?periodos=CA: só os objetos do período, «2 de 4 · CA», e «Mostrar todos» / «Só CA» alternam', async () => {
+    renderizarRota('/sitio/TESTE-2?periodos=CA')
+    await screen.findByRole('heading', { level: 1, name: 'Tell Probe Teste' })
+    const objetos = screen.getByRole('region', { name: 'Objetos deste sítio' })
+    await waitFor(() => expect(within(objetos).getByTestId('objetos-do-periodo')).toHaveTextContent(/^2 de 4 objetos · CA$/))
+    expect(itens(objetos)).toEqual(['/item/CA00003', '/item/CA00004'])
+    // o cabeçalho do sítio continua com o total
+    expect(screen.getByText('TESTE-2 · 4 objetos')).toBeInTheDocument()
+    await userEvent.click(within(objetos).getByRole('button', { name: 'Mostrar todos os 4 objetos' }))
+    await waitFor(() => expect(itens(objetos)).toEqual(['/item/CA00003', '/item/CA00004', '/item/BA00002', '/item/F200001']))
+    expect(within(objetos).getByTestId('objetos-do-periodo')).toHaveTextContent(/^4 objetos$/)
+    await userEvent.click(within(objetos).getByRole('button', { name: 'Só Calcolítico' }))
+    await waitFor(() => expect(itens(objetos)).toEqual(['/item/CA00003', '/item/CA00004']))
+  })
+
+  it('um período sem objeto no sítio diz que não há', async () => {
+    renderizarRota('/sitio/TESTE-2?periodos=PE')
+    await screen.findByRole('heading', { level: 1, name: 'Tell Probe Teste' })
+    const objetos = screen.getByRole('region', { name: 'Objetos deste sítio' })
+    await waitFor(() => expect(within(objetos).getByTestId('objetos-do-periodo')).toHaveTextContent(/^0 de 4 objetos · PE$/))
+    expect(within(objetos).getByText('Nenhum objeto de Persa neste sítio.')).toBeInTheDocument()
+    expect(within(objetos).getByRole('button', { name: 'Mostrar todos os 4 objetos' })).toBeInTheDocument()
+  })
+
+  it('sem ?periodos= nada muda: todos os objetos e nenhum botão de período', async () => {
+    renderizarRota('/sitio/TESTE-2')
+    await screen.findByRole('heading', { level: 1, name: 'Tell Probe Teste' })
+    const objetos = screen.getByRole('region', { name: 'Objetos deste sítio' })
+    await waitFor(() => expect(itens(objetos)).toHaveLength(4))
+    expect(within(objetos).queryByTestId('objetos-do-periodo')).not.toBeInTheDocument()
+    expect(within(objetos).queryByRole('button', { name: /^Mostrar todos/ })).not.toBeInTheDocument()
+  })
+})

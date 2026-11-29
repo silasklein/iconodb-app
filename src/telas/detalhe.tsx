@@ -33,11 +33,20 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
   em,
   apoio,
   rodape,
+  contagem,
+  acao,
+  vazio = 'Nenhum objeto.',
 }: {
   rotulo: string
   titulo: string
   objetos: T[]
   computador: boolean
+  /** No lugar do número de objetos (o filtro de período: «1 de 39 · PE»). */
+  contagem?: ReactNode
+  /** Um botão ao lado do número («Mostrar todos»). */
+  acao?: ReactNode
+  /** O texto da seção sem objetos. */
+  vazio?: string
   em?: (o: T) => string | null
   /** Sob o título da seção: uma linha de apoio (a que explica a marca «do texto», Tarefa 26). */
   apoio?: ReactNode
@@ -48,11 +57,12 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
     <section className="detalhe-secao" aria-label={rotulo}>
       <div className="detalhe-secao-topo">
         <h2>{titulo}</h2>
-        <Contagem n={objetos.length} um="objeto" varios="objetos" className="codigo" />
+        {contagem ?? <Contagem n={objetos.length} um="objeto" varios="objetos" className="codigo" />}
+        {acao}
       </div>
       {apoio && <p className="detalhe-secao-apoio">{apoio}</p>}
       {objetos.length === 0 ? (
-        <p className="detalhe-vazio">Nenhum objeto.</p>
+        <p className="detalhe-vazio">{vazio}</p>
       ) : (
         <div className="detalhe-grade">
           {objetos.map((o) => (

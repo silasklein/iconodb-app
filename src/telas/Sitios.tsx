@@ -237,9 +237,20 @@ export function Sitios() {
       agruparPontos(
         visiveis
           .filter((e) => e.item.lat !== null && e.item.lon !== null)
-          .map((e): SitioNoMapa => ({ id: e.item.id, nome: e.item.nome, lat: e.item.lat!, lon: e.item.lon!, objetos: e.item.objetos, regiao: e.item.regiaoGeo, doUsuario: e.item.doUsuario })),
+          .map(
+            (e): SitioNoMapa => ({
+              id: e.item.id,
+              nome: e.item.nome,
+              lat: e.item.lat!,
+              lon: e.item.lon!,
+              objetos: e.item.objetos,
+              ...(periodosAtivos.size > 0 ? { nosPeriodos: objetosNosPeriodos(e.item, periodosAtivos) } : {}),
+              regiao: e.item.regiaoGeo,
+              doUsuario: e.item.doUsuario,
+            }),
+          ),
       ),
-    [visiveis],
+    [visiveis, periodosAtivos],
   )
   // O mapa se reenquadra quando o conjunto de pontos muda de propósito: a etiqueta de região na hora; a busca só depois de uma pausa,
   // para o mapa não correr a cada letra digitada (T17-C-25). Os pontos, esses, acompanham cada letra.

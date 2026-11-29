@@ -58,3 +58,28 @@ test('o filtro de período: faixa recolhida, siglas, lista, endereço e «Limpar
   const { scroll, janela } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, janela: window.innerWidth }))
   expect(scroll).toBeLessThanOrEqual(janela)
 })
+
+test('o sítio aberto da lista filtrada: só os objetos do período, o cartão do mapa e «Mostrar todos»', async ({ page }, info) => {
+  const celular = info.project.name.startsWith('celular')
+  await entrar(page)
+  await page.goto('#/sitios?periodos=F2')
+  await expect(linhas(page)).toHaveCount(2)
+  // o cartão do ponto: «1/4 objetos» e só a miniatura do período
+  await page.locator('.sitio-linha[data-sitio="TESTE-2"]').getByRole('button', { name: /no mapa$/ }).click()
+  const cartao = page.getByRole('dialog', { name: /^Sítio selecionado: Tell Probe Teste/ })
+  await expect(cartao).toContainText('1/4 objetos')
+  await expect(cartao.getByRole('list', { name: 'Objetos de Tell Probe Teste' }).getByRole('listitem')).toHaveCount(1)
+  await cartao.getByRole('link', { name: /Abrir sítio/ }).click()
+  await expect(page).toHaveURL(/\/sitio\/TESTE-2\?.*periodos=F2/)
+  const secao = page.getByRole('region', { name: 'Objetos deste sítio' })
+  await expect(secao.getByTestId('objetos-do-periodo')).toHaveText(/^1 de 4\s*objetos · F2$/)
+  await expect(secao.locator('a[href^="#/item/"]')).toHaveCount(1)
+  await secao.getByRole('button', { name: 'Mostrar todos os 4 objetos' }).click()
+  await expect(secao.locator('a[href^="#/item/"]')).toHaveCount(4)
+  await secao.getByRole('button', { name: 'Só Ferro II' }).click()
+  await expect(secao.locator('a[href^="#/item/"]')).toHaveCount(1)
+  if (celular) {
+    const { scroll, janela } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, janela: window.innerWidth }))
+    expect(scroll).toBeLessThanOrEqual(janela)
+  }
+})
