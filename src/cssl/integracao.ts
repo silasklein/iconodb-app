@@ -278,7 +278,8 @@ export function acervoSemCitacoes(texto: string, citacoes: readonly string[]): {
 
 /**
  * Os termos de contexto que a CSSL deixa em inglês (regra de 27/11: designações como impressas) e os livros escrevem em
- * português ou alemão: para comparar, valem como a mesma palavra («Tomb J 9» e «Túmulo J 9»; pedido do usuário, 29/11).
+ * português ou alemão: para comparar, valem como a mesma palavra («Tomb J 9» e «Túmulo J 9»; pedido do usuário, 29/11). Também
+ * «cozida» = «queimada» e os nomes de cidade do acervo. Só para comparar: o texto mostrado não muda.
  */
 const SINONIMOS: Record<string, string> = {
   tomb: 'tumulo',
@@ -290,6 +291,18 @@ const SINONIMOS: Record<string, string> = {
   nekropole: 'cemiterio',
   area: 'area',
   areal: 'area',
+  // o material: o livro diz «esteatita cozida», a CSSL «esteatita (queimada)» (pedido do usuário, 29/11)
+  queimada: 'cozida',
+  queimado: 'cozido',
+  // as cidades do acervo: o livro as escreve como impressas (London, Amman), a tradução da CSSL em português (29/11)
+  london: 'londres',
+  amman: 'ama',
+  istanbul: 'istambul',
+  wien: 'viena',
+  vienna: 'viena',
+  basel: 'basileia',
+  philadelphia: 'filadelfia',
+  berlin: 'berlim',
 }
 
 /** A palavra comparável: o sinônimo da tabela, quando há. */
