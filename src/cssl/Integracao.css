@@ -16,8 +16,14 @@
 .ficha-sitio-cssl {
   display: inline;
 }
-.marca-da-fonte {
+.marca-da-fonte,
+.marca-cssl {
   white-space: nowrap;
+}
+/* No sítio (uma linha flexível), a marca da fonte fica ao lado do nome, não numa linha própria como «do texto». */
+.item-ficha-sitio-nome .marca-da-fonte,
+.item-ficha-sitio-nome .marca-cssl {
+  flex-basis: auto;
 }
 
 /* «Mais dados da ficha» (só no celular): as linhas que só a CSSL tem (Achado, Tipo) ficam atrás deste botão. */
@@ -94,4 +100,9 @@
   font-size: 12px;
   line-height: 1.5;
   color: var(--secundario);
+}
+
+/* O `hidden` do grupo recolhido vale contra o `display: flex` da .item-ficha (sem isto, as linhas apareciam fechadas). */
+.ficha-mais-lista[hidden] {
+  display: none;
 }
