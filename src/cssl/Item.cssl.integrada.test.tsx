@@ -60,9 +60,14 @@ describe('a ficha com a CSSL (computador)', () => {
 
   it('sem valor no livro: só a linha da CSSL (Achado, Tipo, Acervo), com a marca', async () => {
     abrir('/item/PE00005')
-    expect(await linhaDaFicha('Achado')).toHaveTextContent('Tomb teste 1. CSSL')
-    expect(await linhaDaFicha('Tipo')).toHaveTextContent('Scarab (teste). Measurements: 15.0 mm (L) × 11.0 mm (W). CSSL')
-    expect(await linhaDaFicha('Acervo')).toHaveTextContent('Museu de Teste; Inv. T-1. CSSL')
+    // os dados da CSSL chegam depois da página: espera o texto, não só a linha (sob carga, no CI, a linha vem antes)
+    for (const [rotulo, texto] of [
+      ['Achado', 'Tomb teste 1. CSSL'],
+      ['Tipo', 'Scarab (teste). Measurements: 15.0 mm (L) × 11.0 mm (W). CSSL'],
+      ['Acervo', 'Museu de Teste; Inv. T-1. CSSL'],
+    ] as const) {
+      await waitFor(async () => expect(await linhaDaFicha(rotulo)).toHaveTextContent(texto))
+    }
   })
 
   it('o objeto «sem sítio» mostra o sítio da CSSL, com a marca; o botão de escolher o sítio continua (decisão 2)', async () => {
