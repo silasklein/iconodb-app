@@ -43,7 +43,7 @@ test('a peça com CSSL (PE00005): cabeça, voz, ficha e bibliografia integradas;
     const mais = page.getByRole('button', { name: 'Mais dados da ficha (2)' })
     await expect(mais).toHaveAttribute('aria-expanded', 'false')
     await mais.click()
-    await expect(page.getByRole('group', { name: 'Mais dados da ficha', exact: true })).toContainText('Tomb teste 1. CSSL')
+    await expect(page.getByRole('group', { name: 'Mais dados', exact: true })).toContainText('Tomb teste 1. CSSL')
   } else {
     await expect(ficha).toContainText('Tomb teste 1. CSSL')
   }

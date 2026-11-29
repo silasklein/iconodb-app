@@ -4,7 +4,7 @@
  * escala da prancha); `PE00001` a figura T 1 («Tf. 9,1»), citada na seção `K2.B.III.2` e no sítio `ANH.musterhugel`. Tudo
  * inventado (repositório público).
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from '../banco/cliente'
@@ -51,12 +51,18 @@ describe.each([
     expect(container.querySelector('.miniatura-aviso, .imagem-item-aviso:not(.sem-figura-aviso)')).toBeNull()
   })
 
-  it('a ficha da peça: o sítio, a data «do capítulo» e as medidas; «No livro» pelos títulos do livro, com «Ler no livro»', async () => {
+  it('a ficha da peça: o sítio, a data do capítulo (com a marca do livro) e as medidas; «No livro» pelos títulos do livro, com «Ler no livro»', async () => {
     abrir('/item/PE00006')
     await titulo()
-    expect(linhasDaFicha()).toEqual(['Sítio', 'Data', 'Medidas'])
-    expect(valorDaFicha('Data')).toHaveTextContent(/^Período persa \(séc\. 6–4 aEC\) do capítulo$/)
-    expect(within(valorDaFicha('Data')).getByTestId('marca-do-capitulo')).toHaveTextContent('do capítulo')
+    // os campos 3, 5 e 7 do catálogo subiram à ficha e a CSSL entrou (29/11); no celular, Achado e Tipo atrás de «Mais dados»
+    await waitFor(() =>
+      expect(linhasDaFicha()).toEqual(largura >= 1280 ? ['Sítio', 'Achado', 'Tipo', 'Data', 'Acervo', 'Medidas'] : ['Sítio', 'Data', 'Acervo', 'Medidas']),
+    )
+    expect(valorDaFicha('Data')).toHaveTextContent(/^Período persa \(séc\. 6–4 aEC\) TESTEN \(do texto do capítulo\)/)
+    // a marca diz o livro (o objeto pode ser aberto de outro lugar que não a leitura do livro); a dica, que veio do capítulo
+    const marca = within(valorDaFicha('Data')).getByTestId('marca-do-capitulo')
+    expect(marca).toHaveTextContent('TESTEN')
+    expect(marca.querySelector('[data-tip]')).toHaveAttribute('data-tip', 'do texto do capítulo')
     const noLivro = screen.getByRole('region', { name: 'No livro' })
     expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', rotaDaEntrada('TESTEN', 'G13a'))
     expect(within(noLivro).getByText(/^TESTEN/).closest('p')).toHaveTextContent('TESTEN · 3. A glíptica-modelo › C. Catálogo-modelo › A. I. 1. O primeiro grupo-modelo')
@@ -75,7 +81,7 @@ describe.each([
     abrir('/item/PE00004')
     await titulo()
     expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^TESTEN Gl\. 12$/)
-    expect(valorDaFicha('Medidas')).toHaveTextContent(/^1,9 × 1,4 × 0,6 cm \(prancha 2:1\)$/)
+    expect(valorDaFicha('Medidas')).toHaveTextContent(/^1,9 × 1,4 × 0,6 cm \(prancha 2:1\) TESTEN$/)
     expect(within(valorDaFicha('Medidas')).getByText('(prancha 2:1)')).toHaveClass('medida-escala')
   })
 

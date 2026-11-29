@@ -643,8 +643,11 @@ describe('Item', () => {
       const bib = screen.getByRole('region', { name: 'Bibliografia' })
       expect(within(bib).getAllByRole('link', { name: /Autor 1999/ })[0]).toHaveAttribute('href', '/obra/BIB-900001')
       expect(within(bib).getAllByText('Achados de teste no vale de prova')[0]!.tagName).toBe('I')
+      // os campos 3–7 do catálogo subiram à ficha, com a marca do livro (pedido do usuário, 29/11); o Catálogo fica com o resto
       const cat = screen.getByRole('region', { name: 'Catálogo' })
-      expect(cat).toHaveTextContent('Escavação de teste de 1999')
+      expect(cat).not.toHaveTextContent('Escavação de teste de 1999')
+      const fichas = [...document.querySelectorAll('.item-ficha')].map((f) => f.textContent).join(' ')
+      expect(fichas).toContain('Escavação de teste de 1999')
     })
   })
 })

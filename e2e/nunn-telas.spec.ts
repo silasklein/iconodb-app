@@ -30,7 +30,10 @@ test('a peça sem figura (tela 2): o painel tracejado no lugar da imagem, o rót
   await expect(painel).toContainText('O catálogo da TESTEN descreve este selo só em texto.')
   await expect(painel).toHaveCSS('border-top-style', 'dashed')
   await expect(painel.getByRole('button', { name: 'Adicionar imagem' })).toBeVisible()
-  await expect(page.getByTestId('marca-do-capitulo')).toHaveText('do capítulo')
+  // a marca da data diz o livro (o objeto pode ser aberto de fora da leitura do livro); «do texto do capítulo» fica na dica
+  const marca = page.getByTestId('marca-do-capitulo')
+  await expect(marca).toContainText('TESTEN')
+  await expect(marca.locator('[data-tip]')).toHaveAttribute('data-tip', 'do texto do capítulo')
   const noLivro = page.getByRole('region', { name: 'No livro' })
   await expect(noLivro.locator('.no-livro-caminho')).toHaveText('TESTEN · 3. A glíptica-modelo › C. Catálogo-modelo › A. I. 1. O primeiro grupo-modelo')
   await expect(noLivro.getByRole('link', { name: 'C. Catálogo-modelo' })).toHaveAttribute('href', '#/grupo/GR-TESTEN-02?sub=GR-TESTEN-02-03')

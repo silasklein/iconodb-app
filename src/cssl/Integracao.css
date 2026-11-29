@@ -8,18 +8,16 @@
   white-space: nowrap;
 }
 
-/* Ficha: o valor do livro e o da CSSL, um embaixo do outro, na mesma linha da ficha. */
-.ficha-valor-do-livro,
-.ficha-valor-cssl,
+/*
+ * Ficha: os valores de cada fonte na MESMA linha, separados pela marca da fonte no fim de cada um (pedido do usuário, 29/11:
+ * «a anotação de proveniência já os separa»). O sítio da CSSL também fica em linha.
+ */
+.ficha-valor,
 .ficha-sitio-cssl {
-  display: block;
+  display: inline;
 }
-.ficha-valor-do-livro + .ficha-valor-cssl,
-.ficha-valor-cssl + .ficha-valor-cssl {
-  margin-top: 4px;
-}
-.ficha-sitio-cssl + .ficha-sitio-cssl {
-  margin-top: 2px;
+.marca-da-fonte {
+  white-space: nowrap;
 }
 
 /* «Mais dados da ficha» (só no celular): as linhas que só a CSSL tem (Achado, Tipo) ficam atrás deste botão. */

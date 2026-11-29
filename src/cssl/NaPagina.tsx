@@ -91,50 +91,89 @@ export function CampoDaCssl({ r, campo, idioma }: { r: RegistroCssl; campo: Camp
 }
 
 /**
- * O valor da ficha com o da CSSL (decisão 1 do usuário, 29/11): o do livro primeiro; o da CSSL embaixo, com a marca. Texto
- * igual: uma linha só, a do livro, com a marca «CSSL» ao lado. Sem valor no livro: só a linha da CSSL. Um registro por linha.
+ * A marca da fonte de um dado da ficha («IPIAO», «GGG», «NUNN», «CSSL»; pedido do usuário, 29/11): a etiqueta contornada
+ * no fim do valor. `dica`: de onde, dentro da fonte, o dado veio («do texto do capítulo»), na dica ao passar o mouse e para o
+ * leitor de tela.
  */
-export function ValorComCssl({
-  livro,
-  textoDoLivro,
+export function MarcaDaFonte({ texto, dica, testId = 'marca-da-fonte' }: { texto: string; dica?: string; testId?: string }) {
+  return (
+    <small className="item-ficha-do-texto marca-da-fonte" data-testid={testId}>
+      <span className={`marca-skc${dica ? ' tip-start' : ''}`} data-tip={dica}>
+        {texto}
+      </span>
+      {dica && <span className="so-leitor"> ({dica})</span>}
+    </small>
+  )
+}
+
+/** Um valor de um livro na ficha: o que se mostra, o texto para comparar com a CSSL, a marca do livro e, se há, a dica. */
+export interface ValorDoLivro {
+  chave: string
+  conteudo: ReactNode
+  /** O texto como mostrado (para comparar com o da CSSL); null quando não se compara. */
+  texto: string | null
+  marca: string
+  dica?: string
+  testId?: string
+}
+
+/**
+ * O valor da ficha com as fontes (decisões do usuário, 29/11): cada valor na MESMA linha, com a marca da fonte no fim
+ * («Período persa (séc. 6–4 aEC) [NUNN] Período persa (final do séc. 6–…). [CSSL]»); o do livro primeiro. O valor da CSSL
+ * igual ao de um livro não se repete: o do livro leva as duas marcas. Registros da CSSL com o mesmo valor: um valor, com as
+ * marcas de todos.
+ */
+export function ValorComFontes({
+  doLivro,
   registros,
   campo,
   idioma,
 }: {
-  livro: ReactNode
-  textoDoLivro: string | null
+  doLivro: readonly ValorDoLivro[]
   registros: readonly RegistroCssl[]
-  campo: CampoDaFicha
+  campo: CampoDaFicha | null
   idioma: Idioma
 }) {
-  const comValor = registros.filter((r) => r[campo])
-  const iguais = textoDoLivro ? comValor.filter((r) => mesmoTexto(textoMostrado(r, campo, idioma), textoDoLivro)) : []
-  const outros = comValor.filter((r) => !iguais.includes(r))
-  // registros com o mesmo valor (Prova 7 e Prova 8 com a mesma data): uma linha, com as marcas de todos
+  const comValor = campo ? registros.filter((r) => r[campo]) : []
+  const iguais = new Map<string, RegistroCssl[]>()
   const grupos: RegistroCssl[][] = []
-  for (const r of outros) {
-    const g = grupos.find((x) => mesmoTexto(textoMostrado(x[0]!, campo, idioma), textoMostrado(r, campo, idioma)))
+  for (const r of comValor) {
+    const t = textoMostrado(r, campo!, idioma)
+    const doMesmo = doLivro.find((v) => mesmoTexto(v.texto, t))
+    if (doMesmo) {
+      iguais.set(doMesmo.chave, [...(iguais.get(doMesmo.chave) ?? []), r])
+      continue
+    }
+    const g = grupos.find((x) => mesmoTexto(textoMostrado(x[0]!, campo!, idioma), t))
     if (g) g.push(r)
     else grupos.push([r])
   }
+  const marcaCssl = (rs: readonly RegistroCssl[]) => (registros.length > 1 ? `CSSL ${rs.map((r) => r.identificador).join(' · ')}` : 'CSSL')
+  const pecas: ReactNode[] = [
+    ...doLivro.map((v) => (
+      <span key={v.chave} className="ficha-valor ficha-valor-do-livro">
+        {v.conteudo} <MarcaDaFonte texto={v.marca} dica={v.dica} testId={v.testId} />
+        {iguais.has(v.chave) && (
+          <>
+            {' '}
+            <MarcaCssl texto={marcaCssl(iguais.get(v.chave)!)} />
+          </>
+        )}
+      </span>
+    )),
+    ...grupos.map((g) => (
+      <span key={g[0]!.uuid} className="ficha-valor ficha-valor-cssl">
+        <CampoDaCssl r={g[0]!} campo={campo!} idioma={idioma} /> <MarcaCssl texto={marcaCssl(g)} />
+      </span>
+    )),
+  ]
   return (
     <>
-      {livro !== null && livro !== undefined && livro !== '' && (
-        <span className="ficha-valor-do-livro">
-          {livro}
-          {iguais.map((r) => (
-            <Fragment key={r.uuid}>
-              {' '}
-              <MarcaCssl texto={marcaDoRegistro(r, registros.length)} />
-            </Fragment>
-          ))}
-        </span>
-      )}
-      {grupos.map((g) => (
-        <span key={g[0]!.uuid} className="ficha-valor-cssl">
-          <CampoDaCssl r={g[0]!} campo={campo} idioma={idioma} />{' '}
-          <MarcaCssl texto={registros.length > 1 ? `CSSL ${g.map((r) => r.identificador).join(' · ')}` : 'CSSL'} />
-        </span>
+      {pecas.map((p, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          {p}
+        </Fragment>
       ))}
     </>
   )
