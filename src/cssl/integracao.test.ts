@@ -133,6 +133,15 @@ describe('mesclar valores (pedidos do usuário, 29/11)', () => {
     expect(cabeEm('Escaravelho. Esteatita cozida com vestígios de vidrado verde.', 'Escaravelho, tipo X. Material: esteatita (queimada).')).toBe(false)
     expect(cabeEm('', 'x')).toBe(false)
   })
+
+  it('«cozida» = «queimada» e as cidades do acervo valem como a mesma palavra (pedido do usuário, 29/11)', () => {
+    expect(cabeEm('Escaravelho. Esteatita cozida.', 'Escaravelho, tipo X. Material: esteatita (queimada).')).toBe(true)
+    expect(cabeEm('London, Testmuseum, 1234.', 'Londres, Testmuseum, nº 1234.')).toBe(true)
+    expect(cabeEm('Amman, Testmuseum J. 99.', 'Amã, Testmuseum, J. 99.')).toBe(true)
+    expect(cabeEm('Wien, Testmuseum 7.', 'Viena, Testmuseum, 7.')).toBe(true)
+    // a cidade diferente continua diferente
+    expect(cabeEm('Berlin, Testmuseum 7.', 'Viena, Testmuseum, 7.')).toBe(false)
+  })
 })
 
 describe('o acervo sem as citações do campo 7', () => {
