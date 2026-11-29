@@ -28,7 +28,7 @@ import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../ite
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
 import { useResumoDasHipoteses } from '../item/resumoDasHipoteses'
 import { camposDoCatalogo, Catalogo, contarHipoteses, HipotesesPorNivel, Relacoes, Secao, TextoComTermos } from '../item/Secoes'
-import { abbildungDe, campoDoCredito, CreditoDaFigura, figurasDe, MarcaDoTexto, numeroDaFigura, VozDaFigura } from '../item/Figura'
+import { abbildungDe, campoDoCredito, CreditoDaFigura, figurasDe, MarcaDoTexto, numeroDaFigura, pecasDoCapituloDe, VozDaFigura, VozDaPecaDoCapitulo } from '../item/Figura'
 import { BibliografiaDoObjeto } from '../revisao/BibliografiaDoObjeto'
 import { useReferenciasComLigacoes } from '../revisao/referencias'
 import { BotaoDoTrecho } from '../hipoteses/BotaoDoTrecho'
@@ -211,6 +211,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   // A figura de um livro em parágrafos (Tarefa 24, decisão 91): sem a ficha do catálogo; a voz dela traz «Discutida em». Na
   // peça juntada (o objeto que também está num livro de catálogo), o título e a ficha são os do catálogo (a2).
   const figuras = useMemo(() => figurasDe(d.itens), [d.itens])
+  const pecasDoCapitulo = useMemo(() => pecasDoCapituloDe(d.itens), [d.itens])
   const soFigura = figuras.length > 0 && figuras.length === d.itens.length
   const catalogo = useMemo(() => camposDoCatalogo(d), [d])
   const catalogoRestante = useMemo(() => catalogo.filter((c) => !CAMPOS_NA_FICHA.has(c.categoria)), [catalogo])
@@ -760,7 +761,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       )}
       <section className="item-leituras" aria-label="Leituras">
         {/* A frase só quando nem a CSSL tem descrição, e só depois de ler a CSSL (auditoria de 29/11/2026, C-1). */}
-        {d.leituras.length === 0 && figuras.length === 0 && vozes.length === 0 && cargaDaCssl.fase !== 'carregando' && (
+        {d.leituras.length === 0 && figuras.length === 0 && pecasDoCapitulo.length === 0 && vozes.length === 0 && cargaDaCssl.fase !== 'carregando' && (
           <p className="item-sem-leitura">Nenhuma fonte tem texto sobre este objeto.</p>
         )}
         {d.leituras.map((l, i) => (
@@ -785,6 +786,10 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           const campo = soFigura ? null : campoDoCredito(d.catalogo, f)
           return <VozDaFigura key={f.id} item={f} credito={campo && <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} comPrefixo />} />
         })}
+        {/* A peça do catálogo da Nunn: as seções que a discutem (29/11/2026), depois da descrição do catálogo, se houver. */}
+        {pecasDoCapitulo.map((p) => (
+          <VozDaPecaDoCapitulo key={p.id} item={p} />
+        ))}
         <LeiturasDosLivros numeros={livrosLigados} itens={itensDosLivros} idioma={idioma} semAviso hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
         {/* A descrição da CSSL: uma voz como as dos livros, depois delas (auditoria de 29/11/2026, 3.2). */}
         {vozes.map((v) => (

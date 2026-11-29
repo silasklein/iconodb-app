@@ -113,4 +113,26 @@ describe.each([
     expect(anhang.querySelector('.discutida-frase')).toHaveTextContent(/^Achados: glíptica Nr\. 12, 13a; terracotas Tf\. 9,1\.$/)
     expect(voz.querySelector('ul')).toHaveClass('discutida-secoes')
   })
+
+  it('a peça do catálogo (pedido do usuário, 29/11): a voz «TESTEN Gl. 12» com as seções que a discutem, a menção destacada e o link', async () => {
+    abrir('/item/PE00004')
+    await titulo()
+    const voz = await screen.findByRole('group', { name: 'TESTEN Gl. 12: discutida no texto' })
+    expect(within(voz).getByTestId('leitura-fonte')).toHaveTextContent(/^TESTENGl\. 12$/)
+    expect(await within(voz).findByText('Discutida em 2 seções')).toBeInTheDocument()
+    const [secao, anhang] = within(voz).getAllByRole('listitem') as [HTMLElement, HTMLElement]
+    expect(secao.querySelector('.discutida-paragrafo')).toHaveTextContent('Kap. 2 · B. III. 2')
+    expect(within(secao).getByRole('link')).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'))
+    expect(secao.querySelector('.discutida-fig')).toHaveTextContent(/Nr\. 12/)
+    expect(anhang.querySelector('.discutida-paragrafo')).toHaveTextContent('Anhang · Tell Musterhügel')
+    expect(screen.queryByText('Nenhuma fonte tem texto sobre este objeto.')).not.toBeInTheDocument()
+  })
+
+  it('a peça sem figura também tem a voz: a nota que a cita conta na seção que a chama', async () => {
+    abrir('/item/PE00006')
+    await titulo()
+    const voz = await screen.findByRole('group', { name: 'TESTEN Gl. 13a: discutida no texto' })
+    expect(await within(voz).findByText(/^Discutida em \d seç(ão|ões)$/)).toBeInTheDocument()
+    expect(within(voz).getAllByRole('link').length).toBeGreaterThan(0)
+  })
 })
