@@ -19,7 +19,7 @@ import { armazemMemoria } from '../pacote/armazem'
 import { cacheMemoria } from '../pacote/imagens'
 import { chaveDoAlvo } from '../notas/links'
 import { descreverAlvo, resolverAlvos } from '../notas/alvos'
-import { objetosPorSitio } from '../sitios/doUsuario'
+import { objetosPorSitio, objetosPorSitioEPeriodo } from '../sitios/doUsuario'
 import { instalarMatchMedia } from '../test/larguraDeTela'
 import { Icon } from '../ui/Icon'
 import { Item } from '../telas/Item'
@@ -253,6 +253,13 @@ describe('o objeto excluído some das listas e volta ao restaurar', () => {
     expect(objetosPorSitio(estadoAtual()).get('TESTE-1') ?? 0).toBe(0)
     await restaurarObjeto(id)
     expect(objetosPorSitio(estadoAtual()).get('TESTE-1')).toBe(1)
+  })
+
+  it('o filtro de período dos Sítios: o objeto SKC conta no período da ficha, e o excluído sai (29/11/2026)', async () => {
+    const id = await objeto({ periodo: 'BT', titulo: 'No sítio.', sitio: 'TESTE-1' })
+    expect(objetosPorSitioEPeriodo(estadoAtual()).get('TESTE-1')?.get('BT')).toBe(1)
+    await excluirObjeto(id)
+    expect(objetosPorSitioEPeriodo(estadoAtual()).get('TESTE-1')?.get('BT') ?? 0).toBe(0)
   })
 
   it('Glossário: as hipóteses do objeto excluído saem do verbete e da contagem de objetos, e voltam', async () => {

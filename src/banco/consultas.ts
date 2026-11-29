@@ -7,6 +7,8 @@
  * Os deslocamentos de texto ficam em code points (ver tipos.ts).
  */
 import { ESQUEMA_DA_CSSL, LIVRO_EM_CAPITULOS } from './arquivos'
+import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
+import { periodoDoNumero, somar, type PorPeriodo } from '../sitios/periodos'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type Parametro, type PublicacaoAberta } from './cliente'
 import { chaveDaFonte, formatarReferencias, type ReferenciaDeFonte } from './referencias'
 import { rotuloDoLivro } from '../leitura/rotulos'
@@ -1853,6 +1855,25 @@ const SQL_OBJETOS_POR_SITIO = (esq: string, semAbb = false) => `
   FROM ${esq}.assertion a LEFT JOIN main.object_member om ON om.item_id = a.subject_id
   WHERE a.subject_type = 'item' AND a.field = 'findspot' AND a.site_id IS NOT NULL${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb, 'a.subject_id')}
   GROUP BY a.site_id`
+
+/**
+ * Os objetos de cada sítio por período (o filtro de período dos Sítios, 29/11/2026): a mesma passada de `SQL_OBJETOS_POR_SITIO`,
+ * agrupada também pelas duas letras do número do objeto. O que não é número (o item sem objeto) fica de fora no app.
+ */
+const SQL_OBJETOS_POR_SITIO_E_PERIODO = (esq: string, sigla: string, semAbb = false) => `
+  SELECT '${sigla}' AS sigla, a.site_id AS sid, coalesce(om.object_id, a.subject_id) AS numero
+  FROM ${esq}.assertion a LEFT JOIN main.object_member om ON om.item_id = a.subject_id
+  WHERE a.subject_type = 'item' AND a.field = 'findspot' AND a.site_id IS NOT NULL${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb, 'a.subject_id')}
+  GROUP BY a.site_id, coalesce(om.object_id, a.subject_id)`
+
+/** Para cada sítio do pacote (`<SIGLA>-<n>`), quantos objetos de cada período (cada objeto uma vez por sítio, como `objetos`). */
+export async function objetosDosSitiosPorPeriodo(): Promise<PorPeriodo> {
+  const capitulos = await livrosEmCapitulos()
+  const linhas = await linhasPorPublicacao((esq, sigla) => SQL_OBJETOS_POR_SITIO_E_PERIODO(esq, sigla, capitulos.has(sigla)))
+  const mapa = new Map<string, Map<CodigoDePeriodo, number>>()
+  for (const l of linhas) somar(mapa, `${s(l.sigla)}-${n(l.sid)}`, periodoDoNumero(s(l.numero) ?? ''))
+  return mapa
+}
 
 function sitioResumoDe(l: L): SitioResumo {
   return {

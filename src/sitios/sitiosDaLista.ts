@@ -6,9 +6,10 @@
  */
 import { useMemo } from 'react'
 import type { SitioResumo } from '../banco/consultas'
-import { useCorrecoesDosSitios, useObjetosPorSitio, useResolucaoDaLista, useSitiosSkc, useTodosOsSitiosSkc, useTrocasDeSitio } from './doUsuario'
+import { useCorrecoesDosSitios, useObjetosPorSitio, useObjetosPorSitioEPeriodo, useResolucaoDaLista, useSitiosSkc, useTodosOsSitiosSkc, useTrocasDeSitio } from './doUsuario'
 import { juntar, type SitioDaLista } from './juntar'
-import { useObjetosDoPacoteSemRepetir } from './useResolucao'
+import { useObjetosDoPacoteSemRepetir, useObjetosDoPacoteSemRepetirPorPeriodo } from './useResolucao'
+import type { PorPeriodo } from './periodos'
 
 export { juntar, type SitioDaLista }
 
@@ -16,7 +17,11 @@ export { juntar, type SitioDaLista }
  * `juntar` sobre os sítios do pacote (`lista`, de `sitios()`; null enquanto não chegam), com a camada do usuário de agora; e a
  * resolução (`daLista`: os destinos dos sítios mesclados). Refaz quando o pacote ou a camada do usuário mudam.
  */
-export function useSitiosDaLista(lista: readonly SitioResumo[] | null): {
+export function useSitiosDaLista(
+  lista: readonly SitioResumo[] | null,
+  /** Os objetos do pacote por sítio e período (`objetosDosSitiosPorPeriodo`): com eles, cada sítio leva `porPeriodo`. */
+  doPacotePorPeriodo?: PorPeriodo | null,
+): {
   juntos: { itens: SitioDaLista[]; busca: Map<string, string> } | null
   daLista: ReturnType<typeof useResolucaoDaLista>
 } {
@@ -27,9 +32,24 @@ export function useSitiosDaLista(lista: readonly SitioResumo[] | null): {
   const daLista = useResolucaoDaLista()
   const trocas = useTrocasDeSitio()
   const distintos = useObjetosDoPacoteSemRepetir(daLista?.resolucao ?? null, trocas)
+  const comPeriodos = doPacotePorPeriodo !== undefined
+  const daPessoaPorPeriodo = useObjetosPorSitioEPeriodo()
+  const distintosPorPeriodo = useObjetosDoPacoteSemRepetirPorPeriodo(comPeriodos ? (daLista?.resolucao ?? null) : null, trocas)
   const juntos = useMemo(
-    () => (lista ? juntar(lista, correcoes, novos, contagem, daLista, todosSkc, distintos) : null),
-    [lista, correcoes, novos, contagem, daLista, todosSkc, distintos],
+    () =>
+      lista
+        ? juntar(
+            lista,
+            correcoes,
+            novos,
+            contagem,
+            daLista,
+            todosSkc,
+            distintos,
+            comPeriodos && doPacotePorPeriodo ? { doPacote: doPacotePorPeriodo, daPessoa: daPessoaPorPeriodo, distintos: distintosPorPeriodo } : undefined,
+          )
+        : null,
+    [lista, correcoes, novos, contagem, daLista, todosSkc, distintos, comPeriodos, doPacotePorPeriodo, daPessoaPorPeriodo, distintosPorPeriodo],
   )
   return { juntos, daLista }
 }

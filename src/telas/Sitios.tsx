@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
-import { sitios } from '../banco/consultas'
+import { objetosDosSitiosPorPeriodo, sitios } from '../banco/consultas'
 import { useSitiosDaLista, type SitioDaLista } from '../sitios/sitiosDaLista'
 import { restaurarSitio } from '../sitios/operacoes'
 import { fold, tabelaDoPacote } from '../busca/fold'
@@ -21,6 +21,9 @@ import { agrupar, filtrar, indexar, inicialDe, type Entrada, type Grupo } from '
 import { Sitio } from './Sitio'
 import { useParametrosNaUrl } from './useParametrosNaUrl'
 import { FiltroDeRegioes } from '../sitios/FiltroDeRegioes'
+import { FiltroDePeriodos } from '../sitios/FiltroDePeriodos'
+import { CODIGOS_DE_PERIODO } from '../sitios/periodos'
+import { periodoValido, type CodigoDePeriodo } from '../objetos-skc/numeracao'
 import { agruparPontos, chaveDaCoordenada, type SitioNoMapa } from '../sitios/mapa'
 import { CHAVE_FORA, CHAVE_SEM_COORDENADA, REGIOES, nomeDaRegiao } from '../sitios/regioes'
 import '../imagens-usuario/MarcaSkc.css'
@@ -49,9 +52,12 @@ const IDS_DE_REGIAO = new Set([...REGIOES.map((r) => r.id), CHAVE_SEM_COORDENADA
 const SEM_DESTAQUE: ReadonlySet<string> = new Set()
 
 async function carregar() {
-  const [lista, tabela] = await Promise.all([sitios(), tabelaDoPacote()])
-  return { lista, tabela }
+  const [lista, tabela, porPeriodo] = await Promise.all([sitios(), tabelaDoPacote(), objetosDosSitiosPorPeriodo()])
+  return { lista, tabela, porPeriodo }
 }
+
+/** Os objetos de um sítio nos períodos marcados (o filtro de período, 29/11/2026). */
+const objetosNosPeriodos = (s: SitioDaLista, ativos: ReadonlySet<CodigoDePeriodo>): number => [...ativos].reduce((n, p) => n + (s.porPeriodo?.get(p) ?? 0), 0)
 
 type Entradas = Entrada<SitioDaLista>[]
 
@@ -92,13 +98,15 @@ interface PropsDaLinha {
   aoMostrar: (id: string) => void
   /** O computador usa a mira (PC-SitiosMapa); o celular, o alfinete (SitiosMapa). */
   computador: boolean
+  /** Com período marcado, os objetos do sítio nesses períodos: a linha mostra «9/31» (decisão do usuário, 29/11/2026). */
+  nosPeriodos: number | null
 }
 
 /**
  * Uma linha da lista: o nome, a coordenada em graus e quantos objetos há lá, e «Mostrar no mapa» (PC-SitiosMapa.dc.html,
  * SitiosMapa.dc.html): leva ao ponto do sítio no mapa interno. Passar o mouse acende o ponto (e o ponto acende a linha).
  */
-const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, aoDestacar, aoMostrar, computador }: PropsDaLinha) {
+const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, aoDestacar, aoMostrar, computador, nosPeriodos }: PropsDaLinha) {
   const comCoordenada = s.lat !== null && s.lon !== null
   return (
     <div
@@ -120,7 +128,14 @@ const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, 
           </span>
         </span>
       </Link>
-      <Contagem n={s.objetos} um="objeto" varios="objetos" />
+      {nosPeriodos === null ? (
+        <Contagem n={s.objetos} um="objeto" varios="objetos" />
+      ) : (
+        <span className="lista-n">
+          {numeroPtBr(nosPeriodos)}/{numeroPtBr(s.objetos)}
+          <span className="so-leitor"> {s.objetos === 1 ? 'objeto' : 'objetos'}, {numeroPtBr(nosPeriodos)} nos períodos marcados</span>
+        </span>
+      )}
       {comCoordenada ? (
         <button type="button" className="icon-button sitio-mapa sitio-mostrar" aria-label={`Mostrar ${s.nome} no mapa`} data-tip="Mostrar no mapa" onClick={() => aoMostrar(s.id)}>
           <Icon name={computador ? 'mira' : 'alfinete'} />
@@ -149,15 +164,16 @@ export function Sitios() {
   const navegar = useNavigate()
   const { key: chaveDoEndereco } = useLocation()
   const tipoDeNavegacao = useNavigationType()
-  const { valores, transitorios, definir } = useParametrosNaUrl(['filtro', 'regioes', 'vista'] as const, ['foco'] as const)
+  const { valores, transitorios, definir } = useParametrosNaUrl(['filtro', 'regioes', 'periodos', 'vista'] as const, ['foco'] as const)
   const texto = valores.filtro
   const setTexto = (t: string) => definir({ filtro: t })
   const consulta = useDeferredValue(texto)
   const regioesAtivas = useMemo(() => new Set(valores.regioes.split(',').filter((r) => IDS_DE_REGIAO.has(r))), [valores.regioes])
+  const periodosAtivos = useMemo(() => new Set(valores.periodos.split(',').filter(periodoValido)), [valores.periodos])
   const focoDaUrl = transitorios.foco
   const vista: 'lista' | 'mapa' = valores.vista === 'mapa' || focoDaUrl ? 'mapa' : 'lista'
   const carga = useCarregar(carregar)
-  const { juntos, daLista } = useSitiosDaLista(carga.fase === 'ok' ? carga.dados.lista : null)
+  const { juntos, daLista } = useSitiosDaLista(carga.fase === 'ok' ? carga.dados.lista : null, carga.fase === 'ok' ? carga.dados.porPeriodo : null)
   const rolagem = useRef<HTMLDivElement>(null)
   const { state } = useLocation() as { state: { sitioExcluido?: { id: string; nome: string } } | null }
   const [restaurando, setRestaurando] = useState<{ id: string; nome: string } | null>(state?.sitioExcluido ?? null)
@@ -182,15 +198,34 @@ export function Sitios() {
     if (carga.fase !== 'ok' || !juntos) return null
     const { itens, busca } = juntos
     const entradas = indexar(itens, carga.dados.tabela, (s) => s.nome, (s) => busca.get(s.id) ?? s.nome)
-    const porRegiao = new Map<string, number>()
-    for (const s of itens) porRegiao.set(s.regiaoGeo, (porRegiao.get(s.regiaoGeo) ?? 0) + 1)
-    return { itens, entradas, tabela: carga.dados.tabela, porRegiao, // As regiões agrupam a lista só quando o PACOTE as tem (R18); o texto de região do usuário não muda o modo da lista.
+    return { itens, entradas, tabela: carga.dados.tabela, // As regiões agrupam a lista só quando o PACOTE as tem (R18); o texto de região do usuário não muda o modo da lista.
       comRegiao: carga.dados.lista.some((s) => s.regiao !== null), comCoordenada: itens.filter((s) => s.lat !== null && s.lon !== null).length }
   }, [carga, juntos])
+  // Região e período se cruzam; cada grupo de etiquetas conta os sítios com o filtro do outro (não o de texto, como antes).
+  const naRegiao = useCallback((s: SitioDaLista) => regioesAtivas.size === 0 || regioesAtivas.has(s.regiaoGeo), [regioesAtivas])
+  const noPeriodo = useCallback((s: SitioDaLista) => periodosAtivos.size === 0 || objetosNosPeriodos(s, periodosAtivos) > 0, [periodosAtivos])
+  const contagens = useMemo(() => {
+    if (!dados) return null
+    const porRegiao = new Map<string, number>()
+    const porPeriodo = new Map<CodigoDePeriodo, number>()
+    let nosPeriodos = 0
+    let nasRegioes = 0
+    for (const s of dados.itens) {
+      if (noPeriodo(s)) {
+        porRegiao.set(s.regiaoGeo, (porRegiao.get(s.regiaoGeo) ?? 0) + 1)
+        nosPeriodos++
+      }
+      if (naRegiao(s)) {
+        nasRegioes++
+        for (const p of CODIGOS_DE_PERIODO) if ((s.porPeriodo?.get(p) ?? 0) > 0) porPeriodo.set(p, (porPeriodo.get(p) ?? 0) + 1)
+      }
+    }
+    return { porRegiao, porPeriodo, nosPeriodos, nasRegioes }
+  }, [dados, naRegiao, noPeriodo])
   const visiveis = useMemo(() => {
     const porTexto = dados ? filtrar(dados.entradas, consulta, dados.tabela) : []
-    return regioesAtivas.size === 0 ? porTexto : porTexto.filter((e) => regioesAtivas.has(e.item.regiaoGeo))
-  }, [dados, consulta, regioesAtivas])
+    return regioesAtivas.size === 0 && periodosAtivos.size === 0 ? porTexto : porTexto.filter((e) => naRegiao(e.item) && noPeriodo(e.item))
+  }, [dados, consulta, regioesAtivas, periodosAtivos, naRegiao, noPeriodo])
   const grupos = useMemo(() => (dados ? gruposDa(visiveis, dados.comRegiao, dados.tabela, regioesAtivas.size > 0) : []), [dados, visiveis, regioesAtivas])
   // A região que vem aberta é a primeira da lista inteira (pelo nome), não a primeira que sobrou numa busca.
   const primeiraRegiao = useMemo(() => (dados ? gruposDa(dados.entradas, dados.comRegiao, dados.tabela)[0]?.chave : undefined), [dados])
@@ -209,7 +244,7 @@ export function Sitios() {
   // O mapa se reenquadra quando o conjunto de pontos muda de propósito: a etiqueta de região na hora; a busca só depois de uma pausa,
   // para o mapa não correr a cada letra digitada (T17-C-25). Os pontos, esses, acompanham cada letra.
   const consultaDoMapa = useAposPausa(consulta.trim(), PAUSA_DA_BUSCA_NO_MAPA_MS)
-  const assinatura = useMemo(() => `${[...regioesAtivas].sort().join(',')}|${consultaDoMapa}`, [regioesAtivas, consultaDoMapa])
+  const assinatura = useMemo(() => `${[...regioesAtivas].sort().join(',')}|${[...periodosAtivos].sort().join(',')}|${consultaDoMapa}`, [regioesAtivas, periodosAtivos, consultaDoMapa])
   const selecionados = useMemo(() => new Set(pontos.find((p) => p.chave === selecionada)?.sitios.map((s) => s.id)), [pontos, selecionada])
   useEffect(() => {
     if (selecionada !== null && !pontos.some((p) => p.chave === selecionada)) setSelecionada(null)
@@ -230,7 +265,7 @@ export function Sitios() {
     }
     const chave = chaveDaCoordenada(item.lat, item.lon)
     // Um filtro que esconde o sítio é desfeito: «Abrir no mapa» sempre mostra o sítio.
-    if (!visiveis.some((e) => e.item.id === sitioId)) definir({ filtro: '', regioes: '' })
+    if (!visiveis.some((e) => e.item.id === sitioId)) definir({ filtro: '', regioes: '', periodos: '' })
     setSelecionada(chave)
     setFoco((f) => ({ chave, n: (f?.n ?? 0) + 1 }))
     if (!computador && !doEndereco) definir({ vista: 'mapa' })
@@ -261,17 +296,38 @@ export function Sitios() {
     : consulta.trim()
       ? `${numeroPtBr(visiveis.length)} de ${numeroPtBr(total)} ${total === 1 ? 'sítio' : 'sítios'}`
       : `${numeroPtBr(total)} ${total === 1 ? 'sítio' : 'sítios'} · ${numeroPtBr(dados.comCoordenada)} com coordenada${dados.comRegiao ? ' · por região' : ''}`
-  const buscando = consulta.trim() !== ''
+  // Com período marcado, as regiões do celular vêm abertas, como na busca: o que sobrou fica à vista.
+  const buscando = consulta.trim() !== '' || periodosAtivos.size > 0
   const mostraMapa = !id && (computador || vista === 'mapa')
   const alternarRegiao = (regiaoId: string) => {
     const novo = new Set(regioesAtivas)
     if (!novo.delete(regiaoId)) novo.add(regiaoId)
     definir({ regioes: [...novo].join(',') })
   }
-  const limparFiltro = () => definir({ regioes: '', filtro: '' })
+  const limparFiltro = () => definir({ regioes: '', periodos: '', filtro: '' })
+  const alternarPeriodo = (p: CodigoDePeriodo) => {
+    const novo = new Set(periodosAtivos)
+    if (!novo.delete(p)) novo.add(p)
+    definir({ periodos: CODIGOS_DE_PERIODO.filter((x) => novo.has(x)).join(',') })
+  }
 
   const filtroDeRegioes = (
-    <FiltroDeRegioes contagens={dados?.porRegiao ?? null} total={dados ? total : null} ativas={regioesAtivas} aoAlternar={alternarRegiao} aoLimpar={() => definir({ regioes: '' })} />
+    <>
+      <FiltroDeRegioes
+        contagens={contagens?.porRegiao ?? null}
+        total={contagens ? contagens.nosPeriodos : null}
+        ativas={regioesAtivas}
+        aoAlternar={alternarRegiao}
+        aoLimpar={() => definir({ regioes: '' })}
+      />
+      <FiltroDePeriodos
+        contagens={contagens?.porPeriodo ?? null}
+        total={contagens ? contagens.nasRegioes : null}
+        ativos={periodosAtivos}
+        aoAlternar={alternarPeriodo}
+        aoLimpar={() => definir({ periodos: '' })}
+      />
+    </>
   )
   // O mapa é uma tela de origem (decisão 85): o objeto aberto do cartão de um ponto mostra «‹ Sítios».
   const mapa = (
@@ -362,12 +418,13 @@ export function Sitios() {
         </p>
       )}
       {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
-      {!modoDoCelular && regioesAtivas.size > 0 && dados && (
+      {!modoDoCelular && (regioesAtivas.size > 0 || periodosAtivos.size > 0) && dados && (
         <div className="sitios-contagem">
           <span role="status">
             {numeroPtBr(visiveis.length)} {visiveis.length === 1 ? 'sítio' : 'sítios'}
             {/* Celular: a região na faixa («8 SÍTIOS · LEVANTE NORTE», SitiosMapa); o computador só conta (PC-SitiosMapa). */}
-            {!computador && ` · ${nomesDasRegioesAtivas(regioesAtivas)}`}
+            {!computador && regioesAtivas.size > 0 && ` · ${nomesDasRegioesAtivas(regioesAtivas)}`}
+            {!computador && periodosAtivos.size > 0 && ` · ${CODIGOS_DE_PERIODO.filter((p) => periodosAtivos.has(p)).join(', ')}`}
           </span>
           <button type="button" className="hit" onClick={limparFiltro}>
             Limpar filtro
@@ -379,7 +436,17 @@ export function Sitios() {
         <div className="lista-letras">
           {grupos.map((g, i) => {
             const linhas = g.entradas.map((e) => (
-              <LinhaDoSitio key={e.item.id} s={e.item} atual={e.item.id === id} aceso={destaque.has(e.item.id)} selecionado={selecionados.has(e.item.id)} aoDestacar={aoDestacarLinha} aoMostrar={aoMostrar} computador={computador} />
+              <LinhaDoSitio
+                key={e.item.id}
+                s={e.item}
+                atual={e.item.id === id}
+                aceso={destaque.has(e.item.id)}
+                selecionado={selecionados.has(e.item.id)}
+                aoDestacar={aoDestacarLinha}
+                aoMostrar={aoMostrar}
+                computador={computador}
+                nosPeriodos={periodosAtivos.size > 0 ? objetosNosPeriodos(e.item, periodosAtivos) : null}
+              />
             ))
             if (g.plana) {
               return (
