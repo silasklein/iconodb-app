@@ -164,9 +164,18 @@ function FraseComAPeca({ frase, formas }: { frase: string; formas: readonly stri
  * figura, com o lugar («Kap. 2 · B. III. 2», «Anhang · Tell X») numa linha própria acima da frase, a frase com a menção
  * destacada, o caminho em português embaixo e o link à leitura rolada até o trecho (com a origem, decisão 85).
  */
-export function DiscutidaEmSecoes({ citacoes, formas }: { citacoes: readonly SecaoQueCita[]; formas: readonly string[] }) {
+export function DiscutidaEmSecoes({
+  citacoes,
+  formas,
+  oQue = 'esta figura',
+}: {
+  citacoes: readonly SecaoQueCita[]
+  formas: readonly string[]
+  /** «esta figura» ou «esta peça» (a peça do catálogo, 29/11/2026). */
+  oQue?: string
+}) {
   const id = useId()
-  if (citacoes.length === 0) return <p className="discutida-vazia">Nenhuma seção cita esta figura.</p>
+  if (citacoes.length === 0) return <p className="discutida-vazia">Nenhuma seção cita {oQue}.</p>
   return (
     <>
       <p className="discutida-titulo" id={id}>
@@ -222,6 +231,37 @@ function VozDaFiguraDoCapitulo({ item, credito }: { item: ItemDaFonte; credito: 
     </OrigemDosLinks>
   )
 }
+
+/**
+ * A peça do catálogo do livro em capítulos (a Glíptica da Nunn; pedido do usuário, 29/11/2026): o catálogo só dá achado, tipo,
+ * medidas e bibliografia, e a Nunn discute a peça no texto dos capítulos. A voz é a da figura: «Nunn» e «Gl. 12» à esquerda,
+ * «Discutida em N seções» à direita, com a frase de cada seção e o link a ela. Nas peças com descrição no catálogo, vem
+ * depois da descrição.
+ */
+export function VozDaPecaDoCapitulo({ item }: { item: ItemDaFonte }) {
+  const carga = useCarregar(() => secoesQueCitam(item.id), item.id)
+  const livro = rotuloDoLivro(item.publicacao)
+  const numero = item.origem.startsWith(`${livro} `) ? item.origem.slice(livro.length + 1) : item.origem
+  // o texto cita a peça pela prancha («Tf. 43,12») ou pelo número do catálogo («Nr. 12»), como `secoesQueCitam` acha a frase
+  const formas = [...item.apelidos, ...(item.referencia.numero ? [`Nr. ${item.referencia.numero}${item.referencia.sufixo ?? ''}`] : [])]
+  return (
+    <OrigemDosLinks rotulo={item.origem}>
+      <div className="leitura figura-voz" role="group" aria-label={`${item.origem}: discutida no texto`}>
+        <div className="leitura-fonte" data-testid="leitura-fonte">
+          <span className="leitura-sigla">{livro}</span>
+          <span className="leitura-numero">{numero}</span>
+        </div>
+        <div className="leitura-corpo" aria-busy={carga.fase === 'carregando' || undefined}>
+          {carga.fase === 'ok' && <DiscutidaEmSecoes citacoes={carga.dados} formas={formas} oQue="esta peça" />}
+          {carga.fase === 'erro' && <p className="discutida-vazia">Não foi possível ler as seções que citam esta peça.</p>}
+        </div>
+      </div>
+    </OrigemDosLinks>
+  )
+}
+
+/** As peças do catálogo de um livro em capítulos (a voz «Discutida em»; 29/11/2026). */
+export const pecasDoCapituloDe = (itens: readonly ItemDaFonte[]): ItemDaFonte[] => itens.filter((i) => i.tipo === 'catalog' && i.emCapitulos === true)
 
 /** A figura do livro em parágrafos (o GGG): «Discutida em N §§». */
 function VozDaFiguraDosParagrafos({ item, credito }: { item: ItemDaFonte; credito: ReactNode }) {
