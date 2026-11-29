@@ -419,44 +419,90 @@ export function Bibliografia({
   referencias,
   aoDesligar,
   aoReligar,
+  outras = [],
+  fonteDe,
 }: {
   referencias: readonly ReferenciaDaSecao[]
   aoDesligar?: (ocorrencia: string, r: ReferenciaDaSecao) => void
   aoReligar?: (excecao: string, r: ReferenciaDaSecao) => void
+  /**
+   * As citações de outra fonte da peça (a CSSL; auditoria de 29/11/2026, C-6): a da mesma obra de uma citação do livro fica
+   * embaixo dela (sem repetir a forma Chicago); as outras vêm depois das do livro, na ordem dada.
+   */
+  outras?: readonly CitacaoDeOutraFonte[]
+  /** A marca da fonte de cada citação do livro («TESTE II: 23»), quando a peça tem mais de uma fonte; null sem marca. */
+  fonteDe?: (r: ReferenciaDaSecao) => string | null
 }) {
-  if (referencias.length === 0) return <p className="secao-vazia">Sem referências.</p>
+  if (referencias.length === 0 && outras.length === 0) return <p className="secao-vazia">Sem referências.</p>
+  // cada citação de outra fonte vai embaixo da PRIMEIRA citação do livro com a mesma obra; sem ela, ao fim
+  const embaixo = new Map<string, CitacaoDeOutraFonte[]>()
+  const aoFim: CitacaoDeOutraFonte[] = []
+  const primeira = new Map<string, string>()
+  for (const r of referencias) if (r.resolvida && r.obraId && !primeira.has(r.obraId)) primeira.set(r.obraId, `${r.sigla}:${r.id}`)
+  for (const o of outras) {
+    const dono = o.obraId ? primeira.get(o.obraId) : undefined
+    if (dono) embaixo.set(dono, [...(embaixo.get(dono) ?? []), o])
+    else aoFim.push(o)
+  }
   return (
     <ul className="bibliografia-item">
-      {referencias.map((r) => (
-        <li key={`${r.sigla}:${r.id}`} data-ref={`${r.sigla}:${r.id}`}>
-          <span className="bibliografia-linha">
-            {r.resolvida && r.obraId ? (
-              <Link to={`/obra/${encodeURIComponent(r.obraId)}`} className="bibliografia-citacao">
-                {r.bruto}
-              </Link>
-            ) : (
-              <span className="bibliografia-citacao" tabIndex={-1}>
-                {r.bruto}
-              </span>
+      {referencias.map((r) => {
+        const fonte = fonteDe?.(r) ?? null
+        const sub = embaixo.get(`${r.sigla}:${r.id}`) ?? []
+        return (
+          <li key={`${r.sigla}:${r.id}`} data-ref={`${r.sigla}:${r.id}`}>
+            <span className="bibliografia-linha">
+              {r.resolvida && r.obraId ? (
+                <Link to={`/obra/${encodeURIComponent(r.obraId)}`} className="bibliografia-citacao">
+                  {r.bruto}
+                </Link>
+              ) : (
+                <span className="bibliografia-citacao" tabIndex={-1}>
+                  {r.bruto}
+                </span>
+              )}
+              {fonte && <span className="marca-skc bibliografia-fonte">{fonte}</span>}
+              {r.ligadaPorVoce && <span className="bibliografia-sua">ligada por você</span>}
+              {r.desligadaPorVoce && <span className="bibliografia-sua">desligada por você</span>}
+            </span>
+            {(r.chicagoHtml || r.chicago) && <span className="bibliografia-chicago">{r.chicagoHtml ? htmlComItalico(r.chicagoHtml) : r.chicago}</span>}
+            {r.ligadaPorVoce && r.ocorrencia && aoDesligar && (
+              <button type="button" className="bibliografia-acao" onClick={() => aoDesligar(r.ocorrencia!, r)} aria-label={`Desligar esta citação: ${r.bruto}`}>
+                Desligar esta citação
+              </button>
             )}
-            {r.ligadaPorVoce && <span className="bibliografia-sua">ligada por você</span>}
-            {r.desligadaPorVoce && <span className="bibliografia-sua">desligada por você</span>}
-          </span>
-          {(r.chicagoHtml || r.chicago) && <span className="bibliografia-chicago">{r.chicagoHtml ? htmlComItalico(r.chicagoHtml) : r.chicago}</span>}
-          {r.ligadaPorVoce && r.ocorrencia && aoDesligar && (
-            <button type="button" className="bibliografia-acao" onClick={() => aoDesligar(r.ocorrencia!, r)} aria-label={`Desligar esta citação: ${r.bruto}`}>
-              Desligar esta citação
-            </button>
-          )}
-          {r.desligadaPorVoce && r.religavel && aoReligar && (
-            <button type="button" className="bibliografia-acao" onClick={() => aoReligar(r.desligadaPorVoce!, r)} aria-label={`Religar: ${r.bruto}`}>
-              Religar
-            </button>
-          )}
+            {r.desligadaPorVoce && r.religavel && aoReligar && (
+              <button type="button" className="bibliografia-acao" onClick={() => aoReligar(r.desligadaPorVoce!, r)} aria-label={`Religar: ${r.bruto}`}>
+                Religar
+              </button>
+            )}
+            {sub.length > 0 && (
+              <ul className="bibliografia-sub" aria-label="A mesma obra em outra fonte">
+                {sub.map((o) => (
+                  <li key={o.chave} data-ref={o.chave}>
+                    {o.desenhar(false)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )
+      })}
+      {aoFim.map((o) => (
+        <li key={o.chave} data-ref={o.chave}>
+          {o.desenhar(true)}
         </li>
       ))}
     </ul>
   )
+}
+
+/** Uma citação de outra fonte da peça na Bibliografia: a obra (para ir embaixo da mesma obra do livro) e como desenhá-la. */
+export interface CitacaoDeOutraFonte {
+  chave: string
+  obraId: string | null
+  /** `comChicago`: false quando fica embaixo da mesma obra do livro (a forma Chicago já está na linha de cima). */
+  desenhar: (comChicago: boolean) => ReactNode
 }
 
 const ENTIDADES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'", nbsp: ' ' }

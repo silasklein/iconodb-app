@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useAtalhos } from '../app/useAtalhos'
 import type { Regiao } from '../banco/tipos'
+import { nomeDaVista, vistaDaImagemCssl } from '../cssl/integracao'
 import { creditoDaImagem, type ImagemExibida } from '../imagens-usuario/exibicao'
 import { consumirPedidoDeFoco } from '../imagem/estado'
 import { DesenhoDeRegiao } from '../imagem/DesenhoDeRegiao'
@@ -219,7 +220,9 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
   const traco = atual.display_mode === 'traco'
   const invertida = traco && !original
   const acesas = elementoAceso ? (regioes[atual.id] ?? []).filter((r) => r.elementoId === elementoAceso) : []
-  const alt = `Imagem ${atual.ordinal} de ${numero}${invertida ? ', invertida' : ''}`
+  // A imagem da CSSL diz no texto alternativo de que registro e de que vista é (auditoria de 29/11/2026, C-10).
+  const daCssl = vistaDaImagemCssl(atual)
+  const alt = `Imagem ${atual.ordinal} de ${numero}${daCssl ? `: CSSL ${daCssl.identificador}, ${nomeDaVista(daCssl.vista)}` : ''}${invertida ? ', invertida' : ''}`
 
   // O giro com que o livro imprime a figura: a imagem e as regiões giram juntas, dentro de uma caixa
   // que tem o tamanho da figura girada (a 90° troca largura e altura).
@@ -342,7 +345,15 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
           )}
         </div>
       )}
-      {!atual.skc && (atual.credito || fonteDaImagem?.(atual.itemId, atual.id)) && (
+      {!atual.skc && daCssl && atual.credito && (
+        // a vista antes do crédito, que fica inteiro (é a atribuição da licença)
+        <p className="imagem-item-credito">
+          <span className="imagem-item-vista">{nomeDaVista(daCssl.vista)}</span>
+          {' · '}
+          <span>{atual.credito}</span>
+        </p>
+      )}
+      {!atual.skc && !daCssl && (atual.credito || fonteDaImagem?.(atual.itemId, atual.id)) && (
         <p className="imagem-item-credito">{[fonteDaImagem?.(atual.itemId, atual.id), atual.credito].filter(Boolean).join(' · ')}</p>
       )}
     </div>

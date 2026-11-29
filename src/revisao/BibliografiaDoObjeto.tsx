@@ -5,7 +5,7 @@
  * falha avisa (`role="alert"`) e não perde nada; depois de cada ação o foco fica na linha da citação.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Bibliografia } from '../item/Secoes'
+import { Bibliografia, type CitacaoDeOutraFonte } from '../item/Secoes'
 import { estadoAtual, registrarVarios } from '../usuario/estado'
 import { fotografia, pedidosDeVoltar, type Antes } from './citacoes'
 import { excluirLigacao, ligar } from './ligacoes'
@@ -13,7 +13,17 @@ import type { ReferenciaNoObjeto } from './referencias'
 
 const ERRO_AO_GUARDAR = 'Não foi possível guardar; tente de novo. Nada foi perdido.'
 
-export function BibliografiaDoObjeto({ referencias }: { referencias: readonly ReferenciaNoObjeto[] }) {
+export function BibliografiaDoObjeto({
+  referencias,
+  outras,
+  fonteDe,
+}: {
+  referencias: readonly ReferenciaNoObjeto[]
+  /** As citações das outras fontes da peça (a CSSL), que a lista põe embaixo da mesma obra ou no fim. */
+  outras?: readonly CitacaoDeOutraFonte[]
+  /** A marca da fonte de cada citação do livro, quando a peça tem mais de uma fonte. */
+  fonteDe?: (r: ReferenciaNoObjeto) => string | null
+}) {
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<{ texto: string; antes: Antes[]; ref: string } | null>(null)
   const raiz = useRef<HTMLDivElement>(null)
@@ -71,7 +81,7 @@ export function BibliografiaDoObjeto({ referencias }: { referencias: readonly Re
           {erro}
         </p>
       )}
-      <Bibliografia referencias={referencias} aoDesligar={(o, r) => void desligar(o, r as ReferenciaNoObjeto)} aoReligar={(x, r) => void religar(x, r as ReferenciaNoObjeto)} />
+      <Bibliografia referencias={referencias} outras={outras} fonteDe={fonteDe && ((r) => fonteDe(r as ReferenciaNoObjeto))} aoDesligar={(o, r) => void desligar(o, r as ReferenciaNoObjeto)} aoReligar={(x, r) => void religar(x, r as ReferenciaNoObjeto)} />
       <p className="bibliografia-aviso" role="status" aria-live="polite">
         {aviso && (
           <>

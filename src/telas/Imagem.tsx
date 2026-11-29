@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { temEntradaAnterior } from '../ui/useVoltar'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAtalhos } from '../app/useAtalhos'
+import { nomeDaVista, vistaDaImagemCssl } from '../cssl/integracao'
 import { imagemDaCssl } from '../cssl/consultas'
 import { elementosDoObjeto, imagem as buscarImagem, quantasImagensDoObjeto, regioes as buscarRegioes } from '../banco/consultas'
 import { DesenhoDeRegiao } from '../imagem/DesenhoDeRegiao'
@@ -210,6 +211,7 @@ interface Props {
 
 function Visualizador({ img, regioes, origem }: Props) {
   const navegar = useNavigate()
+  const daCssl = vistaDaImagemCssl(img)
   // `?desenhar=EL-…` (a Revisão, «Regiões a desenhar»): abre já marcando, e a região é mais uma desse elemento do livro.
   const [parametros, definirParametros] = useSearchParams()
   const elementoADesenhar = parametros.get('desenhar')
@@ -578,7 +580,7 @@ function Visualizador({ img, regioes, origem }: Props) {
             >
               <img
                 src={url}
-                alt={`Imagem ${img.ordinal} de ${img.numero}${invertida ? ', invertida' : ''}`}
+                alt={`Imagem ${img.ordinal} de ${img.numero}${daCssl ? `: CSSL ${daCssl.identificador}, ${nomeDaVista(daCssl.vista)}` : ''}${invertida ? ', invertida' : ''}`}
                 decoding="async"
                 draggable={false}
                 style={estiloDeInversao(img.display_mode, original)}
@@ -620,6 +622,13 @@ function Visualizador({ img, regioes, origem }: Props) {
           <p className="vis-credito vis-credito-skc">
             <span className="marca-skc">SKC</span>
             <span>{creditoDaImagem(img.skc)}</span>
+          </p>
+        ) : daCssl && img.credito ? (
+          // a imagem da CSSL: a vista antes do crédito, que fica inteiro (auditoria de 29/11/2026, C-10)
+          <p className="vis-credito">
+            <span>{nomeDaVista(daCssl.vista)}</span>
+            {' · '}
+            <span>{img.credito}</span>
           </p>
         ) : (
           img.credito && <p className="vis-credito">{img.credito}</p>

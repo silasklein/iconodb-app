@@ -71,6 +71,20 @@ export interface ImagemCssl extends Imagem {
   mmPorPx: number | null
   licenca: string
   licencaUrl: string
+  /** O identificador do registro («Teste-CSSL 7»): a legenda e o texto alternativo dizem de que registro é a imagem. */
+  identificador?: string
+}
+
+/**
+ * Uma obra citada na bibliografia do registro (`cssl_obra_citada`): a obra do app (`bib_id`), a citação curta e a nota como a
+ * CSSL as imprime, e a forma Chicago da obra (`bib_entry`), quando o pacote a tem.
+ */
+export interface ObraCitadaCssl {
+  bibId: string
+  curta: string
+  nota: string | null
+  chicago: string | null
+  chicagoHtml: string | null
 }
 
 export interface RegistroCssl {
@@ -94,6 +108,8 @@ export interface RegistroCssl {
   links: Partial<Record<CampoComLinks, { original: LinkNoTexto[]; pt: LinkNoTexto[] }>>
   ligacoes: LigacaoCssl[]
   imagens: ImagemCssl[]
+  /** As obras citadas na bibliografia do registro, com a forma Chicago (vazio num pacote sem `cssl_obra_citada`). */
+  obras?: ObraCitadaCssl[]
 }
 
 export type CampoComLinks = 'iconografia' | 'objeto' | 'contexto' | 'datacao' | 'acervo' | 'bibliografia'
@@ -106,6 +122,20 @@ async function remissoesDe(uuids: readonly string[]): Promise<L[]> {
   if (!tem) return []
   return executar<L>(
     `SELECT uuid, campo, versao, inicio, fim, destino, rotulo FROM ${ESQUEMA_DA_CSSL}.cssl_remissao WHERE uuid IN ${EM_IDS} ORDER BY inicio`,
+    { $ids: JSON.stringify(uuids) },
+  )
+}
+
+/** As obras citadas pelos registros, com a forma Chicago, se o banco da CSSL tem a tabela (um pacote anterior não a tem). */
+async function obrasCitadasDe(uuids: readonly string[]): Promise<L[]> {
+  const [tem] = await executar<L>(
+    `SELECT 1 AS tem FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = 'cssl_obra_citada'`,
+  )
+  if (!tem) return []
+  return executar<L>(
+    `SELECT c.uuid, c.bib_id, c.curta, c.nota, b.chicago, b.chicago_html
+       FROM ${ESQUEMA_DA_CSSL}.cssl_obra_citada c LEFT JOIN main.bib_entry b ON b.id = c.bib_id
+      WHERE c.uuid IN ${EM_IDS} ORDER BY c.uuid, c.rowid`,
     { $ids: JSON.stringify(uuids) },
   )
 }
@@ -149,11 +179,12 @@ export async function metaDaCssl(): Promise<MetaCssl | null> {
 async function registros(uuids: readonly string[], ligacoes: Map<string, LigacaoCssl[]>): Promise<RegistroCssl[]> {
   if (uuids.length === 0) return []
   const $ids = JSON.stringify(uuids)
-  const [regs, imgs, pts, rems] = await Promise.all([
+  const [regs, imgs, pts, rems, obras] = await Promise.all([
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_registro WHERE uuid IN ${EM_IDS} ORDER BY identificador`, { $ids }),
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_imagem WHERE uuid IN ${EM_IDS} ORDER BY uuid, ordinal`, { $ids }),
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt WHERE uuid IN ${EM_IDS}`, { $ids }),
     remissoesDe(uuids),
+    obrasCitadasDe(uuids),
   ])
   return regs.map((r) => {
     const uuid = s(r.uuid)!
@@ -188,7 +219,10 @@ async function registros(uuids: readonly string[], ligacoes: Map<string, Ligacao
       lingua: s(r.iconografia_lingua),
       pt,
       ligacoes: lig,
-      imagens: imgs.filter((i) => i.uuid === uuid).map((i) => imagemCsslDe(i, itemId)),
+      imagens: imgs.filter((i) => i.uuid === uuid).map((i) => ({ ...imagemCsslDe(i, itemId), identificador: s(r.identificador)! })),
+      obras: obras
+        .filter((o) => o.uuid === uuid)
+        .map((o) => ({ bibId: s(o.bib_id)!, curta: s(o.curta) ?? '', nota: s(o.nota), chicago: s(o.chicago), chicagoHtml: s(o.chicago_html) })),
     }
   })
 }

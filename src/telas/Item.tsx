@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { estadoDoGrupo, type EstadoDeOrigem, type EstadoVindoDoGrupo } from '../app/origem'
 import { useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
@@ -12,7 +12,12 @@ import { comImagemAberta, lerImagemAberta, semImagemAberta, type EstadoDoVisuali
 import { ImagemItem } from '../item/ImagemItem'
 import { csslDosItens, metaDaCssl, type RegistroCssl } from '../cssl/consultas'
 import { imagensComCssl } from '../cssl/ordem'
-import { SecaoCssl } from '../cssl/SecaoCssl'
+// A seção «CSSL» separada (SecaoCssl.tsx) ficou sem uso na fase 1 da integração (decisão 4 do usuário, 29/11: o arquivo fica):
+// a descrição é uma voz, os dados vão à cabeça e à ficha, a bibliografia e o crédito à Bibliografia.
+import { VozDaCssl } from '../cssl/VozDaCssl'
+import { CsslNaCabeca, FontesELicencas, LinhaDaCssl, SitiosDaCssl, ValorComCssl } from '../cssl/NaPagina'
+import { linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
+import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { Leitura, type Idioma } from '../item/Leitura'
 import { acharLinks } from '../item/links'
 import { trechosEmUtf16 } from '../item/offsets'
@@ -269,6 +274,24 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const cargaDaCssl = useCarregar(() => csslDosItens(d.itens.map((i) => i.id)), d.numero)
   const daCssl = cargaDaCssl.fase === 'ok' ? cargaDaCssl.dados : SEM_CSSL
   const cargaDaMeta = useCarregar(() => metaDaCssl(), 'cssl')
+  // A CSSL integrada (auditoria e plano de 29/11/2026, fase 1): a descrição como voz; a bibliografia do registro em linhas,
+  // embaixo da mesma obra do livro ou no fim; a marca da fonte em cada citação quando a peça tem mais de uma fonte.
+  const vozes = useMemo(() => vozesDaCssl(daCssl), [daCssl])
+  const citacoesDaCssl = useMemo<CitacaoDeOutraFonte[]>(
+    () =>
+      linhasDaBibliografia(daCssl).map((linha, i) => ({
+        chave: `CSSL:${i}:${linha.identificadores.join('|')}`,
+        obraId: linha.obraId,
+        desenhar: (comChicago: boolean) => <LinhaDaCssl linha={linha} comChicago={comChicago} />,
+      })),
+    [daCssl],
+  )
+  const variasFontes = daCssl.length > 0 || new Set(d.itens.map((i) => i.publicacao)).size > 1
+  const origemDoItem = useMemo(() => new Map(d.itens.map((i) => [i.id, i.origem] as const)), [d.itens])
+  const fonteDaCitacao = useCallback(
+    (r: ReferenciaBibliografica) => (variasFontes && r.itemId ? (origemDoItem.get(r.itemId) ?? null) : null),
+    [variasFontes, origemDoItem],
+  )
   const imagensNaOrdemPadrao = useMemo(() => juntarImagens(imagensComCssl(d.imagens, daCssl), doUsuario), [d.imagens, daCssl, doUsuario])
   // A peça de mais de um livro (decisão 91, a2; desenho 6): a legenda de cada imagem diz de que livro ela é. A imagem da
   // CSSL não: o crédito dela já diz o registro e a licença («© Teste/OBO · CSSL, Teste-CSSL 1 · CC BY-NC-ND 4.0»).
@@ -595,7 +618,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           onClick={alternarPorNivel}
         />
       )}
-      <IconButton icon="traducao" label="Mostrar o original alemão" shortcut="L" pressionado={idioma === 'de'} onClick={alternarIdioma} />
+      <IconButton icon="traducao" label={rotuloDoOriginal(daCssl)} shortcut="L" pressionado={idioma === 'de'} onClick={alternarIdioma} />
       {computador ? (
         <IconButton icon="escrever" label="Escrever nota" shortcut="N" onClick={pedirNota} />
       ) : (
@@ -722,8 +745,8 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           {ligadoDe} está ligado a {d.numero}: as leituras aparecem juntas aqui.
         </p>
       )}
-      <Cabeca d={d} skcLigados={skcLigados} livrosLigados={livrosLigados} />
-      {!abb && <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} />}
+      <Cabeca d={d} skcLigados={skcLigados} livrosLigados={livrosLigados} daCssl={daCssl} />
+      {!abb && <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} computador={computador} />}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} />
       {!computador && (
         <section className="item-imagem" aria-label="Imagem">
@@ -731,7 +754,10 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         </section>
       )}
       <section className="item-leituras" aria-label="Leituras">
-        {d.leituras.length === 0 && figuras.length === 0 && <p className="item-sem-leitura">Nenhuma fonte tem texto sobre este objeto.</p>}
+        {/* A frase só quando nem a CSSL tem descrição, e só depois de ler a CSSL (auditoria de 29/11/2026, C-1). */}
+        {d.leituras.length === 0 && figuras.length === 0 && vozes.length === 0 && cargaDaCssl.fase !== 'carregando' && (
+          <p className="item-sem-leitura">Nenhuma fonte tem texto sobre este objeto.</p>
+        )}
         {d.leituras.map((l, i) => (
           <Leitura
             key={l.passagemId}
@@ -755,6 +781,10 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           return <VozDaFigura key={f.id} item={f} credito={campo && <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} comPrefixo />} />
         })}
         <LeiturasDosLivros numeros={livrosLigados} itens={itensDosLivros} idioma={idioma} semAviso hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
+        {/* A descrição da CSSL: uma voz como as dos livros, depois delas (auditoria de 29/11/2026, 3.2). */}
+        {vozes.map((v) => (
+          <VozDaCssl key={v.registros[0]!.uuid} voz={v} idioma={idioma} />
+        ))}
         {skcLigados.map((id) => (
           <LeituraSkc key={id} id={id} numero={numeracao.porId.get(id)?.numero ?? 'sem número'} ligada hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
         ))}
@@ -807,13 +837,15 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         >
           <Relacoes relacoes={d.relacoes} />
         </Secao>
-        {daCssl.length > 0 && (
-          <Secao id="cssl" titulo="CSSL" contagem={daCssl.length} aberta={!!secoes.cssl} aoAlternar={() => alternar('cssl')}>
-            <SecaoCssl registros={daCssl} meta={cargaDaMeta.fase === 'ok' ? cargaDaMeta.dados : null} idioma={idioma} />
-          </Secao>
-        )}
-        <Secao id="bibliografia" titulo="Bibliografia" contagem={d.bibliografia.length || null} aberta={!!secoes.bibliografia} aoAlternar={() => alternar('bibliografia')}>
-          <BibliografiaDoObjeto referencias={bibliografia} />
+        <Secao
+          id="bibliografia"
+          titulo="Bibliografia"
+          contagem={d.bibliografia.length + citacoesDaCssl.length || null}
+          aberta={!!secoes.bibliografia}
+          aoAlternar={() => alternar('bibliografia')}
+        >
+          <BibliografiaDoObjeto referencias={bibliografia} outras={citacoesDaCssl} fonteDe={fonteDaCitacao} />
+          {daCssl.length > 0 && cargaDaMeta.fase === 'ok' && cargaDaMeta.dados && <FontesELicencas meta={cargaDaMeta.dados} />}
         </Secao>
       </div>
       )}
@@ -942,7 +974,7 @@ function AvisoDaImagem({ aviso, comPorEnviar, aoFechar }: { aviso: AvisoDoItem |
  * livros ligados, na ordem das fontes ("TESTE I: 1, 3, Abb. 2"), e o SKC, Nr. de cada objeto SKC ligado ("SKC: 12").
  * Com outro livro no grupo, a linha espera as referências dele (para não mudar de tamanho duas vezes).
  */
-function Cabeca({ d, skcLigados, livrosLigados }: { d: ItemDetalhe; skcLigados: readonly string[]; livrosLigados: readonly string[] }) {
+function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe; skcLigados: readonly string[]; livrosLigados: readonly string[]; daCssl?: readonly RegistroCssl[] }) {
   const numeracao = useNumeracao()
   const outros = useCarregar(() => fontesDosObjetos(livrosLigados), livrosLigados.join('|'))
   const esperando = livrosLigados.length > 0 && outros.fase === 'carregando'
@@ -984,6 +1016,7 @@ function Cabeca({ d, skcLigados, livrosLigados }: { d: ItemDetalhe; skcLigados: 
         <span className="item-numero codigo">{d.numero}</span>
         <span className="item-origem" data-testid="numeros-nas-fontes">
           {fontes}
+          {!esperando && <CsslNaCabeca registros={daCssl} />}
         </span>
       </p>
       <h1>{titulo}</h1>
@@ -1002,7 +1035,7 @@ function textoDasImagens(livro: number, doUsuario: readonly ImagemDoUsuario[]): 
  * O sítio na ficha (Tarefa 12): o nome de agora (corrigido, ou o do sítio que a pessoa escolheu para o objeto), com "no livro:
  * …" quando ela trocou, a marca "excluído" se o sítio escolhido foi excluído, e o botão que abre "Sítio deste objeto".
  */
-function SitioDaFicha({ d, figura = null }: { d: ItemDetalhe; figura?: ItemDetalhe['itens'][number] | null }) {
+function SitioDaFicha({ d, figura = null, daCssl = [] }: { d: ItemDetalhe; figura?: ItemDetalhe['itens'][number] | null; daCssl?: readonly RegistroCssl[] }) {
   const vivos = useSitiosVivos()
   const computador = useBreakpoint() === 'computador'
   const location = useLocation()
@@ -1032,6 +1065,9 @@ function SitioDaFicha({ d, figura = null }: { d: ItemDetalhe; figura?: ItemDetal
           <Link className="item-ficha-link" to={`/sitio/${encodeURIComponent(s.id)}`}>
             {s.nome ?? s.id}
           </Link>
+        ) : daCssl.some((r) => r.sitio) ? (
+          // O objeto sem sítio que a CSSL localiza (decisão 2 do usuário, 29/11): o nome da CSSL, com a marca; só exibição.
+          <SitiosDaCssl registros={daCssl} />
         ) : (
           <span>sem sítio</span>
         )}
@@ -1069,54 +1105,99 @@ function SitioDaFicha({ d, figura = null }: { d: ItemDetalhe; figura?: ItemDetal
  * sítio (nem do livro nem escolhido pela pessoa) fica sem a linha Sítio, salvo quando a Revisão pede para escolher
  * (`?corrigir=sitio`).
  */
-function Ficha({ d, doUsuario = [], bibliografia = d.bibliografia }: { d: ItemDetalhe; doUsuario?: readonly ImagemDoUsuario[]; bibliografia?: readonly ReferenciaBibliografica[] }) {
+function Ficha({
+  d,
+  doUsuario = [],
+  bibliografia = d.bibliografia,
+  daCssl = [],
+  idioma = 'pt',
+  computador = true,
+}: {
+  d: ItemDetalhe
+  doUsuario?: readonly ImagemDoUsuario[]
+  bibliografia?: readonly ReferenciaBibliografica[]
+  /** Os registros da CSSL do objeto: os dados deles entram na ficha com a marca «CSSL» (auditoria de 29/11/2026, 3.1). */
+  daCssl?: readonly RegistroCssl[]
+  idioma?: Idioma
+  computador?: boolean
+}) {
   const vivos = useSitiosVivos()
   const [params] = useSearchParams()
   // guardado ao montar: a linha do sítio tira o `?corrigir=sitio` do endereço logo depois, e a folha dela não pode sumir
   const [pedidoDeSitio] = useState(() => params.get('corrigir') === 'sitio')
+  const [maisAberto, setMaisAberto] = useState(false)
+  const idDoMais = useId()
   const figuras = figurasDe(d.itens)
   const soFigura = figuras.length > 0 && figuras.length === d.itens.length
   const temSitio = !!vivos.doObjetoDoPacote(d.numero, { id: d.sitio?.id ?? null, nome: d.sitio?.nome ?? null }).id
   const data = textoDaData(d)
-  const linhas: [string, ReactNode][] = []
+  // [rótulo, valor, só da CSSL]: no celular, as linhas que só a CSSL tem (Achado, Tipo) ficam atrás de «Mais dados da ficha»
+  const linhas: [string, ReactNode, boolean][] = []
   // a figura cujo achado deu o sítio (a peça com duas figuras pode ter o lugar tirado da segunda; revisão do branch, M3)
   const figuraDoAchado = (d.sitio && figuras.find((f) => f.id === d.sitio!.itemId)) ?? figuras[0] ?? null
   // O livro em capítulos (telas 2 e 3 da Nunn): o tipo da figura, a data «do capítulo», as medidas com a escala da prancha, e o
   // crédito por último.
   const capitulos = d.itens.length > 0 && d.itens.every((i) => i.emCapitulos)
-  const creditos: [string, ReactNode][] = []
+  const creditos: [string, ReactNode, boolean][] = []
   if (soFigura) {
     for (const f of figuras) {
       const campo = campoDoCredito(d.catalogo, f)
-      if (campo) creditos.push([figuras.length > 1 ? `Crédito ${numeroDaFigura(f)}` : 'Crédito', <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} />])
+      if (campo) creditos.push([figuras.length > 1 ? `Crédito ${numeroDaFigura(f)}` : 'Crédito', <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} />, false])
     }
   }
-  if (!soFigura || temSitio || pedidoDeSitio) linhas.push(['Sítio', <SitioDaFicha d={d} figura={figuraDoAchado} />])
+  // A CSSL (decisões 1 e 2 do usuário, 29/11): o valor do livro primeiro e o da CSSL embaixo, com a marca; o sítio da CSSL
+  // aparece quando o objeto está «sem sítio». Sem valor no livro, só o da CSSL.
+  const tem = (campo: 'objeto' | 'contexto' | 'datacao' | 'acervo') => daCssl.some((r) => r[campo])
+  const comCssl = (livro: ReactNode, textoDoLivro: string | null, campo: 'objeto' | 'contexto' | 'datacao' | 'acervo') =>
+    daCssl.length === 0 ? livro : <ValorComCssl livro={livro} textoDoLivro={textoDoLivro} registros={daCssl} campo={campo} idioma={idioma} />
+  const sitioDaCssl = daCssl.some((r) => r.sitio)
+  if (!soFigura || temSitio || pedidoDeSitio || sitioDaCssl) linhas.push(['Sítio', <SitioDaFicha d={d} figura={figuraDoAchado} daCssl={daCssl} />, false])
+  if (tem('contexto')) linhas.push(['Achado', comCssl(null, null, 'contexto'), true])
   if (capitulos) {
-    if (soFigura && d.descricao) linhas.push(['Tipo', semPonto(d.descricao)])
+    if (soFigura && d.descricao) linhas.push(['Tipo', comCssl(semPonto(d.descricao), d.descricao, 'objeto'), false])
+    else if (tem('objeto')) linhas.push(['Tipo', comCssl(null, null, 'objeto'), true])
     const doCapitulo = dataDoCapitulo(d)
-    if (doCapitulo) linhas.push(['Data', <DataDoCapitulo texto={doCapitulo} />])
-    else if (data) linhas.push(['Data', data])
-    if (d.acervo) linhas.push(['Acervo', d.acervo])
-    if (d.medidas?.texto) linhas.push(['Medidas', <MedidasDoCapitulo literal={d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} />])
+    if (doCapitulo) linhas.push(['Data', comCssl(<DataDoCapitulo texto={doCapitulo} />, doCapitulo, 'datacao'), false])
+    else if (data || tem('datacao')) linhas.push(['Data', comCssl(data, data, 'datacao'), false])
+    if (d.acervo || tem('acervo')) linhas.push(['Acervo', comCssl(d.acervo, d.acervo, 'acervo'), false])
+    if (d.medidas?.texto) linhas.push(['Medidas', <MedidasDoCapitulo literal={d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} />, false])
     linhas.push(...creditos)
   } else {
+    if (tem('objeto')) linhas.push(['Tipo', comCssl(null, null, 'objeto'), true])
     linhas.push(...creditos)
-    if (data) linhas.push(['Data', data])
-    if (d.acervo) linhas.push(['Acervo', d.acervo])
-    if (d.medidas?.texto) linhas.push(['Medidas', semPonto(d.medidas.texto)])
+    if (data || tem('datacao')) linhas.push(['Data', comCssl(data, data, 'datacao'), false])
+    if (d.acervo || tem('acervo')) linhas.push(['Acervo', comCssl(d.acervo, d.acervo, 'acervo'), false])
+    if (d.medidas?.texto) linhas.push(['Medidas', semPonto(d.medidas.texto), false])
   }
-  if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario)])
+  if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario), false])
   if (linhas.length === 0) return null
+  const atras = computador ? [] : linhas.filter(([, , soDaCssl]) => soDaCssl)
+  const aVista = computador ? linhas : linhas.filter(([, , soDaCssl]) => !soDaCssl)
+  const desenhar = (ls: typeof linhas) =>
+    ls.map(([rotulo, valor]) => (
+      <div key={rotulo}>
+        <dt>{rotulo}</dt>
+        <dd>{valor}</dd>
+      </div>
+    ))
   return (
-    <dl className="item-ficha" role="group" aria-label="Ficha">
-      {linhas.map(([rotulo, valor]) => (
-        <div key={rotulo}>
-          <dt>{rotulo}</dt>
-          <dd>{valor}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="item-ficha" role="group" aria-label="Ficha">
+        {desenhar(aVista)}
+      </dl>
+      {atras.length > 0 && (
+        <>
+          <p className="ficha-mais">
+            <button type="button" aria-expanded={maisAberto} aria-controls={idDoMais} onClick={() => setMaisAberto((a) => !a)}>
+              {maisAberto ? 'Menos dados da ficha' : `Mais dados da ficha (${atras.length})`}
+            </button>
+          </p>
+          <dl className="item-ficha ficha-mais-lista" id={idDoMais} role="group" aria-label="Mais dados da ficha" hidden={!maisAberto}>
+            {desenhar(atras)}
+          </dl>
+        </>
+      )}
+    </>
   )
 }
 

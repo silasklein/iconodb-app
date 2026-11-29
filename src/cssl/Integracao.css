@@ -1,0 +1,99 @@
+/*
+ * A CSSL integrada à página do objeto (auditoria de 29/11/2026): a marca «CSSL» na ficha, na cabeça e na bibliografia, e a
+ * voz da descrição. Preto e branco, sem cor de destaque, como o resto do item.
+ */
+
+/* A marca ao lado do valor (mesma etiqueta contornada de «do texto» e «do capítulo»). */
+.marca-cssl {
+  white-space: nowrap;
+}
+
+/* Ficha: o valor do livro e o da CSSL, um embaixo do outro, na mesma linha da ficha. */
+.ficha-valor-do-livro,
+.ficha-valor-cssl,
+.ficha-sitio-cssl {
+  display: block;
+}
+.ficha-valor-do-livro + .ficha-valor-cssl,
+.ficha-valor-cssl + .ficha-valor-cssl {
+  margin-top: 4px;
+}
+.ficha-sitio-cssl + .ficha-sitio-cssl {
+  margin-top: 2px;
+}
+
+/* «Mais dados da ficha» (só no celular): as linhas que só a CSSL tem (Achado, Tipo) ficam atrás deste botão. */
+.ficha-mais {
+  margin: 8px 24px 0;
+}
+.ficha-mais button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: #6b6b6b;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ficha-mais-lista {
+  margin-top: 0;
+}
+
+/* Cabeça: «· CSSL Teste-CSSL 7» nos números nas fontes. */
+.cabeca-cssl .cssl-a-confirmar {
+  font-size: 12px;
+  font-weight: 400;
+  border: 1px dashed var(--controle);
+  border-radius: 4px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+/* A voz: os identificadores longos («Tell Probe Teste 284») quebram na coluna de 56 px. */
+.voz-cssl-numero {
+  overflow-wrap: anywhere;
+}
+.leitura-aviso-junto {
+  font-size: 13px;
+  color: var(--secundario);
+}
+
+/* Bibliografia: a marca da fonte em cada linha e a linha da CSSL embaixo da mesma obra do livro. */
+.bibliografia-fonte {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.bibliografia-sub {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--filete);
+}
+.bibliografia-sub li + li {
+  margin-top: 4px;
+}
+.bibliografia-citacao-cssl .item-ficha-link {
+  color: inherit;
+}
+
+/* Fontes e licenças, no pé da Bibliografia. */
+.cssl-fontes {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--filete);
+}
+.cssl-fontes-titulo {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cssl-fontes .cssl-credito {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--secundario);
+}

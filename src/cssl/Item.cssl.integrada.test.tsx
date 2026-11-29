@@ -1,0 +1,236 @@
+/**
+ * A CSSL integrada à página do objeto (auditoria e plano de 29/11/2026, fase 1), sobre o pacote sintético:
+ * - a ficha: o valor do livro primeiro e o da CSSL embaixo, com a marca (decisão 1); o sítio da CSSL quando o objeto está
+ *   «sem sítio» (decisão 2, opção A); no celular, as linhas que só a CSSL tem atrás de «Mais dados da ficha»;
+ * - a voz da descrição: no lugar das vozes, sem seleção para hipótese (decisão 3), e «Nenhuma fonte tem texto» só sem ela;
+ * - a bibliografia: a citação da CSSL com a marca, embaixo da mesma obra do livro quando há (C-6);
+ * - o botão dos originais diz as línguas que aparecem (C-12); a legenda da imagem diz a vista (C-10).
+ */
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
+import { usarMotor } from '../banco/cliente'
+import { Bibliografia } from '../item/Secoes'
+import { ValorComCssl } from './NaPagina'
+import { instalarMatchMedia } from '../test/larguraDeTela'
+import { Item } from '../telas/Item'
+
+vi.mock('../pacote/imagens', async (original) => ({ ...(await original<typeof import('../pacote/imagens')>()), urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
+
+function abrir(caminho: string) {
+  return render(
+    <MemoryRouter initialEntries={[caminho]}>
+      <Routes>
+        <Route path="/item/:numero" element={<Item />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeAll(async () => {
+  usarMotor(await bancoDeTeste())
+  Element.prototype.scrollIntoView = vi.fn()
+})
+afterAll(() => usarMotor(null))
+
+/** A linha da ficha pelo rótulo (o `dd` dela). */
+async function linhaDaFicha(rotulo: string, nome = 'Ficha') {
+  const ficha = await screen.findByRole('group', { name: nome })
+  const dt = await within(ficha).findByText(rotulo, { selector: 'dt' })
+  return dt.nextElementSibling as HTMLElement
+}
+
+describe('a ficha com a CSSL (computador)', () => {
+  beforeEach(() => instalarMatchMedia(1400))
+
+  it('divergência: a data do livro primeiro, a da CSSL embaixo com a marca (decisão 1)', async () => {
+    abrir('/item/PE00005')
+    const data = await linhaDaFicha('Data')
+    await within(data).findByTestId('marca-cssl')
+    const partes = [...data.children].map((e) => e.textContent)
+    expect(partes[0]).toMatch(/^Período persa/)
+    expect(partes[1]).toBe('MB II B (teste) CSSL')
+    expect(within(data).getByText('MB II B (teste)').closest('[lang]')).toHaveAttribute('lang', 'en')
+  })
+
+  it('sem valor no livro: só a linha da CSSL (Achado, Tipo, Acervo), com a marca', async () => {
+    abrir('/item/PE00005')
+    expect(await linhaDaFicha('Achado')).toHaveTextContent('Tomb teste 1. CSSL')
+    expect(await linhaDaFicha('Tipo')).toHaveTextContent('Scarab (teste). Measurements: 15.0 mm (L) × 11.0 mm (W). CSSL')
+    expect(await linhaDaFicha('Acervo')).toHaveTextContent('Museu de Teste; Inv. T-1. CSSL')
+  })
+
+  it('o objeto «sem sítio» mostra o sítio da CSSL, com a marca; o botão de escolher o sítio continua (decisão 2)', async () => {
+    abrir('/item/PE00005')
+    const sitio = await linhaDaFicha('Sítio')
+    await within(sitio).findByTestId('marca-cssl')
+    expect(sitio).toHaveTextContent('Tell Probe Teste CSSL')
+    expect(sitio).not.toHaveTextContent('sem sítio')
+    expect(within(sitio).getByRole('button', { name: 'Escolher ou trocar o sítio' })).toBeInTheDocument()
+  })
+
+  it('o objeto com sítio no livro continua com o dele, sem o da CSSL', async () => {
+    abrir('/item/F200002')
+    const sitio = await linhaDaFicha('Sítio')
+    expect(sitio).toHaveTextContent('Tell Achado Teste')
+    await screen.findAllByTestId('marca-cssl')
+    expect(within(sitio).queryByTestId('marca-cssl')).toBeNull()
+  })
+
+  it('a figura do livro em parágrafos ganha a data e o acervo da CSSL (C-5)', async () => {
+    abrir('/item/F200002')
+    expect(await linhaDaFicha('Data')).toHaveTextContent('MB II B (teste) CSSL')
+    expect(await linhaDaFicha('Acervo')).toHaveTextContent('Museu de Teste; Inv. T-1. CSSL')
+  })
+})
+
+describe('a ficha com a CSSL (celular)', () => {
+  beforeEach(() => instalarMatchMedia(390))
+
+  it('as linhas que só a CSSL tem ficam atrás de «Mais dados da ficha»; as divergências ficam à vista', async () => {
+    abrir('/item/PE00005')
+    await linhaDaFicha('Data')
+    const botao = await screen.findByRole('button', { name: 'Mais dados da ficha (2)' })
+    expect(botao).toHaveAttribute('aria-expanded', 'false')
+    const mais = document.getElementById(botao.getAttribute('aria-controls')!)!
+    expect(mais).not.toBeVisible()
+    expect(within(await screen.findByRole('group', { name: 'Ficha' })).queryByText('Achado')).toBeNull()
+    await userEvent.click(botao)
+    expect(botao).toHaveAttribute('aria-expanded', 'true')
+    expect(botao).toHaveTextContent('Menos dados da ficha')
+    expect(mais).toBeVisible()
+    expect(within(mais).getByText('Achado', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Tomb teste 1. CSSL')
+    expect(within(mais).getByText('Tipo', { selector: 'dt' })).toBeInTheDocument()
+  })
+})
+
+describe('a voz, o botão dos originais e a imagem', () => {
+  beforeEach(() => instalarMatchMedia(1400))
+
+  it('a voz da CSSL vem depois da voz do livro e não aceita seleção para hipótese (decisão 3)', async () => {
+    abrir('/item/PE00005')
+    const voz = await screen.findByRole('group', { name: 'CSSL Teste-CSSL 1' })
+    const vozes = [...document.querySelectorAll('.item-leituras .leitura')]
+    expect(vozes.indexOf(voz)).toBeGreaterThan(0)
+    expect(voz.querySelector('[data-trecho-fonte]')).toBeNull()
+    expect(within(voz).getByText('CSSL', { selector: '.leitura-sigla' })).toBeInTheDocument()
+  })
+
+  it('a figura sem texto de livro: «Nenhuma fonte tem texto» não aparece quando a CSSL tem a descrição (C-1)', async () => {
+    abrir('/item/F200002')
+    await screen.findByRole('group', { name: 'CSSL Teste-CSSL 2' })
+    expect(screen.queryByText('Nenhuma fonte tem texto sobre este objeto.')).toBeNull()
+  })
+
+  it('o botão dos originais diz as línguas da página (C-12); sem CSSL, o alemão', async () => {
+    const { unmount } = abrir('/item/PE00005')
+    expect(await screen.findByRole('button', { name: 'Mostrar os originais (alemão e inglês)' })).toHaveAttribute('aria-keyshortcuts', 'L')
+    unmount()
+    abrir('/item/CA00001')
+    expect(await screen.findByRole('button', { name: 'Mostrar o original alemão' })).toBeInTheDocument()
+  })
+
+  it('com o original ligado, os campos da CSSL aparecem em inglês e a descrição na língua dela', async () => {
+    abrir('/item/PE00005')
+    await userEvent.click(await screen.findByRole('button', { name: 'Mostrar os originais (alemão e inglês)' }))
+    const voz = await screen.findByRole('group', { name: 'CSSL Teste-CSSL 1' })
+    const texto = voz.querySelector('.leitura-texto')!
+    expect(texto).toHaveTextContent('Ein Testlöwe mit Probe und der Göttin (Teste 1).')
+    expect(texto).toHaveAttribute('lang', 'de')
+    expect(within(await linhaDaFicha('Achado')).getByText('Tomb teste 1.').closest('[lang]')).toHaveAttribute('lang', 'en')
+  })
+
+  it('a legenda da imagem da CSSL diz a vista antes do crédito, que fica inteiro (C-10)', async () => {
+    abrir('/item/F200002')
+    const painel = (await screen.findAllByRole('region', { name: 'Imagem' }))[0]!
+    const credito = await within(painel).findByText('© Teste/OBO · CSSL, Teste-CSSL 2 · CC BY-NC-ND 4.0')
+    expect(credito.closest('p')).toHaveTextContent('desenho da base · © Teste/OBO · CSSL, Teste-CSSL 2 · CC BY-NC-ND 4.0')
+  })
+})
+
+describe('a bibliografia com a CSSL', () => {
+  const ref = {
+    id: 1,
+    sigla: 'IPIAO',
+    itemId: 'TESTE-0023',
+    categoria: 7,
+    bruto: 'Autora 1989: No 41',
+    curta: 'Autora 1989',
+    paginas: null,
+    obraId: 'BIB-1',
+    resolvida: true,
+    resolvidaPor: 'auto' as const,
+    chicago: 'Autora, Fulana. 1989.',
+    chicagoHtml: null,
+    hipoteseId: null,
+    passagemId: null,
+  }
+
+  it('a citação da mesma obra fica embaixo da do livro (sem repetir a forma Chicago); a outra vai ao fim; cada uma com a marca', () => {
+    render(
+      <MemoryRouter>
+        <Bibliografia
+          referencias={[ref]}
+          fonteDe={() => 'TESTE II: 23'}
+          outras={[
+            { chave: 'CSSL:0', obraId: 'BIB-1', desenhar: (c) => <span>Autora 1989: 99, No. 41 {c ? 'com Chicago' : 'sem Chicago'}</span> },
+            { chave: 'CSSL:1', obraId: 'BIB-9', desenhar: (c) => <span>Autor 2004: 91 {c ? 'com Chicago' : 'sem Chicago'}</span> },
+          ]}
+        />
+      </MemoryRouter>,
+    )
+    const doLivro = screen.getByRole('link', { name: 'Autora 1989: No 41' }).closest('li')!
+    expect(within(doLivro).getByText('TESTE II: 23')).toBeInTheDocument()
+    const sub = within(doLivro).getByRole('list', { name: 'A mesma obra em outra fonte' })
+    expect(sub).toHaveTextContent('Autora 1989: 99, No. 41 sem Chicago')
+    const ultima = [...document.querySelectorAll('.bibliografia-item > li')].at(-1)!
+    expect(ultima).toHaveTextContent('Autor 2004: 91 com Chicago')
+  })
+
+  it('na página: a citação da CSSL com a marca do registro e «Fontes e licenças» no pé', async () => {
+    instalarMatchMedia(1400)
+    abrir('/item/PE00005')
+    await userEvent.click(await screen.findByRole('button', { name: /^Bibliografia/ }))
+    const secao = screen.getByRole('region', { name: 'Bibliografia' })
+    const linha = (await within(secao).findByRole('link', { name: 'Obra Teste 2030' })).closest('li')!
+    expect(within(linha).getByText('CSSL Teste-CSSL 1')).toBeInTheDocument()
+    expect(within(secao).getByText('Teste 2005: 1, No. 1').closest('li')).toHaveTextContent('ligou esta peça à CSSL')
+    expect(within(secao).getByRole('heading', { name: 'Fontes e licenças' })).toBeInTheDocument()
+  })
+})
+
+describe('a ficha com dois registros', () => {
+  const base = {
+    doi: null,
+    sitio: 'Tell Probe Teste',
+    objeto: null,
+    contexto: null,
+    acervo: null,
+    bibliografia: null,
+    iconografia: null,
+    lingua: 'de',
+    pt: {},
+    links: {},
+    ligacoes: [],
+    imagens: [],
+  }
+  it('o mesmo valor nos dois: uma linha, com as duas marcas; valores diferentes: uma linha para cada', () => {
+    const a = { ...base, uuid: 'a', identificador: 'Prova 7', datacao: 'Iron Age IIA.', acervo: 'Museu de Teste.' }
+    const b = { ...base, uuid: 'b', identificador: 'Prova 8', datacao: 'Iron Age IIA.', acervo: 'Museu de Teste; IAA 1.' }
+    render(
+      <MemoryRouter>
+        <p data-testid="data">
+          <ValorComCssl livro={null} textoDoLivro={null} registros={[a, b]} campo="datacao" idioma="pt" />
+        </p>
+        <p data-testid="acervo">
+          <ValorComCssl livro={null} textoDoLivro={null} registros={[a, b]} campo="acervo" idioma="pt" />
+        </p>
+      </MemoryRouter>,
+    )
+    const data = screen.getByTestId('data')
+    expect(data.children).toHaveLength(1)
+    expect(data).toHaveTextContent('Iron Age IIA. CSSL Prova 7 · Prova 8')
+    expect(screen.getByTestId('acervo').children).toHaveLength(2)
+  })
+})

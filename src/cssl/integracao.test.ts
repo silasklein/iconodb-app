@@ -1,0 +1,124 @@
+/**
+ * As regras puras da CSSL integrada à página (auditoria e plano de 29/11/2026, fase 1): comparar valores, juntar as vozes de
+ * texto igual, quebrar a bibliografia do registro em linhas com os links e a obra, o rótulo do botão dos originais e as vistas.
+ */
+import type { RegistroCssl } from './consultas'
+import { linhasDaBibliografia, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, vistaDaImagemCssl, vozesDaCssl } from './integracao'
+
+function registro(campos: Partial<RegistroCssl> & Pick<RegistroCssl, 'uuid' | 'identificador'>): RegistroCssl {
+  return {
+    doi: null,
+    sitio: 'Teste',
+    objeto: null,
+    contexto: null,
+    datacao: null,
+    acervo: null,
+    bibliografia: null,
+    iconografia: null,
+    lingua: 'de',
+    pt: {},
+    links: {},
+    ligacoes: [],
+    imagens: [],
+    obras: [],
+    ...campos,
+  }
+}
+
+describe('comparar valores do livro e da CSSL', () => {
+  it('espaços, ponto final e maiúsculas não contam; o resto conta', () => {
+    expect(normalizar('  Museu  de Teste; Inv. T-1. ')).toBe('museu de teste; inv. t-1')
+    expect(mesmoTexto('BM IIB Antigo (1ª metade do séc. 17 aEC).', 'BM IIB Antigo (1ª metade do séc. 17 aEC)')).toBe(true)
+    expect(mesmoTexto('BM IIB Antigo', 'BM II')).toBe(false)
+    expect(mesmoTexto(null, 'x')).toBe(false)
+  })
+
+  it('o texto mostrado é o português quando há e a página está em português; senão o original', () => {
+    const r = registro({ uuid: 'u', identificador: 'X 1', datacao: '19th Dyn.', pt: { datacao: { texto: '19ª dinastia', termos: [], desatualizada: false } } })
+    expect(textoMostrado(r, 'datacao', 'pt')).toBe('19ª dinastia')
+    expect(textoMostrado(r, 'datacao', 'de')).toBe('19th Dyn.')
+    expect(textoMostrado(r, 'acervo', 'pt')).toBeNull()
+  })
+})
+
+describe('as vozes da CSSL', () => {
+  it('dois registros com o mesmo texto são uma voz; texto diferente, outra; sem descrição, nenhuma', () => {
+    const a = registro({ uuid: 'a', identificador: 'Prova 7', iconografia: 'Ein Mann.' })
+    const b = registro({ uuid: 'b', identificador: 'Prova 8', iconografia: 'Ein Mann.' })
+    const c = registro({ uuid: 'c', identificador: 'Prova 9', iconografia: 'Eine Frau.' })
+    const d = registro({ uuid: 'd', identificador: 'Prova 10' })
+    const vozes = vozesDaCssl([a, b, c, d])
+    expect(vozes.map((v) => v.registros.map((r) => r.identificador))).toEqual([['Prova 7', 'Prova 8'], ['Prova 9']])
+  })
+})
+
+describe('a bibliografia do registro em linhas', () => {
+  const bib = 'Autor 1960: 412, 417; Autora 2008: 194–195, No. 23; Autor 1995: § 52, 574 (vgl. A; B).'
+  const r = registro({
+    uuid: 'r',
+    identificador: 'Teste-CSSL 7',
+    bibliografia: bib,
+    links: {
+      bibliografia: {
+        original: [
+          { inicio: 0, fim: 10, destino: '/obra/BIB-1', rotulo: 'Obra Autor 1960' },
+          { inicio: bib.indexOf('No. 23') + 4, fim: bib.indexOf('No. 23') + 6, destino: '/item/CA00001', rotulo: 'TESTE II: 23' },
+        ],
+        pt: [],
+      },
+    },
+    obras: [
+      { bibId: 'BIB-1', curta: 'Autor 1960', nota: '412, 417', chicago: 'Autor, F. 1960. Livro de teste I.', chicagoHtml: null },
+      { bibId: 'BIB-2', curta: 'Autora 2008', nota: '194–195, No. 23', chicago: 'Autora, F. 2008. Livro de teste II.', chicagoHtml: null },
+      { bibId: 'BIB-3', curta: 'Autor 1995', nota: '§ 52', chicago: null, chicagoHtml: null },
+    ],
+    ligacoes: [{ itemId: 'TESTE-0023', objeto: 'CA00001', obras: ['IPIAO'], notas: ['Autora 2008: 194–195, No. 23', 'Autor e Autora 1998: § 11, Fig. 2'], estado: 'confirmada', motivo: null }],
+  })
+
+  it('cada citação vira linha (o «;» dentro dos parênteses não quebra), com a obra e os links deslocados', () => {
+    const linhas = linhasDaBibliografia([r])
+    expect(linhas.map((l) => l.texto)).toEqual([
+      'Autor 1960: 412, 417',
+      'Autora 2008: 194–195, No. 23',
+      'Autor 1995: § 52, 574 (vgl. A; B)',
+      'Autor e Autora 1998: § 11, Fig. 2',
+    ])
+    expect(linhas[0]).toMatchObject({ obraId: 'BIB-1', chicago: 'Autor, F. 1960. Livro de teste I.', links: [{ inicio: 0, fim: 10, destino: '/obra/BIB-1' }] })
+    // a obra pela citação curta, sem link; o número do IPIAO continua link, na posição dentro da linha
+    const n = linhas[1]!.texto.indexOf('23')
+    expect(linhas[1]).toMatchObject({ obraId: 'BIB-2', links: [{ inicio: n, fim: n + 2, destino: '/item/CA00001' }] })
+    expect(linhas[1]!.texto.slice(n, n + 2)).toBe('23')
+    expect(linhas[2]!.obraId).toBe('BIB-3')
+  })
+
+  it('a nota que ligou a peça marca a linha; a nota que não está na bibliografia vira linha própria (nada se perde)', () => {
+    const linhas = linhasDaBibliografia([r])
+    expect(linhas.filter((l) => l.ligou).map((l) => l.texto)).toEqual(['Autora 2008: 194–195, No. 23', 'Autor e Autora 1998: § 11, Fig. 2'])
+    expect(linhas[3]).toMatchObject({ obraId: null, links: [] })
+  })
+
+  it('a mesma citação em dois registros é uma linha, com os dois identificadores', () => {
+    const outro = { ...r, uuid: 's', identificador: 'Teste-CSSL 8', ligacoes: [] }
+    const linhas = linhasDaBibliografia([r, outro])
+    expect(linhas[0]!.identificadores).toEqual(['Teste-CSSL 7', 'Teste-CSSL 8'])
+    expect(linhas).toHaveLength(4)
+  })
+})
+
+describe('o rótulo do botão dos originais e as vistas', () => {
+  it('sem CSSL, o original alemão; com campos da CSSL, as línguas que aparecem', () => {
+    expect(rotuloDoOriginal([])).toBe('Mostrar o original alemão')
+    expect(rotuloDoOriginal([registro({ uuid: 'a', identificador: 'A 1', iconografia: 'x', lingua: 'de' })])).toBe('Mostrar o original alemão')
+    expect(rotuloDoOriginal([registro({ uuid: 'a', identificador: 'A 1', iconografia: 'x', lingua: 'de', objeto: 'Scarab.' })])).toBe(
+      'Mostrar os originais (alemão e inglês)',
+    )
+  })
+
+  it('a vista em português; a imagem do livro não é da CSSL', () => {
+    expect(nomeDaVista('drawingBase')).toBe('desenho da base')
+    expect(nomeDaVista('photoSide')).toBe('foto lateral')
+    expect(nomeDaVista('drawingTop')).toBe('drawingTop')
+    expect(vistaDaImagemCssl({ id: 'CSSL-u-1', identificador: 'Teste-CSSL 4', vista: 'photoBase' })).toEqual({ identificador: 'Teste-CSSL 4', vista: 'photoBase' })
+    expect(vistaDaImagemCssl({ id: 'IMG-TESTE-0023-1' })).toBeNull()
+  })
+})
