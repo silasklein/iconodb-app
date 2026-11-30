@@ -6,8 +6,9 @@
  *
  * Este e o `consultas.ts` são os únicos lugares com SQL; as telas só chamam funções.
  */
+import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
-import { livrosEmCapitulos, obrasDoPacote, resumosDosItens, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import type { Registro } from '../usuario/fusao'
@@ -271,6 +272,15 @@ async function itensDosNumeros(numeros: readonly string[]): Promise<Map<string, 
     const o = s(l.object_id)!
     mapa.set(o, [...(mapa.get(o) ?? []), s(l.item_id)!])
   }
+  // as peças só da CSSL: o item `CSSL-<uuid>` da ligação
+  const faltam = numeros.filter((nr) => !mapa.has(nr))
+  if (faltam.length > 0 && (await tabelaDosObjetos()) !== 'main.object') {
+    const daCssl = await executar<L>(
+      `SELECT objeto, item_id FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id LIKE 'CSSL-%' AND objeto IN ${EM_IDS}`,
+      { $ids: lista(faltam) },
+    )
+    for (const l of daCssl) mapa.set(s(l.objeto)!, [s(l.item_id)!])
+  }
   for (const nr of numeros) if (!mapa.has(nr)) mapa.set(nr, [nr])
   return mapa
 }
@@ -437,7 +447,7 @@ async function objetosDosSitiosAchados(pubs: readonly PublicacaoAberta[], refs: 
 async function objetosCitados(digitado: string): Promise<string[]> {
   const candidatos = numerosNoTexto(digitado)
   if (candidatos.length === 0) return []
-  const linhas = await executar<L>(`SELECT id FROM main.object WHERE id IN ${EM_IDS}`, { $ids: lista(candidatos) })
+  const linhas = await executar<L>(`SELECT id FROM ${await tabelaDosObjetos()} WHERE id IN ${EM_IDS}`, { $ids: lista(candidatos) })
   return linhas.map((l) => s(l.id)!)
 }
 
@@ -649,7 +659,7 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
         ) WHERE item_id IN ${EM_IDS}`,
       p,
     ),
-    executar<L>(`SELECT id, period_code FROM main.object WHERE id IN (SELECT value FROM json_each($ids))`, { $ids: lista(numeros) }),
+    tabelaDosObjetos().then((t) => executar<L>(`SELECT id, period_code FROM ${t} WHERE id IN (SELECT value FROM json_each($ids))`, { $ids: lista(numeros) })),
   ])
 
   const mapa = new Map<string, Candidato>()
@@ -669,6 +679,21 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
     if (!c.sitio && l.site_id != null) {
       c.sitio = { id: `${s(l.sigla)}-${n(l.site_id)}`, nome: s(l.sitio_nome) ?? '—' }
       c.certeza = s(l.reason) === CERTEZA_DO_TEXTO ? CERTEZA_DO_TEXTO : s(l.certainty)
+    }
+  }
+  // as peças só da CSSL: a publicação «CSSL» e o sítio do registro (as facetas)
+  const daCssl = todosOsItens.filter((i) => i.startsWith('CSSL-'))
+  if (daCssl.length > 0) {
+    const linhas = await executar<L>(
+      `SELECT g.item_id, r.sitio, r.sitio_uuid FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+        WHERE g.item_id IN ${EM_IDS}`,
+      { $ids: lista(daCssl) },
+    )
+    for (const l of linhas) {
+      const c = mapa.get(donoDoItem.get(s(l.item_id)!) ?? '')
+      if (!c) continue
+      c.publicacoes.set('CSSL', 'CSSL')
+      if (!c.sitio) c.sitio = { id: `CSSL-SITIO-${s(l.sitio_uuid)}`, nome: s(l.sitio) ?? '—' }
     }
   }
   for (const l of hipoteses) {

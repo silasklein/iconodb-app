@@ -121,7 +121,7 @@ function GrupoDoPacote({ id }: { id: string }) {
         )}
 
         <main className="grupo-apresentacao">
-          <span className="grupo-etiqueta">{livro ? rotuloDoCapitulo(rotuloObra, g.numero) : [g.periodo, `Grupo ${g.ordinal}`, rotuloObra].filter(Boolean).join(' · ')}</span>
+          <span className="grupo-etiqueta">{livro ? rotuloDoCapitulo(rotuloObra, g.numero) : g.publicacao === 'CSSL' ? `Sítio · ${rotuloObra}` : [g.periodo, `Grupo ${g.ordinal}`, rotuloObra].filter(Boolean).join(' · ')}</span>
           <div className="grupo-titulo">
             <h1>{tituloDoGrupo(g).texto}</h1>
             <span className="grupo-filete" aria-hidden="true" />

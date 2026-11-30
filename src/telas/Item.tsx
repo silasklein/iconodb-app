@@ -1020,7 +1020,8 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
       ? daNunn
         ? `figura da ${nomeDoLivro(figuras[0]!.publicacao)}`
         : `figura do ${figuras[0]!.referencia.obra || figuras[0]!.publicacao}`
-      : textoDosNumerosNasFontes([...d.itens.map((i) => i.referencia), ...(outros.fase === 'ok' ? outros.dados : [])], skcLigados, numeracao)
+      : // a peça só da CSSL: o identificador vem uma vez, pelo `CsslNaCabeca` (com o DOI)
+        textoDosNumerosNasFontes([...d.itens.filter((i) => i.publicacao !== 'CSSL').map((i) => i.referencia), ...(outros.fase === 'ok' ? outros.dados : [])], skcLigados, numeracao)
   const rotuloDaFigura = soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero
   const titulo = daNunn ? rotuloDaFigura : (d.descricao ?? d.tipo ?? rotuloDaFigura)
   return (
@@ -1029,7 +1030,7 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
         <span className="item-numero codigo">{d.numero}</span>
         <span className="item-origem" data-testid="numeros-nas-fontes">
           {fontes}
-          {!esperando && <CsslNaCabeca registros={daCssl} />}
+          {!esperando && <CsslNaCabeca registros={daCssl} separador={fontes !== ''} />}
         </span>
       </p>
       <h1>{titulo}</h1>

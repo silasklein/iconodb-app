@@ -99,7 +99,7 @@ export function Colecoes() {
           <section className="colecoes-corpo" aria-label={`Grupos de ${aba.rotulo}`}>
             {computador ? (
               <div className="colecoes-resumo">
-                <span>{aba.rotulo} · Grupos da autora</span>
+                <span>{aba.rotulo} · {aba.chave === 'CSSL' ? 'Por sítio' : 'Grupos da autora'}</span>
                 {/* «Ler o livro» e «Continuar» à direita das contagens, como no desenho 3 (Tarefa 5 da leitura) */}
                 <span className="colecoes-resumo-direita">
                   <span className="codigo">
