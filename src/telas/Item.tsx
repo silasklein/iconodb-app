@@ -156,6 +156,8 @@ function ItemDoLivro({ numero, ligados, ligadoDe }: { numero: string; ligados: r
   if (d.numero !== numero) {
     // O id de um item deste objeto: troca pelo número. Senão é a carga anterior (o número acabou de mudar).
     if (d.itens.some((i) => i.id === numero)) return <Navigate to={`/item/${encodeURIComponent(d.numero)}${search}`} replace state={state} />
+    // o número que o usuário uniu a este (CSSL, 30/11/2026): o endereço antigo leva ao que ficou
+    if (d.numerosUnidos?.includes(numero)) return <Navigate to={`/item/${encodeURIComponent(d.numero)}${search}`} replace state={state} />
     return <div className="item" aria-busy="true" />
   }
   return <ItemCarregado key={d.numero} d={d} ligados={ligados} ligadoDe={ligadoDe} />

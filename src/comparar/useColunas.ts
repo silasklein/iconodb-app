@@ -14,6 +14,8 @@
  * Os objetos do livro lidos do pacote ficam guardados por número enquanto a tela existe: tirar, desfazer ou acrescentar um
  * objeto lê só o que falta, e as outras colunas não voltam a «Carregando…» nem remontam a imagem.
  */
+import { csslDosItens } from '../cssl/consultas'
+import { imagensComCssl } from '../cssl/ordem'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { aoReabrir } from '../banco/cliente'
 import { item } from '../banco/consultas'
@@ -47,6 +49,14 @@ export function objetoQueTeveONumero(numero: string, numeracao: Numeracao): stri
 }
 
 type DoPacote = ItemDetalhe | null | 'erro'
+
+/** O objeto do pacote com as imagens da CSSL na regra da peça (as da CSSL no lugar das do GGG; 30/11/2026). */
+async function itemComCssl(numero: string): Promise<ItemDetalhe | null> {
+  const d = await item(numero)
+  if (!d) return d
+  const registros = await csslDosItens(d.itens.map((i) => i.id)).catch(() => [])
+  return registros.length > 0 ? { ...d, imagens: imagensComCssl(d.imagens, registros) } : d
+}
 
 const contar = (p: PorNivel | undefined, d?: ItemDetalhe) => ({
   pre_iconographic: (d?.hipotesesPorNivel.pre_iconographic.length ?? 0) + (p?.pre_iconographic.length ?? 0),
@@ -180,7 +190,7 @@ export function useColunas(refs: readonly string[]): Colunas {
   const carga = useCarregar(
     async () => {
       const faltam = numeros.filter((n) => !guardados.current.has(n))
-      const lidos = await Promise.all(faltam.map(async (n): Promise<[string, DoPacote]> => [n, await item(n).catch((): DoPacote => 'erro')]))
+      const lidos = await Promise.all(faltam.map(async (n): Promise<[string, DoPacote]> => [n, await itemComCssl(n).catch((): DoPacote => 'erro')]))
       for (const [n, d] of lidos) if (d !== 'erro') guardados.current.set(n, d)
       const erros = new Map(lidos.filter(([, d]) => d === 'erro'))
       return new Map([...guardados.current, ...erros])

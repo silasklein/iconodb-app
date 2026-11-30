@@ -289,6 +289,42 @@ const SQL_RESUMO = (esq: string, sigla: string) => `
   WHERE i.id IN ${EM_IDS}`
 
 /**
+ * O resumo cuja miniatura é de um item do GGG ou do GGIG e cujo objeto tem imagem na CSSL passa a mostrar a primeira imagem
+ * da CSSL (o desenho, na ordem dela), como a página da peça (src/cssl/ordem.ts). Sem a CSSL no pacote, nada muda.
+ */
+async function miniaturaDaCsslNoLugarDoGgg(resumos: ObjetoResumo[], linhas: readonly L[]): Promise<void> {
+  const publicacao = new Map(linhas.map((l) => [s(l.id)!, s(l.publication)]))
+  const doGgg = resumos.filter((r) => /^GGI?G$/.test(publicacao.get(r.itemId) ?? ''))
+  if (doGgg.length === 0) return
+  const [anexado] = await executar<L>(`SELECT count(*) AS n FROM pragma_database_list WHERE name = '${ESQUEMA_DA_CSSL}'`)
+  if (!n(anexado?.n)) return
+  const [tabela] = await executar<L>(`SELECT count(*) AS n FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = 'cssl_imagem'`)
+  if (!n(tabela?.n)) return
+  const linhasDaCssl = await executar<L>(
+    `SELECT g.objeto AS objeto,
+            (SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = g.uuid ORDER BY ordinal LIMIT 1) AS miniatura,
+            (SELECT display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = g.uuid ORDER BY ordinal LIMIT 1) AS modo
+       FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g
+      WHERE g.objeto IN ${EM_IDS}
+      ORDER BY g.objeto, g.uuid`,
+    { $ids: ids(doGgg.map((r) => r.numero)) },
+  )
+  const primeira = new Map<string, { miniatura: string; modo: ModoDeExibicao | null }>()
+  for (const l of linhasDaCssl) {
+    const objeto = s(l.objeto)
+    const miniatura = s(l.miniatura)
+    if (objeto && miniatura && !primeira.has(objeto)) primeira.set(objeto, { miniatura, modo: s(l.modo) as ModoDeExibicao | null })
+  }
+  for (const r of doGgg) {
+    const c = primeira.get(r.numero)
+    if (c) {
+      r.miniatura = c.miniatura
+      r.display_mode = c.modo
+    }
+  }
+}
+
+/**
  * Resumos dos objetos destes itens, um por objeto (o primeiro item de cada um).
  * `ordem: 'dada'` mantém a ordem da lista; `'fonte'` ordena pela ordem das fontes.
  */
@@ -340,6 +376,8 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
     if (doTexto && emCapitulos.has(s(doTexto[5]) ?? s(l.publication)!)) noCapitulo.set(resumos.length - 1, s(doTexto[6]))
   }
   await sitioDeOutroMembro(resumos)
+  // a miniatura do GGG cede à da CSSL (regra do usuário de 30/11/2026: as imagens da CSSL substituem as do GGG na peça)
+  await miniaturaDaCsslNoLugarDoGgg(resumos, linhas)
   // o achado «do texto» do livro em capítulos: a seção ou a entrada de onde veio (Tarefa 25a da Nunn; `lugarDoAchado`)
   if (noCapitulo.size > 0) {
     const { lugarDoAchado } = await import('./leitura')
@@ -1254,7 +1292,24 @@ export function compararNoLivro(a: ChaveDoNoLivro, b: ChaveDoNoLivro): number {
 }
 
 /** Os itens-membros do objeto (pelo número dele ou pelo id de um dos seus itens), na ordem das fontes. */
+/** `objeto_unido` (CSSL, 30/11/2026): `de` → `para`; vazio num pacote sem a tabela. Guardado por pacote aberto. */
+let unidos: { geracao: number; mapa: Promise<Map<string, string>> } | null = null
+aoReabrir(() => {
+  unidos = null
+})
+export function objetosUnidos(): Promise<Map<string, string>> {
+  if (unidos?.geracao === geracaoDoBanco()) return unidos.mapa
+  const mapa = executar<L>(`SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = 'objeto_unido'`)
+    .then(async ([t]) => (n(t?.n) ? await executar<L>(`SELECT de, para FROM main.objeto_unido`) : []))
+    .then((linhas) => new Map(linhas.map((l) => [s(l.de)!, s(l.para)!] as const)))
+    .catch(() => new Map<string, string>())
+  unidos = { geracao: geracaoDoBanco(), mapa }
+  return mapa
+}
+
 async function membros(numeroOuItem: string): Promise<{ numero: Numero; itens: L[] } | null> {
+  // o número unido a outro (o usuário confirmou a mesma peça) abre o que ficou
+  numeroOuItem = (await objetosUnidos()).get(numeroOuItem) ?? numeroOuItem
   const linhas = await executar<L>(
     `SELECT object_id, item_id FROM main.object_member
      WHERE object_id = $n OR object_id = (SELECT object_id FROM main.object_member WHERE item_id = $n)`,
@@ -1487,8 +1542,10 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   }
   const noLivro = noLivroComChave.sort((x, y) => compararNoLivro(x.chave, y.chave)).map((x) => x.lugar)
 
+  const unidosAqui = [...(await objetosUnidos())].filter(([, para]) => para === m.numero).map(([de]) => de)
   return {
     numero: m.numero,
+    ...(unidosAqui.length > 0 ? { numerosUnidos: unidosAqui } : {}),
     itens: m.itens.map((l): ItemDaFonte => ({
       id: s(l.id)!,
       publicacao: s(l.publication)!,
