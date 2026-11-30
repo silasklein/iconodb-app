@@ -288,6 +288,8 @@ export interface ReferenciaBibliografica {
 
 export interface ItemDetalhe {
   numero: Numero
+  /** Os números que o usuário uniu a este (`objeto_unido`, CSSL 30/11/2026): o endereço antigo leva aqui. */
+  numerosUnidos?: string[]
   /** Os itens-membros, na ordem das fontes. */
   itens: ItemDaFonte[]
   /** "TESTE I: 60": a origem do primeiro item. */
