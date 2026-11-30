@@ -28,12 +28,12 @@ export function MarcaCssl({ texto = 'CSSL', dica }: { texto?: string; dica?: str
  * nome acessível e o mesmo `title` da seção de antes) e, na ligação deduzida no processamento, a marca «a confirmar» com o
  * motivo (dica real e `aria-describedby`; C-11).
  */
-export function CsslNaCabeca({ registros }: { registros: readonly RegistroCssl[] }) {
+export function CsslNaCabeca({ registros, separador = true }: { registros: readonly RegistroCssl[]; separador?: boolean }) {
   const id = useId()
   if (registros.length === 0) return null
   return (
     <span className="cabeca-cssl" data-testid="cssl-na-cabeca">
-      <span aria-hidden="true"> · </span>
+      {separador && <span aria-hidden="true"> · </span>}
       CSSL{' '}
       {registros.map((r, i) => {
         const aConfirmar = r.ligacoes.filter((l) => l.estado === 'a_confirmar')

@@ -324,12 +324,150 @@ async function miniaturaDaCsslNoLugarDoGgg(resumos: ObjetoResumo[], linhas: read
   }
 }
 
+/** O item de uma peça que só está na CSSL: `CSSL-<uuid>` (o registro). */
+export const PREFIXO_DO_ITEM_DA_CSSL = 'CSSL-'
+/** O id do grupo de um sítio da CSSL nas Coleções: `CSSL-SITIO-<uuid do sítio>`. */
+export const PREFIXO_DO_GRUPO_DA_CSSL = 'CSSL-SITIO-'
+
+const SQL_RESUMO_DA_CSSL = (onde: string) => `
+  SELECT g.item_id AS item_id, g.objeto AS numero, r.identificador AS identificador, r.sitio AS sitio, r.objeto AS objeto,
+         (SELECT texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = r.uuid AND t.campo = 'objeto') AS objeto_pt,
+         (SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS miniatura,
+         (SELECT display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS modo
+    FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+   WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL AND ${onde}`
+
+const resumoDaCssl = (l: L): ObjetoResumo => ({
+  numero: s(l.numero)!,
+  itemId: s(l.item_id)!,
+  origem: `CSSL ${s(l.identificador)}`,
+  tipo: primeiraFrase(s(l.objeto_pt) ?? s(l.objeto)),
+  sitio: s(l.sitio),
+  miniatura: s(l.miniatura),
+  display_mode: s(l.modo) as ModoDeExibicao | null,
+})
+
+/** Os resumos das peças só da CSSL destes itens `CSSL-<uuid>` (na ordem dada). [] sem a CSSL no pacote. */
+async function resumosDaCssl(itens: readonly string[]): Promise<ObjetoResumo[]> {
+  if (itens.length === 0 || !(await temTabelaDaCssl('cssl_ligacao'))) return []
+  const linhas = await executar<L>(SQL_RESUMO_DA_CSSL(`g.item_id IN ${EM_IDS}`), { $ids: ids(itens) })
+  const porItem = new Map(linhas.map((l) => [s(l.item_id)!, resumoDaCssl(l)]))
+  return itens.flatMap((id) => (porItem.has(id) ? [porItem.get(id)!] : []))
+}
+
+/**
+ * Os sítios da CSSL como grupos das Coleções (CSSL inteira; decisão 2 do usuário de 30/11/2026): um grupo por sítio com
+ * peças só da CSSL, em ordem alfabética, com a contagem e a capa (a primeira miniatura).
+ */
+async function gruposDaCssl(): Promise<Grupo[]> {
+  if (!(await temTabelaDaCssl('cssl_ligacao'))) return []
+  // duas leituras inteiras (sem subconsulta por linha) e a junção aqui
+  const [registros, imagens] = await Promise.all([
+    executar<L>(
+      `SELECT r.uuid AS uuid, r.sitio_uuid AS sitio_uuid, r.sitio AS sitio, r.identificador AS identificador, g.objeto AS objeto
+         FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+        WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL`,
+    ),
+    executar<L>(`SELECT uuid, ordinal, thumb_path, display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem`),
+  ])
+  const imagensDe = new Map<string, L[]>()
+  for (const i of imagens) imagensDe.set(s(i.uuid)!, [...(imagensDe.get(s(i.uuid)!) ?? []), i])
+  const porSitio = new Map<string, { nome: string; objetos: Set<string>; imagens: number; capa: { chave: string; l: L } | null }>()
+  for (const r of registros) {
+    const id = s(r.sitio_uuid)!
+    const x = porSitio.get(id) ?? { nome: s(r.sitio)!, objetos: new Set<string>(), imagens: 0, capa: null }
+    x.objetos.add(s(r.objeto)!)
+    const doRegistro = (imagensDe.get(s(r.uuid)!) ?? []).sort((a, b) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0))
+    x.imagens += doRegistro.length
+    const chave = s(r.identificador)!
+    if (doRegistro.length > 0 && (!x.capa || chave.localeCompare(x.capa.chave) < 0)) x.capa = { chave, l: doRegistro[0]! }
+    porSitio.set(id, x)
+  }
+  const ordenado = [...porSitio].sort(([, a], [, b]) => chaveDoSitio(a.nome).localeCompare(chaveDoSitio(b.nome), 'pt'))
+  return ordenado.map(([id, x], i) => ({
+    id: `${PREFIXO_DO_GRUPO_DA_CSSL}${id}`,
+    publicacao: 'CSSL',
+    volume: '',
+    ordinal: i + 1,
+    titulo: x.nome,
+    tituloDe: x.nome,
+    periodo: 'Sítios',
+    caminho: ['CSSL', x.nome],
+    introducaoId: null,
+    objetos: x.objetos.size,
+    imagens: x.imagens,
+    hipoteses: 0,
+    capa: x.capa ? { miniatura: s(x.capa.l.thumb_path)!, display_mode: s(x.capa.l.display_mode) as ModoDeExibicao | null } : null,
+    paiId: null,
+    numero: null,
+    subcolecoes: 0,
+    paragrafos: null,
+  }))
+}
+
+/** A ordem dos sítios: sem «Tell», «Tel», «Tall», «Khirbet»… e sem o artigo «el-»/«al-»/«ʿ» do começo («Tell el-ʿAjjul» → «Ajjul»). */
+export function chaveDoSitio(nome: string): string {
+  return nome
+    .replace(/^(Tell|Tel|Tall|Khirbet|Khirbat|Ḥorvat|Horvat|Jabal|Wadi)\s+/i, '')
+    .replace(/^(el-|al-|ar-|as-|aṣ-|ad-|adh-|an-|ash-|at-|az-|er-|es-|eṣ-|en-|ed-)/i, '')
+    .replace(/^[ʿʾ'’‘]/, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
+/** As peças do grupo de um sítio da CSSL: os itens `CSSL-<uuid>`, pelo identificador (ordem natural do número). */
+async function itensDoGrupoDaCssl(id: string): Promise<string[]> {
+  if (!(await temTabelaDaCssl('cssl_ligacao'))) return []
+  const linhas = await executar<L>(
+    `SELECT g.item_id AS item_id, r.identificador AS identificador
+       FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+      WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL AND r.sitio_uuid = $sitio`,
+    { $sitio: id.slice(PREFIXO_DO_GRUPO_DA_CSSL.length) },
+  )
+  const numero = (t: string) => {
+    const m = / (\d+)([a-z]*)(?: \[vacat\])?$/.exec(t)
+    return m ? [Number(m[1]), m[2]!] as const : ([0, t] as const)
+  }
+  return linhas
+    .sort((x, y) => {
+      const [a, sa] = numero(s(x.identificador)!)
+      const [b, sb] = numero(s(y.identificador)!)
+      return a - b || sa.localeCompare(sb)
+    })
+    .map((l) => s(l.item_id)!)
+}
+
+/** O grupo de um sítio da CSSL (as Coleções): sem introdução nem subcoleções. */
+async function grupoDaCssl(id: string): Promise<GrupoDetalhe | null> {
+  const g = (await gruposDaCssl()).find((x) => x.id === id)
+  if (!g) return null
+  const itens = await resumosDaCssl(await itensDoGrupoDaCssl(id))
+  const { subcolecoes: _s, ...resto } = g
+  void _s
+  return { ...resto, introducao: [], itens, subcolecoes: [], pai: null, posicao: null, anterior: null, proxima: null, paragrafosDaSecao: [] }
+}
+
 /**
  * Resumos dos objetos destes itens, um por objeto (o primeiro item de cada um).
  * `ordem: 'dada'` mantém a ordem da lista; `'fonte'` ordena pela ordem das fontes.
  */
 export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 'fonte'): Promise<ObjetoResumo[]> {
   if (itens.length === 0) return []
+  // as peças só da CSSL (item `CSSL-<uuid>`, CSSL inteira): o resumo vem do registro
+  if (itens.some((id) => id.startsWith(PREFIXO_DO_ITEM_DA_CSSL))) {
+    const daCssl = new Map((await resumosDaCssl(itens.filter((id) => id.startsWith(PREFIXO_DO_ITEM_DA_CSSL)))).map((r) => [r.itemId, r]))
+    const doLivro = await resumosDosItens(itens.filter((id) => !id.startsWith(PREFIXO_DO_ITEM_DA_CSSL)), ordem)
+    if (ordem === 'fonte') return [...doLivro, ...daCssl.values()]
+    const porItem = new Map(doLivro.map((r) => [r.itemId, r]))
+    const vistos = new Set<string>()
+    return itens.flatMap((id) => {
+      const r = daCssl.get(id) ?? porItem.get(id)
+      if (!r || vistos.has(r.numero)) return []
+      vistos.add(r.numero)
+      return [r]
+    })
+  }
   const linhas = await comApelidos(await linhasPorPublicacao(SQL_RESUMO, { $ids: ids(itens) }))
   if (ordem === 'dada') {
     const posicao = new Map(itens.map((id, i) => [id, i]))
@@ -445,6 +583,15 @@ export async function resumosDosObjetos(numeros: readonly string[]): Promise<Obj
   if (unicos.length === 0) return []
   const membrosL = await executar<L>(`SELECT object_id, min(item_id) AS item_id FROM main.object_member WHERE object_id IN ${EM_IDS} GROUP BY object_id`, { $ids: ids(unicos) })
   const itemDe = new Map(membrosL.map((l) => [s(l.object_id)!, s(l.item_id)!]))
+  // as peças só da CSSL (item `CSSL-<uuid>`)
+  const faltam = unicos.filter((x) => !itemDe.has(x))
+  if (faltam.length > 0 && (await temTabelaDaCssl('cssl_ligacao'))) {
+    const daCssl = await executar<L>(
+      `SELECT objeto, min(item_id) AS item_id FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id LIKE 'CSSL-%' AND objeto IN ${EM_IDS} GROUP BY objeto`,
+      { $ids: ids(faltam) },
+    )
+    for (const l of daCssl) itemDe.set(s(l.objeto)!, s(l.item_id)!)
+  }
   const resumos = await resumosDosItens([...itemDe.values()], 'dada')
   const porNumero = new Map(resumos.map((r) => [r.numero, r]))
   return unicos.flatMap((numero) => porNumero.get(numero) ?? [])
@@ -546,7 +693,7 @@ export async function contagens(): Promise<Contagens> {
   const pubs = await publicacoesAbertas()
   const soma = porPublicacao(pubs, (esq) => `SELECT count(*) AS n FROM ${esq}.hypothesis`)
   const [l] = await executar<L>(`
-    SELECT (SELECT count(*) FROM main.object) AS objetos,
+    SELECT (SELECT count(*) FROM ${await tabelaDosObjetos()}) AS objetos,
            ${soma ? `(SELECT coalesce(sum(n), 0) FROM (${soma}))` : '0'} AS hipoteses,
            (SELECT count(*) FROM main.glossary_entry) AS verbetes`)
   return { objetos: n(l!.objetos) ?? 0, hipoteses: n(l!.hipoteses) ?? 0, verbetes: n(l!.verbetes) ?? 0 }
@@ -1110,7 +1257,7 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
   const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, onde, sub, capitulos.has(sigla)), { $pub: publicacao ?? null })
   const [doLivro, emCapitulos] = await Promise.all([paragrafosDosGrupos(linhas.map((l) => s(l.id)!)), livrosEmCapitulos()])
-  return linhas
+  const doPacote = linhas
     .map((l) => ({ ...grupoDe(l), paragrafos: intervaloDe(doLivro.get(s(l.id)!)?.todos), ...(emCapitulos.has(s(l.publication)!) ? { emCapitulos: true as const } : {}) }))
     .sort(
       (x, y) =>
@@ -1118,10 +1265,14 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
         x.volume.localeCompare(y.volume) ||
         x.ordinal - y.ordinal,
     )
+  // a CSSL (as peças só dela), por sítio, depois dos livros
+  const daCssl = publicacao === undefined || publicacao === 'CSSL' ? await gruposDaCssl() : []
+  return [...doPacote, ...daCssl]
 }
 
 /** Os itens do grupo, na ordem de author_group_item.ordinal; no livro em capítulos, sem as Abbildungen (não são peças). */
 async function itensDoGrupo(id: string): Promise<string[]> {
+  if (id.startsWith(PREFIXO_DO_GRUPO_DA_CSSL)) return itensDoGrupoDaCssl(id)
   const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao(
     (esq, sigla) => `SELECT gi.item_id, gi.ordinal FROM ${esq}.author_group_item gi WHERE gi.group_id = $id${SQL_FORA_AS_ABBILDUNGEN(esq, capitulos.has(sigla))}`,
@@ -1220,6 +1371,7 @@ async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
 
 /** O grupo ou a subcoleção: a introdução (todos os trechos), os objetos e, numa subcoleção, o pai, a posição e as vizinhas. */
 export async function grupo(id: string): Promise<GrupoDetalhe | null> {
+  if (id.startsWith(PREFIXO_DO_GRUPO_DA_CSSL)) return grupoDaCssl(id)
   const sub = await temSubcolecoes()
   const emCapitulos = await livrosEmCapitulos()
   const [l] = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, 'g.id = $id', sub, emCapitulos.has(sigla)), { $id: id })
@@ -1322,9 +1474,80 @@ async function membros(numeroOuItem: string): Promise<{ numero: Numero; itens: L
   return { numero, itens: itens.sort(await comparadorDeFonte()) }
 }
 
+/** A CSSL anexada com a tabela `t` (um pacote sem a CSSL, ou de antes dela, não tem). */
+async function temTabelaDaCssl(t: string): Promise<boolean> {
+  const [anexado] = await executar<L>(`SELECT count(*) AS n FROM pragma_database_list WHERE name = '${ESQUEMA_DA_CSSL}'`)
+  if (!n(anexado?.n)) return false
+  const [tabela] = await executar<L>(`SELECT count(*) AS n FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = $t`, { $t: t })
+  return !!n(tabela?.n)
+}
+
+/** O tipo curto de um texto de objeto da CSSL: a primeira frase («Escaravelho, tipo A3/0/e11 (Tufnell/Keel).» → «Escaravelho, tipo A3/0/e11 (Tufnell/Keel)»). */
+function primeiraFrase(texto: string | null): string | null {
+  if (!texto) return null
+  const m = /^(.+?)\.(?:\s|$)/.exec(texto)
+  return (m ? m[1]! : texto).trim() || null
+}
+
+/**
+ * A peça que só está na CSSL (CSSL inteira, 30/11/2026): o número de objeto ligado ao item `CSSL-<uuid>` (o registro, no
+ * `cssl_ligacao`). Ela entra na página do objeto como um item de uma fonte só, a CSSL, sem campos de livro: a cabeça, a
+ * ficha, as imagens, a voz da descrição e a bibliografia vêm da integração da CSSL, pelo mesmo caminho das peças dos livros.
+ */
+async function itemSoDaCssl(numeroOuItem: string): Promise<ItemDetalhe | null> {
+  if (!(await temTabelaDaCssl('cssl_ligacao'))) return null
+  const [l] = await executar<L>(
+    `SELECT g.objeto AS numero, g.item_id AS item_id, r.identificador AS identificador, r.objeto AS objeto,
+            (SELECT texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = r.uuid AND t.campo = 'objeto') AS objeto_pt,
+            (SELECT count(*) FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid) AS imagens
+       FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+      WHERE g.item_id LIKE 'CSSL-%' AND (g.objeto = $n OR g.item_id = $n)
+      LIMIT 1`,
+    { $n: numeroOuItem },
+  )
+  const numero = s(l?.numero)
+  if (!l || !numero) return null
+  const itemId = s(l.item_id)!
+  const identificador = s(l.identificador)!
+  const origem = `CSSL ${identificador}`
+  const tipo = primeiraFrase(s(l.objeto_pt) ?? s(l.objeto))
+  const unidos = [...(await objetosUnidos())].filter(([, para]) => para === numero).map(([de]) => de)
+  return {
+    numero,
+    ...(unidos.length > 0 ? { numerosUnidos: unidos } : {}),
+    itens: [
+      {
+        id: itemId,
+        publicacao: 'CSSL',
+        tipo: 'catalog',
+        origem,
+        referencia: { obra: 'CSSL', numero: 0, rotulo: origem },
+        semFigura: !n(l.imagens),
+        apelidos: [],
+      },
+    ],
+    origem,
+    tipo,
+    descricao: null,
+    datacoes: [],
+    sitio: null,
+    medidas: null,
+    acervo: null,
+    imagens: [],
+    leituras: [],
+    catalogo: [],
+    hipotesesPorNivel: porNivel([]),
+    outrasHipoteses: [],
+    relacoes: { paralelos: [], remissoes: [] },
+    bibliografia: [],
+    grupos: [],
+    noLivro: [],
+  }
+}
+
 export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const m = await membros(numeroOuItem)
-  if (!m) return null
+  if (!m) return itemSoDaCssl((await objetosUnidos()).get(numeroOuItem) ?? numeroOuItem)
   const idsDosItens = m.itens.map((l) => s(l.id)!)
   const ordemDoItem = new Map(idsDosItens.map((id, i) => [id, i]))
   const porItem = (x: L, y: L, campo = 'item_id') => ordemDoItem.get(s(x[campo])!)! - ordemDoItem.get(s(y[campo])!)!
@@ -2236,8 +2459,18 @@ export async function elementosDoObjeto(numero: string): Promise<ElementoDoObjet
 
 /** Quantas imagens do livro o objeto tem (todas as fontes). O visualizador de uma imagem do usuário põe as dela depois destas. */
 /** Os números de todos os objetos do pacote (a tabela `object`: só objetos dos livros), para a numeração SKC (Tarefa 9). */
+/**
+ * A tabela dos objetos do pacote como subconsulta (`id`, `period_code`): os dos livros (`main.object`) e as peças só da
+ * CSSL (CSSL inteira, 30/11/2026), cujo número está na ligação ao item `CSSL-<uuid>`. Sem a CSSL, só `main.object`.
+ */
+export async function tabelaDosObjetos(): Promise<string> {
+  if (!(await temTabelaDaCssl('cssl_ligacao'))) return 'main.object'
+  return `(SELECT id, period_code FROM main.object UNION SELECT objeto AS id, substr(objeto, 1, 2) AS period_code
+             FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id LIKE 'CSSL-%' AND objeto IS NOT NULL)`
+}
+
 export async function numerosDosObjetos(): Promise<string[]> {
-  const linhas = await executar<L>('SELECT id FROM main.object')
+  const linhas = await executar<L>(`SELECT id FROM ${await tabelaDosObjetos()}`)
   return linhas.map((l) => s(l.id)!).filter(Boolean)
 }
 

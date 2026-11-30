@@ -12,7 +12,7 @@
  * (`[[ref|rótulo]]`); `ListaDeSugestoes` desenha a lista.
  */
 import { consultarUsuario, executar, geracaoDoBanco, publicacoesAbertas } from '../banco/cliente'
-import { resumosDosItens, sitios as listaDosSitios } from '../banco/consultas'
+import { resumosDosItens, sitios as listaDosSitios, tabelaDosObjetos } from '../banco/consultas'
 import { eObraSkc, lerObra } from '../bibliografia/modelo'
 import { lerColecao } from '../colecoes/modelo'
 import { semMembrosExcluidos } from '../colecoes/visiveis'
@@ -214,7 +214,7 @@ async function verbetesEObras(c: Contexto, consulta: string): Promise<{ verbetes
 async function objetosPeloNumero(digitado: string, limite: number): Promise<string[]> {
   const t = digitado.trim()
   if (!pareceComecoDeNumero(t)) return []
-  const linhas = await executar<L>(`SELECT id FROM main.object WHERE id LIKE $p ORDER BY id LIMIT $n`, { $p: `${t.toUpperCase()}%`, $n: limite })
+  const linhas = await executar<L>(`SELECT id FROM ${await tabelaDosObjetos()} WHERE id LIKE $p ORDER BY id LIMIT $n`, { $p: `${t.toUpperCase()}%`, $n: limite })
   return linhas.map((l) => s(l.id)!)
 }
 
