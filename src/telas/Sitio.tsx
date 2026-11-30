@@ -5,6 +5,7 @@ import type { ObjetoResumo, Sitio as SitioDoLivro } from '../banco/tipos'
 import { caminhoDaBusca } from '../busca/url'
 import { useObjetosSkc } from '../colecoes/objetosSkc'
 import { AvisoDeSitioParecido } from '../sitios/AvisoDeSitioParecido'
+import { IntroducoesDoSitio } from '../sitios/Introducao'
 import { NoApendice } from '../sitios/NoApendice'
 import { CampoDeTextoDoSitio, CampoNomeDoSitio, CoordenadaDoSitio, GrafiasDoSitio, mesmaCoordenada } from '../sitios/CorrigirSitio'
 import { sitiosComEsteNome, useDadosDoSitio, useSitiosParaComparar, useTrocasDeSitio } from '../sitios/doUsuario'
@@ -616,6 +617,8 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
 
       {/* Tarefa 24b da Nunn (tela 4): o trecho do sítio no Anhang do livro em capítulos, deste sítio e dos mesclados nele */}
       {/* (o sítio seu também: a pessoa pode ficar com ele numa mescla com um sítio do Anhang, e o trecho vem pelo mesclado) */}
+      {/* a introdução do sítio no catálogo (CSAPI I–V, CSAJ, CSSL VI; pedido do usuário, 30/11/2026) */}
+      {!excluido && <IntroducoesDoSitio ids={[id, ...mescladosAqui]} />}
       {!excluido && <NoApendice ids={[id, ...mescladosAqui]} />}
 
       {sobre && !excluido && <SecaoDePartes id={id} sobre={sobre} objetosEm={objetosEm} />}

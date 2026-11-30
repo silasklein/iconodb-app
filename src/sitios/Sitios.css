@@ -1244,3 +1244,27 @@ span.trocar-sitio-nome {
   min-height: 44px;
   margin: -12px 0;
 }
+
+/*
+ * A introdução do sítio no catálogo (CSAPI, CSAJ, CSSL VI; 30/11/2026): o mesmo desenho do Anhang; as tabelas de estratos
+ * rolam na horizontal dentro da seção, sem alargar a página.
+ */
+.sitio-intro-tabela {
+  overflow-x: auto;
+  margin: 0.5rem 0 0.75rem;
+}
+.sitio-intro-tabela table {
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  min-width: 100%;
+}
+.sitio-intro-tabela th,
+.sitio-intro-tabela td {
+  border: 1px solid var(--filete);
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+.sitio-intro-tabela th {
+  font-weight: 600;
+}

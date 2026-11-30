@@ -373,6 +373,48 @@ async function sitiosDaCssl(): Promise<SitioDaCssl[]> {
   }))
 }
 
+/** A introdução do sítio num catálogo (CSAPI I–V, CSAJ, CSSL VI): a tabela `sitio_introducao` do `cssl.sqlite`. */
+export type IntroducaoDoSitio = {
+  /** O número do registro de sítios (o mesmo dos ids `IPIAO-<n>`, `CSSL-<n>`…). */
+  numero: number
+  livro: string
+  pagina: number | null
+  /** O nome do sítio como o livro o imprime. */
+  nome: string
+  /** A língua do original: `de` (CSAPI, CSAJ) ou `en` (CSSL VI). */
+  lingua: 'de' | 'en'
+  original: string
+  textoPt: string | null
+}
+
+const RE_NUMERO_DO_SITIO = /^(?:IPIAO|GGG|GGIG|NUNN|CSSL)-(\d+)$/
+
+/** As introduções dos sítios `ids` (o sítio e os mesclados nele), uma por número, na ordem dos ids. [] sem a tabela. */
+export async function introducoesDosSitios(ids: readonly string[]): Promise<IntroducaoDoSitio[]> {
+  const numeros = [...new Set(ids.map((id) => RE_NUMERO_DO_SITIO.exec(id)?.[1]).filter((x): x is string => !!x).map(Number))]
+  if (numeros.length === 0 || !(await temTabelaDaCssl('sitio_introducao'))) return []
+  const linhas = await executar<L>(
+    `SELECT numero, livro, pagina, nome, lingua, original, texto_pt FROM ${ESQUEMA_DA_CSSL}.sitio_introducao
+      WHERE numero IN (${numeros.map((_, i) => `$n${i}`).join(',')})`,
+    Object.fromEntries(numeros.map((x, i) => [`$n${i}`, x])),
+  )
+  const porNumero = new Map(linhas.map((l) => [n(l.numero)!, l]))
+  return numeros
+    .filter((x) => porNumero.has(x))
+    .map((x) => {
+      const l = porNumero.get(x)!
+      return {
+        numero: x,
+        livro: s(l.livro)!,
+        pagina: n(l.pagina),
+        nome: s(l.nome)!,
+        lingua: s(l.lingua) === 'en' ? 'en' : 'de',
+        original: s(l.original)!,
+        textoPt: s(l.texto_pt),
+      }
+    })
+}
+
 /** As peças só da CSSL dos sítios da CSSL pedidos: {id do sítio: itens `CSSL-<uuid>`}. */
 async function itensDosSitiosDaCssl(ids: readonly string[]): Promise<Map<string, string[]>> {
   const pedidos = ids.filter((id) => RE_SITIO_DA_CSSL.test(id))
