@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { RAIZ_DO_PACOTE_SINTETICO } from '../../tests/suporte/fonteDeTeste'
 import { abrirBanco, usarMotor } from './cliente'
-import { chaveDoSitio, contagens, grupo, grupos, item, numerosDosObjetos, resumosDosObjetos } from './consultas'
+import { chaveDoSitio, contagens, grupo, grupos, item, numerosDosObjetos, objetosDosSitios, objetosDosSitiosPorPeriodo, primeiraFrase, redirecionamentos, resumosDosObjetos, sitio, sitios } from './consultas'
 
 const U = '0000C551-0000-4000-8000-0000000000AA'
 const ITEM = `CSSL-${U}`
@@ -41,7 +41,10 @@ describe('a peça só da CSSL', () => {
              VALUES ('${U}', 'Tell Novo 7', NULL, 'Tell Novo', 'S-NOVO', 'Scarab, type A1 (Tufnell/Keel). Material: steatite.', NULL,
                'Unknown.', NULL, NULL, NULL, NULL, 'Ein Löwe.', 'de');
              INSERT INTO cssl_texto_pt VALUES ('${U}', 'objeto', 'Escaravelho, tipo A1 (Tufnell/Keel). Material: esteatita.', '[]', 'machine', 0);
-             INSERT INTO cssl_ligacao VALUES ('${U}', '${ITEM}', 'SD00001', '[]', '[]', 'confirmada', NULL);`)
+             INSERT INTO cssl_ligacao VALUES ('${U}', '${ITEM}', 'SD00001', '[]', '[]', 'confirmada', NULL);
+             CREATE TABLE cssl_sitio (numero INTEGER PRIMARY KEY, uuid TEXT NOT NULL UNIQUE, nome TEXT NOT NULL, lat REAL, lon REAL, fonte TEXT, alvo TEXT);
+             INSERT INTO cssl_sitio VALUES (7777, 'S-NOVO', 'Tell Novo', 32.5, 35.1, 'CSAPI I', NULL);
+             INSERT INTO cssl_sitio VALUES (1, 'S-TESTE', 'Tell Probe Teste', 32.0, 35.0, 'CSSL BD 2024', 'TESTE-1');`)
     db.close()
     trocarSha(raiz, 'cssl.sqlite')
     usarMotor(await bancoDeTeste({ raiz }))
@@ -56,7 +59,7 @@ describe('a peça só da CSSL', () => {
     const d = (await item('SD00001'))!
     expect(d.numero).toBe('SD00001')
     expect(d.itens).toEqual([expect.objectContaining({ id: ITEM, publicacao: 'CSSL', origem: 'CSSL Tell Novo 7', semFigura: true })])
-    expect(d.tipo).toBe('Escaravelho, tipo A1 (Tufnell/Keel)')
+    expect(d.tipo).toBe('Escaravelho')
     expect((await item(ITEM))!.numero).toBe('SD00001')
     expect(await item('SD00002')).toBeNull()
   })
@@ -74,6 +77,23 @@ describe('a peça só da CSSL', () => {
     expect((await grupos('CSSL')).map((x) => x.id)).toEqual(['CSSL-SITIO-S-NOVO'])
     const det = (await grupo('CSSL-SITIO-S-NOVO'))!
     expect(det.itens.map((r) => r.numero)).toEqual(['SD00001'])
+  })
+
+  it('os sítios da CSSL: na lista, na página, nos objetos por sítio e por período, e a mescla no sítio do livro', async () => {
+    const lista = await sitios()
+    expect(lista.find((x) => x.id === 'CSSL-7777')).toMatchObject({ nome: 'Tell Novo', lat: 32.5, lon: 35.1, objetos: 1 })
+    expect(lista.find((x) => x.id === 'CSSL-1')).toMatchObject({ objetos: 0 })
+    expect((await sitio('CSSL-7777'))!.objetos.map((r) => r.numero)).toEqual(['SD00001'])
+    expect((await objetosDosSitios(['CSSL-7777'])).get('CSSL-7777')!.map((r) => r.numero)).toEqual(['SD00001'])
+    expect((await objetosDosSitiosPorPeriodo()).get('CSSL-7777')?.get('SD')).toBe(1)
+    expect((await redirecionamentos()).filter((r) => r.de.startsWith('CSSL-'))).toEqual([expect.objectContaining({ de: 'CSSL-1', para: 'TESTE-1', tipo: 'sitio' })])
+  })
+
+  it('o título é só a forma, sem a tipologia', () => {
+    expect(primeiraFrase('Escaravelho, tipo HC 9/EP 5/Side 22 (Rowe). Material: x.')).toBe('Escaravelho')
+    expect(primeiraFrase('Escaravelho (Keel 1995: § 36–127). Material: x.')).toBe('Escaravelho')
+    expect(primeiraFrase('Impressão de selo em objeto?')).toBe('Impressão de selo em objeto?')
+    expect(primeiraFrase('Escaraboide em forma de ouriço, tipo x.')).toBe('Escaraboide em forma de ouriço')
   })
 
   it('a ordem dos sítios ignora «Tell», o artigo e o ʿ', () => {

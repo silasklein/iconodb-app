@@ -52,7 +52,7 @@ describe('o padrão do número do sistema (uma fonte só para o app inteiro)', (
 
 describe('números: forma', () => {
   it('lê e escreve <período><5 dígitos>, só com os códigos de período do banco', () => {
-    expect(PERIODOS.map((p) => p.codigo)).toEqual(['NT', 'NE', 'CA', 'BA', 'BI', 'BM', 'BT', 'F1', 'F2', 'F3', 'PE', 'HE', 'RO'])
+    expect(PERIODOS.map((p) => p.codigo)).toEqual(['NT', 'NE', 'CA', 'BA', 'BI', 'BM', 'BT', 'F1', 'F2', 'F3', 'PE', 'HE', 'RO', 'SD'])
     expect(formatarNumero('CA', 46)).toBe('CA00046')
     expect(lerNumero('CA00046')).toEqual({ periodo: 'CA', n: 46 })
     expect(lerNumero('F100002')).toEqual({ periodo: 'F1', n: 2 })

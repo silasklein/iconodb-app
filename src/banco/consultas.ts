@@ -259,6 +259,12 @@ export async function numerosDosItens(itens: readonly string[]): Promise<Map<str
   if (itens.length === 0) return mapa
   const linhas = await executar<L>(`SELECT item_id, object_id FROM main.object_member WHERE item_id IN ${EM_IDS}`, { $ids: ids(itens) })
   for (const l of linhas) mapa.set(s(l.item_id)!, s(l.object_id)!)
+  // as peças só da CSSL: o número da ligação do item `CSSL-<uuid>`
+  const daCssl = itens.filter((i) => i.startsWith(PREFIXO_DO_ITEM_DA_CSSL))
+  if (daCssl.length > 0 && (await temTabelaDaCssl('cssl_ligacao'))) {
+    const ls = await executar<L>(`SELECT item_id, objeto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id IN ${EM_IDS} AND objeto IS NOT NULL`, { $ids: ids(daCssl) })
+    for (const l of ls) mapa.set(s(l.item_id)!, s(l.objeto)!)
+  }
   return mapa
 }
 
@@ -328,6 +334,63 @@ async function miniaturaDaCsslNoLugarDoGgg(resumos: ObjetoResumo[], linhas: read
 export const PREFIXO_DO_ITEM_DA_CSSL = 'CSSL-'
 /** O id do grupo de um sítio da CSSL nas Coleções: `CSSL-SITIO-<uuid do sítio>`. */
 export const PREFIXO_DO_GRUPO_DA_CSSL = 'CSSL-SITIO-'
+/** O sítio da CSSL na tela Sítios e no mapa: `CSSL-<número do registro de sítios>` (a tabela `cssl_sitio`). */
+export const PREFIXO_DO_SITIO_DA_CSSL = 'CSSL-'
+const RE_SITIO_DA_CSSL = /^CSSL-(\d+)$/
+
+interface SitioDaCssl {
+  resumo: SitioResumo
+  uuid: string
+  fonte: string | null
+  /** O mesmo sítio num livro do pacote (`IPIAO-<n>`…), aonde o app o leva como uma mescla do pacote; null se só a CSSL o tem. */
+  alvo: string | null
+}
+
+/** Os sítios da CSSL (`cssl_sitio`), com a contagem das peças só da CSSL de cada um. [] sem a tabela. */
+async function sitiosDaCssl(): Promise<SitioDaCssl[]> {
+  if (!(await temTabelaDaCssl('cssl_sitio'))) return []
+  const linhas = await executar<L>(
+    `SELECT st.numero, st.uuid, st.nome, st.lat, st.lon, st.fonte, st.alvo, coalesce(ac.objetos, 0) AS objetos
+       FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st LEFT JOIN (
+         SELECT r.sitio_uuid AS sitio_uuid, count(DISTINCT g.objeto) AS objetos
+           FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+          WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL GROUP BY r.sitio_uuid) ac ON ac.sitio_uuid = st.uuid`,
+  )
+  return linhas.map((l) => ({
+    resumo: {
+      id: `${PREFIXO_DO_SITIO_DA_CSSL}${n(l.numero)}`,
+      nome: s(l.nome)!,
+      literal: s(l.nome)!,
+      glId: null,
+      lat: n(l.lat),
+      lon: n(l.lon),
+      regiao: null,
+      objetos: n(l.objetos) ?? 0,
+    },
+    uuid: s(l.uuid)!,
+    fonte: s(l.fonte),
+    alvo: s(l.alvo),
+  }))
+}
+
+/** As peças só da CSSL dos sítios da CSSL pedidos: {id do sítio: itens `CSSL-<uuid>`}. */
+async function itensDosSitiosDaCssl(ids: readonly string[]): Promise<Map<string, string[]>> {
+  const pedidos = ids.filter((id) => RE_SITIO_DA_CSSL.test(id))
+  const saida = new Map<string, string[]>()
+  if (pedidos.length === 0 || !(await temTabelaDaCssl('cssl_sitio'))) return saida
+  const linhas = await executar<L>(
+    `SELECT st.numero, g.item_id, r.identificador FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st
+       JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.sitio_uuid = st.uuid
+       JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao g ON g.uuid = r.uuid AND g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL
+      WHERE st.numero IN ${EM_IDS} ORDER BY r.identificador`,
+    { $ids: JSON.stringify(pedidos.map((id) => Number(RE_SITIO_DA_CSSL.exec(id)![1]))) },
+  )
+  for (const l of linhas) {
+    const id = `${PREFIXO_DO_SITIO_DA_CSSL}${n(l.numero)}`
+    saida.set(id, [...(saida.get(id) ?? []), s(l.item_id)!])
+  }
+  return saida
+}
 
 const SQL_RESUMO_DA_CSSL = (onde: string) => `
   SELECT g.item_id AS item_id, g.objeto AS numero, r.identificador AS identificador, r.sitio AS sitio, r.objeto AS objeto,
@@ -1474,18 +1537,33 @@ async function membros(numeroOuItem: string): Promise<{ numero: Numero; itens: L
   return { numero, itens: itens.sort(await comparadorDeFonte()) }
 }
 
-/** A CSSL anexada com a tabela `t` (um pacote sem a CSSL, ou de antes dela, não tem). */
-async function temTabelaDaCssl(t: string): Promise<boolean> {
-  const [anexado] = await executar<L>(`SELECT count(*) AS n FROM pragma_database_list WHERE name = '${ESQUEMA_DA_CSSL}'`)
-  if (!n(anexado?.n)) return false
-  const [tabela] = await executar<L>(`SELECT count(*) AS n FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = $t`, { $t: t })
-  return !!n(tabela?.n)
+/** A CSSL anexada com a tabela `t` (um pacote sem a CSSL, ou de antes dela, não tem). Uma consulta por tabela e pacote aberto. */
+let tabelasDaCssl: { geracao: number; mapa: Map<string, Promise<boolean>> } | null = null
+aoReabrir(() => {
+  tabelasDaCssl = null
+})
+function temTabelaDaCssl(t: string): Promise<boolean> {
+  if (tabelasDaCssl?.geracao !== geracaoDoBanco()) tabelasDaCssl = { geracao: geracaoDoBanco(), mapa: new Map() }
+  const ja = tabelasDaCssl.mapa.get(t)
+  if (ja) return ja
+  const pedido = (async () => {
+    const [anexado] = await executar<L>(`SELECT count(*) AS n FROM pragma_database_list WHERE name = '${ESQUEMA_DA_CSSL}'`)
+    if (!n(anexado?.n)) return false
+    const [tabela] = await executar<L>(`SELECT count(*) AS n FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = $t`, { $t: t })
+    return !!n(tabela?.n)
+  })()
+  pedido.catch(() => tabelasDaCssl?.mapa.delete(t))
+  tabelasDaCssl.mapa.set(t, pedido)
+  return pedido
 }
 
-/** O tipo curto de um texto de objeto da CSSL: a primeira frase («Escaravelho, tipo A3/0/e11 (Tufnell/Keel).» → «Escaravelho, tipo A3/0/e11 (Tufnell/Keel)»). */
-function primeiraFrase(texto: string | null): string | null {
+/**
+ * O título de uma peça da CSSL: só a forma, sem a tipologia (decisão do usuário, 30/11/2026): «Escaravelho, tipo HC 9/EP 5/Side 22
+ * (Rowe).» → «Escaravelho»; «Escaravelho (Keel 1995: § 36–127).» → «Escaravelho»; «Impressão de selo em objeto?» fica.
+ */
+export function primeiraFrase(texto: string | null): string | null {
   if (!texto) return null
-  const m = /^(.+?)\.(?:\s|$)/.exec(texto)
+  const m = /^(.+?)(?:,|\s\(|\.(?:\s|$))/.exec(texto)
   return (m ? m[1]! : texto).trim() || null
 }
 
@@ -1897,7 +1975,11 @@ export async function redirecionamentos(): Promise<
        EXISTS (SELECT 1 FROM main.glossary_entry g WHERE g.id = r.de) AS origem
      FROM main.redirecionamento r ORDER BY r.de`,
   )
-  return linhas.map((l) => ({
+  // o sítio da CSSL que um livro também tem: uma mescla do pacote (`CSSL-<n>` → `IPIAO-<n>`…)
+  const daCssl = (await sitiosDaCssl())
+    .filter((x) => x.alvo)
+    .map((x) => ({ de: x.resumo.id, para: x.alvo, tipo: 'sitio', criado: 0, existe: 0, obra: 0, origem: 0 }) as L)
+  return [...linhas, ...daCssl].map((l) => ({
     de: s(l.de) ?? '',
     para: s(l.para) ?? '',
     tipo: s(l.tipo) ?? '',
@@ -2152,6 +2234,14 @@ export async function objetosDosSitiosPorPeriodo(): Promise<PorPeriodo> {
   const linhas = await linhasPorPublicacao((esq, sigla) => SQL_OBJETOS_POR_SITIO_E_PERIODO(esq, sigla, capitulos.has(sigla)))
   const mapa = new Map<string, Map<CodigoDePeriodo, number>>()
   for (const l of linhas) somar(mapa, `${s(l.sigla)}-${n(l.sid)}`, periodoDoNumero(s(l.numero) ?? ''))
+  if (await temTabelaDaCssl('cssl_sitio')) {
+    const daCssl = await executar<L>(
+      `SELECT DISTINCT st.numero, g.objeto FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st
+         JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.sitio_uuid = st.uuid
+         JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao g ON g.uuid = r.uuid AND g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL`,
+    )
+    for (const l of daCssl) somar(mapa, `${PREFIXO_DO_SITIO_DA_CSSL}${n(l.numero)}`, periodoDoNumero(s(l.objeto) ?? ''))
+  }
   return mapa
 }
 
@@ -2173,10 +2263,25 @@ export async function sitios(): Promise<SitioResumo[]> {
   // a Abb. do livro em capítulos nunca é objeto de um sítio (decisão 106; revisão do branch da Nunn, M4)
   const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao((esq, sigla) => SQL_SITIO(esq, sigla, '1', capitulos.has(sigla)))
-  return linhas.map(sitioResumoDe).sort((x, y) => x.nome.localeCompare(y.nome, 'pt'))
+  const daCssl = (await sitiosDaCssl()).map((x) => x.resumo)
+  return [...linhas.map(sitioResumoDe), ...daCssl].sort((x, y) => x.nome.localeCompare(y.nome, 'pt'))
 }
 
 export async function sitio(id: string): Promise<Sitio | null> {
+  if (RE_SITIO_DA_CSSL.test(id)) {
+    const x = (await sitiosDaCssl()).find((y) => y.resumo.id === id)
+    if (!x) return null
+    const itens = (await itensDosSitiosDaCssl([id])).get(id) ?? []
+    return {
+      ...x.resumo,
+      gradeRef: null,
+      metodo: null,
+      fonteDaCoordenada: x.fonte,
+      notaDaCoordenada: null,
+      nota: null,
+      objetos: await resumosDosItens(itens, 'dada'),
+    }
+  }
   const partes = /^(.+)-(\d+)$/.exec(id)
   const pub = partes && (await publicacoesAbertas()).find((p) => p.sigla === partes[1])
   if (!partes || !pub) return null
@@ -2240,6 +2345,13 @@ export async function objetosDosSitios(idsDosSitios: readonly string[]): Promise
       if (atual === undefined || posicao.get(sitio)! < posicao.get(atual)!) sitioDoItem.set(item, sitio)
     }
   }
+  // as peças só da CSSL nos sítios `CSSL-<n>`
+  for (const [sitio, itens] of await itensDosSitiosDaCssl(idsDosSitios)) {
+    for (const item of itens) {
+      const atual = sitioDoItem.get(item)
+      if (atual === undefined || posicao.get(sitio)! < posicao.get(atual)!) sitioDoItem.set(item, sitio)
+    }
+  }
   if (sitioDoItem.size === 0) return saida
   const resumos = await resumosDosItens([...sitioDoItem.keys()], 'fonte')
   // Um objeto de vários itens: vale o sítio mais perto do topo entre os dos itens dele.
@@ -2282,6 +2394,9 @@ export async function numerosDosObjetosNasArvores(arvores: readonly (readonly st
       sitios.add(`${p.sigla}-${n(l.site_id)}`)
       sitiosDoItem.set(item, sitios)
     }
+  }
+  for (const [sitio, itens] of await itensDosSitiosDaCssl(pedidos)) {
+    for (const item of itens) sitiosDoItem.set(item, (sitiosDoItem.get(item) ?? new Set<string>()).add(sitio))
   }
   const numeros = await numerosDosItens([...sitiosDoItem.keys()])
   return arvores.map((arvore) => {
