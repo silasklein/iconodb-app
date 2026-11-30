@@ -69,7 +69,7 @@
  *  A consolidação confirma os dois juntos: `confirmacoes` devolve `{id: número, 'SKC:'+id: '<Nr.>'}`.
  *
  * PARA O PORTE PARA PYTHON (Tarefa 16):
- * - `lerNumero`: `re.fullmatch(r'(NT|NE|CA|BA|BI|BM|BT|F1|F2|F3|PE|HE|RO)([0-9]{5})', v, flags=re.ASCII)` e n >= 1; só `str`.
+ * - `lerNumero`: `re.fullmatch(r'(NT|NE|CA|BA|BI|BM|BT|F1|F2|F3|PE|HE|RO|SD)([0-9]{5})', v, flags=re.ASCII)` e n >= 1; só `str`.
  * - `periodo` válido: só um `str` da tabela (nunca `None`, número ou minúsculas).
  * - RESERVA (revisão 3): o registro tem `reserva` (`str` não vazio depois de `strip()`) OU o id começa por
  *   `OB-pipeline-` (o aparelho `pipeline` é reservado pelo protocolo; o app nunca o sorteia). Pelo id, porque a
@@ -118,6 +118,8 @@ export const PERIODOS = [
   { codigo: 'PE', nome: 'Persa' },
   { codigo: 'HE', nome: 'Helenístico' },
   { codigo: 'RO', nome: 'Romano' },
+  // «Sem data» (decisão do usuário de 30/11/2026): a peça cuja fonte não dá datação (a CSSL «Unknown»); depois dos períodos
+  { codigo: 'SD', nome: 'Sem data' },
 ] as const
 
 export type CodigoDePeriodo = (typeof PERIODOS)[number]['codigo']
@@ -126,9 +128,9 @@ const CODIGOS: ReadonlySet<string> = new Set(PERIODOS.map((p) => p.codigo))
 
 /**
  * O NÚMERO DO SISTEMA, a única fonte do padrão no app (links, coleções, índice, busca, sugestões, citações): um código
- * de período (NT NE CA BA BI BM BT F1 F2 F3 PE HE RO) e 5 algarismos. Nunca `[A-Za-z]{2}\d{5}`: os de Ferro têm um
- * algarismo no código (F100001), e só estes treze códigos existem. Em Python:
- * `(?:NT|NE|CA|BA|BI|BM|BT|F1|F2|F3|PE|HE|RO)[0-9]{5}` (classes explícitas, sem depender de `re.ASCII`).
+ * de período (NT NE CA BA BI BM BT F1 F2 F3 PE HE RO SD) e 5 algarismos. Nunca `[A-Za-z]{2}\d{5}`: os de Ferro têm um
+ * algarismo no código (F100001), e só estes catorze códigos existem. Em Python:
+ * `(?:NT|NE|CA|BA|BI|BM|BT|F1|F2|F3|PE|HE|RO|SD)[0-9]{5}` (classes explícitas, sem depender de `re.ASCII`).
  */
 export const FONTE_DO_NUMERO = `(?:${PERIODOS.map((p) => p.codigo).join('|')})[0-9]{5}`
 /** O número canônico, inteiro, em maiúsculas. */
