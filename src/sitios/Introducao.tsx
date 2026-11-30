@@ -49,8 +49,8 @@ export function blocosDoTexto(texto: string): Bloco[] {
     if (tabela.length === 0) return
     const linhas = tabela.map(celulas).filter((cs) => !cs.every((c) => /^:?-{2,}:?$/.test(c) || c === ''))
     if (linhas.length > 0) {
-      const separador = tabela.length > 1 && celulas(tabela[1]).every((c) => /^:?-{2,}:?$/.test(c))
-      saida.push(separador ? { tipo: 'tabela', cabecalho: linhas[0], linhas: linhas.slice(1) } : { tipo: 'tabela', cabecalho: [], linhas })
+      const separador = tabela.length > 1 && celulas(tabela[1]!).every((c) => /^:?-{2,}:?$/.test(c))
+      saida.push(separador ? { tipo: 'tabela', cabecalho: linhas[0]!, linhas: linhas.slice(1) } : { tipo: 'tabela', cabecalho: [], linhas })
     }
     tabela = []
   }
