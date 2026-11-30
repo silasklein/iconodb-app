@@ -40,6 +40,13 @@ describe('a seção «Introdução ao sítio»', () => {
     expect(within(secao).getByText('CSSL VI (2025), p. 3')).toBeInTheDocument()
   })
 
+  it('a tabela sem cabeçalho no livro: o cabeçalho vazio não vira linha nem promove a primeira', async () => {
+    const { blocosDoTexto } = await vi.importActual<typeof import('./Introducao')>('./Introducao')
+    expect(blocosDoTexto('|  |  |\n| --- | --- |\n| V | BM IIB |\n| IV | BT I |')).toEqual([
+      { tipo: 'tabela', cabecalho: [], linhas: [['V', 'BM IIB'], ['IV', 'BT I']] },
+    ])
+  })
+
   it('nada sem introdução', async () => {
     const { container } = render(<IntroducoesDoSitio ids={['X-9']} />)
     await new Promise((r) => setTimeout(r, 20))

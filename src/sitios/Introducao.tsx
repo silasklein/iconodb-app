@@ -47,11 +47,13 @@ export function blocosDoTexto(texto: string): Bloco[] {
   }
   const fecharTabela = () => {
     if (tabela.length === 0) return
-    const linhas = tabela.map(celulas).filter((cs) => !cs.every((c) => /^:?-{2,}:?$/.test(c) || c === ''))
-    if (linhas.length > 0) {
-      const separador = tabela.length > 1 && celulas(tabela[1]!).every((c) => /^:?-{2,}:?$/.test(c))
-      saida.push(separador ? { tipo: 'tabela', cabecalho: linhas[0]!, linhas: linhas.slice(1) } : { tipo: 'tabela', cabecalho: [], linhas })
-    }
+    const separador = (cs: string[]) => cs.every((c) => /^:?-{2,}:?$/.test(c))
+    const brutas = tabela.map(celulas)
+    // com a linha «| --- |» na segunda posição, a primeira é o cabeçalho (vazio quando o livro não tem cabeçalho)
+    const comCabecalho = brutas.length > 1 && separador(brutas[1]!)
+    const corpo = (comCabecalho ? brutas.slice(2) : brutas).filter((cs) => !separador(cs) && !cs.every((c) => c === ''))
+    const cabecalho = comCabecalho && !brutas[0]!.every((c) => c === '') ? brutas[0]! : []
+    if (corpo.length > 0 || cabecalho.length > 0) saida.push({ tipo: 'tabela', cabecalho, linhas: corpo })
     tabela = []
   }
   for (const linha of texto.split('\n')) {
