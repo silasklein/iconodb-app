@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import type { Verbete } from '../banco/tipos'
+import '../cssl/NomesNaFicha.css'
 import {
   CHAVES_DE_FILTRO,
   ESCOPOS,
@@ -270,7 +271,7 @@ export function Busca() {
             {estado.fase === 'ok' && resultado!.facetas.length > 0 && (
               <IconButton
                 icon="filtro"
-                label="Filtrar resultados: publicação, período, sítio, tipo, nível, certeza"
+                label="Filtrar resultados: publicação, período, sítio, tipo, nome na inscrição, elemento teofórico, nível, certeza"
                 expandido={folha}
                 abre="dialog"
                 onClick={() => setFolha(true)}
@@ -566,7 +567,8 @@ function SemResultado({ q, escopo, resultado, aoTudo, aoLimpar }: { q: string; e
 
 function VerbeteEmDestaque({ verbete, computador }: { verbete: Verbete; computador: boolean }) {
   const nome = verbete.pt ?? verbete.de ?? verbete.id
-  const rotulo = ['Verbete', TIPO_DO_VERBETE[verbete.tipo], verbete.status === 'proposed' ? 'a revisar' : null].filter(Boolean).join(' · ')
+  const np = verbete.nomePessoal
+  const rotulo = ['Verbete', np ? 'nome pessoal' : TIPO_DO_VERBETE[verbete.tipo], verbete.status === 'proposed' ? 'a revisar' : null].filter(Boolean).join(' · ')
   return (
     <section className="busca-verbete" aria-label="Verbete correspondente">
       <div className="busca-verbete-topo">
@@ -574,7 +576,17 @@ function VerbeteEmDestaque({ verbete, computador }: { verbete: Verbete; computad
         <span className="busca-verbete-id codigo">{verbete.id}</span>
       </div>
       <div className="busca-verbete-nome">
-        <h2>{nome}</h2>
+        <h2>
+          {nome}
+          {np && verbete.he && (
+            <>
+              {' '}
+              <span className="nome-he" lang="he" dir="rtl">
+                {verbete.he}
+              </span>
+            </>
+          )}
+        </h2>
         <Link className="hit" to={`/verbete/${encodeURIComponent(verbete.id)}`}>
           Abrir verbete
         </Link>
@@ -582,8 +594,18 @@ function VerbeteEmDestaque({ verbete, computador }: { verbete: Verbete; computad
       <p className="busca-verbete-resumo">
         {verbete.objetos.length.toLocaleString('pt-BR')} {verbete.objetos.length === 1 ? 'objeto' : 'objetos'} com {verbete.hipoteses.length.toLocaleString('pt-BR')}{' '}
         {verbete.hipoteses.length === 1 ? 'hipótese' : 'hipóteses'}
+        {np && np.elementos.map((e) => ` · ${e.forma}${e.divindade ? `, ${e.divindade.pt}` : ''}`).join('')}
+        {np?.foraDaCssl && ` · fora da CSSL: ${np.foraDaCssl}`}
       </p>
       <dl>
+        {np && (
+          <>
+            <dt>Translit.</dt>
+            <dd>
+              <i className="nome-translit">{np.transliteracao}</i>
+            </dd>
+          </>
+        )}
         {verbete.de && (
           <>
             <dt>Alemão</dt>

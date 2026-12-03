@@ -506,6 +506,20 @@ export interface Verbete extends VerbeteResumo {
   sssl: { codigo: string; rotulo: string | null }[]
   hipoteses: Hipotese[]
   objetos: ObjetoResumo[]
+  /** O verbete é um nome pessoal das inscrições (camada dos nomes): as linhas dele; null nos outros verbetes. */
+  nomePessoal: NomePessoalDoVerbete | null
+  /** No verbete de um elemento teofórico («-yhw») ou de uma divindade («JHWH»): os nomes pessoais com ele; [] nos outros. */
+  nomesComElemento: { id: string; pt: string; he: string | null; transliteracao: string; elemento: string }[]
+}
+
+export interface NomePessoalDoVerbete {
+  linguas: string[]
+  transliteracao: string
+  /** O verbete da grafia principal do mesmo nome (-yhw / -yh / -yw), quando é outro. */
+  lema: { id: string; pt: string } | null
+  noOnomasticon: number
+  foraDaCssl: string | null
+  elementos: { glId: string; forma: string; he: string | null; posicao: string; divindade: { id: string; pt: string } | null; fonte: string; incerto: boolean }[]
 }
 
 export interface ObraResumo {

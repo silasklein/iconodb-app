@@ -110,6 +110,54 @@ export interface RegistroCssl {
   imagens: ImagemCssl[]
   /** As obras citadas na bibliografia do registro, com a forma Chicago (vazio num pacote sem `cssl_obra_citada`). */
   obras?: ObraCitadaCssl[]
+  /** A inscrição e os nomes pessoais dela (camada dos nomes); null sem inscrição ou num pacote sem as tabelas. */
+  inscricao?: InscricaoCssl | null
+}
+
+/** Uma leitura da inscrição: a da CSSL (principal, alternativa, anterior, recusada) ou a de conferência do PN e do Onomasticon. */
+export interface LeituraDaInscricao {
+  fonte: 'CSSL' | 'PN' | 'ONOM'
+  estado: string
+  /** A transliteração (SBL), exibida em itálico. */
+  leitura: string
+  he: string | null
+  traducao: string | null
+  autor: string | null
+  ref: string | null
+}
+
+/** O elemento teofórico de um nome: o verbete dele («-yhw») e o da divindade a que pertence («JHWH»). */
+export interface ElementoDoNome {
+  glId: string
+  forma: string
+  divindade: { id: string; pt: string } | null
+  incerto: boolean
+}
+
+/** Um nome na inscrição, na ordem dela. */
+export interface NomeNaInscricao {
+  posicao: number
+  /** dono | genitor | avo | conjuge | senhor | indeterminado */
+  papel: string
+  genero: 'm' | 'f' | null
+  /** O verbete do nome; null no fragmento. */
+  glId: string | null
+  pt: string | null
+  he: string | null
+  /** A transliteração do nome no verbete (SBL); a `leitura` é a da inscrição. */
+  transliteracao: string | null
+  leitura: string
+  fragmento: boolean
+  titulo: string | null
+  fontes: string[]
+  outras: { fonte: string; leitura: string; he: string | null }[]
+  identificacao: { juizo: string; pessoa: string; quote?: string; autor?: string } | null
+  elementos: ElementoDoNome[]
+}
+
+export interface InscricaoCssl {
+  leituras: LeituraDaInscricao[]
+  nomes: NomeNaInscricao[]
 }
 
 export type CampoComLinks = 'iconografia' | 'objeto' | 'contexto' | 'datacao' | 'acervo' | 'bibliografia'
@@ -179,12 +227,13 @@ export async function metaDaCssl(): Promise<MetaCssl | null> {
 async function registros(uuids: readonly string[], ligacoes: Map<string, LigacaoCssl[]>): Promise<RegistroCssl[]> {
   if (uuids.length === 0) return []
   const $ids = JSON.stringify(uuids)
-  const [regs, imgs, pts, rems, obras] = await Promise.all([
+  const [regs, imgs, pts, rems, obras, insc] = await Promise.all([
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_registro WHERE uuid IN ${EM_IDS} ORDER BY identificador`, { $ids }),
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_imagem WHERE uuid IN ${EM_IDS} ORDER BY uuid, ordinal`, { $ids }),
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt WHERE uuid IN ${EM_IDS}`, { $ids }),
     remissoesDe(uuids),
     obrasCitadasDe(uuids),
+    inscricoesDe(uuids),
   ])
   return regs.map((r) => {
     const uuid = s(r.uuid)!
@@ -223,8 +272,103 @@ async function registros(uuids: readonly string[], ligacoes: Map<string, Ligacao
       obras: obras
         .filter((o) => o.uuid === uuid)
         .map((o) => ({ bibId: s(o.bib_id)!, curta: s(o.curta) ?? '', nota: s(o.nota), chicago: s(o.chicago), chicagoHtml: s(o.chicago_html) })),
+      inscricao: insc.get(uuid) ?? null,
     }
   })
+}
+
+let comNomes: Promise<boolean> | null = null
+aoReabrir(() => {
+  comNomes = null
+})
+
+/** O pacote tem a camada dos nomes (`inscricao` no banco da CSSL e `nome_pessoal` no comum)? */
+export function temNomes(): Promise<boolean> {
+  comNomes ??= temCssl()
+    .then(async (tem) => {
+      if (!tem) return false
+      const [a] = await executar<L>(`SELECT count(*) AS n FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name IN ('inscricao', 'nome_na_inscricao')`)
+      const [b] = await executar<L>(`SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name IN ('nome_pessoal', 'nome_elemento')`)
+      return n(a?.n) === 2 && n(b?.n) === 2
+    })
+    .catch(() => false)
+  return comNomes
+}
+
+function objeto<T>(texto: unknown): T | null {
+  if (typeof texto !== 'string') return null
+  try {
+    return JSON.parse(texto) as T
+  } catch {
+    return null
+  }
+}
+
+/** As inscrições dos registros (camada dos nomes), por uuid; vazio num pacote sem as tabelas. */
+export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string, InscricaoCssl>> {
+  const saida = new Map<string, InscricaoCssl>()
+  if (uuids.length === 0 || !(await temNomes())) return saida
+  const $ids = JSON.stringify(uuids)
+  const [leituras, nomes, elementos] = await Promise.all([
+    executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.inscricao WHERE uuid IN ${EM_IDS} ORDER BY uuid, ordem`, { $ids }),
+    executar<L>(
+      `SELECT n.*, g.pt, g.de, g.he, p.transliteracao FROM ${ESQUEMA_DA_CSSL}.nome_na_inscricao n
+         LEFT JOIN main.glossary_entry g ON g.id = n.gl_id LEFT JOIN main.nome_pessoal p ON p.gl_id = n.gl_id
+        WHERE n.uuid IN ${EM_IDS} ORDER BY n.uuid, n.posicao`,
+      { $ids },
+    ),
+    executar<L>(
+      `SELECT e.gl_id, e.elemento_gl, eg.pt AS forma, e.divindade_gl, dg.pt AS divindade_pt, e.incerto FROM main.nome_elemento e
+         JOIN main.glossary_entry eg ON eg.id = e.elemento_gl LEFT JOIN main.glossary_entry dg ON dg.id = e.divindade_gl
+        WHERE e.gl_id IN (SELECT gl_id FROM ${ESQUEMA_DA_CSSL}.nome_na_inscricao WHERE uuid IN ${EM_IDS} AND gl_id IS NOT NULL)
+        ORDER BY e.gl_id, e.posicao DESC`,
+      { $ids },
+    ),
+  ])
+  const els = new Map<string, ElementoDoNome[]>()
+  for (const e of elementos) {
+    const d = s(e.divindade_gl)
+    els.set(s(e.gl_id)!, [...(els.get(s(e.gl_id)!) ?? []), { glId: s(e.elemento_gl)!, forma: s(e.forma) ?? '', divindade: d ? { id: d, pt: s(e.divindade_pt) ?? d } : null, incerto: n(e.incerto) === 1 }])
+  }
+  for (const l of leituras) {
+    const u = s(l.uuid)!
+    const i = saida.get(u) ?? { leituras: [], nomes: [] }
+    i.leituras.push({
+      fonte: s(l.fonte) as LeituraDaInscricao['fonte'],
+      estado: s(l.estado) ?? '',
+      leitura: s(l.leitura) ?? '',
+      he: s(l.leitura_he),
+      traducao: s(l.traducao_pt),
+      autor: s(l.autor),
+      ref: s(l.ref),
+    })
+    saida.set(u, i)
+  }
+  for (const l of nomes) {
+    const u = s(l.uuid)!
+    const i = saida.get(u) ?? { leituras: [], nomes: [] }
+    const gl = s(l.gl_id)
+    const titulo = objeto<{ pt?: string; de?: string }>(l.titulo)
+    const genero = s(l.genero)
+    i.nomes.push({
+      posicao: n(l.posicao) ?? 0,
+      papel: s(l.papel) ?? 'indeterminado',
+      genero: genero === 'm' || genero === 'f' ? genero : null,
+      glId: gl,
+      pt: s(l.pt) ?? s(l.de),
+      he: s(l.he),
+      transliteracao: s(l.transliteracao),
+      leitura: s(l.leitura) ?? '',
+      fragmento: n(l.fragmento) === 1,
+      titulo: titulo?.pt ?? titulo?.de ?? null,
+      fontes: lista(l.fontes),
+      outras: (objeto<{ fonte: string; leitura: string; he?: string }[]>(l.outras) ?? []).map((o) => ({ fonte: o.fonte, leitura: o.leitura, he: o.he ?? null })),
+      identificacao: objeto<NomeNaInscricao['identificacao']>(l.identificacao),
+      elementos: gl ? (els.get(gl) ?? []) : [],
+    })
+    saida.set(u, i)
+  }
+  return saida
 }
 
 function ligacaoDe(l: L): LigacaoCssl {

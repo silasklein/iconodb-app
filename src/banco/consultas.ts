@@ -59,6 +59,7 @@ import {
   type TrechoDaFonte,
   type TrechoDoParagrafo,
   type Verbete,
+  type NomePessoalDoVerbete,
   type VerbeteDaLista,
   type VerbeteResumo,
   type Vizinhos,
@@ -1613,6 +1614,72 @@ let tabelasDaCssl: { geracao: number; mapa: Map<string, Promise<boolean>> } | nu
 aoReabrir(() => {
   tabelasDaCssl = null
 })
+/** O pacote tem a camada dos nomes (`nome_na_inscricao` no banco da CSSL e `nome_pessoal` no comum)? */
+export async function temNomesNoPacote(): Promise<boolean> {
+  if (!(await temTabelaDaCssl('nome_na_inscricao'))) return false
+  const [l] = await executar<L>(`SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name IN ('nome_pessoal', 'nome_elemento')`)
+  return n(l?.n) === 2
+}
+
+/**
+ * Os nomes pessoais que um conjunto de verbetes alcança: o próprio nome, os nomes com o elemento («-yhw») e os nomes com um
+ * elemento da divindade («JHWH», «Javé», «Yahweh» acham os nomes em -yhw, -yh e -yw: pedido do usuário, 03/12 22:42). SQL
+ * com o parâmetro `$ids` (JSON).
+ */
+const SQL_NOMES_DOS_VERBETES = `SELECT value AS gl_id FROM json_each($ids)
+  UNION SELECT gl_id FROM main.nome_elemento WHERE elemento_gl IN (SELECT value FROM json_each($ids))
+     OR divindade_gl IN (SELECT value FROM json_each($ids))`
+
+/** Os itens (todas as ligações dos registros da CSSL) com um nome que os verbetes alcançam; [] sem a camada dos nomes. */
+export async function itensDosNomes(glIds: readonly string[]): Promise<string[]> {
+  if (glIds.length === 0 || !(await temNomesNoPacote())) return []
+  const linhas = await executar<L>(
+    `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.nome_na_inscricao ni JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = ni.uuid
+      WHERE ni.gl_id IN (${SQL_NOMES_DOS_VERBETES})`,
+    { $ids: JSON.stringify(glIds) },
+  )
+  return linhas.map((l) => s(l.item_id)!).filter(Boolean)
+}
+
+async function nomePessoalDe(glId: string): Promise<Pick<Verbete, 'nomePessoal' | 'nomesComElemento'>> {
+  if (!(await temNomesNoPacote())) return { nomePessoal: null, nomesComElemento: [] }
+  const [[p], els, com] = await Promise.all([
+    executar<L>(`SELECT p.*, g.pt AS lema_pt FROM main.nome_pessoal p LEFT JOIN main.glossary_entry g ON g.id = p.lema WHERE p.gl_id = $id`, { $id: glId }),
+    executar<L>(
+      `SELECT e.*, eg.pt AS forma, dg.pt AS divindade_pt FROM main.nome_elemento e JOIN main.glossary_entry eg ON eg.id = e.elemento_gl
+         LEFT JOIN main.glossary_entry dg ON dg.id = e.divindade_gl WHERE e.gl_id = $id ORDER BY e.posicao DESC`,
+      { $id: glId },
+    ),
+    executar<L>(
+      `SELECT DISTINCT g.id, g.pt, g.de, g.he, p.transliteracao, eg.pt AS elemento FROM main.nome_elemento e
+         JOIN main.glossary_entry g ON g.id = e.gl_id JOIN main.nome_pessoal p ON p.gl_id = e.gl_id
+         JOIN main.glossary_entry eg ON eg.id = e.elemento_gl
+        WHERE e.elemento_gl = $id OR e.divindade_gl = $id ORDER BY g.pt COLLATE NOCASE`,
+      { $id: glId },
+    ),
+  ])
+  const nomePessoal: NomePessoalDoVerbete | null = p
+    ? {
+        linguas: json<string[]>(p.linguas, []),
+        transliteracao: s(p.transliteracao) ?? '',
+        lema: s(p.lema) && s(p.lema) !== glId ? { id: s(p.lema)!, pt: s(p.lema_pt) ?? s(p.lema)! } : null,
+        noOnomasticon: n(p.no_onomasticon) ?? 0,
+        foraDaCssl: s(p.fora_da_cssl),
+        elementos: els.map((e) => ({
+          glId: s(e.elemento_gl)!,
+          forma: s(e.forma) ?? s(e.elemento) ?? '',
+          he: s(e.forma_he),
+          posicao: s(e.posicao) ?? '',
+          divindade: s(e.divindade_gl) ? { id: s(e.divindade_gl)!, pt: s(e.divindade_pt) ?? s(e.divindade_gl)! } : null,
+          fonte: s(e.fonte) ?? '',
+          incerto: n(e.incerto) === 1,
+        })),
+      }
+    : null
+  const nomesComElemento = com.map((c) => ({ id: s(c.id)!, pt: s(c.pt) ?? s(c.de) ?? s(c.id)!, he: s(c.he), transliteracao: s(c.transliteracao) ?? '', elemento: s(c.elemento) ?? '' }))
+  return { nomePessoal, nomesComElemento }
+}
+
 function temTabelaDaCssl(t: string): Promise<boolean> {
   if (tabelasDaCssl?.geracao !== geracaoDoBanco()) tabelasDaCssl = { geracao: geracaoDoBanco(), mapa: new Map() }
   const ja = tabelasDaCssl.mapa.get(t)
@@ -2149,10 +2216,25 @@ export async function verbete(glId: string): Promise<Verbete | null> {
         { $id: glId },
       )
     : []
-  const itens = [...hipoteses.map((h) => h.alvo.itemId), ...noSitio.map((x) => s(x.item_id)), ...daCssl.map((x) => s(x.item_id))].filter(
+  // os objetos onde o nome está (o verbete de nome pessoal) ou onde há nome com o elemento (o verbete do elemento); o
+  // verbete da divindade não junta os objetos dos nomes à grade dele: lista os nomes (`nomesComElemento`)
+  const [nomes, doNome] = await Promise.all([
+    nomePessoalDe(glId),
+    (async () => {
+      if (!(await temNomesNoPacote())) return []
+      const linhas = await executar<L>(
+        `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.nome_na_inscricao ni JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = ni.uuid
+          WHERE ni.gl_id = $id OR ni.gl_id IN (SELECT gl_id FROM main.nome_elemento WHERE elemento_gl = $id)`,
+        { $id: glId },
+      )
+      return linhas.map((x) => s(x.item_id))
+    })(),
+  ])
+  const itens = [...hipoteses.map((h) => h.alvo.itemId), ...noSitio.map((x) => s(x.item_id)), ...daCssl.map((x) => s(x.item_id)), ...doNome].filter(
     (x): x is string => x !== null,
   )
   return {
+    ...nomes,
     ...verbeteResumoDe(l),
     ptTexto: s(l.pt_text),
     ptProposta: s(l.pt_proposed),

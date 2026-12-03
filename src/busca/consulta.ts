@@ -8,7 +8,7 @@
  */
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
-import { livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { itensDosNomes, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import type { Registro } from '../usuario/fusao'
@@ -70,7 +70,7 @@ export const ROTULO_DO_ESCOPO: Record<Escopo, string> = {
   colecao: 'Coleção',
 }
 
-export const CHAVES_DE_FILTRO = ['publicacao', 'periodo', 'sitio', 'tipo', 'nivel', 'modalidade', 'certeza'] as const
+export const CHAVES_DE_FILTRO = ['publicacao', 'periodo', 'sitio', 'tipo', 'papel', 'elemento', 'nivel', 'modalidade', 'certeza'] as const
 export type ChaveDeFiltro = (typeof CHAVES_DE_FILTRO)[number]
 /** Dentro de uma chave os valores são alternativas (OU); entre chaves, todas valem (E). */
 export type Filtros = Partial<Record<ChaveDeFiltro, readonly string[]>>
@@ -80,6 +80,8 @@ export const ROTULO_DA_CHAVE: Record<ChaveDeFiltro, string> = {
   periodo: 'Período',
   sitio: 'Sítio',
   tipo: 'Tipo',
+  papel: 'Nome na inscrição',
+  elemento: 'Elemento teofórico',
   nivel: 'Nível',
   modalidade: 'Modalidade',
   certeza: 'Certeza do sítio',
@@ -339,7 +341,9 @@ async function itensDosTermos(pubs: readonly PublicacaoAberta[], glIds: readonly
         { $ids: lista(glIds) },
       )
     : []
-  return [...linhas, ...daCssl].flatMap((l) => (s(l.item_id) ? [s(l.item_id)!] : []))
+  // os nomes pessoais das inscrições da CSSL (camada dos nomes): o nome, o elemento («-yhw») e a divindade («JHWH»)
+  const dosNomes = await itensDosNomes(glIds)
+  return [...[...linhas, ...daCssl].flatMap((l) => (s(l.item_id) ? [s(l.item_id)!] : [])), ...dosNomes]
 }
 
 async function itensDasObras(pubs: readonly PublicacaoAberta[], bibIds: readonly string[]): Promise<string[]> {
@@ -612,7 +616,22 @@ interface Candidato {
   certeza: string | null
   niveis: Set<string>
   modalidades: Set<string>
+  /** Os papéis dos nomes das inscrições da CSSL do objeto (dono, genitor…). */
+  papeis: Set<string>
+  /** Os elementos teofóricos dos nomes: o verbete do elemento → o rótulo («-yhw · JHWH»). */
+  elementos: Map<string, string>
 }
+
+/** Os papéis do filtro «Nome na inscrição», na ordem dele. */
+const ROTULO_DO_PAPEL: Record<string, string> = {
+  dono: 'dono / dona',
+  genitor: 'pai / mãe',
+  conjuge: 'marido / mulher',
+  senhor: 'senhor («servo de»)',
+  avo: 'avô / avó',
+  indeterminado: 'nome',
+}
+const ORDEM_DOS_PAPEIS = Object.keys(ROTULO_DO_PAPEL)
 
 /** O(s) valor(es) de um candidato para cada chave de filtro. */
 function valoresDe(c: Candidato, chave: ChaveDeFiltro): string[] {
@@ -629,6 +648,10 @@ function valoresDe(c: Candidato, chave: ChaveDeFiltro): string[] {
       return [...c.niveis]
     case 'modalidade':
       return [...c.modalidades]
+    case 'papel':
+      return [...c.papeis]
+    case 'elemento':
+      return [...c.elementos.keys()]
     case 'certeza':
       return c.certeza ? [c.certeza] : []
   }
@@ -683,7 +706,7 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
   for (const numero of numeros) {
     const resumo = resumos.get(numero)
     if (!resumo) continue
-    mapa.set(numero, { numero, resumo, publicacoes: new Map(), periodo: null, sitio: null, certeza: null, niveis: new Set(), modalidades: new Set() })
+    mapa.set(numero, { numero, resumo, publicacoes: new Map(), periodo: null, sitio: null, certeza: null, niveis: new Set(), modalidades: new Set(), papeis: new Set(), elementos: new Map() })
   }
   for (const l of periodos) {
     const c = mapa.get(s(l.id)!)
@@ -726,6 +749,23 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
     if (!c) continue
     c.niveis.add(nivelDaHipoteseDoLivro(niveis, { id: s(l.id)!, nivel: s(l.level) as Nivel, nivelAutomatico: s(l.level_auto) as Nivel | null }).efetivo)
     c.modalidades.add(s(l.modality)!)
+  }
+  // os nomes das inscrições da CSSL (camada dos nomes), nos filtros «Nome na inscrição» e «Elemento teofórico»
+  if (todosOsItens.length > 0 && (await temNomesNoPacote())) {
+    const nomes = await executar<L>(
+      `SELECT l.item_id, ni.papel, e.elemento_gl, eg.pt AS elemento, dg.pt AS divindade
+         FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l JOIN ${ESQUEMA_DA_CSSL}.nome_na_inscricao ni ON ni.uuid = l.uuid
+         LEFT JOIN main.nome_elemento e ON e.gl_id = ni.gl_id LEFT JOIN main.glossary_entry eg ON eg.id = e.elemento_gl
+         LEFT JOIN main.glossary_entry dg ON dg.id = e.divindade_gl
+        WHERE l.item_id IN ${EM_IDS}`,
+      p,
+    )
+    for (const l of nomes) {
+      const c = mapa.get(donoDoItem.get(s(l.item_id)!) ?? '')
+      if (!c) continue
+      c.papeis.add(s(l.papel)!)
+      if (s(l.elemento_gl)) c.elementos.set(s(l.elemento_gl)!, [s(l.elemento), s(l.divindade)].filter(Boolean).join(' · '))
+    }
   }
   return mapa
 }
@@ -802,6 +842,8 @@ function candidatoSkc(numero: string, r: Registro, estado: Estado, livro: Sitios
     certeza: null,
     niveis: new Set(),
     modalidades: new Set(),
+    papeis: new Set(),
+    elementos: new Map(),
   }
 }
 
@@ -847,6 +889,10 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
           return ROTULO_DO_NIVEL[valor as Nivel] ?? valor
         case 'modalidade':
           return ROTULO_DA_MODALIDADE[valor as Modalidade] ?? valor
+        case 'papel':
+          return ROTULO_DO_PAPEL[valor] ?? valor
+        case 'elemento':
+          return c?.elementos.get(valor) ?? valor
         case 'certeza':
           return ROTULO_DA_CERTEZA[valor] ?? valor
       }
@@ -866,6 +912,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
     const fim = (o: OpcaoDeFaceta) => (o.valor === SEM_VALOR ? 1 : 0)
     if (chave === 'periodo') opcoes.sort((a, b) => fim(a) - fim(b) || ORDEM_DOS_PERIODOS.indexOf(a.valor) - ORDEM_DOS_PERIODOS.indexOf(b.valor))
     else if (chave === 'nivel') opcoes.sort((a, b) => ['pre_iconographic', 'iconographic', 'iconological'].indexOf(a.valor) - ['pre_iconographic', 'iconographic', 'iconological'].indexOf(b.valor))
+    else if (chave === 'papel') opcoes.sort((a, b) => ORDEM_DOS_PAPEIS.indexOf(a.valor) - ORDEM_DOS_PAPEIS.indexOf(b.valor))
     else if (chave === 'modalidade') opcoes.sort((a, b) => ['asserted', 'probable', 'possible', 'questioned'].indexOf(a.valor) - ['asserted', 'probable', 'possible', 'questioned'].indexOf(b.valor))
     else opcoes.sort((a, b) => fim(a) - fim(b) || b.n - a.n || comparar(a.rotulo, b.rotulo))
     return { chave, rotulo: ROTULO_DA_CHAVE[chave], opcoes }

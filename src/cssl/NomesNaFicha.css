@@ -1,0 +1,53 @@
+/* Camada dos nomes: a inscrição e os nomes pessoais na ficha do objeto e no verbete. A transliteração sempre em itálico
+   (pedido do usuário, 03/12 22:09); o hebraico isolado na direção dele, um pouco maior para se ler. */
+.nome-inscricao,
+.nome-valor {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nome-leitura {
+  display: block;
+}
+.nome-he {
+  unicode-bidi: isolate;
+  font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Times New Roman', serif;
+  font-size: 1.15em;
+}
+.nome-translit {
+  font-style: italic;
+}
+.nome-traducao {
+  color: inherit;
+}
+.nome-outra,
+.nome-identificacao,
+.nome-fragmento {
+  color: #a3a3a3;
+}
+.nome-titulo {
+  display: block;
+}
+.nome-pt {
+  font-weight: 600;
+  color: inherit;
+  text-decoration-color: #6b6b6b;
+  text-underline-offset: 3px;
+}
+.nome-elemento a {
+  color: inherit;
+  text-decoration-color: #6b6b6b;
+  text-underline-offset: 3px;
+}
+.nomes-com-elemento {
+  list-style: none;
+  margin: 0;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nomes-com-elemento a {
+  color: inherit;
+  text-underline-offset: 3px;
+}

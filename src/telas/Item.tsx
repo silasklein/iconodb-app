@@ -15,6 +15,7 @@ import { imagensComCssl } from '../cssl/ordem'
 // A seção «CSSL» separada (SecaoCssl.tsx) ficou sem uso na fase 1 da integração (decisão 4 do usuário, 29/11: o arquivo fica):
 // a descrição é uma voz, os dados vão à cabeça e à ficha, a bibliografia e o crédito à Bibliografia.
 import { VozDaCssl } from '../cssl/VozDaCssl'
+import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
 import { CsslNaCabeca, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
 import { acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
@@ -1249,16 +1250,19 @@ function Ficha({
           : []
   const medidasNaFicha = linha(medidas, null)
   if (medidasNaFicha) linhas.push(['Medidas', medidasNaFicha, false])
+  // a inscrição e os nomes pessoais dela (camada dos nomes), sempre à vista
+  linhas.push(...linhasDosNomes(daCssl).map(([r, v]): [string, ReactNode, boolean] => [r, v, false]))
   if (capitulos) linhas.push(...creditos)
   if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario), false])
   if (linhas.length === 0) return null
   // Sempre à vista: Sítio, Data e Medidas; o resto começa fechado em «Mais dados da ficha», no celular e no computador
   // (pedido do usuário, 29/11).
-  const atras = linhas.filter(([rotulo]) => !SEMPRE_A_VISTA.has(rotulo))
-  const aVista = linhas.filter(([rotulo]) => SEMPRE_A_VISTA.has(rotulo))
+  const aVistaSempre = (rotulo: string) => SEMPRE_A_VISTA.has(rotulo) || ROTULOS_DOS_NOMES.has(rotulo)
+  const atras = linhas.filter(([rotulo]) => !aVistaSempre(rotulo))
+  const aVista = linhas.filter(([rotulo]) => aVistaSempre(rotulo))
   const desenhar = (ls: typeof linhas) =>
-    ls.map(([rotulo, valor]) => (
-      <div key={rotulo}>
+    ls.map(([rotulo, valor], k) => (
+      <div key={`${rotulo}-${k}`}>
         <dt>{rotulo}</dt>
         <dd>{valor}</dd>
       </div>

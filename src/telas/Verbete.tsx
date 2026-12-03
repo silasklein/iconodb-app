@@ -24,6 +24,7 @@ import { CabecalhoDoDetalhe, ErroNoDetalhe, Linha, MolduraDoDetalhe, NaoEncontra
 import { Contagem } from '../ui/Contagem'
 import { VeioDeVoce } from './VeioDeVoce'
 import './Lista.css'
+import '../cssl/NomesNaFicha.css'
 
 export const TIPO_DO_VERBETE: Record<VerbeteCompleto['tipo'], string> = ROTULO_DO_TIPO
 const GENERO = ROTULO_DO_GENERO
@@ -132,7 +133,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
     <MolduraDoDetalhe pagina={pagina} voltar={voltar} acoes={acoes} origem={`Verbete: ${nome}`}>
       <CabecalhoDoDetalhe
         pagina={pagina}
-        etiqueta={`${TIPO_DO_VERBETE[campos.tipo ?? v.tipo]} · ${status === 'approved' ? 'aprovado' : 'a revisar'}`}
+        etiqueta={`${v.nomePessoal ? 'Nome pessoal' : v.pai && v.nomesComElemento.length > 0 ? 'Elemento teofórico' : TIPO_DO_VERBETE[campos.tipo ?? v.tipo]} · ${status === 'approved' ? 'aprovado' : 'a revisar'}`}
         titulo={nome}
         codigo={v.id}
         acoes={acoes}
@@ -188,6 +189,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
             <Linha rotulo="Hebraico" lang="he" vazio={!campos.he}>
               <FormaNaLingua texto={campos.he ?? ''} rtl="auto" />
             </Linha>
+            {v.nomePessoal && <LinhasDoNomePessoal n={v.nomePessoal} />}
             <Linha rotulo="Outras línguas" vazio={outras.length === 0}>
               <ListaDeOutras outras={outras} />
             </Linha>
@@ -225,6 +227,31 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
       </section>
 
       <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={v.objetos} computador={computador} />
+
+      {v.nomesComElemento.length > 0 && (
+        <section className="detalhe-secao" aria-label="Nomes pessoais com este elemento">
+          <div className="detalhe-secao-topo">
+            <h2>Nomes pessoais</h2>
+            <Contagem n={v.nomesComElemento.length} um="nome" varios="nomes" className="codigo" />
+          </div>
+          <ul className="nomes-com-elemento">
+            {v.nomesComElemento.map((x) => (
+              <li key={x.id}>
+                <Link to={`/verbete/${encodeURIComponent(x.id)}`}>
+                  <span className="nome-pt">{x.pt}</span>{' '}
+                  {x.he && (
+                    <span className="nome-he" lang="he" dir="rtl">
+                      {x.he}
+                    </span>
+                  )}{' '}
+                  <i className="nome-translit">{x.transliteracao}</i>
+                </Link>{' '}
+                <small>{x.elemento}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="detalhe-secao" aria-label="Hipóteses com este termo">
         <div className="detalhe-secao-topo">
@@ -270,5 +297,50 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
 
       <NotasDoAlvo tipo="verbete" ref_={v.id} variante="secao" />
     </MolduraDoDetalhe>
+  )
+}
+
+const POSICAO: Record<string, string> = { prefixo: 'prefixo', sufixo: 'sufixo' }
+const FONTE_DO_ELEMENTO: Record<string, string> = { onomasticon: 'Onomasticon.net', automatico: 'regra automática', usuario: 'usuário' }
+
+/** As linhas do verbete de nome pessoal (camada dos nomes): a transliteração em itálico, as línguas, o elemento, o fora da CSSL. */
+function LinhasDoNomePessoal({ n }: { n: NonNullable<VerbeteCompleto['nomePessoal']> }) {
+  return (
+    <>
+      <Linha rotulo="Transliteração" vazio={!n.transliteracao}>
+        <i className="nome-translit">{n.transliteracao}</i>
+      </Linha>
+      <Linha rotulo="Língua" vazio={n.linguas.length === 0}>
+        {n.linguas.join(', ')}
+      </Linha>
+      <Linha rotulo="Elemento teofórico" vazio={n.elementos.length === 0}>
+        <ul>
+          {n.elementos.map((e) => (
+            <li key={e.glId}>
+              {e.he && (
+                <span className="nome-he" lang="he" dir="rtl">
+                  {e.he}
+                </span>
+              )}{' '}
+              <Link to={`/verbete/${encodeURIComponent(e.glId)}`}>{e.forma}</Link>
+              {e.incerto ? '?' : ''}, {POSICAO[e.posicao] ?? e.posicao}
+              {e.divindade && (
+                <>
+                  {' → '}
+                  <Link to={`/verbete/${encodeURIComponent(e.divindade.id)}`}>{e.divindade.pt}</Link>
+                </>
+              )}{' '}
+              <small>({FONTE_DO_ELEMENTO[e.fonte] ?? e.fonte})</small>
+            </li>
+          ))}
+        </ul>
+      </Linha>
+      <Linha rotulo="Grafia principal" vazio={!n.lema}>
+        {n.lema && <Link to={`/verbete/${encodeURIComponent(n.lema.id)}`}>{n.lema.pt}</Link>}
+      </Linha>
+      <Linha rotulo="Fora da CSSL" vazio={!n.foraDaCssl}>
+        {n.foraDaCssl}
+      </Linha>
+    </>
   )
 }
