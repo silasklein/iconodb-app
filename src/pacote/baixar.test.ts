@@ -234,11 +234,11 @@ describe('sincronizarPacote', () => {
     const banco = soma((c) => c.startsWith('nucleo/'))
     const miniaturas = soma((c) => /\/thumb-[^/]+$/.test(c))
     const doBanco = chamadas.filter(([e]) => e === 'Banco de dados')
-    const dasImagens = chamadas.filter(([e]) => e === 'Imagens de tela')
+    const dasImagens = chamadas.filter(([e]) => e === 'Miniaturas')
     expect(doBanco[0]).toEqual(['Banco de dados', 0, banco])
     expect(doBanco.at(-1)).toEqual(['Banco de dados', banco, banco])
-    expect(dasImagens[0]).toEqual(['Imagens de tela', 0, miniaturas])
-    expect(dasImagens.at(-1)).toEqual(['Imagens de tela', miniaturas, miniaturas])
+    expect(dasImagens[0]).toEqual(['Miniaturas', 0, miniaturas])
+    expect(dasImagens.at(-1)).toEqual(['Miniaturas', miniaturas, miniaturas])
     for (const lista of [doBanco, dasImagens]) {
       for (let i = 1; i < lista.length; i++) expect(lista[i]![1]).toBeGreaterThanOrEqual(lista[i - 1]![1])
     }
@@ -299,6 +299,55 @@ describe('sincronizarPacote', () => {
     expect(await lerEstado(armazem)).toEqual(manifesto)
     for (const c of NUCLEO) expect(await igual(lerArquivoDoPacote(c, armazem), doDisco(c))).toBe(true)
     expect(await cache.obter('imagens/TESTE/TESTE-0001/thumb-1.webp')).not.toBeNull()
+  })
+
+  it('o registro das miniaturas é gravado em lotes, não a cada arquivo; o núcleo, a cada arquivo', async () => {
+    const { armazem, cache } = ambiente()
+    const gravacoes: string[] = []
+    const espiao: Armazem = {
+      ...armazem,
+      ler: (c) => armazem.ler(c),
+      existe: (c) => armazem.existe(c),
+      remover: (c) => armazem.remover(c),
+      listar: (p) => armazem.listar(p),
+      async gravar(c, bytes) {
+        if (c === 'progresso.json') {
+          gravacoes.push(Object.keys(JSON.parse(new TextDecoder().decode(bytes)) as object).filter((k) => k.includes('thumb-')).length.toString())
+        }
+        return armazem.gravar(c, bytes)
+      },
+    }
+    const manifesto = await lerManifesto(fonteDeTeste())
+    const nucleo = Object.keys(manifesto.arquivos).filter((c) => c.startsWith('nucleo/'))
+    const miniaturas = Object.keys(manifesto.arquivos).filter((c) => /\/thumb-[^/]+$/.test(c))
+    expect(miniaturas.length).toBeGreaterThan(2)
+
+    await sincronizarPacote(fonteDeTeste(), semProgresso, { armazem: espiao, cache, concorrencia: 1 })
+
+    // Uma gravação por arquivo do núcleo, mais as das miniaturas (poucas: menos de LOTE_DO_REGISTRO no pacote de teste,
+    // feitas em menos de INTERVALO_DO_REGISTRO_MS) e a do alinhamento depois da troca.
+    expect(gravacoes.length).toBeLessThan(nucleo.length + miniaturas.length)
+    expect(gravacoes.length).toBeLessThanOrEqual(nucleo.length + 3)
+    const registro = JSON.parse(new TextDecoder().decode((await armazem.ler('progresso.json'))!)) as Record<string, string>
+    for (const c of miniaturas) expect(registro[c]).toBe(manifesto.arquivos[c]!.sha256)
+  })
+
+  it('interrompida no meio das miniaturas, guarda no registro as que já vieram e a retomada não as baixa de novo', async () => {
+    const { armazem, opcoes } = ambiente()
+    const manifesto = await lerManifesto(fonteDeTeste())
+    const nucleo = Object.keys(manifesto.arquivos).filter((c) => c.startsWith('nucleo/') && c !== MANIFESTO)
+    const miniaturas = Object.keys(manifesto.arquivos).filter((c) => /\/thumb-[^/]+$/.test(c))
+    // Falha no download da terceira miniatura: as duas primeiras já estão no cache.
+    const primeira = observar(fonteDeTeste(), { falharNoDownload: nucleo.length + 3 })
+    await expect(sincronizarPacote(primeira.fonte, semProgresso, opcoes)).rejects.toThrow('conexão interrompida')
+    const registro = JSON.parse(new TextDecoder().decode((await armazem.ler('progresso.json'))!)) as Record<string, string>
+    const vieram = Object.keys(registro).filter((c) => c.includes('thumb-'))
+    expect(vieram.length).toBe(2)
+
+    const segunda = observar(fonteDeTeste())
+    expect(await sincronizarPacote(segunda.fonte, semProgresso, opcoes)).toBe('atualizado')
+    for (const c of vieram) expect(segunda.baixados).not.toContain(c)
+    expect(segunda.baixados.length).toBe(miniaturas.length - 2)
   })
 
   it('numa atualização interrompida, o banco anterior continua inteiro até todos conferirem', async () => {

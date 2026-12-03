@@ -5,12 +5,16 @@
  * - Confere o sha256 ANTES de gravar: arquivo que não confere é recusado e o anterior fica.
  * - Um arquivo só conta como pronto depois de gravado por inteiro E registrado em
  *   progresso.json. Interrompido (app fechado, iPhone suspenso), a próxima vez retoma.
+ *   Os arquivos do núcleo entram no registro um a um; as miniaturas, em lotes (a cada
+ *   LOTE_DO_REGISTRO arquivos ou INTERVALO_DO_REGISTRO_MS), porque o registro tem uma linha por
+ *   arquivo (≈ 4 MB com a CSSL inteira) e regravá-lo a cada miniatura fazia a etapa durar horas.
+ *   Interrompida, a retomada baixa de novo no máximo as miniaturas do último lote.
  * - O banco só é trocado com todos os arquivos conferidos: estado.json (o manifesto
  *   do conjunto completo) é escrito por último e é o ponto de troca. Os arquivos do
  *   núcleo ficam em blobs/<sha256>, então o novo nunca pisa no antigo e não é preciso
  *   renomear nada (FileSystemHandle.move() não é confiável no Safari).
- * - Baixados de início: tudo em nucleo/ e as miniaturas (thumb-*). As imagens de tela
- *   (screen-*) vêm ao abrir, por urlImagem (imagens.ts).
+ * - Baixados de início: tudo em nucleo/ e as miniaturas (thumb-*), na etapa «Miniaturas». As imagens de
+ *   tela (screen-*) vêm ao abrir, por urlImagem (imagens.ts).
  */
 import { armazemPadrao, type Armazem } from './armazem'
 import { cacheImagensPadrao, esquecerUrl, tipoDaImagem, type CacheImagens } from './imagens'
@@ -45,8 +49,8 @@ export const TRAVA_DE_SINCRONIZACAO = 'iconodb-sync'
 export { lerArquivoDoPacote, lerEstado, lerPersistencia } from './local'
 export { sha256 } from './manifesto'
 
-export type Etapa = 'Banco de dados' | 'Imagens de tela'
-/** `feito` e `total` em bytes. As miniaturas contam na etapa "Imagens de tela". */
+export type Etapa = 'Banco de dados' | 'Miniaturas'
+/** `feito` e `total` em bytes. */
 export type AoProgredir = (etapa: Etapa, feito: number, total: number) => void
 
 export interface OpcoesDeSincronizacao {
@@ -54,7 +58,21 @@ export interface OpcoesDeSincronizacao {
   cache?: CacheImagens
   /** Downloads ao mesmo tempo (padrão 4). */
   concorrencia?: number
+  /**
+   * Downloads de miniaturas ao mesmo tempo. Padrão: CONCORRENCIA_MINIATURAS, ou `concorrencia` quando ela é dada.
+   * São dezenas de milhares de arquivos pequenos: o tempo de cada pedido ao Dropbox pesa mais que o tamanho.
+   */
+  concorrenciaMiniaturas?: number
 }
+
+/** Miniaturas baixadas ao mesmo tempo (o Dropbox pede pausa com 429, que tentativas.ts respeita). */
+export const CONCORRENCIA_MINIATURAS = 8
+/** O registro de progresso das miniaturas é gravado a cada tantos arquivos… */
+export const LOTE_DO_REGISTRO = 200
+/** …ou a cada tantos milissegundos, o que vier primeiro. */
+export const INTERVALO_DO_REGISTRO_MS = 2000
+/** Conferências do que já está no aparelho ao mesmo tempo (antes de baixar). */
+const CONCORRENCIA_DA_CONFERENCIA = 16
 
 type Entrada = [caminho: string, arquivo: ArquivoDoPacote]
 
@@ -63,6 +81,9 @@ class Registro {
   private versao = 0
   private gravada = 0
   private cadeia: Promise<void> = Promise.resolve()
+  /** Arquivos marcados desde a última gravação pedida, e quando ela foi pedida. */
+  private naoGravados = 0
+  private ultimaGravacao = Date.now()
 
   private constructor(
     private readonly armazem: Armazem,
@@ -74,10 +95,18 @@ class Registro {
     return new Registro(armazem, dados && typeof dados === 'object' ? dados : {})
   }
 
-  /** Resolve quando um progresso.json que inclui este arquivo foi gravado. */
-  marcar(caminho: string, sha: string): Promise<void> {
+  /**
+   * Com `imediato`, resolve quando um progresso.json que inclui este arquivo foi gravado. Sem ele, o arquivo
+   * entra na próxima gravação do lote (a cada LOTE_DO_REGISTRO arquivos ou INTERVALO_DO_REGISTRO_MS), e esvaziar()
+   * grava o que faltar.
+   */
+  marcar(caminho: string, sha: string, imediato = true): Promise<void> {
     this.dados[caminho] = sha
-    return this.salvar()
+    this.naoGravados++
+    if (imediato || this.naoGravados >= LOTE_DO_REGISTRO || Date.now() - this.ultimaGravacao >= INTERVALO_DO_REGISTRO_MS) {
+      return this.salvar()
+    }
+    return Promise.resolve()
   }
 
   /** Deixa só os caminhos de `manter`, cada um com o sha256 do conjunto novo. */
@@ -87,11 +116,14 @@ class Registro {
     return this.salvar()
   }
 
+  /** Grava o que ainda não foi gravado e espera as gravações em curso. */
   esvaziar(): Promise<void> {
-    return this.cadeia
+    return this.naoGravados > 0 ? this.salvar() : this.cadeia
   }
 
   private salvar(): Promise<void> {
+    this.naoGravados = 0
+    this.ultimaGravacao = Date.now()
     const minha = ++this.versao
     this.cadeia = this.cadeia.then(async () => {
       if (this.gravada >= minha) return // uma gravação posterior já levou este arquivo
@@ -124,6 +156,17 @@ async function emParalelo<T>(itens: T[], quantos: number, fazer: (item: T) => Pr
   }
   await Promise.all(Array.from({ length: Math.min(Math.max(quantos, 1), itens.length) }, trabalhador))
   if (falhou) throw erro
+}
+
+/** `fazer` sobre cada item, `quantos` ao mesmo tempo; os resultados na ordem dos itens. */
+async function mapaEmParalelo<T, R>(itens: T[], quantos: number, fazer: (item: T) => Promise<R>): Promise<R[]> {
+  const resultados = new Array<R>(itens.length)
+  let proximo = 0
+  const trabalhador = async () => {
+    for (let i = proximo++; i < itens.length; i = proximo++) resultados[i] = await fazer(itens[i] as T)
+  }
+  await Promise.all(Array.from({ length: Math.min(Math.max(quantos, 1), itens.length) }, trabalhador))
+  return resultados
 }
 
 async function pedirPersistencia(armazem: Armazem): Promise<void> {
@@ -196,6 +239,7 @@ async function sincronizar(
   const armazem = opcoes.armazem ?? armazemPadrao()
   const cache = opcoes.cache ?? cacheImagensPadrao()
   const concorrencia = opcoes.concorrencia ?? 4
+  const concorrenciaMiniaturas = opcoes.concorrenciaMiniaturas ?? opcoes.concorrencia ?? CONCORRENCIA_MINIATURAS
 
   const novo = await lerManifesto(fonte)
   // Um pacote com defeito não baixa nada nem troca o que já está no aparelho.
@@ -210,24 +254,31 @@ async function sincronizar(
   const entradas = Object.entries(novo.arquivos)
   let baixouAlgo = false
 
-  async function etapa(nome: Etapa, lista: Entrada[], gravarEm: (c: string, a: ArquivoDoPacote, bytes: Uint8Array) => Promise<void>) {
+  async function etapa(
+    nome: Etapa,
+    lista: Entrada[],
+    quantos: number,
+    gravarEm: (c: string, a: ArquivoDoPacote, bytes: Uint8Array) => Promise<void>,
+  ) {
     const total = lista.reduce((s, [, a]) => s + a.bytes, 0)
+    // O núcleo precisa do blob no disco; a miniatura, da cópia no cache (o sistema pode ter esvaziado o cache).
+    // Conferidos vários ao mesmo tempo: com dezenas de milhares de miniaturas, um a um levava minutos.
+    const prontos = await mapaEmParalelo(lista, CONCORRENCIA_DA_CONFERENCIA, async ([c, a]) =>
+      jaTem(c, a) && (ehDoNucleo(c) ? await armazem.existe(caminhoDoBlob(a.sha256)) : await cache.tem(c)),
+    )
     const pendentes: Entrada[] = []
     let feito = 0
-    for (const e of lista) {
-      const [c, a] = e
-      // O núcleo precisa do blob no disco; a miniatura, da cópia no cache (o sistema pode ter esvaziado o cache).
-      const pronto =
-        jaTem(c, a) && (ehDoNucleo(c) ? await armazem.existe(caminhoDoBlob(a.sha256)) : await cache.tem(c))
-      if (pronto) feito += a.bytes
+    lista.forEach((e, i) => {
+      if (prontos[i]) feito += e[1].bytes
       else pendentes.push(e)
-    }
+    })
     aoProgredir(nome, feito, total)
-    await emParalelo(pendentes, concorrencia, async ([c, a]) => {
+    await emParalelo(pendentes, quantos, async ([c, a]) => {
       const bytes = new Uint8Array(await fonte.baixar(c))
       if ((await sha256(bytes)) !== a.sha256) throw new ErroDeIntegridade(c)
       await gravarEm(c, a, bytes)
-      await registro.marcar(c, a.sha256)
+      // O núcleo entra no registro na hora; as miniaturas, em lotes (veja o cabeçalho).
+      await registro.marcar(c, a.sha256, ehDoNucleo(c))
       baixouAlgo = true
       feito += a.bytes
       aoProgredir(nome, feito, total)
@@ -235,13 +286,13 @@ async function sincronizar(
   }
 
   try {
-    await etapa('Banco de dados', entradas.filter(([c]) => ehDoNucleo(c)), async (_c, a, bytes) => {
+    await etapa('Banco de dados', entradas.filter(([c]) => ehDoNucleo(c)), concorrencia, async (_c, a, bytes) => {
       const blob = caminhoDoBlob(a.sha256)
       if (completos.has(a.sha256) && (await armazem.existe(blob))) return
       await armazem.gravar(blob, bytes)
       completos.add(a.sha256)
     })
-    await etapa('Imagens de tela', entradas.filter(([c]) => ehMiniatura(c)), (c, _a, bytes) =>
+    await etapa('Miniaturas', entradas.filter(([c]) => ehMiniatura(c)), concorrenciaMiniaturas, (c, _a, bytes) =>
       cache.guardar(c, bytes, tipoDaImagem(c)),
     )
   } finally {

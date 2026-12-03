@@ -10,6 +10,7 @@ import { sincronizarPacote, type Etapa } from '../pacote/baixar'
 import type { CacheImagens } from '../pacote/imagens'
 import { gravarPreferencias, lerEstado, lerPreferencias } from '../pacote/local'
 import { marcarAtualizando, marcarEmDia } from '../pacote/novidade'
+import { manterTelaAcesa } from '../pacote/telaAcesa'
 import {
   ErroDeIntegridade,
   ErroDeLogin,
@@ -25,7 +26,7 @@ import { camadaDoUsuarioVazia } from '../usuario/sincronizar'
 import { sincronizarAgora } from '../usuario/useSincronizacao'
 import './Preparando.css'
 
-const ETAPAS: Etapa[] = ['Banco de dados', 'Imagens de tela']
+const ETAPAS: Etapa[] = ['Banco de dados', 'Miniaturas']
 
 export const MSG_SEM_CONEXAO = 'Sem conexão: o app abre com o que já está no aparelho'
 const MSG_SEM_CONEXAO_PRIMEIRA = 'Sem conexão: o primeiro download precisa de internet'
@@ -107,8 +108,7 @@ export interface PreparandoProps {
  * (sincronizarPacote), a camada do usuário não é tratada como primeira vez (nada dela é puxado aqui) e, ao terminar,
  * volta ao Início ("Abrir assim que terminar" já vem ligado). Uma falha mantém o pacote que já estava.
  *
- * Baixa o pacote em duas etapas ("Banco de dados"; "Imagens de tela", que aqui são as
- * miniaturas) e, na primeira vez da camada do usuário, depois do pacote, "Suas notas e coleções (SKC)"
+ * Baixa o pacote em duas etapas ("Banco de dados"; "Miniaturas"; as imagens de tela vêm ao abrir cada objeto) e, na primeira vez da camada do usuário, depois do pacote, "Suas notas e coleções (SKC)"
  * (ela não segura a abertura: com o pacote pronto, "Abrir o app" já vale e ela segue em segundo plano; uma
  * falha nela não impede nada, a sincronização automática tenta de novo).
  * "Abrir assim que terminar" leva ao Início quando tudo estiver conferido; sem ele, a tela fica e
@@ -266,6 +266,22 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
     }
   }, [guardado, sincronizar])
 
+  // Enquanto baixa, a tela não se bloqueia sozinha (no iPhone, a tela bloqueada suspende o app e o download).
+  useEffect(() => {
+    if (fase !== 'baixando') return
+    return manterTelaAcesa()
+  }, [fase])
+
+  // Parou sem conexão (por exemplo, a tela se bloqueou no meio): ao voltar ao app, continua de onde parou.
+  useEffect(() => {
+    if (fase !== 'erro' || erro !== 'sem-conexao') return
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) void sincronizar()
+    }
+    document.addEventListener('visibilitychange', aoVoltar)
+    return () => document.removeEventListener('visibilitychange', aoVoltar)
+  }, [fase, erro, sincronizar])
+
   // Pediu para abrir ao terminar e terminou.
   useEffect(() => {
     if (fase === 'pronto' && abrirAoTerminar) navegar('/', { replace: true })
@@ -357,6 +373,12 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
         </label>
 
         {fase === 'baixando' && <p className="preparando-aviso">Mantenha o app aberto até terminar</p>}
+        {fase === 'baixando' && (
+          <p className="preparando-aviso">
+            O app tenta manter a tela acesa enquanto baixa. Se ela se bloquear, o download pausa e continua de onde parou quando você
+            voltar ao app.
+          </p>
+        )}
         {fase === 'pronto' && usuario === 'baixando' && (
           <p className="preparando-aviso">Suas notas e coleções continuam sendo baixadas em segundo plano; o indicador de sincronização mostra o andamento.</p>
         )}

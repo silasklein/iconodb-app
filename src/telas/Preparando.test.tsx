@@ -287,7 +287,7 @@ describe('Preparando', () => {
     expect(itens).toHaveLength(2)
     expect(itens[0]).toHaveTextContent('Banco de dados')
     expect(itens[0]).toHaveTextContent('aguardando')
-    expect(itens[1]).toHaveTextContent('Imagens de tela')
+    expect(itens[1]).toHaveTextContent('Miniaturas')
     expect(screen.getByText('Mantenha o app aberto até terminar')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Imagens em alta resolução offline' })).not.toBeChecked()
     expect(screen.getByRole('button', { name: 'Abrir assim que terminar' })).toHaveAttribute('aria-pressed', 'false')
@@ -305,10 +305,37 @@ describe('Preparando', () => {
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('aguardando')
 
     await s.progredir('Banco de dados', 90_000_000, 90_000_000)
-    await s.progredir('Imagens de tela', 0, 2_500_000)
+    await s.progredir('Miniaturas', 0, 2_500_000)
     expect(banco).toHaveTextContent('pronto')
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('0 de 2,5 MB')
     expect(screen.queryByText('Mantenha o app aberto até terminar')).toBeInTheDocument()
+  })
+
+  it('enquanto baixa, pede para manter a tela acesa e solta ao terminar', async () => {
+    const release = vi.fn(async () => undefined)
+    const request = vi.fn(async () => ({ release }))
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { wakeLock: { request } }))
+    const s = sincronizacaoManual()
+    montar()
+    await waitFor(() => expect(request).toHaveBeenCalledWith('screen'))
+    expect(screen.getByText(/O app tenta manter a tela acesa enquanto baixa/)).toBeInTheDocument()
+    await s.terminar()
+    await waitFor(() => expect(release).toHaveBeenCalled())
+    expect(screen.queryByText(/O app tenta manter a tela acesa enquanto baixa/)).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+
+  it('parou sem conexão (tela bloqueada no meio): ao voltar ao app, continua sozinho', async () => {
+    const s = sincronizacaoManual()
+    montar()
+    await waitFor(() => expect(sincronizarPacote).toHaveBeenCalledTimes(1))
+    await s.falhar(new ErroDeRede())
+    await screen.findByRole('alert')
+    sincronizacaoManual()
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await waitFor(() => expect(sincronizarPacote).toHaveBeenCalledTimes(2))
   })
 
   it('ao terminar sem ter pedido, mostra "Abrir o app" e não sai da tela', async () => {
@@ -316,7 +343,7 @@ describe('Preparando', () => {
     montar()
     await waitFor(() => expect(sincronizarPacote).toHaveBeenCalled())
     await s.progredir('Banco de dados', 10, 10)
-    await s.progredir('Imagens de tela', 5, 5)
+    await s.progredir('Miniaturas', 5, 5)
     await s.terminar()
     expect(screen.queryByText('Mantenha o app aberto até terminar')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Abrir assim que terminar' })).not.toBeInTheDocument()
