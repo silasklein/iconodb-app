@@ -8,7 +8,7 @@
  */
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
-import { itensDosNomes, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { itensDosNomes, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import type { Registro } from '../usuario/fusao'
@@ -760,10 +760,21 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
         WHERE l.item_id IN ${EM_IDS}`,
       p,
     )
-    for (const l of nomes) {
+    // os elementos à vista nos fragmentos (revisão final, item 7)
+    const dosFragmentos = (await temElementosNosFragmentos())
+      ? await executar<L>(
+          `SELECT l.item_id, NULL AS papel, e.value AS elemento_gl, eg.pt AS elemento, dg.pt AS divindade
+             FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l JOIN ${ESQUEMA_DA_CSSL}.nome_na_inscricao ni ON ni.uuid = l.uuid
+             JOIN json_each(coalesce(ni.elementos, '[]')) e JOIN main.glossary_entry eg ON eg.id = e.value
+             LEFT JOIN main.glossary_entry dg ON dg.id = eg.parent_id
+            WHERE l.item_id IN ${EM_IDS}`,
+          p,
+        )
+      : []
+    for (const l of [...nomes, ...dosFragmentos]) {
       const c = mapa.get(donoDoItem.get(s(l.item_id)!) ?? '')
       if (!c) continue
-      c.papeis.add(s(l.papel)!)
+      if (s(l.papel)) c.papeis.add(s(l.papel)!)
       if (s(l.elemento_gl)) c.elementos.set(s(l.elemento_gl)!, [s(l.elemento), s(l.divindade)].filter(Boolean).join(' · '))
     }
   }

@@ -152,7 +152,10 @@ export interface NomeNaInscricao {
   fontes: string[]
   outras: { fonte: string; leitura: string; he: string | null }[]
   identificacao: { juizo: string; pessoa: string; quote?: string; autor?: string } | null
+  /** No nome: o elemento teofórico dele; no fragmento, os elementos à vista. */
   elementos: ElementoDoNome[]
+  /** Outras leituras do mesmo nome (os verbetes delas). */
+  alternativas: { glId: string; pt: string; he: string | null }[]
 }
 
 export interface InscricaoCssl {
@@ -325,6 +328,19 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
       { $ids },
     ),
   ])
+  // os verbetes das leituras alternativas e dos elementos à vista nos fragmentos
+  const ids = new Set<string>()
+  for (const l of nomes) for (const x of [...lista(l.alternativas), ...lista(l.elementos)]) ids.add(x)
+  const verbetes = new Map(
+    (ids.size === 0
+      ? []
+      : await executar<L>(
+          `SELECT g.id, g.pt, g.de, g.he, g.parent_id, p.pt AS pai_pt FROM main.glossary_entry g LEFT JOIN main.glossary_entry p ON p.id = g.parent_id
+            WHERE g.id IN ${EM_IDS}`,
+          { $ids: JSON.stringify([...ids]) },
+        )
+    ).map((g) => [s(g.id)!, g] as const),
+  )
   const els = new Map<string, ElementoDoNome[]>()
   for (const e of elementos) {
     const d = s(e.divindade_gl)
@@ -364,7 +380,18 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
       fontes: lista(l.fontes),
       outras: (objeto<{ fonte: string; leitura: string; he?: string }[]>(l.outras) ?? []).map((o) => ({ fonte: o.fonte, leitura: o.leitura, he: o.he ?? null })),
       identificacao: objeto<NomeNaInscricao['identificacao']>(l.identificacao),
-      elementos: gl ? (els.get(gl) ?? []) : [],
+      elementos: gl
+        ? (els.get(gl) ?? [])
+        : lista(l.elementos).flatMap((id) => {
+            const g = verbetes.get(id)
+            if (!g) return []
+            const pai = s(g.parent_id)
+            return [{ glId: id, forma: s(g.pt) ?? id, divindade: pai ? { id: pai, pt: s(g.pai_pt) ?? pai } : null, incerto: false }]
+          }),
+      alternativas: lista(l.alternativas).flatMap((id) => {
+        const g = verbetes.get(id)
+        return g ? [{ glId: id, pt: s(g.pt) ?? s(g.de) ?? id, he: s(g.he) }] : []
+      }),
     })
     saida.set(u, i)
   }

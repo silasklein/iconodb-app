@@ -19,6 +19,7 @@ export const GEMARIAS = 'GL-990101'
 export const SAFA = 'GL-990102'
 export const AZA = 'GL-990103'
 export const YHW = 'GL-990110'
+export const UZA = 'GL-990104'
 
 const COMUM = `
 CREATE TABLE nome_pessoal (gl_id TEXT PRIMARY KEY, grupo TEXT NOT NULL, linguas TEXT NOT NULL, transliteracao TEXT NOT NULL,
@@ -31,11 +32,13 @@ INSERT INTO glossary_entry (id, kind, pt, pt_proposed, de, en, he, variants, def
   ('${GEMARIAS}', 'name', 'Gemarias', 'Gemarias', 'Gemarjahu', 'Gemaryahu', 'גמריהו', '["gmryhw","gmrjhw","Gemarjahu"]', 'Nome pessoal (inscrições de selos da CSSL).', '[]', '[]', '[]', NULL, 'proposed'),
   ('${SAFA}', 'name', 'Safã', 'Safã', 'Schafan', 'Shaphan', 'שפן', '["špn","Schafan"]', 'Nome pessoal (inscrições de selos da CSSL).', '[]', '[]', '[]', NULL, 'proposed'),
   ('${AZA}', 'name', 'Aza', 'Aza', 'Aza', 'Aza', 'עזע', '["ʿzʿ","Aza","ʿzʾ","עזא"]', 'Nome pessoal (inscrições de selos da CSSL).', '[]', '[]', '[]', NULL, 'proposed'),
+  ('${UZA}', 'name', 'Uza', 'Uza', 'Uza', 'Uzza', 'עזא', '["ʿzʾ","Uza"]', 'Nome pessoal (inscrições de selos da CSSL).', '[]', '[]', '[]', NULL, 'proposed'),
   ('${YHW}', 'name', '-yhw', '-yhw', '-jhw', '-yhw', 'יהו', '["-yhw","yhw","jhw","יהו"]', 'Elemento teofórico (sufixo) de nomes pessoais: JHWH.', '[]', '[]', '[]', '${JHWH}', 'proposed');
 INSERT INTO nome_pessoal VALUES
   ('${GEMARIAS}', 'semitico', '["hebraico"]', 'gmryhw', '${GEMARIAS}', 6, '5 óstracos (Arad ×3, Jerusalém, Laquis) · Onomasticon.net'),
   ('${SAFA}', 'semitico', '["hebraico"]', 'špn', '${SAFA}', 3, NULL),
-  ('${AZA}', 'semitico', '["hebraico"]', 'ʿzʿ', '${AZA}', 0, NULL);
+  ('${AZA}', 'semitico', '["hebraico"]', 'ʿzʿ', '${AZA}', 0, NULL),
+  ('${UZA}', 'semitico', '["hebraico"]', 'ʿzʾ', '${UZA}', 0, NULL);
 INSERT INTO nome_elemento VALUES ('${GEMARIAS}', '${YHW}', 'yhw', 'יהו', 'sufixo', 'divindade', '${JHWH}', 'onomasticon', 0);`
 
 const CSSL = `
@@ -43,7 +46,7 @@ CREATE TABLE inscricao (uuid TEXT NOT NULL, ordem INTEGER NOT NULL, fonte TEXT N
   leitura_he TEXT, traducao_pt TEXT, autor TEXT, ref TEXT, PRIMARY KEY (uuid, ordem));
 CREATE TABLE nome_na_inscricao (uuid TEXT NOT NULL, posicao INTEGER NOT NULL, papel TEXT NOT NULL, genero TEXT, gl_id TEXT,
   leitura TEXT NOT NULL, fragmento INTEGER NOT NULL DEFAULT 0, titulo TEXT, fontes TEXT NOT NULL, alternativas TEXT NOT NULL,
-  identificacao TEXT, outras TEXT, PRIMARY KEY (uuid, posicao));
+  identificacao TEXT, outras TEXT, elementos TEXT, PRIMARY KEY (uuid, posicao));
 INSERT INTO inscricao VALUES
   ('${U1}', 0, 'CSSL', 'principal', 'lgmryhw / <b>n špn', 'לגמריהו / <ב>ן שפן', '(Pertencente) a Gemarjahu, o fi(lho) de Shafan', NULL, NULL),
   ('${U1}', 1, 'ONOM', 'conferencia', 'gmryhw · špn', 'גמריהו · שפן', NULL, NULL, 'bula 4016 · Avigad and Sass 1997: 191'),
@@ -52,11 +55,12 @@ INSERT INTO inscricao VALUES
   ('${U2}', 1, 'PN', 'conferencia', 'lʿzʾ ʿbd hmlk', 'לעזא עבד המלך', NULL, NULL, 'WSS 441');
 INSERT INTO nome_na_inscricao VALUES
   ('${U1}', 0, 'dono', 'm', '${GEMARIAS}', 'gmryhw', 0, NULL, '["CSSL","ONOM"]', '[]',
-   '{"juizo":"possivel","pessoa":"Gemarias, filho de Safã (Jr 36,10.12.25)","quote":"vgl. Jeremia 36:10"}', NULL),
-  ('${U1}', 1, 'genitor', 'm', '${SAFA}', 'špn', 0, NULL, '["CSSL","ONOM"]', '[]', NULL, NULL),
+   '{"juizo":"possivel","pessoa":"Gemarias, filho de Safã (Jr 36,10.12.25)","quote":"vgl. Jeremia 36:10"}', NULL, NULL),
+  ('${U1}', 1, 'genitor', 'm', '${SAFA}', 'špn', 0, NULL, '["CSSL","ONOM"]', '[]', NULL, NULL, NULL),
   ('${U2}', 0, 'dono', 'm', '${AZA}', 'ʿzʿ', 0, '{"de":"Knecht des Königs","pt":"servo do rei","en":"servant of the king"}',
-   '["CSSL"]', '[]', NULL, '[{"fonte":"PN","leitura":"ʿzʾ","he":"עזא"}]'),
-  ('${U2}', 1, 'genitor', 'm', NULL, 'b[', 1, NULL, '["CSSL"]', '[]', NULL, NULL);`
+   '["CSSL"]', '["${UZA}"]', NULL, '[{"fonte":"PN","leitura":"ʿzʾ","he":"עזא"}]', NULL),
+  ('${U2}', 1, 'genitor', 'm', NULL, 'b[', 1, NULL, '["CSSL"]', '[]', NULL, NULL, NULL),
+  ('${U2}', 2, 'avo', 'm', NULL, '(z)kryw', 1, NULL, '["CSSL"]', '[]', NULL, NULL, '["${YHW}"]');`
 
 // os documentos da busca (texto já dobrado, como `iconodb.search.fold.index_text`)
 const DOCS: [string, string, string][] = [
@@ -64,6 +68,7 @@ const DOCS: [string, string, string][] = [
   [GEMARIAS, 'Gemarias', 'gemarias gemarjahu gemaryahu גמריהו gmryhw gmrjhw gemarjahu'],
   [SAFA, 'Safã', 'safa schafan shaphan שפן spn schafan'],
   [AZA, 'Aza', 'aza aza aza עזע z aza z עזא'],
+  [UZA, 'Uza', 'uza uza uza uzza עזא z uza'],
   [YHW, '-yhw', '-yhw -jhw -yhw יהו -yhw yhw jhw יהו'],
 ]
 

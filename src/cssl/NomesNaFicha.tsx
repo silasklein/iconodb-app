@@ -84,12 +84,34 @@ function LeituraOutra({ l }: { l: LeituraDaInscricao }) {
   )
 }
 
+function Elementos({ n }: { n: NomeNaInscricao }) {
+  return (
+    <>
+      {n.elementos.map((e) => (
+        <span key={e.glId} className="nome-elemento">
+          {' · '}
+          <Link to={`/verbete/${encodeURIComponent(e.glId)}`}>{e.forma}</Link>
+          {e.incerto ? '?' : ''}
+          {e.divindade && (
+            <>
+              , <Link to={`/verbete/${encodeURIComponent(e.divindade.id)}`}>{e.divindade.pt}</Link>
+            </>
+          )}
+        </span>
+      ))}
+    </>
+  )
+}
+
 function Nome({ n }: { n: NomeNaInscricao }) {
   if (!n.glId) {
     return (
       <span className="nome-valor">
-        <Translit texto={n.leitura} /> <small className="nome-fragmento">fragmento</small>
-        {n.titulo && <>, {n.titulo}</>}
+        <span className="nome-leitura">
+          <Translit texto={n.leitura} /> <small className="nome-fragmento">fragmento</small>
+          <Elementos n={n} />
+        </span>
+        {n.titulo && <span className="nome-titulo">{n.titulo}</span>}
       </span>
     )
   }
@@ -108,20 +130,25 @@ function Nome({ n }: { n: NomeNaInscricao }) {
           {n.pt ?? n.leitura}
         </Link>{' '}
         {n.he && <Hebraico texto={n.he} />} · <Translit texto={n.leitura} />
-        {n.elementos.map((e) => (
-          <span key={e.glId} className="nome-elemento">
-            {' · '}
-            <Link to={`/verbete/${encodeURIComponent(e.glId)}`}>{e.forma}</Link>
-            {e.incerto ? '?' : ''}
-            {e.divindade && (
-              <>
-                , <Link to={`/verbete/${encodeURIComponent(e.divindade.id)}`}>{e.divindade.pt}</Link>
-              </>
-            )}
-          </span>
-        ))}{' '}
-        <Marcas fontes={n.fontes} />
+        <Elementos n={n} /> <Marcas fontes={n.fontes} />
       </span>
+      {n.alternativas.length > 0 && (
+        <span className="nome-leitura nome-alternativas">
+          ou{' '}
+          {n.alternativas.map((a, k) => (
+            <span key={a.glId}>
+              {k > 0 && ', '}
+              <Link to={`/verbete/${encodeURIComponent(a.glId)}`}>{a.pt}</Link>
+              {a.he && (
+                <>
+                  {' '}
+                  <Hebraico texto={a.he} />
+                </>
+              )}
+            </span>
+          ))}
+        </span>
+      )}
       {[...divergentes].map(([leitura, d]) => (
         <span key={leitura} className="nome-leitura">
           {d.he && <Hebraico texto={d.he} />} <Translit texto={leitura} /> <Marcas fontes={d.fontes} />

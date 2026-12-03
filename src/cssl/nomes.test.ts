@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
-import { AZA, GEMARIAS, JHWH, YHW, pacoteComNomes } from '../../tests/suporte/csslComNomes'
+import { AZA, GEMARIAS, JHWH, UZA, YHW, pacoteComNomes } from '../../tests/suporte/csslComNomes'
 import { RAIZ_DO_PACOTE_SINTETICO } from '../../tests/suporte/fonteDeTeste'
 import { reabrirBanco, usarMotor } from '../banco/cliente'
 import { verbete } from '../banco/consultas'
@@ -47,6 +47,24 @@ it('a leitura divergente do PN fica na posição; o fragmento sem verbete; o tí
   const [dono, frag] = r!.inscricao!.nomes
   expect(dono).toMatchObject({ glId: AZA, titulo: 'servo do rei', outras: [{ fonte: 'PN', leitura: 'ʿzʾ', he: 'עזא' }] })
   expect(frag).toMatchObject({ glId: null, fragmento: true, leitura: 'b[' })
+  // a leitura alternativa do nome (o verbete dela) e o elemento à vista no fragmento (revisão final, itens 6 e 7)
+  expect(dono!.alternativas).toEqual([{ glId: UZA, pt: 'Uza', he: 'עזא' }])
+  const avo = r!.inscricao!.nomes[2]!
+  expect(avo).toMatchObject({ glId: null, fragmento: true, leitura: '(z)kryw' })
+  expect(avo.elementos).toEqual([{ glId: YHW, forma: '-yhw', divindade: { id: JHWH, pt: 'JHWH' }, incerto: false }])
+})
+
+it('o nome só de leitura alternativa acha o objeto, no verbete e na busca (revisão final, item 6)', async () => {
+  const v = (await verbete(UZA))!
+  expect(v.objetos.map((o) => o.numero)).toEqual(['F200002'])
+  const r = await buscar('Uza', { escopo: 'tudo', filtros: {}, tabela })
+  expect(r.numeros).toContain('F200002')
+})
+
+it('o fragmento com o elemento à vista: a busca por «Javé» e por «-yhw» acha o objeto (revisão final, item 7)', async () => {
+  for (const q of ['Javé', 'yhw']) expect((await buscar(q, { escopo: 'tudo', filtros: {}, tabela })).numeros).toContain('F200002')
+  const e = (await verbete(YHW))!
+  expect(e.objetos.map((o) => o.numero)).toEqual(expect.arrayContaining(['PE00005', 'F200002']))
 })
 
 it('o registro sem inscrição: sem a linha; o pacote sem as tabelas também', async () => {
@@ -78,10 +96,10 @@ it('os filtros «Nome na inscrição» e «Elemento teofórico»', async () => {
   const r = await buscar('Javé', { escopo: 'tudo', filtros: {}, tabela })
   const papel = r.facetas.find((f) => f.chave === 'papel')!
   expect(papel.rotulo).toBe('Nome na inscrição')
-  expect(papel.opcoes.map((o) => [o.rotulo, o.n])).toEqual(expect.arrayContaining([['dono / dona', 1], ['pai / mãe', 1]]))
+  expect(papel.opcoes.map((o) => [o.rotulo, o.n])).toEqual(expect.arrayContaining([['dono / dona', 2], ['pai / mãe', 2], ['avô / avó', 1]]))
   const el = r.facetas.find((f) => f.chave === 'elemento')!
   expect(el.rotulo).toBe('Elemento teofórico')
-  expect(el.opcoes.map((o) => [o.rotulo, o.n])).toEqual([['-yhw · JHWH', 1]])
+  expect(el.opcoes.map((o) => [o.rotulo, o.n])).toEqual([['-yhw · JHWH', 2]])
   const so = await buscar('Javé', { escopo: 'tudo', filtros: { elemento: [YHW] }, tabela })
-  expect(so.numeros).toEqual(['PE00005'])
+  expect(so.numeros.sort()).toEqual(['F200002', 'PE00005'])
 })

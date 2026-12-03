@@ -1630,12 +1630,23 @@ const SQL_NOMES_DOS_VERBETES = `SELECT value AS gl_id FROM json_each($ids)
   UNION SELECT gl_id FROM main.nome_elemento WHERE elemento_gl IN (SELECT value FROM json_each($ids))
      OR divindade_gl IN (SELECT value FROM json_each($ids))`
 
+/** O pacote tem os elementos à vista nos fragmentos (`nome_na_inscricao.elementos`)? */
+export async function temElementosNosFragmentos(): Promise<boolean> {
+  const [l] = await executar<L>(`SELECT count(*) AS n FROM pragma_table_info('nome_na_inscricao', '${ESQUEMA_DA_CSSL}') WHERE name = 'elementos'`)
+  return n(l?.n) === 1
+}
+
 /** Os itens (todas as ligações dos registros da CSSL) com um nome que os verbetes alcançam; [] sem a camada dos nomes. */
 export async function itensDosNomes(glIds: readonly string[]): Promise<string[]> {
   if (glIds.length === 0 || !(await temNomesNoPacote())) return []
   const linhas = await executar<L>(
     `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.nome_na_inscricao ni JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = ni.uuid
-      WHERE ni.gl_id IN (${SQL_NOMES_DOS_VERBETES})`,
+      WHERE ni.gl_id IN (${SQL_NOMES_DOS_VERBETES})
+         OR EXISTS (SELECT 1 FROM json_each(ni.alternativas) a WHERE a.value IN (${SQL_NOMES_DOS_VERBETES}))
+         ${(await temElementosNosFragmentos())
+           ? `OR EXISTS (SELECT 1 FROM json_each(coalesce(ni.elementos, '[]')) e WHERE e.value IN (SELECT value FROM json_each($ids))
+              OR e.value IN (SELECT id FROM main.glossary_entry WHERE parent_id IN (SELECT value FROM json_each($ids))))`
+           : ''}`,
     { $ids: JSON.stringify(glIds) },
   )
   return linhas.map((l) => s(l.item_id)!).filter(Boolean)
@@ -2224,7 +2235,9 @@ export async function verbete(glId: string): Promise<Verbete | null> {
       if (!(await temNomesNoPacote())) return []
       const linhas = await executar<L>(
         `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.nome_na_inscricao ni JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = ni.uuid
-          WHERE ni.gl_id = $id OR ni.gl_id IN (SELECT gl_id FROM main.nome_elemento WHERE elemento_gl = $id)`,
+          WHERE ni.gl_id = $id OR ni.gl_id IN (SELECT gl_id FROM main.nome_elemento WHERE elemento_gl = $id)
+             OR EXISTS (SELECT 1 FROM json_each(ni.alternativas) a WHERE a.value = $id)
+             ${(await temElementosNosFragmentos()) ? `OR EXISTS (SELECT 1 FROM json_each(coalesce(ni.elementos, '[]')) e WHERE e.value = $id)` : ''}`,
         { $id: glId },
       )
       return linhas.map((x) => s(x.item_id))

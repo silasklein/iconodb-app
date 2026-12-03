@@ -76,6 +76,9 @@ it('a leitura divergente do PN lado a lado com a marca; o título; o fragmento s
   expect(pai).toHaveTextContent('b[')
   expect(pai).toHaveTextContent('fragmento')
   expect(within(pai).queryByRole('link')).toBeNull()
+  expect(within(dono).getByRole('link', { name: 'Uza' })).toBeInTheDocument()
+  const avo = await valorDe('Avô')
+  expect(within(avo).getByRole('link', { name: '-yhw' })).toBeInTheDocument()
 })
 
 it('o verbete do nome: «Nome pessoal», a transliteração em itálico, o elemento teofórico e o fora da CSSL', async () => {
