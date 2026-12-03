@@ -241,7 +241,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
               <span className="codigo">{h.alvo.numero ?? '—'}</span>
               <span className="hipotese-textos">
                 {h.citacao ? (
-                  <span className="hipotese-citacao" lang="de">{`»${h.citacao}«`}</span>
+                  <span className="hipotese-citacao" lang={h.linguaDaCitacao ?? 'de'}>{`»${h.citacao}«`}</span>
                 ) : (
                   <span className="hipotese-citacao">{nomeDaHipotese(h, formas)}</span>
                 )}

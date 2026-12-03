@@ -1,0 +1,58 @@
+// @vitest-environment node
+/**
+ * Segunda passada da CSSL (Tarefa 6): as hipóteses das descrições da CSSL, gravadas no `cssl.sqlite` com os nomes e as colunas
+ * das tabelas do livro (`hypothesis`, `element`, `hypothesis_term`, `hypothesis_author`, `hypothesis_anchor_pt`), entram em
+ * «Hipóteses por nível» do objeto, no verbete, na hipótese pelo id, na contagem e na busca. Sobre uma cópia do pacote sintético
+ * com as tabelas e uma peça só da CSSL; o pacote sem elas não muda.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
+import { AUTOR, ITEM, pacoteComHipotesesDaCssl } from '../../tests/suporte/csslComHipoteses'
+import { abrirBanco, usarMotor } from './cliente'
+import { contagens, hipotese, item, verbete } from './consultas'
+
+describe('as hipóteses da CSSL', () => {
+  let pacote: { raiz: string; limpar: () => void }
+  let antes = 0
+  beforeAll(async () => {
+    usarMotor(await bancoDeTeste())
+    await abrirBanco()
+    antes = (await contagens()).hipoteses
+    usarMotor(null)
+    pacote = pacoteComHipotesesDaCssl()
+    usarMotor(await bancoDeTeste({ raiz: pacote.raiz }))
+    await abrirBanco()
+  })
+  afterAll(() => {
+    usarMotor(null)
+    pacote.limpar()
+  })
+
+  it('o objeto ligado (TESTEN-G0013, PE00005): a hipótese da CSSL entra em «Hipóteses por nível», com a fonte e o autor', async () => {
+    const d = (await item('PE00005'))!
+    const h = d.hipotesesPorNivel.iconographic.find((x) => x.id === 'HY-990001')
+    expect(h).toMatchObject({ publicacao: 'CSSL', locator: 'CSSL Teste-CSSL 1', citacao: 'leão-de-teste', modalidade: 'asserted' })
+    expect(h!.termos.map((t) => t.glId)).toEqual(['GL-900001'])
+    expect(h!.autores).toEqual([{ nome: AUTOR, papel: 'author' }])
+    expect(h!.alvo.numero).toBe('PE00005')
+  })
+
+  it('a peça só da CSSL: as hipóteses dela, por nível, a do elemento com o rótulo', async () => {
+    const d = (await item('SD00001'))!
+    expect(d.hipotesesPorNivel.iconographic.map((x) => x.id)).toEqual(['HY-990002'])
+    expect(d.hipotesesPorNivel.iconographic[0]!.alvo).toMatchObject({ tipo: 'element', rotulo: 'deus', numero: 'SD00001', itemId: ITEM })
+    expect(d.hipotesesPorNivel.pre_iconographic.map((x) => x.id)).toEqual(['HY-990003'])
+  })
+
+  it('o verbete: as hipóteses e os objetos da CSSL', async () => {
+    const v = (await verbete('GL-900001'))!
+    expect(v.hipoteses.map((h) => h.id)).toEqual(expect.arrayContaining(['HY-990001', 'HY-990002', 'HY-990003']))
+    expect(v.objetos.map((o) => o.numero)).toEqual(expect.arrayContaining(['PE00005', 'SD00001']))
+  })
+
+  it('a hipótese pelo id e a contagem', async () => {
+    expect(await hipotese('HY-990002')).toMatchObject({ id: 'HY-990002', publicacao: 'CSSL', modalidade: 'probable' })
+    expect((await contagens()).hipoteses).toBe(antes + 3)
+  })
+
+})

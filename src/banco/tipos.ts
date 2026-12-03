@@ -231,6 +231,8 @@ export interface Hipotese {
   passagemId: string | null
   /** Recorte literal (alemão) que sustenta a hipótese. */
   citacao: string | null
+  /** A língua da citação quando não é o alemão dos livros: a da descrição da CSSL (`de`, `en`, `fr`). Ausente: alemão. */
+  linguaDaCitacao?: string | null
   citacaoInicio: number | null
   citacaoFim: number | null
   /** Item cujo texto contém a citação, quando a hipótese é sobre outro item. */

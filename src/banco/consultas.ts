@@ -714,10 +714,20 @@ export async function resumosDosObjetos(numeros: readonly string[]): Promise<Obj
  */
 const ALVO_ITEM = `CASE WHEN h.target_type = 'element' AND e.target_type = 'item' THEN e.target_id WHEN h.target_type = 'item' THEN h.target_id END`
 
-const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean) => `
+/**
+ * Segunda passada da CSSL (03/12/2026): as hipóteses das descrições da CSSL ficam no `cssl.sqlite` com os nomes e as colunas
+ * das tabelas do livro, mais `hypothesis.uuid` (o registro). O item e o número do objeto vêm do registro, pela `cssl_ligacao`
+ * (o primeiro item ligado: o do livro, ou o `CSSL-<uuid>` da peça só da CSSL).
+ */
+export const ITEM_DA_HIPOTESE_DA_CSSL = `(SELECT l.item_id FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l WHERE l.uuid = h.uuid ORDER BY l.rowid LIMIT 1)`
+const NUMERO_DA_HIPOTESE_DA_CSSL = `(SELECT l.objeto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l WHERE l.uuid = h.uuid AND l.objeto IS NOT NULL ORDER BY l.rowid LIMIT 1)`
+
+const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = false) => `
   SELECT h.id, h.target_type, h.target_id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality, h.publication, h.locator, h.passage_id,
     h.quote, h.quote_start, h.quote_end, h.cited_from_item, h.verification, h.religiosity,
-    e.label AS el_label, e.label_pt AS el_label_pt, om.object_id AS alvo_numero, ${ALVO_ITEM} AS alvo_item,
+    e.label AS el_label, e.label_pt AS el_label_pt,
+    ${daCssl ? `(SELECT r.iconografia_lingua FROM ${ESQUEMA_DA_CSSL}.cssl_registro r WHERE r.uuid = h.uuid)` : 'NULL'} AS lingua_citacao,
+    ${daCssl ? NUMERO_DA_HIPOTESE_DA_CSSL : 'om.object_id'} AS alvo_numero, ${daCssl ? ITEM_DA_HIPOTESE_DA_CSSL : ALVO_ITEM} AS alvo_item,
     a.unit_id, a.gl_id, a.pt_start, a.pt_end, a.metodo,
     (SELECT json_group_array(json_array(x.glossary_id, x.pt, x.de)) FROM (
        SELECT ht.glossary_id, coalesce(g.pt_text, g.pt) AS pt, g.de
@@ -729,7 +739,7 @@ const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean) => `
   FROM ${esq}.hypothesis h
   LEFT JOIN ${esq}.element e ON h.target_type = 'element' AND e.id = h.target_id
   LEFT JOIN ${esq}.hypothesis_anchor_pt a ON a.hypothesis_id = h.id
-  LEFT JOIN main.object_member om ON om.item_id = ${ALVO_ITEM}
+  ${daCssl ? '' : `LEFT JOIN main.object_member om ON om.item_id = ${ALVO_ITEM}`}
   WHERE ${onde}`
 
 function hipoteseDe(l: L): Hipotese {
@@ -743,6 +753,7 @@ function hipoteseDe(l: L): Hipotese {
     locator: s(l.locator),
     passagemId: s(l.passage_id),
     citacao: s(l.quote),
+    ...(s(l.lingua_citacao) ? { linguaDaCitacao: s(l.lingua_citacao) } : {}),
     citacaoInicio: n(l.quote_start),
     citacaoFim: n(l.quote_end),
     citadaDe: s(l.cited_from_item),
@@ -773,10 +784,27 @@ export function ordenarHipoteses(hs: Hipotese[]): Hipotese[] {
   )
 }
 
-async function hipotesesOnde(onde: string | ((esq: string) => string), parametros: Params): Promise<Hipotese[]> {
+/** O pacote tem as hipóteses da CSSL (segunda passada da CSSL)? */
+export function temHipotesesDaCssl(): Promise<boolean> {
+  return temTabelaDaCssl('hypothesis')
+}
+
+/** As hipóteses da CSSL que satisfazem `onde` (sobre `h`, no esquema da CSSL); [] sem as tabelas. */
+async function hipotesesDaCsslOnde(onde: string | ((esq: string) => string), parametros: Params): Promise<Hipotese[]> {
+  if (!(await temHipotesesDaCssl())) return []
+  const condicao = typeof onde === 'string' ? onde : onde(ESQUEMA_DA_CSSL)
+  return (await executar<L>(SQL_HIPOTESE(ESQUEMA_DA_CSSL, condicao, false, true), parametros)).map(hipoteseDe)
+}
+
+/** As hipóteses dos livros que satisfazem `onde`; com `cssl`, também as da CSSL (a mesma condição no esquema dela). */
+async function hipotesesOnde(onde: string | ((esq: string) => string), parametros: Params, opcoes: { cssl?: boolean } = {}): Promise<Hipotese[]> {
   const condicao = typeof onde === 'string' ? () => onde : onde
   const auto = await temNivelAutomatico()
-  return ordenarHipoteses((await linhasPorPublicacao((esq) => SQL_HIPOTESE(esq, condicao(esq), auto), parametros)).map(hipoteseDe))
+  const [dosLivros, daCssl] = await Promise.all([
+    linhasPorPublicacao((esq) => SQL_HIPOTESE(esq, condicao(esq), auto), parametros),
+    opcoes.cssl ? hipotesesDaCsslOnde(onde, parametros) : Promise.resolve([]),
+  ])
+  return ordenarHipoteses([...dosLivros.map(hipoteseDe), ...daCssl])
 }
 
 /** As hipóteses agrupadas pelo nível (`h.nivel`), na ordem em que vêm. */
@@ -787,7 +815,7 @@ export function porNivel(hs: readonly Hipotese[]): HipotesesPorNivel {
 }
 
 export async function hipotese(id: string): Promise<Hipotese | null> {
-  return (await hipotesesOnde('h.id = $id', { $id: id }))[0] ?? null
+  return (await hipotesesOnde('h.id = $id', { $id: id }, { cssl: true }))[0] ?? null
 }
 
 // ---------------------------------------------------------------------------
@@ -796,7 +824,8 @@ export async function hipotese(id: string): Promise<Hipotese | null> {
 
 export async function contagens(): Promise<Contagens> {
   const pubs = await publicacoesAbertas()
-  const soma = porPublicacao(pubs, (esq) => `SELECT count(*) AS n FROM ${esq}.hypothesis`)
+  const daCssl = (await temHipotesesDaCssl()) ? `SELECT count(*) AS n FROM ${ESQUEMA_DA_CSSL}.hypothesis` : null
+  const soma = [porPublicacao(pubs, (esq) => `SELECT count(*) AS n FROM ${esq}.hypothesis`), daCssl].filter((x) => x).join('\nUNION ALL\n') || null
   const [l] = await executar<L>(`
     SELECT (SELECT count(*) FROM ${await tabelaDosObjetos()}) AS objetos,
            ${soma ? `(SELECT coalesce(sum(n), 0) FROM (${soma}))` : '0'} AS hipoteses,
@@ -1656,7 +1685,7 @@ async function itemSoDaCssl(numeroOuItem: string): Promise<ItemDetalhe | null> {
     imagens: [],
     leituras: [],
     catalogo: [],
-    hipotesesPorNivel: porNivel([]),
+    hipotesesPorNivel: porNivel(ordenarHipoteses(await hipotesesDaCsslOnde('h.uuid = $uuid', { $uuid: itemId.slice('CSSL-'.length) }))),
     outrasHipoteses: [],
     relacoes: { paralelos: [], remissoes: [] },
     bibliografia: [],
@@ -1729,10 +1758,14 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   // textos dele sustentam sobre outros alvos.
   passagens.sort((x, y) => porItem(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
   const idsDasPassagens = passagens.map((l) => s(l.id)!)
-  const todas = await hipotesesOnde(`${ALVO_ITEM} IN ${EM_IDS} OR h.passage_id IN (SELECT value FROM json_each($passagens))`, {
-    ...p,
-    $passagens: ids(idsDasPassagens),
-  })
+  const todas = ordenarHipoteses([
+    ...(await hipotesesOnde(`${ALVO_ITEM} IN ${EM_IDS} OR h.passage_id IN (SELECT value FROM json_each($passagens))`, {
+      ...p,
+      $passagens: ids(idsDasPassagens),
+    })),
+    // as da CSSL: as das descrições dos registros ligados aos itens do objeto (segunda passada da CSSL)
+    ...(await hipotesesDaCsslOnde(`h.uuid IN (SELECT uuid FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id IN ${EM_IDS})`, p)),
+  ])
   const proprias = todas.filter((h) => h.alvo.itemId !== null && idsDosItens.includes(h.alvo.itemId))
   const outras = todas.filter((h) => !proprias.includes(h))
 
@@ -2100,7 +2133,7 @@ export async function verbete(glId: string): Promise<Verbete | null> {
   if (!l) return null
   const hipoteses = await hipotesesOnde((esq) => `h.id IN (SELECT hypothesis_id FROM ${esq}.hypothesis_term WHERE glossary_id = $id)`, {
     $id: glId,
-  })
+  }, { cssl: true })
   const noSitio = await linhasPorPublicacao(
     (esq) => `SELECT DISTINCT a.subject_id AS item_id FROM ${esq}.assertion a JOIN ${esq}.site st ON st.id = a.site_id
               WHERE a.subject_type = 'item' AND a.field = 'findspot' AND st.name_entry_id = $id`,

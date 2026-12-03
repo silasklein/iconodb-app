@@ -8,7 +8,7 @@
  */
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
-import { livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { ITEM_DA_HIPOTESE_DA_CSSL, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import type { Registro } from '../usuario/fusao'
@@ -257,6 +257,14 @@ async function numerosDosItens(itens: readonly string[]): Promise<string[]> {
   if (itens.length === 0) return []
   const linhas = await executar<L>(`SELECT item_id, object_id FROM main.object_member WHERE item_id IN ${EM_IDS}`, { $ids: lista(itens) })
   const mapa = new Map(linhas.map((l) => [s(l.item_id)!, s(l.object_id)!]))
+  // a peça só da CSSL (`CSSL-<uuid>`): o número da ligação
+  const daCssl = itens.filter((i) => i.startsWith('CSSL-') && !mapa.has(i))
+  if (daCssl.length > 0 && (await tabelaDosObjetos()) !== 'main.object') {
+    const ls = await executar<L>(`SELECT item_id, objeto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id IN ${EM_IDS} AND objeto IS NOT NULL`, {
+      $ids: lista(daCssl),
+    })
+    for (const l of ls) mapa.set(s(l.item_id)!, s(l.objeto)!)
+  }
   return itens.map((i) => mapa.get(i) ?? i)
 }
 
@@ -322,7 +330,15 @@ async function itensDosTermos(pubs: readonly PublicacaoAberta[], glIds: readonly
       ) WHERE item_id IS NOT NULL`,
     { $ids: lista(glIds) },
   )
-  return linhas.map((l) => s(l.item_id)!)
+  // as hipóteses da CSSL (segunda passada da CSSL): o item do registro pela ligação
+  const daCssl = (await temHipotesesDaCssl())
+    ? await executar<L>(
+        `SELECT DISTINCT ${ITEM_DA_HIPOTESE_DA_CSSL} AS item_id FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht
+           JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id WHERE ht.glossary_id IN ${EM_IDS}`,
+        { $ids: lista(glIds) },
+      )
+    : []
+  return [...linhas, ...daCssl].flatMap((l) => (s(l.item_id) ? [s(l.item_id)!] : []))
 }
 
 async function itensDasObras(pubs: readonly PublicacaoAberta[], bibIds: readonly string[]): Promise<string[]> {
@@ -696,7 +712,16 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
       if (!c.sitio) c.sitio = { id: `CSSL-SITIO-${s(l.sitio_uuid)}`, nome: s(l.sitio) ?? '—' }
     }
   }
-  for (const l of hipoteses) {
+  // as hipóteses da CSSL dos itens (segunda passada da CSSL), nas facetas Nível e Modalidade
+  const daCsslH = (await temHipotesesDaCssl())
+    ? await executar<L>(
+        `SELECT item_id, id, level, NULL AS level_auto, modality FROM (
+           SELECT ${ITEM_DA_HIPOTESE_DA_CSSL} AS item_id, h.id, h.level, h.modality FROM ${ESQUEMA_DA_CSSL}.hypothesis h
+         ) WHERE item_id IN ${EM_IDS}`,
+        p,
+      )
+    : []
+  for (const l of [...hipoteses, ...daCsslH]) {
     const c = mapa.get(donoDoItem.get(s(l.item_id)!) ?? '')
     if (!c) continue
     c.niveis.add(nivelDaHipoteseDoLivro(niveis, { id: s(l.id)!, nivel: s(l.level) as Nivel, nivelAutomatico: s(l.level_auto) as Nivel | null }).efetivo)

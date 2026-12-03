@@ -176,7 +176,7 @@ function Conteudo({
   const lista: VerbeteDoTrecho[] = verbetes.map((v) => ({ ...v, texto: formas.get(v.glId) ?? v.texto }))
   for (const t of h.termos) if (!lista.some((v) => v.glId === t.glId)) lista.push({ glId: t.glId, texto: formas.get(t.glId) ?? t.pt ?? t.de ?? t.glId })
   const linhas: [string, ReactNode][] = []
-  if (h.citacao) linhas.push(['Fonte', <span lang="de">{`»${h.citacao}«`}</span>])
+  if (h.citacao) linhas.push(['Fonte', <span lang={h.linguaDaCitacao ?? 'de'}>{`»${h.citacao}«`}</span>])
   if (h.autores.length > 0) linhas.push(['Autores', autores(h.autores)])
   if (h.locator) linhas.push(['Origem', formatarLocalizador(h.locator)])
   linhas.push(['Sobre', <Sobre h={h} regiaoAcesa={regiaoAcesa} />])
