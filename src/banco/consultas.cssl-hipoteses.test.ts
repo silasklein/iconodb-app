@@ -55,4 +55,11 @@ describe('as hipóteses da CSSL', () => {
     expect((await contagens()).hipoteses).toBe(antes + 3)
   })
 
+
+  it('o registro ligado a dois objetos: a hipótese da CSSL é do objeto nos dois, e o verbete lista os dois', async () => {
+    const d = (await item('F200002'))!
+    expect(d.hipotesesPorNivel.iconographic.map((h) => h.id)).toContain('HY-990001')
+    expect(d.outrasHipoteses.map((h) => h.id)).not.toContain('HY-990001')
+    expect((await verbete('GL-900001'))!.objetos.map((o) => o.numero)).toEqual(expect.arrayContaining(['PE00005', 'F200002', 'SD00001']))
+  })
 })

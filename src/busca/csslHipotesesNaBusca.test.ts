@@ -25,7 +25,7 @@ it('a busca pelo verbete acha a peça só da CSSL e a ligada, no «Termo» e no 
   const v = (await verbete('GL-900001'))!
   for (const escopo of ['termo', 'tudo'] as const) {
     const r = await buscar(v.pt!, { escopo, filtros: {}, tabela })
-    expect(r.numeros).toEqual(expect.arrayContaining(['SD00001', 'PE00005']))
+    expect(r.numeros).toEqual(expect.arrayContaining(['SD00001', 'PE00005', 'F200002']))
   }
 })
 

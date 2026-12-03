@@ -91,6 +91,8 @@ export function pacoteComHipotesesDaCssl(): { raiz: string; limpar: () => void }
            VALUES ('${U}', 'Tell Novo 7', NULL, 'Tell Novo', 'S-NOVO', 'Scarab.', NULL, 'Unknown.', NULL, NULL, NULL, NULL,
              'Standing god, probably Horus, before him a lion.', 'en');
            INSERT INTO cssl_ligacao VALUES ('${U}', '${ITEM}', 'SD00001', '[]', '[]', 'confirmada', NULL);
+           -- o registro 1 ligado também a um segundo objeto (como 9 registros reais: final review, item 4)
+           INSERT INTO cssl_ligacao VALUES ('${U1}', 'TESTEG-0002', 'F200002', '["TESTEG"]', '[]', 'confirmada', NULL);
            ${ESQUEMA}
            INSERT INTO element (id, label, label_pt, parent_id, target_type, target_id) VALUES ('EL-990001', 'god', 'deus', NULL, 'item', '${ITEM}');
            INSERT INTO hypothesis (id, target_type, target_id, level, modality, publication, locator, quote, quote_start, quote_end, uuid)

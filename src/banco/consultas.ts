@@ -1758,15 +1758,17 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   // textos dele sustentam sobre outros alvos.
   passagens.sort((x, y) => porItem(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
   const idsDasPassagens = passagens.map((l) => s(l.id)!)
+  // as da CSSL: as das descrições dos registros ligados aos itens do objeto (segunda passada da CSSL). São do objeto mesmo
+  // quando o registro também se liga a outro objeto (o item do alvo é o da primeira ligação; final review, item 4).
+  const daCssl = await hipotesesDaCsslOnde(`h.uuid IN (SELECT uuid FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id IN ${EM_IDS})`, p)
   const todas = ordenarHipoteses([
     ...(await hipotesesOnde(`${ALVO_ITEM} IN ${EM_IDS} OR h.passage_id IN (SELECT value FROM json_each($passagens))`, {
       ...p,
       $passagens: ids(idsDasPassagens),
     })),
-    // as da CSSL: as das descrições dos registros ligados aos itens do objeto (segunda passada da CSSL)
-    ...(await hipotesesDaCsslOnde(`h.uuid IN (SELECT uuid FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id IN ${EM_IDS})`, p)),
+    ...daCssl,
   ])
-  const proprias = todas.filter((h) => h.alvo.itemId !== null && idsDosItens.includes(h.alvo.itemId))
+  const proprias = todas.filter((h) => daCssl.includes(h) || (h.alvo.itemId !== null && idsDosItens.includes(h.alvo.itemId)))
   const outras = todas.filter((h) => !proprias.includes(h))
 
   const leituras: Leitura[] = passagens.map((l) => {
@@ -2139,7 +2141,17 @@ export async function verbete(glId: string): Promise<Verbete | null> {
               WHERE a.subject_type = 'item' AND a.field = 'findspot' AND st.name_entry_id = $id`,
     { $id: glId },
   )
-  const itens = [...hipoteses.map((h) => h.alvo.itemId), ...noSitio.map((x) => s(x.item_id))].filter((x): x is string => x !== null)
+  // os itens de todas as ligações dos registros da CSSL com o verbete (um registro pode ligar-se a dois objetos)
+  const daCssl = (await temHipotesesDaCssl())
+    ? await executar<L>(
+        `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id
+           JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid WHERE ht.glossary_id = $id`,
+        { $id: glId },
+      )
+    : []
+  const itens = [...hipoteses.map((h) => h.alvo.itemId), ...noSitio.map((x) => s(x.item_id)), ...daCssl.map((x) => s(x.item_id))].filter(
+    (x): x is string => x !== null,
+  )
   return {
     ...verbeteResumoDe(l),
     ptTexto: s(l.pt_text),

@@ -8,7 +8,7 @@
  */
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
-import { ITEM_DA_HIPOTESE_DA_CSSL, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import type { Registro } from '../usuario/fusao'
@@ -333,8 +333,9 @@ async function itensDosTermos(pubs: readonly PublicacaoAberta[], glIds: readonly
   // as hipóteses da CSSL (segunda passada da CSSL): o item do registro pela ligação
   const daCssl = (await temHipotesesDaCssl())
     ? await executar<L>(
-        `SELECT DISTINCT ${ITEM_DA_HIPOTESE_DA_CSSL} AS item_id FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht
-           JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id WHERE ht.glossary_id IN ${EM_IDS}`,
+        `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht
+           JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id
+           JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid WHERE ht.glossary_id IN ${EM_IDS}`,
         { $ids: lista(glIds) },
       )
     : []
@@ -715,9 +716,8 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
   // as hipóteses da CSSL dos itens (segunda passada da CSSL), nas facetas Nível e Modalidade
   const daCsslH = (await temHipotesesDaCssl())
     ? await executar<L>(
-        `SELECT item_id, id, level, NULL AS level_auto, modality FROM (
-           SELECT ${ITEM_DA_HIPOTESE_DA_CSSL} AS item_id, h.id, h.level, h.modality FROM ${ESQUEMA_DA_CSSL}.hypothesis h
-         ) WHERE item_id IN ${EM_IDS}`,
+        `SELECT l.item_id, h.id, h.level, NULL AS level_auto, h.modality FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l
+           JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.uuid = l.uuid WHERE l.item_id IN ${EM_IDS}`,
         p,
       )
     : []
