@@ -60,12 +60,15 @@ export const PARAGRAFOS_NO_TUDO = 3
 
 const TIPO_DO_VERBETE: Record<Verbete['tipo'], string> = { concept: 'conceito', name: 'nome', technical: 'técnico' }
 
-/** O resultado da busca de `q`; refaz quando a consulta, o escopo, os filtros ou o limite mudam. */
-function useBusca(q: string, escopo: Escopo, filtros: Filtros, limite: number): Estado {
+/**
+ * O resultado da busca de `q`; refaz quando a consulta, o escopo ou os filtros mudam. Traz todos os objetos achados: «Mostrar
+ * mais» só mostra mais do que já está em memória, sem buscar de novo (auditoria de código de 04/12/2026, V3).
+ */
+function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
   const [estado, setEstado] = useState<Estado>({ fase: q.trim() === '' ? 'vazia' : 'buscando' })
   const [tentativa, setTentativa] = useState(0)
   const tentarDeNovo = useCallback(() => setTentativa((t) => t + 1), [])
-  const chave = JSON.stringify([q, escopo, filtros, limite, tentativa])
+  const chave = JSON.stringify([q, escopo, filtros, tentativa])
   // A camada do usuário (notas, objetos SKC…) está na busca: uma gravação ou uma sincronização refaz o resultado.
   const doUsuario = useEstado((e) => e)
   useEffect(() => {
@@ -75,14 +78,14 @@ function useBusca(q: string, escopo: Escopo, filtros: Filtros, limite: number): 
     }
     let vivo = true
     setEstado((e) => (e.fase === 'ok' ? { ...e, ocupado: true } : { fase: 'buscando' }))
-    buscar(q, { escopo, filtros, limite }).then(
+    buscar(q, { escopo, filtros, limite: Number.POSITIVE_INFINITY }).then(
       (resultado) => vivo && setEstado(resultado.curta ? { fase: 'curta' } : resultado.vazia ? { fase: 'vazia' } : { fase: 'ok', resultado, ocupado: false }),
       (erro: unknown) => vivo && setEstado({ fase: 'erro', erro, tentarDeNovo }),
     )
     return () => {
       vivo = false
     }
-    // `chave` resume q, escopo, filtros, limite e as tentativas ("Tentar de novo"); `doUsuario`, o estado do usuário
+    // `chave` resume q, escopo, filtros e as tentativas ("Tentar de novo"); `doUsuario`, o estado do usuário
   }, [chave, doUsuario])
   return estado
 }
@@ -102,7 +105,15 @@ export function Busca() {
   const [limite, setLimite] = useState(OBJETOS_POR_PAGINA)
   const [folha, setFolha] = useState(false)
 
-  const estado = useBusca(q, escopo, filtros, limite)
+  const estadoCompleto = useBusca(q, escopo, filtros)
+  // Os primeiros `limite` objetos do resultado em memória.
+  const estado = useMemo<Estado>(
+    () =>
+      estadoCompleto.fase === 'ok' && estadoCompleto.resultado.objetos.length > limite
+        ? { ...estadoCompleto, resultado: { ...estadoCompleto.resultado, objetos: estadoCompleto.resultado.objetos.slice(0, limite) } }
+        : estadoCompleto,
+    [estadoCompleto, limite],
+  )
   // A CSSL (o identificador «Teste-CSSL 1» ou o DOI): no «Tudo», um bloco à parte, antes dos objetos.
   const cargaDaCssl = useCarregar(() => (escopo === 'tudo' ? buscarNaCssl(q) : Promise.resolve(SEM_CSSL)), `${escopo}|${q}`)
   const daCssl = cargaDaCssl.fase === 'ok' ? cargaDaCssl.dados : SEM_CSSL
