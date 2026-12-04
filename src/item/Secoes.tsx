@@ -386,7 +386,39 @@ export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[
  * O texto com as marcas dos verbetes e, quando há, os links das remissões (`links`, em UTF-16; a CSSL): a rota do app
  * abre no app, a URL externa (o DOI) numa aba nova.
  */
-export function TextoComTermos({ texto, termos, links = [] }: { texto: string; termos: CampoDoCatalogo['termos']; links?: readonly LinkNoTexto[] }) {
+/** Uma citação bibliográfica entre parênteses: «(Keel 1995: § 574-576)», «(cf. Keel u.a. 1989: 99 No 41)», «(Tufnell 1958)». */
+const CITACAO_ENTRE_PARENTESES = /\((?:cf\.\s*|p\. ex\.\s*|vgl\.\s*)?[A-ZÀ-ÖØ-Þ][\p{L}\-'’.&/ ]*?(?:\s(?:et al\.|u\.a\.|e))?\s²?\d{4}[a-z]?(?:\s*[:,;][^()]*)?\)/gu
+
+/** O texto com as citações entre parênteses num tom mais claro (`.texto-citacao`); o resto como está. */
+function comCitacoesClaras(texto: string): ReactNode {
+  const partes: ReactNode[] = []
+  let ultimo = 0
+  for (const m of texto.matchAll(CITACAO_ENTRE_PARENTESES)) {
+    if (m.index > ultimo) partes.push(texto.slice(ultimo, m.index))
+    partes.push(
+      <span key={m.index} className="texto-citacao">
+        {m[0]}
+      </span>,
+    )
+    ultimo = m.index + m[0].length
+  }
+  if (partes.length === 0) return texto
+  if (ultimo < texto.length) partes.push(texto.slice(ultimo))
+  return partes
+}
+
+export function TextoComTermos({
+  texto,
+  termos,
+  links = [],
+  citacoesClaras = false,
+}: {
+  texto: string
+  termos: CampoDoCatalogo['termos']
+  links?: readonly LinkNoTexto[]
+  /** As citações bibliográficas entre parênteses num tom mais claro (a descrição da CSSL; O-5 de 04/12/2026). */
+  citacoesClaras?: boolean
+}) {
   // Como na Leitura: o termo inteiro aparece com a forma em uso do usuário (Tarefa 11); aqui não há posições a guardar.
   const formas = useFormasEmUso()
   const doPacote = useFormasDoPacote()
@@ -407,7 +439,10 @@ export function TextoComTermos({ texto, termos, links = [] }: { texto: string; t
               {p.texto}
             </a>
           )
-        if (p.tipo !== 'termo') return <Fragment key={i}>{p.tipo === 'ancora' ? p.partes.map((x) => x.texto).join('') : p.texto}</Fragment>
+        if (p.tipo !== 'termo') {
+          const simples = p.tipo === 'ancora' ? p.partes.map((x) => x.texto).join('') : p.texto
+          return <Fragment key={i}>{citacoesClaras ? comCitacoesClaras(simples) : simples}</Fragment>
+        }
         const forma = formas.get(p.glId)
         const { texto: mostrado, dica, nome } = forma !== undefined && inteiros.has(chaveDoTermo(inicio, inicio + p.texto.length, p.glId)) ? exibirTermo(p.texto, forma, doPacote?.get(p.glId)) : { texto: p.texto, dica: null, nome: null }
         return (

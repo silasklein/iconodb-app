@@ -101,6 +101,13 @@
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
+/* O motivo principal da peça só da CSSL, embaixo do título (O-6, 04/12/2026). */
+.item-motivo {
+  margin: 6px 0 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--secundario);
+}
 .item-ficha {
   margin: 22px 24px 0;
   display: flex;

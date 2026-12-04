@@ -119,3 +119,34 @@
     margin: 8px 0 0;
   }
 }
+
+/* A descrição da CSSL (O-5, 04/12/2026): as citações bibliográficas entre parênteses em tom mais claro, para o texto
+   correr; a longa começa em umas 6 linhas, com «Ler tudo». */
+.voz-cssl .texto-citacao {
+  color: var(--secundario);
+}
+.voz-cssl-recolhida .leitura-texto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+.voz-cssl-ler-tudo {
+  min-height: var(--alvo-toque);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media (pointer: fine) {
+  .voz-cssl-ler-tudo {
+    min-height: var(--alvo-mouse);
+  }
+}

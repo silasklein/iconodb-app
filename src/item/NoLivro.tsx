@@ -20,6 +20,14 @@ function tituloDaSubcolecao(s: NonNullable<LugarNoLivro['subcolecao']>, idioma: 
 }
 
 /**
+ * O caminho de um lugar do livro em parágrafos como «No livro» o mostra, em texto («III. … › 1. …»): a voz da figura não
+ * repete o caminho do § quando é este (auditoria de UI de 04/12/2026, O-3).
+ */
+export function caminhoNoLivroEmTexto(l: LugarNoLivro, idioma: Idioma): string {
+  return [tituloDoGrupo(l.grupo, idioma).texto, ...(l.subcolecao ? [tituloDaSubcolecao(l.subcolecao, idioma).texto] : [])].join(' › ')
+}
+
+/**
  * «No livro» (quadro `Objeto`): uma linha por lugar do objeto nos livros. A linha começa com o nome do livro em texto
  * («IPIAO III · …», decisões 83 e 87), para distinguir as linhas quando o objeto está em mais de um livro, e segue com o
  * caminho em links: o período (a obra nas Coleções) › o grupo › a subcoleção, quando há. Sem período, o link já mostra o

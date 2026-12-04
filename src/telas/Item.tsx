@@ -24,9 +24,11 @@ import { acharLinks } from '../item/links'
 import { trechosEmUtf16 } from '../item/offsets'
 import { PainelHipotese, type OrdemNoTexto } from '../item/PainelHipotese'
 import { LARGURA_DO_PAINEL_LATERAL } from '../item/CascaDoPainel'
-import { NoLivro } from '../item/NoLivro'
+import { caminhoNoLivroEmTexto, NoLivro } from '../item/NoLivro'
 import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
+import { nomeDaHipotese } from '../item/rotulos'
+import { useFormasEmUso } from '../glossario/doUsuario'
 import { useResumoDasHipoteses } from '../item/resumoDasHipoteses'
 import { camposDoCatalogo, Catalogo, contarHipoteses, contarObras, HipotesesPorNivel, irmasDaHipotese, Relacoes, Secao, TextoComTermos } from '../item/Secoes'
 import { abbildungDe, campoDoCredito, CreditoDaFigura, figurasDe, MarcaDoTexto, numeroDaFigura, pecasDoCapituloDe, VozDaFigura, VozDaPecaDoCapitulo } from '../item/Figura'
@@ -800,7 +802,15 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         ))}
         {figuras.map((f) => {
           const campo = soFigura ? null : campoDoCredito(d.catalogo, f)
-          return <VozDaFigura key={f.id} item={f} credito={campo && <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} comPrefixo />} />
+          const lugar = d.noLivro.find((l) => l.publicacao === f.publicacao && l.emParagrafos)
+          return (
+            <VozDaFigura
+              key={f.id}
+              item={f}
+              credito={campo && <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} comPrefixo />}
+              caminhoDoNoLivro={lugar ? caminhoNoLivroEmTexto(lugar, idioma) : null}
+            />
+          )
         })}
         {/* A peça do catálogo da Nunn: as seções que a discutem (29/11/2026), depois da descrição do catálogo, se houver. */}
         {pecasDoCapitulo.map((p) => (
@@ -1006,6 +1016,7 @@ function AvisoDaImagem({ aviso, comPorEnviar, aoFechar }: { aviso: AvisoDoItem |
  */
 function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe; skcLigados: readonly string[]; livrosLigados: readonly string[]; daCssl?: readonly RegistroCssl[] }) {
   const numeracao = useNumeracao()
+  const formas = useFormasEmUso()
   const outros = useCarregar(() => fontesDosObjetos(livrosLigados), livrosLigados.join('|'))
   const esperando = livrosLigados.length > 0 && outros.fase === 'carregando'
   // A figura sozinha (Tarefa 24, decisão 91 a1): o título é o rótulo dela («GGG: 3b», decisão 39), e o rótulo de cima diz
@@ -1041,6 +1052,10 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
         textoDosNumerosNasFontes([...d.itens.filter((i) => i.publicacao !== 'CSSL').map((i) => i.referencia), ...(outros.fase === 'ok' ? outros.dados : [])], skcLigados, numeracao)
   const rotuloDaFigura = soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero
   const titulo = daNunn ? rotuloDaFigura : (d.descricao ?? d.tipo ?? rotuloDaFigura)
+  // A peça só da CSSL tem por título só o tipo («Escaraboide»): embaixo, o motivo principal, a 1ª hipótese iconográfica
+  // (auditoria de UI de 04/12/2026, O-6). Sem hipótese iconográfica, nada.
+  const soCssl = d.itens.every((i) => i.publicacao === 'CSSL') && daCssl.length > 0
+  const motivo = soCssl ? motivoPrincipal(d, formas) : null
   return (
     <div className="item-cabeca" data-testid="item-cabeca">
       <p className="item-rotulo">
@@ -1051,8 +1066,19 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
         </span>
       </p>
       <h1>{titulo}</h1>
+      {motivo && (
+        <p className="item-motivo" data-testid="item-motivo">
+          {motivo}
+        </p>
+      )}
     </div>
   )
+}
+
+/** O motivo principal da peça: o termo da 1ª hipótese iconográfica (O-6), com a forma do pacote; null sem ela. */
+function motivoPrincipal(d: Pick<ItemDetalhe, 'hipotesesPorNivel'>, formas: ReadonlyMap<string, string>): string | null {
+  const h = d.hipotesesPorNivel.iconographic[0]
+  return h ? nomeDaHipotese(h, formas) : null
 }
 
 /** "2 · 1 do livro; 1 SKC (Museu de Teste)" (PC-ItemAdicionarImagem (b)). */
