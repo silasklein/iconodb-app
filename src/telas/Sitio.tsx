@@ -17,7 +17,7 @@ import { usePacoteDeSitios, useResolucaoDeSitios } from '../sitios/useResolucao'
 import { excluirSitio, marcarComoParte, restaurarSitio, soltarParte } from '../sitios/operacoes'
 import { arvoreDasPartes, CaminhoDoSitio, MarcarComoParte, SecaoDePartes } from '../sitios/Partes'
 import { grupoDeCadaSitio, gruposDaArvore, objetosDaArvore, type ObjetoLigado } from '../sitios/objetosDaArvore'
-import { nosPeriodos, usePeriodosDoEndereco } from '../sitios/usePeriodos'
+import { nasClasses, nomesDasClasses, nosPeriodos, useClassesDoEndereco, useClassesDosObjetos, usePeriodosDoEndereco } from '../sitios/usePeriodos'
 import { nomeDoPeriodo } from '../objetos-skc/numeracao'
 import { campoEscrito, grafiasDoSitio, grafiasProprias, PACOTE_VAZIO, type GrafiaVista } from '../sitios/resolucao'
 import { useRascunhoDaCoordenada } from '../sitios/rascunho'
@@ -167,10 +167,16 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
   const objetos = useObjetosDoSitio(id, livro?.objetos ?? [])
   // O filtro de período da lista (`?periodos=`, 29/11/2026): só os objetos desses períodos, até «Mostrar todos».
   const periodos = usePeriodosDoEndereco()
-  const chaveDoFiltro = `${id}|${periodos.join(',')}`
+  // e o da classe do artefato (`?classes=`, 04/12/2026), cruzado com o de período
+  const classes = useClassesDoEndereco()
+  const mapaDasClasses = useClassesDosObjetos(classes.length > 0)
+  const comFiltro = periodos.length > 0 || classes.length > 0
+  const chaveDoFiltro = `${id}|${periodos.join(',')}|${classes.join(',')}`
   const [todosDoFiltro, setTodosDoFiltro] = useState<string | null>(null)
-  const filtrando = periodos.length > 0 && todosDoFiltro !== chaveDoFiltro
-  const doPeriodo = useMemo(() => nosPeriodos(objetos, periodos), [objetos, periodos])
+  const filtrando = comFiltro && todosDoFiltro !== chaveDoFiltro
+  const doPeriodo = useMemo(() => nasClasses(nosPeriodos(objetos, periodos), classes, mapaDasClasses), [objetos, periodos, classes, mapaDasClasses])
+  const nomeDoFiltro = [periodos.join(', '), nomesDasClasses(classes)].filter(Boolean).join(' · ')
+  const nomeLongoDoFiltro = [periodos.map(nomeDoPeriodo).join(', '), nomesDasClasses(classes)].filter(Boolean).join(' · ')
   const mostrados = filtrando ? doPeriodo : objetos
   const todos = useSitiosParaComparar()
   const sobre = useSobreOsSitios()
@@ -628,26 +634,26 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
         titulo="Objetos"
         objetos={objetosEmOrdem}
         computador={computador}
-        {...(periodos.length > 0
+        {...(comFiltro
           ? {
               contagem: (
                 <span className="codigo" data-testid="objetos-do-periodo">
                   {filtrando ? `${numeroPtBr(doPeriodo.length)} de ${numeroPtBr(objetos.length)}` : numeroPtBr(objetos.length)}
                   <span className="so-leitor"> {objetos.length === 1 ? 'objeto' : 'objetos'}</span>
-                  {filtrando && ` · ${periodos.join(', ')}`}
+                  {filtrando && ` · ${nomeDoFiltro}`}
                 </span>
               ),
               acao: (
                 <button
                   type="button"
                   className="sitio-link-botao sitio-filtro-periodo"
-                  aria-label={filtrando ? `Mostrar todos os ${numeroPtBr(objetos.length)} objetos` : `Só ${periodos.map(nomeDoPeriodo).join(', ')}`}
+                  aria-label={filtrando ? `Mostrar todos os ${numeroPtBr(objetos.length)} objetos` : `Só ${nomeLongoDoFiltro}`}
                   onClick={() => setTodosDoFiltro(filtrando ? chaveDoFiltro : null)}
                 >
-                  {filtrando ? 'Mostrar todos' : `Só ${periodos.join(', ')}`}
+                  {filtrando ? 'Mostrar todos' : `Só ${nomeDoFiltro}`}
                 </button>
               ),
-              vazio: filtrando ? `Nenhum objeto de ${periodos.map(nomeDoPeriodo).join(', ')} neste sítio.` : undefined,
+              vazio: filtrando ? `Nenhum objeto de ${nomeLongoDoFiltro} neste sítio.` : undefined,
             }
           : {})}
         em={(o) => (o.parte !== undefined && sobre ? sobre.nome(o.parte) : null)}

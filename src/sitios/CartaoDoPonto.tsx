@@ -14,7 +14,7 @@ import type { ObjetoResumo } from '../banco/tipos'
 import { eSitioSkc } from './modelo'
 import type { PontoDoMapa, SitioNoMapa } from './mapa'
 import { nomeDaRegiao } from './regioes'
-import { nosPeriodos, usePeriodosDoEndereco } from './usePeriodos'
+import { nasClasses, nosPeriodos, useClassesDoEndereco, useClassesDosObjetos, usePeriodosDoEndereco } from './usePeriodos'
 import '../imagens-usuario/MarcaSkc.css'
 import './CartaoDoPonto.css'
 
@@ -52,7 +52,8 @@ export const CartaoDoPonto = forwardRef<HTMLDivElement, Props>(function CartaoDo
   const coordenada = doUsuario ? coordenadaAte5(ponto.lat, ponto.lon) : coordenadaEmGraus(ponto.lat, ponto.lon, 3)
   const Titulo = computador ? 'span' : 'h2'
   const periodos = usePeriodosDoEndereco()
-  const contaDoPonto = periodos.length > 0 ? objetosNoFiltro(ponto.sitios.reduce((n, s) => n + (s.nosPeriodos ?? 0), 0), ponto.objetos) : objetosEm(ponto.objetos)
+  const classes = useClassesDoEndereco()
+  const contaDoPonto = periodos.length > 0 || classes.length > 0 ? objetosNoFiltro(ponto.sitios.reduce((n, s) => n + (s.nosPeriodos ?? 0), 0), ponto.objetos) : objetosEm(ponto.objetos)
   // Os objetos «do texto» de cada sítio, contados quando os objetos dele chegam (a linha de cima diz quantos são)
   const [doTexto, setDoTexto] = useState<Record<string, DoTexto>>({})
   const aoContar = useCallback((id: string, d: DoTexto) => {
@@ -102,7 +103,11 @@ function SitioDoCartao({
   const todos = useObjetosDoSitio(s.id, livro?.objetos ?? SEM_OBJETOS)
   // Com o filtro de período da lista, só as miniaturas desses períodos (o «Abrir sítio» leva o filtro; 29/11/2026)
   const periodos = usePeriodosDoEndereco()
-  const objetos = useMemo(() => nosPeriodos(todos, periodos), [todos, periodos])
+  // e da classe do artefato (04/12/2026): só as miniaturas das classes marcadas
+  const classes = useClassesDoEndereco()
+  const mapaDasClasses = useClassesDosObjetos(classes.length > 0)
+  const objetos = useMemo(() => nasClasses(nosPeriodos(todos, periodos), classes, mapaDasClasses), [todos, periodos, classes, mapaDasClasses])
+  const filtrando = periodos.length > 0 || classes.length > 0
   const mostrados = computador ? objetos.slice(0, 4) : objetos
   const mais = objetos.length - mostrados.length
   const comTexto = objetos.filter((o) => o.achadoDoTexto)
@@ -119,7 +124,7 @@ function SitioDoCartao({
           {s.nome}
           <span>
             {' '}
-            · {periodos.length > 0 ? objetosNoFiltro(s.nosPeriodos ?? objetos.length, s.objetos) : objetosEm(s.objetos)}
+            · {filtrando ? objetosNoFiltro(s.nosPeriodos ?? objetos.length, s.objetos) : objetosEm(s.objetos)}
             {textoDoTexto(contagem)}
           </span>
         </p>
@@ -149,7 +154,7 @@ function SitioDoCartao({
         </ul>
       )}
       {carga.fase !== 'erro' && objetos.length === 0 && carga.fase === 'ok' && (
-        <p className="cartao-ponto-vazio">{periodos.length > 0 && todos.length > 0 ? 'Nenhum objeto desses períodos neste sítio.' : 'Nenhum objeto neste sítio.'}</p>
+        <p className="cartao-ponto-vazio">{filtrando && todos.length > 0 ? (classes.length > 0 ? 'Nenhum objeto desses filtros neste sítio.' : 'Nenhum objeto desses períodos neste sítio.') : 'Nenhum objeto neste sítio.'}</p>
       )}
       <Link className="cartao-ponto-abrir" to={`/sitio/${encodeURIComponent(s.id)}`} aria-label={comTitulo ? `Abrir sítio ${s.nome}` : undefined} data-abrir="">
         Abrir sítio

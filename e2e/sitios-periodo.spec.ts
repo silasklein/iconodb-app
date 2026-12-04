@@ -83,3 +83,27 @@ test('o sítio aberto da lista filtrada: só os objetos do período, o cartão d
     expect(scroll).toBeLessThanOrEqual(janela)
   }
 })
+
+test('o filtro de classe também filtra o cartão do mapa e o sítio aberto (pedido de 04/12/2026)', async ({ page }, info) => {
+  const celular = info.project.name.startsWith('celular')
+  await entrar(page)
+  await page.goto('#/sitios?classes=sem')
+  const linha = linhas(page).first()
+  await expect(linha).toBeVisible()
+  const nome = (await linha.getAttribute('data-sitio')) ?? ''
+  await linha.getByRole('button', { name: /no mapa$/ }).click()
+  const cartao = page.getByRole('dialog', { name: /^Sítio selecionado:/ })
+  const texto = (await cartao.textContent()) ?? ''
+  const [, n, total] = texto.match(/(\d+)\/(\d+) objetos/) ?? []
+  expect(Number(n)).toBeGreaterThan(0)
+  expect(Number(n)).toBeLessThanOrEqual(Number(total))
+  await expect(cartao.getByRole('list', { name: /^Objetos de / }).getByRole('listitem')).toHaveCount(celular ? Number(n) : Math.min(Number(n), 4))
+  await cartao.getByRole('link', { name: /Abrir sítio/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/sitio/${nome}\\?.*classes=sem`))
+  const secao = page.getByRole('region', { name: 'Objetos deste sítio' })
+  await expect(secao.getByTestId('objetos-do-periodo')).toHaveText(new RegExp(`^${n} de ${total}\\s*objetos · `))
+  if (Number(n) < Number(total)) {
+    await secao.getByRole('button', { name: `Mostrar todos os ${total} objetos` }).click()
+    await expect(secao.getByRole('button', { name: /^Só / })).toBeVisible()
+  }
+})
