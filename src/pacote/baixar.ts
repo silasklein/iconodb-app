@@ -173,13 +173,39 @@ async function mapaEmParalelo<T, R>(itens: T[], quantos: number, fazer: (item: T
 
 async function pedirPersistencia(armazem: Armazem): Promise<void> {
   if (await lerPersistencia(armazem)) return
-  let concedido = false
+  await gravarJson(armazem, ARQUIVO_PERSISTENCIA, { concedido: await persistir(), em: Date.now() })
+}
+
+/** navigator.storage.persist(), sem lançar. */
+async function persistir(): Promise<boolean> {
   try {
-    concedido = (await navigator.storage?.persist?.()) === true
+    return (await navigator.storage?.persist?.()) === true
   } catch {
-    concedido = false
+    return false
   }
-  await gravarJson(armazem, ARQUIVO_PERSISTENCIA, { concedido })
+}
+
+/** De quanto em quanto tempo pedir de novo, depois de uma recusa (o Chrome concede depois de uso frequente). */
+export const PEDIR_PERSISTENCIA_DE_NOVO_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * Na abertura do app (auditoria de 04/12/2026, S1): o primeiro pedido é o do primeiro download; se o navegador recusou,
+ * pede de novo de semana em semana, porque sem armazenamento persistente o navegador pode apagar o pacote e, pior, as
+ * notas ainda não enviadas. Já concedido (ou o navegador diz que já é persistente): só registra. Nunca lança.
+ */
+export async function pedirPersistenciaDeNovo(armazem: Armazem = armazemPadrao(), agora: number = Date.now()): Promise<void> {
+  try {
+    const p = await lerPersistencia(armazem)
+    if (!p || p.concedido) return
+    if ((await navigator.storage?.persisted?.().catch(() => false)) === true) {
+      await gravarJson(armazem, ARQUIVO_PERSISTENCIA, { concedido: true, em: agora })
+      return
+    }
+    if (p.em !== undefined && agora - p.em < PEDIR_PERSISTENCIA_DE_NOVO_MS) return
+    await gravarJson(armazem, ARQUIVO_PERSISTENCIA, { concedido: await persistir(), em: agora })
+  } catch {
+    // sem armazém ou sem API: nada a fazer
+  }
 }
 
 /** Depois da troca: tira do aparelho o que deixou de valer. Falhar aqui não desfaz a troca. */

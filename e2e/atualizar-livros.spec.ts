@@ -71,13 +71,14 @@ test('um pacote novo no Dropbox: a faixa no Início, «Atualizar os livros», s�
   await semRolagemHorizontal(page, 'Início com a faixa')
   await foto(page, 'inicio-faixa', faixa)
 
-  // 4. A tela de Sincronização já mostra o que a abertura achou; «Procurar livros novos» confirma.
+  // 4. A tela de Sincronização já mostra o que a abertura achou; «Procurar livros novos» confirma. O manifesto do Dropbox é
+  // o mesmo (a mesma identidade, o content_hash): a resposta guardada vale, sem baixá-lo de novo (auditoria de 04/12/2026).
   await page.goto('#/sincronizacao')
   const livros = page.getByRole('region', { name: 'Livros' })
   await expect(livros.getByRole('button', { name: 'Atualizar os livros' })).toBeVisible()
   await livros.getByRole('button', { name: 'Procurar livros novos' }).click()
-  await expect.poll(() => manifestos(dropbox)).toBe(3)
   await expect(livros.getByText('Há uma versão nova dos livros no Dropbox: TESTE I, TESTEG, TESTEN, TESTEGEN.')).toBeVisible()
+  expect(manifestos(dropbox)).toBe(2)
   await semRolagemHorizontal(page, 'Sincronização com livros novos')
   await foto(page, 'sincronizacao-livros-novos', livros)
 
@@ -100,11 +101,12 @@ test('um pacote novo no Dropbox: a faixa no Início, «Atualizar os livros», s�
   await livros.getByRole('button', { name: 'Procurar livros novos' }).click()
   await expect(livros.getByText('Os livros estão em dia.')).toBeVisible()
   await foto(page, 'sincronizacao-em-dia', livros)
+  // A abertura nova pergunta só a identidade do manifesto: é a do pacote que está no aparelho, e nada é baixado.
   const vistos = manifestos(dropbox)
   await page.goto('./')
   await expect(verbetes(page)).toHaveText('11')
-  await expect.poll(() => manifestos(dropbox)).toBe(vistos + 1)
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(1000)
+  expect(manifestos(dropbox)).toBe(vistos)
   await expect(page.getByRole('button', { name: 'Atualizar os livros' })).toHaveCount(0)
 })
 

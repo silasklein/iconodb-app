@@ -9,7 +9,7 @@
  * - a listagem de usuario/ (api.dropboxapi.com/2/files/list_folder) responde que a pasta não existe;
  * - o envio (content.dropboxapi.com/2/files/upload) de um arquivo em usuario/, no modo "add" que o app usa: guarda o
  *   conteúdo na memória do teste (`enviados`), devolve um rev e, para o mesmo caminho com outro conteúdo, o conflito
- *   do Dropbox; e, sobre o que foi enviado, o get_metadata (com o content_hash) e o download, que o app usa para
+ *   do Dropbox; e, sobre o que foi enviado e sobre o pacote, o get_metadata (com o content_hash) e o download, que o app usa para
  *   resolver esse conflito. É o mínimo para o app sincronizar o que se escreve pela tela; a e2e de dois aparelhos
  *   (Tarefa 17) vai além.
  *
@@ -319,7 +319,9 @@ async function responder(route: Route, estado: DropboxSimulado, quem: string): P
     if (recusa) return recusa
     const corpo = JSON.parse(pedido.postData() ?? '{}') as { path?: string }
     const caminho = (corpo.path ?? '').replace(/^\//, '')
-    const bytes = estado.enviados.get(caminho)
+    // Também os arquivos do pacote: o app pergunta a identidade do manifesto (o content_hash) para saber se há livros novos
+    // sem baixá-lo (auditoria de 04/12/2026).
+    const bytes = caminho.startsWith('usuario/') ? estado.enviados.get(caminho) : (estado.pacoteTrocado.get(caminho) ?? lerDoPacote(caminho) ?? undefined)
     const json = { ...CORS, 'content-type': 'application/json' }
     if (!bytes) return route.fulfill({ status: 409, headers: json, body: JSON.stringify({ error_summary: 'path/not_found/..', error: { '.tag': 'path', path: { '.tag': 'not_found' } } }) })
     return route.fulfill({ status: 200, headers: json, body: JSON.stringify(metadadosDe(caminho, bytes, revAtual(estado, caminho, bytes))) })

@@ -100,6 +100,9 @@ export async function gravarEstado(armazem: Armazem, manifesto: Manifesto): Prom
   await gravarJson(armazem, ARQUIVO_ESTADO_TMP, manifesto)
   await gravarJson(armazem, ARQUIVO_ESTADO, manifesto)
   guardados.delete(armazem)
+  // Gravado por inteiro: a cópia (~10 MB com a CSSL) já não é preciso (auditoria de 04/12/2026, T4). Se ficar (falha aqui),
+  // não faz mal: só é lida quando o estado.json está ilegível.
+  await armazem.remover(ARQUIVO_ESTADO_TMP).catch(() => undefined)
 }
 
 /**
@@ -120,6 +123,8 @@ export async function lerArquivoDoPacote(caminho: string, armazem: Armazem = arm
 
 export interface Persistencia {
   concedido: boolean
+  /** Quando foi pedido (ms desde 1970). Ausente nos registros de antes de 04/12/2026. */
+  em?: number
 }
 
 export function lerPersistencia(armazem: Armazem = armazemPadrao()): Promise<Persistencia | null> {

@@ -18,6 +18,8 @@ import {
   lerArquivoDoPacote,
   lerEstado,
   lerPersistencia,
+  pedirPersistenciaDeNovo,
+  PEDIR_PERSISTENCIA_DE_NOVO_MS,
   sha256,
   sincronizarPacote,
   TRAVA_DE_SINCRONIZACAO,
@@ -525,11 +527,19 @@ describe('sincronizarPacote', () => {
   })
 
   describe('leitura do estado', () => {
-    it('estado.json cortado: vale o estado.tmp, gravado antes', async () => {
+    it('depois de gravar o estado.json por inteiro, a cópia estado.tmp sai (auditoria de 04/12/2026, T4)', async () => {
+      const { armazem, opcoes } = ambiente()
+      await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)
+      expect(await armazem.existe('estado.json')).toBe(true)
+      expect(await armazem.existe('estado.tmp')).toBe(false)
+    })
+
+    it('estado.json cortado no meio da gravação (a cópia estado.tmp, gravada antes, ainda está lá): vale a cópia', async () => {
       const { armazem, opcoes } = ambiente()
       await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)
       const manifesto = await lerManifesto(fonteDeTeste())
       const inteiro = (await armazem.ler('estado.json'))!
+      await armazem.gravar('estado.tmp', inteiro) // a cópia, gravada antes
       await armazem.gravar('estado.json', inteiro.slice(0, 40)) // gravação cortada
       expect(await lerEstado(armazem)).toEqual(manifesto)
       expect(await igual(lerArquivoDoPacote('nucleo/comum.sqlite', armazem), doDisco('nucleo/comum.sqlite'))).toBe(true)
@@ -581,7 +591,7 @@ describe('sincronizarPacote', () => {
 
       await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)
       expect(persist).toHaveBeenCalledTimes(1)
-      expect(await lerPersistencia(armazem)).toEqual({ concedido: true })
+      expect(await lerPersistencia(armazem)).toMatchObject({ concedido: true })
 
       await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)
       expect(persist).toHaveBeenCalledTimes(1)
@@ -600,17 +610,50 @@ describe('sincronizarPacote', () => {
       const persist = simularPersist(false)
       const { armazem, opcoes } = ambiente()
       expect(await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)).toBe('atualizado')
-      expect(await lerPersistencia(armazem)).toEqual({ concedido: false })
+      expect(await lerPersistencia(armazem)).toMatchObject({ concedido: false })
       expect(await lerEstado(armazem)).not.toBeNull()
       await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)
       expect(persist).toHaveBeenCalledTimes(1)
+    })
+
+    it('pedirPersistenciaDeNovo: depois de uma recusa, pede de novo só passada uma semana', async () => {
+      const persist = simularPersist(false)
+      const { armazem, opcoes } = ambiente()
+      await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)
+      expect(persist).toHaveBeenCalledTimes(1)
+      const em = (await lerPersistencia(armazem))!.em!
+      await pedirPersistenciaDeNovo(armazem, em + 60_000)
+      expect(persist).toHaveBeenCalledTimes(1)
+      await pedirPersistenciaDeNovo(armazem, em + PEDIR_PERSISTENCIA_DE_NOVO_MS + 1)
+      expect(persist).toHaveBeenCalledTimes(2)
+    })
+
+    it('pedirPersistenciaDeNovo: concedido não pede mais; o navegador já persistente só registra', async () => {
+      const persist = vi.fn(async () => true)
+      const persisted = vi.fn(async () => true)
+      vi.stubGlobal('navigator', { ...navigator, storage: { persist: vi.fn(async () => false) } })
+      const { armazem, opcoes } = ambiente()
+      await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)
+      vi.stubGlobal('navigator', { ...navigator, storage: { persist, persisted } })
+      await pedirPersistenciaDeNovo(armazem, Date.now() + PEDIR_PERSISTENCIA_DE_NOVO_MS + 1)
+      expect(persist).not.toHaveBeenCalled()
+      expect(await lerPersistencia(armazem)).toMatchObject({ concedido: true })
+      await pedirPersistenciaDeNovo(armazem)
+      expect(persisted).toHaveBeenCalledTimes(1)
+    })
+
+    it('pedirPersistenciaDeNovo: sem pacote baixado (sem registro), não pede (o primeiro pedido é o do download)', async () => {
+      const persist = simularPersist(true)
+      const { armazem } = ambiente()
+      await pedirPersistenciaDeNovo(armazem)
+      expect(persist).not.toHaveBeenCalled()
     })
 
     it('com erro na API, a sincronização termina do mesmo jeito', async () => {
       vi.stubGlobal('navigator', { ...navigator, storage: { persist: vi.fn(() => Promise.reject(new Error('x'))) } })
       const { armazem, opcoes } = ambiente()
       expect(await sincronizarPacote(fonteDeTeste(), semProgresso, opcoes)).toBe('atualizado')
-      expect(await lerPersistencia(armazem)).toEqual({ concedido: false })
+      expect(await lerPersistencia(armazem)).toMatchObject({ concedido: false })
     })
   })
 })
