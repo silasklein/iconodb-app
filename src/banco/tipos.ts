@@ -344,6 +344,8 @@ export interface ObjetoResumo {
   sitio: string | null
   /** O id do sítio (`<SIGLA>-<n>` do livro, ou `SI-…` numa ficha SKC); null sem sítio. */
   sitioId?: string | null
+  /** O motivo principal da peça só da CSSL (a 1ª hipótese iconográfica; O-6 de 04/12/2026): o cartão o põe ao lado do tipo. */
+  motivo?: string
   miniatura: string | null
   display_mode: ModoDeExibicao | null
   /** Objeto da camada do usuário (SKC), vindo da busca: sem itemId do pacote, miniatura nem modo de exibição. */

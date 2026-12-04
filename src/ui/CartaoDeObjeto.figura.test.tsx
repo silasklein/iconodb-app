@@ -36,10 +36,17 @@ describe.each([
     expect(screen.getByRole('link').querySelector('.cartao-sitio')).toHaveTextContent(/^Tell Achado Teste$/)
   })
 
-  it('o objeto do catálogo sem tipo continua com «—»', () => {
+  it('o objeto do catálogo sem tipo continua com «—»; embaixo, o sítio e a fonte, como em todo cartão (B-4, 04/12/2026)', () => {
     mostrar(doCatalogo, grande)
     const cartao = screen.getByRole('link')
     expect(cartao.querySelector('.cartao-tipo')).toHaveTextContent(/^—$/)
-    expect(cartao.querySelector('.cartao-sitio')).toHaveTextContent(grande ? /^TESTE I: 6$/ : /^$/)
+    expect(cartao.querySelector('.cartao-sitio')).toHaveTextContent(grande ? /^sem sítio · TESTE I: 6$/ : /^sem sítio · TESTE$/)
+  })
+
+  it('a peça só da CSSL: o tipo com o motivo, o sítio e «CSSL» (O-6, B-4)', () => {
+    mostrar({ numero: 'SD00001', itemId: 'CSSL-u', origem: 'CSSL Tell Novo 7', tipo: 'Escaraboide', motivo: 'leão de teste', sitio: 'Tell Novo', miniatura: null, display_mode: null }, grande)
+    const cartao = screen.getByRole('link')
+    expect(cartao.querySelector('.cartao-tipo')).toHaveTextContent(/^Escaraboide · leão de teste$/)
+    expect(cartao.querySelector('.cartao-sitio')).toHaveTextContent(grande ? /^Tell Novo · CSSL Tell Novo 7$/ : /^Tell Novo · CSSL$/)
   })
 })

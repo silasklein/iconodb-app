@@ -436,9 +436,15 @@ async function itensDosSitiosDaCssl(ids: readonly string[]): Promise<Map<string,
   return saida
 }
 
-const SQL_RESUMO_DA_CSSL = (onde: string, comSitios: boolean) => `
+/** O motivo da peça só da CSSL (O-6, B-4; 04/12/2026): o termo da 1ª hipótese iconográfica do registro, em português. */
+const SQL_MOTIVO_DA_CSSL = `(SELECT coalesce(ge.pt, ge.de) FROM ${ESQUEMA_DA_CSSL}.hypothesis h
+     JOIN ${ESQUEMA_DA_CSSL}.hypothesis_term ht ON ht.hypothesis_id = h.id JOIN main.glossary_entry ge ON ge.id = ht.glossary_id
+    WHERE h.uuid = r.uuid AND h.level = 'iconographic' ORDER BY h.id LIMIT 1)`
+
+const SQL_RESUMO_DA_CSSL = (onde: string, comSitios: boolean, comMotivo = false) => `
   SELECT g.item_id AS item_id, g.objeto AS numero, r.identificador AS identificador, r.sitio AS sitio, r.objeto AS objeto,
          ${comSitios ? `(SELECT st.numero FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st WHERE st.uuid = r.sitio_uuid)` : 'NULL'} AS sitio_numero,
+         ${comMotivo ? SQL_MOTIVO_DA_CSSL : 'NULL'} AS motivo,
          (SELECT texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = r.uuid AND t.campo = 'objeto') AS objeto_pt,
          (SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS miniatura,
          (SELECT display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS modo
@@ -454,6 +460,7 @@ const resumoDaCssl = (l: L): ObjetoResumo => ({
   // O sítio do cadastro (auditoria de UI de 04/12/2026, N-1): `CSSL-<n>`, que as telas resolvem como os do livro (o nome de agora
   // e o destino da mescla do pacote, `cssl_sitio.alvo`). Sem a tabela de sítios (pacote antigo), sem id.
   sitioId: n(l.sitio_numero) !== null ? `${PREFIXO_DO_SITIO_DA_CSSL}${n(l.sitio_numero)}` : null,
+  ...(s(l.motivo) ? { motivo: s(l.motivo)! } : {}),
   miniatura: s(l.miniatura),
   display_mode: s(l.modo) as ModoDeExibicao | null,
 })
@@ -461,7 +468,7 @@ const resumoDaCssl = (l: L): ObjetoResumo => ({
 /** Os resumos das peças só da CSSL destes itens `CSSL-<uuid>` (na ordem dada). [] sem a CSSL no pacote. */
 async function resumosDaCssl(itens: readonly string[]): Promise<ObjetoResumo[]> {
   if (itens.length === 0 || !(await temTabelaDaCssl('cssl_ligacao'))) return []
-  const linhas = await executar<L>(SQL_RESUMO_DA_CSSL(`g.item_id IN ${EM_IDS}`, await temTabelaDaCssl('cssl_sitio')), { $ids: ids(itens) })
+  const linhas = await executar<L>(SQL_RESUMO_DA_CSSL(`g.item_id IN ${EM_IDS}`, await temTabelaDaCssl('cssl_sitio'), await temHipotesesDaCssl()), { $ids: ids(itens) })
   const porItem = new Map(linhas.map((l) => [s(l.item_id)!, resumoDaCssl(l)]))
   return itens.flatMap((id) => (porItem.has(id) ? [porItem.get(id)!] : []))
 }

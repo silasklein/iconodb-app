@@ -176,7 +176,7 @@ describe('Partes na página do sítio', () => {
     const objetos = screen.getByRole('region', { name: 'Objetos deste sítio' })
     const cartoes = () => within(objetos).getAllByRole('link')
     await waitFor(() =>
-      expect(cartoes().map((c) => [c.getAttribute('href'), c.querySelector('.cartao-sitio')?.textContent])).toEqual([
+      expect(cartoes().map((c) => [c.getAttribute('href'), c.querySelector('.cartao-sitio-nome')?.textContent])).toEqual([
         ['/item/CA00004', 'Tell Probe Teste'],
         ['/item/BA00002', 'Tell Probe Teste'],
         // a figura do TESTEG-2 (M6), com o link «do texto» ao § 2 de onde vem o achado
@@ -271,7 +271,7 @@ describe('Partes na página do sítio', () => {
     const objetos = screen.getByRole('region', { name: 'Objetos deste sítio' })
     await waitFor(() => expect(within(objetos).getAllByRole('link')).toHaveLength(4))
     // na ordem da árvore: o do todo, Área Teste BB, Túmulo T-1, Área Teste CC
-    expect(within(objetos).getAllByRole('link').map((c) => c.querySelector('.cartao-sitio')?.textContent)).toEqual([
+    expect(within(objetos).getAllByRole('link').map((c) => c.querySelector('.cartao-sitio-nome')?.textContent)).toEqual([
       'Tell Teste',
       'em Área Teste BB',
       'em Túmulo T-1',

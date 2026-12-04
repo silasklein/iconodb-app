@@ -22,6 +22,9 @@ interface Props {
   rodape?: ReactNode
 }
 
+/** A fonte do cartão pequeno: o livro do número na fonte («IPIAO II: 423» → «IPIAO», «CSSL Jericho 419» → «CSSL»). */
+const fonteCurta = (origem: string): string => /^[^\s:]+/.exec(origem)?.[0] ?? origem
+
 /** Um objeto na grade: miniatura (a principal do usuário, se houver), número (o identificador principal), tipo e sítio. Leva a /item/<número>. */
 export function CartaoDeObjeto({ objeto, state, grande = false, em, rodape }: Props) {
   // O sítio de agora (Tarefa 12): o nome corrigido, o sítio que a pessoa escolheu para o objeto; excluído, com a marca.
@@ -45,8 +48,13 @@ export function CartaoDeObjeto({ objeto, state, grande = false, em, rodape }: Pr
         </span>
         {/* O SKC, Nr. (decisão 38), pequeno, sob o número: "SKC: 12" (decisão 39). */}
         {objeto.nrSkc !== undefined && <span className="cartao-nr-skc">{textoDoNrSkc(objeto.nrSkc)}</span>}
-        <span className="cartao-tipo">{objeto.tipo ?? figura ?? '—'}</span>
-        <span className="cartao-sitio">{figura ? sitio || 'sem sítio' : grande ? [sitio, objeto.origem].filter(Boolean).join(' · ') : sitio}</span>
+        {/* Um formato só para todas as fontes (B-4, 04/12/2026): o título (com o motivo da peça só da CSSL, O-6), e o sítio do
+            cadastro com a fonte («Jerusalém · CSSL»; no cartão grande, o número na fonte inteiro). */}
+        <span className="cartao-tipo">{[objeto.tipo ?? figura ?? '—', objeto.motivo].filter(Boolean).join(' · ')}</span>
+        <span className="cartao-sitio">
+          <span className="cartao-sitio-nome">{sitio || 'sem sítio'}</span>
+          {!figura && objeto.origem && <span className="cartao-fonte"> · {grande ? objeto.origem : fonteCurta(objeto.origem)}</span>}
+        </span>
       </span>
     </Link>
   )
