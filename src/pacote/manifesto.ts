@@ -74,6 +74,11 @@ export interface Fonte {
   /** Caminhos (relativos à raiz do pacote) de todos os arquivos sob o prefixo. */
   listar(prefixo?: string): Promise<string[]>
   baixar(caminho: string): Promise<ArrayBuffer>
+  /**
+   * A identidade do arquivo sem baixá-lo (no Dropbox, o `content_hash`): muda quando o conteúdo muda. Opcional: sem ela,
+   * quem pergunta «há livros novos?» baixa o manifesto inteiro, como antes. null se o arquivo não está lá.
+   */
+  identidade?(caminho: string): Promise<string | null>
 }
 
 /** O pacote é de outro schema: o app o recusa. */

@@ -320,3 +320,89 @@ describe('a procura da abertura e a de pedido', () => {
     parar()
   })
 })
+
+describe('o atalho da identidade do manifesto (auditoria de 04/12/2026): «há livros novos?» sem baixar ~10 MB', () => {
+  /** A Fonte com `identidade` (como o content_hash do Dropbox) e a contagem dos manifestos baixados. */
+  function comIdentidade(base: Fonte & { manifestos?: number }, id: () => string): Fonte & { manifestos: number; identidades: number } {
+    const f = {
+      manifestos: 0,
+      identidades: 0,
+      listar: (p?: string) => base.listar(p),
+      async baixar(caminho: string) {
+        if (caminho === MANIFESTO) f.manifestos++
+        return base.baixar(caminho)
+      },
+      async identidade(caminho: string) {
+        expect(caminho).toBe(MANIFESTO)
+        f.identidades++
+        return id()
+      },
+    }
+    return f
+  }
+
+  it('o aparelho tem o pacote daquele manifesto: em dia, sem baixar o manifesto', async () => {
+    const f = comIdentidade(fonteDeTeste(), () => 'A')
+    await sincronizarPacote(f, () => undefined, { armazem, cache: cacheMemoria() })
+    const baixadosNoDownload = f.manifestos
+    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'em-dia' })
+    expect(f.manifestos).toBe(baixadosNoDownload)
+  })
+
+  it('o manifesto mudou: baixa uma vez e guarda a resposta; a próxima abertura não baixa de novo', async () => {
+    await sincronizarPacote(comIdentidade(fonteDeTeste(), () => 'A'), () => undefined, { armazem, cache: cacheMemoria() })
+    const f = comIdentidade(await pacoteMaisNovo(), () => 'B')
+    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(f.manifestos).toBe(1)
+    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(f.manifestos).toBe(1)
+  })
+
+  it('depois de baixar o pacote novo: em dia, e a resposta «nova» guardada deixa de valer', async () => {
+    await sincronizarPacote(comIdentidade(fonteDeTeste(), () => 'A'), () => undefined, { armazem, cache: cacheMemoria() })
+    const f = comIdentidade(await pacoteMaisNovo(), () => 'B')
+    expect((await compararComODropbox(f, armazem, [])).tipo).toBe('nova')
+    await sincronizarPacote(f, () => undefined, { armazem, cache: cacheMemoria() })
+    const antes = f.manifestos
+    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'em-dia' })
+    expect(f.manifestos).toBe(antes)
+  })
+
+  it('o mesmo conteúdo com outra identidade (o arquivo foi regravado igual): confere uma vez e passa a lembrar', async () => {
+    await sincronizarPacote(comIdentidade(fonteDeTeste(), () => 'A'), () => undefined, { armazem, cache: cacheMemoria() })
+    const f = comIdentidade(fonteDeTeste(), () => 'A2')
+    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'em-dia' })
+    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'em-dia' })
+    expect(f.manifestos).toBe(1)
+  })
+
+  it('sem pacote no aparelho, a identidade não basta: nova', async () => {
+    const f = comIdentidade(fonteDeTeste(), () => 'A')
+    expect((await compararComODropbox(f, armazem, [])).tipo).toBe('nova')
+  })
+
+  it('pacote incompatível: a resposta também fica guardada para aquela identidade', async () => {
+    await comPacoteSintetico()
+    const f = comIdentidade(
+      fonteAlterada((m) => {
+        m.schema = 999
+      }),
+      () => 'X',
+    )
+    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'incompativel' })
+    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'incompativel' })
+    expect(f.manifestos).toBe(1)
+  })
+
+  it('sem internet ao pedir a identidade: o erro sobe, e procurarNovidade responde «desconhecida»', async () => {
+    await comPacoteSintetico()
+    const base = fonteDeTeste()
+    const f: Fonte = {
+      listar: (p) => base.listar(p),
+      baixar: (c) => base.baixar(c),
+      identidade: () => Promise.reject(new ErroDeRede('sem rede')),
+    }
+    await expect(compararComODropbox(f, armazem, [])).rejects.toBeInstanceOf(ErroDeRede)
+    expect(await procurarNovidade({ obterFonte: async () => f, armazem, ordemDosLivros: async () => [] })).toEqual({ tipo: 'desconhecida' })
+  })
+})

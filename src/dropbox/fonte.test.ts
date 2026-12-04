@@ -51,6 +51,21 @@ describe('fonteDropbox', () => {
     expect(new TextDecoder().decode(bytes)).toBe('conteudo de /nucleo/comum.sqlite')
   })
 
+  it('identidade: o content_hash dos metadados, sem baixar o arquivo (auditoria de 04/12/2026)', async () => {
+    const c = falso({ filesGetMetadata: vi.fn(async () => ({ result: { '.tag': 'file', content_hash: 'abc123', rev: 'r1' } })) })
+    usarCliente(c)
+    const fonte = (await fonteDropbox({ esperar: sem_espera }))!
+    expect(await fonte.identidade!('nucleo/manifest.json')).toBe('abc123')
+    expect(c.filesGetMetadata).toHaveBeenCalledWith({ path: '/nucleo/manifest.json' })
+    expect(c.filesDownload).not.toHaveBeenCalled()
+  })
+
+  it('identidade: sem o arquivo na pasta do app, ErroDePacoteAusente (como no baixar)', async () => {
+    usarCliente(falso({ filesGetMetadata: vi.fn().mockRejectedValue({ status: 409, error: { error_summary: 'path/not_found/..' } }) }))
+    const fonte = (await fonteDropbox({ esperar: sem_espera }))!
+    await expect(fonte.identidade!('nucleo/manifest.json')).rejects.toBeInstanceOf(ErroDePacoteAusente)
+  })
+
   it('repete em 429 e em falha de rede, e entrega quando volta', async () => {
     const download = vi
       .fn()
@@ -207,14 +222,19 @@ describe('fonteDropbox', () => {
 })
 
 describe('a Fonte do pacote é só leitura', () => {
-  it('expõe apenas listar e baixar, e nunca chama envio, cópia, movimento ou exclusão', async () => {
+  it('expõe apenas listar, baixar e identidade (os metadados), e nunca chama envio, cópia, movimento ou exclusão', async () => {
     const proibidos = ['filesUpload', 'filesUploadSessionStart', 'filesUploadSessionAppendV2', 'filesUploadSessionFinish', 'filesDelete', 'filesDeleteV2', 'filesMoveV2', 'filesCopyV2', 'filesCreateFolderV2', 'filesSaveUrl']
     const espioes = Object.fromEntries(proibidos.map((n) => [n, vi.fn()]))
-    const c = falso({ ...espioes, filesListFolder: vi.fn(async () => ({ result: { entries: [], has_more: false, cursor: 'c' } })) })
+    const c = falso({
+      ...espioes,
+      filesListFolder: vi.fn(async () => ({ result: { entries: [], has_more: false, cursor: 'c' } })),
+      filesGetMetadata: vi.fn(async () => ({ result: { '.tag': 'file', content_hash: 'h' } })),
+    })
     usarCliente(c)
     const fonte = (await fonteDropbox({ esperar: sem_espera }))!
-    expect(Object.keys(fonte).sort()).toEqual(['baixar', 'listar'])
+    expect(Object.keys(fonte).sort()).toEqual(['baixar', 'identidade', 'listar'])
     await fonte.baixar('nucleo/manifest.json')
+    await fonte.identidade!('nucleo/manifest.json')
     await fonte.listar('usuario')
     await fonte.listar('')
     for (const n of proibidos) expect(espioes[n]).not.toHaveBeenCalled()

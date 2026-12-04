@@ -19,6 +19,13 @@ export const ARQUIVO_ESTADO_TMP = 'estado.tmp'
 export const ARQUIVO_PROGRESSO = 'progresso.json'
 export const ARQUIVO_PERSISTENCIA = 'persistencia.json'
 export const ARQUIVO_PREFERENCIAS = 'preferencias.json'
+/**
+ * A identidade (no Dropbox, o `content_hash`) do manifesto que virou o estado.json, gravada no fim de cada download
+ * completo; e a última resposta de «há livros novos?» para um manifesto do Dropbox que o aparelho ainda não tem. Com
+ * elas, a abertura do app pergunta ao Dropbox só a identidade do manifesto (um pedido pequeno) e não baixa os ~10 MB dele.
+ */
+export const ARQUIVO_ORIGEM = 'origem.json'
+export const ARQUIVO_NOVIDADE = 'novidade.json'
 export const PASTA_BLOBS = 'blobs'
 
 export const caminhoDoBlob = (sha256: string) => `${PASTA_BLOBS}/${sha256}`
@@ -101,3 +108,20 @@ export async function lerPreferencias(armazem: Armazem = armazemPadrao()): Promi
 export function gravarPreferencias(preferencias: Preferencias, armazem: Armazem = armazemPadrao()): Promise<void> {
   return gravarJson(armazem, ARQUIVO_PREFERENCIAS, preferencias)
 }
+
+/** A identidade do manifesto que está no aparelho (ARQUIVO_ORIGEM), ou null. */
+export async function lerOrigem(armazem: Armazem = armazemPadrao()): Promise<string | null> {
+  const o = await lerJson<{ manifesto?: unknown }>(armazem, ARQUIVO_ORIGEM)
+  return typeof o?.manifesto === 'string' && o.manifesto !== '' ? o.manifesto : null
+}
+
+/**
+ * Depois de um download completo: grava a identidade do manifesto que virou o estado.json (sem ela, apaga a anterior,
+ * que já não vale) e esquece a resposta guardada de «há livros novos?», que era sobre o pacote de antes.
+ */
+export async function gravarOrigem(armazem: Armazem, id: string | null): Promise<void> {
+  await armazem.remover(ARQUIVO_NOVIDADE).catch(() => undefined)
+  if (id) await gravarJson(armazem, ARQUIVO_ORIGEM, { manifesto: id })
+  else await armazem.remover(ARQUIVO_ORIGEM).catch(() => undefined)
+}
+

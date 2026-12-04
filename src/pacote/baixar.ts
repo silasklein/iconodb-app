@@ -26,6 +26,7 @@ import {
   ehMiniatura,
   gravarEstado,
   gravarJson,
+  gravarOrigem,
   lerEstado,
   lerJson,
   lerPersistencia,
@@ -33,6 +34,7 @@ import {
 } from './local'
 import {
   assinatura,
+  CAMINHO_DO_MANIFESTO,
   ErroDeIntegridade,
   ErroDeSincronizacaoEmAndamento,
   lerManifesto,
@@ -241,6 +243,9 @@ async function sincronizar(
   const concorrencia = opcoes.concorrencia ?? 4
   const concorrenciaMiniaturas = opcoes.concorrenciaMiniaturas ?? opcoes.concorrencia ?? CONCORRENCIA_MINIATURAS
 
+  // A identidade do manifesto ANTES de baixá-lo: se ele mudar no meio, a identidade gravada é a velha, e a próxima abertura
+  // vê a diferença e confere de novo (nunca o contrário). Sem identidade (Fonte de teste, erro): nada se grava.
+  const idDoManifesto = fonte.identidade ? await fonte.identidade(CAMINHO_DO_MANIFESTO).catch(() => null) : null
   const novo = await lerManifesto(fonte)
   // Um pacote com defeito não baixa nada nem troca o que já está no aparelho.
   validarPacote(novo)
@@ -303,6 +308,7 @@ async function sincronizar(
   // Todos conferidos: a troca é este arquivo, escrito por último.
   const mudou = baixouAlgo || estado === null || assinatura(estado) !== assinatura(novo)
   await gravarEstado(armazem, novo)
+  await gravarOrigem(armazem, idDoManifesto)
   await limpar(armazem, cache, estado, novo, registro).catch(() => undefined)
   await pedirPersistencia(armazem)
   return mudou ? 'atualizado' : 'igual'

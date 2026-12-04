@@ -8,7 +8,8 @@
  * - Nunca lança para a tela: sem internet, sem login ou com o login expirado, a resposta é «desconhecida» (com o motivo
  *   quando o Dropbox o diz: o pacote não está lá, falta uma permissão), e o Início não mostra nada. Uma resposta
  *   «desconhecida» não apaga uma «nova» anterior: o pacote novo continua no Dropbox.
- * - O manifesto tem ~650 KB: o Início procura UMA vez por abertura do app (procurarNaAbertura), depois de desenhado;
+ * - O manifesto tem ~10 MB (a CSSL inteira): com a identidade do arquivo (Fonte.identidade), a procura não o baixa quando
+ *   nada mudou (auditoria de 04/12/2026). O Início procura UMA vez por abertura do app (procurarNaAbertura), depois de desenhado;
  *   a tela de Sincronização procura de novo quando a pessoa pede (procurarAgora). Na abertura em que o pacote acabou
  *   de ser baixado (/preparando, marcarEmDia), o Início não procura de novo.
  * - Enquanto /preparando baixa o pacote (atualizandoOsLivros), a faixa fica escondida: tocar nela de novo daria na
@@ -20,8 +21,8 @@ import { siglasNaOrdemDosLivros } from '../banco/cliente'
 import { ordenarPorTipoDeLivro, type TipoDoLivro } from '../banco/arquivos'
 import { ErroDePacoteAusente, ErroDePermissao, fonteDropbox } from '../dropbox/fonte'
 import { armazemPadrao, type Armazem } from './armazem'
-import { lerEstado } from './local'
-import { assinatura, ErroDeManifesto, ErroDePacote, ErroDeSchema, lerManifesto, validarPacote, type Fonte, type Manifesto } from './manifesto'
+import { ARQUIVO_ESTADO, ARQUIVO_NOVIDADE, ARQUIVO_ORIGEM, gravarJson, lerEstado, lerJson, lerOrigem } from './local'
+import { assinatura, CAMINHO_DO_MANIFESTO, ErroDeManifesto, ErroDePacote, ErroDeSchema, lerManifesto, validarPacote, type Fonte, type Manifesto } from './manifesto'
 
 export type Novidade =
   /** O Dropbox tem outro pacote; `rotulos` nomeia os livros dele (ex.: «IPIAO I–IV»). */
@@ -89,17 +90,43 @@ export function rotulosDosLivros(m: { publicacoes: readonly unknown[] }, ordem: 
  * mudança).
  */
 export async function compararComODropbox(fonte: Fonte, armazem: Armazem, ordem: readonly string[] = []): Promise<Novidade> {
+  // O atalho (auditoria de 04/12/2026): a identidade do manifesto no Dropbox é um pedido pequeno; o manifesto tem ~10 MB.
+  // Igual à do pacote que está no aparelho: em dia, sem baixar nada. Igual à de uma resposta já guardada: a mesma resposta.
+  const id = fonte.identidade ? await fonte.identidade(CAMINHO_DO_MANIFESTO) : null
+  if (id) {
+    if ((await lerOrigem(armazem)) === id && (await armazem.existe(ARQUIVO_ESTADO))) return EM_DIA
+    const guardada = await lerRespostaGuardada(armazem, id)
+    if (guardada) return guardada
+  }
   const local = await lerEstado(armazem)
   let novo: Manifesto
+  let resposta: Novidade
   try {
     novo = await lerManifesto(fonte)
     validarPacote(novo)
+    resposta = local !== null && assinatura(local) === assinatura(novo) ? EM_DIA : { tipo: 'nova', rotulos: rotulosDosLivros(novo, ordem) }
   } catch (e) {
-    if (e instanceof ErroDeSchema || e instanceof ErroDeManifesto || e instanceof ErroDePacote) return INCOMPATIVEL
-    throw e
+    if (!(e instanceof ErroDeSchema || e instanceof ErroDeManifesto || e instanceof ErroDePacote)) throw e
+    resposta = INCOMPATIVEL
   }
-  if (local !== null && assinatura(local) === assinatura(novo)) return EM_DIA
-  return { tipo: 'nova', rotulos: rotulosDosLivros(novo, ordem) }
+  if (id) await guardarResposta(armazem, id, resposta).catch(() => undefined)
+  return resposta
+}
+
+/** A resposta guardada para o manifesto `id` do Dropbox (só «nova» e «incompativel»; «em-dia» vira a origem), ou null. */
+async function lerRespostaGuardada(armazem: Armazem, id: string): Promise<Novidade | null> {
+  const g = await lerJson<{ id?: unknown; resposta?: { tipo?: unknown; rotulos?: unknown } }>(armazem, ARQUIVO_NOVIDADE)
+  if (!g || g.id !== id || !g.resposta) return null
+  if (g.resposta.tipo === 'incompativel') return INCOMPATIVEL
+  const rotulos = g.resposta.rotulos
+  if (g.resposta.tipo === 'nova' && Array.isArray(rotulos) && rotulos.every((r) => typeof r === 'string')) return { tipo: 'nova', rotulos: [...rotulos] }
+  return null
+}
+
+/** Guarda a resposta para o manifesto `id`: «em-dia» quer dizer que o aparelho tem esse manifesto (a origem). */
+async function guardarResposta(armazem: Armazem, id: string, resposta: Novidade): Promise<void> {
+  if (resposta.tipo === 'em-dia') await gravarJson(armazem, ARQUIVO_ORIGEM, { manifesto: id })
+  else if (resposta.tipo === 'nova' || resposta.tipo === 'incompativel') await gravarJson(armazem, ARQUIVO_NOVIDADE, { id, resposta })
 }
 
 export interface OpcoesDaProcura {

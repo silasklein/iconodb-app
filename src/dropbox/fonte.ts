@@ -45,6 +45,15 @@ export async function fonteDropbox(opcoes: OpcoesDaFonte = {}): Promise<Fonte | 
       }, esperar)
       return caminhos.sort()
     },
+    async identidade(caminho) {
+      // Um pedido pequeno (os metadados), no lugar de baixar o arquivo. Sem o arquivo: ErroDePacoteAusente, como no baixar.
+      return comTentativas(async () => {
+        const c = await clienteOuLogin(PRAZO_CURTO_MS)
+        const r = await c.filesGetMetadata({ path: `/${caminho}` })
+        const m = r.result as { '.tag'?: string; content_hash?: string; rev?: string }
+        return m['.tag'] === 'file' ? (m.content_hash ?? m.rev ?? null) : null
+      }, esperar, { caminho })
+    },
     async baixar(caminho) {
       return comTentativas(async () => {
         // O manifesto e o fold.json são pequenos: prazo curto. Os demais: o de arquivo.
