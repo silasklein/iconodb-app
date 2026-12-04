@@ -75,7 +75,8 @@ describe('a citação ligada no objeto', () => {
     const li = linhaDe('Inventado 2001: 5')
     expect(within(li).getByRole('link', { name: 'Inventado 2001: 5' })).toHaveAttribute('href', '/obra/BIB-900002')
     expect(within(li).getByText('ligada por você')).toBeInTheDocument()
-    await waitFor(() => expect(li.querySelector('.bibliografia-chicago')?.textContent).toMatch(/\S/)) // o Chicago da obra dos livros
+    // o Chicago da obra dos livros, em cima do grupo da obra (O-2, 04/12/2026)
+    await waitFor(() => expect(li.closest('.bibliografia-obra')?.querySelector('.bibliografia-chicago')?.textContent).toMatch(/\S/))
   })
 
   it('a obra do usuário: o Chicago vem do CSL dela', async () => {

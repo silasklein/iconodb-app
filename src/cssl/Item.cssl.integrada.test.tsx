@@ -191,9 +191,11 @@ describe('a bibliografia com a CSSL', () => {
         />
       </MemoryRouter>,
     )
+    // agrupada por obra (O-2, 04/12/2026): a obra uma vez; embaixo, a citação do livro e a da CSSL, sem repetir o Chicago
     const doLivro = screen.getByRole('link', { name: 'Autora 1989: No 41' }).closest('li')!
     expect(within(doLivro).getByText('TESTE II: 23')).toBeInTheDocument()
-    const sub = within(doLivro).getByRole('list', { name: 'A mesma obra em outra fonte' })
+    const obra = doLivro.closest('.bibliografia-obra') as HTMLElement
+    const sub = within(obra).getByRole('list', { name: 'Citações desta obra' })
     expect(sub).toHaveTextContent('Autora 1989: 99, No. 41 sem Chicago')
     const ultima = [...document.querySelectorAll('.bibliografia-item > li')].at(-1)!
     expect(ultima).toHaveTextContent('Autor 2004: 91 com Chicago')
@@ -290,10 +292,8 @@ describe('as fontes na ficha (pedidos do usuário, 29/11)', () => {
     expect(tipo).toHaveTextContent(/^Pingente com leão-de-teste\. Pedra de teste\.$/)
     expect(within(await linhaDaFicha('Achado')).queryByTestId('marca-da-fonte')).toBeNull()
     expect(within(await linhaDaFicha('Sítio')).queryByTestId('marca-da-fonte')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /^Catálogo/ }))
-    const cat = screen.getByRole('region', { name: 'Catálogo' })
-    const campos = within(cat).getAllByRole('term').map((t) => t.textContent)
-    expect(campos.every((c) => /^(0|8) /.test(c ?? ''))).toBe(true)
+    // o que não subiu é o campo 8, que já está em «Paralelos e relações» (O-2, 04/12/2026): o Catálogo não aparece
+    expect(screen.queryByRole('button', { name: /^Catálogo/ })).toBeNull()
   })
 })
 

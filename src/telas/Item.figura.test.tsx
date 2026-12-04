@@ -153,8 +153,9 @@ describe.each([
     // a peça juntada tem hipótese do TESTE e, desde a segunda passada do GGG (q8), as três dos §§ sobre a 1b (HY-900202,
     // HY-900203, no elemento, e HY-900204)
     expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('4')
-    // o Catálogo é o do TESTE, sem o da figura: dos seis campos, os de 3 a 7 subiram à ficha (29/11) e fica o outro
-    expect(screen.getByRole('button', { name: /^Catálogo/ })).toHaveTextContent('1')
+    // o Catálogo é o do TESTE, sem o da figura: dos seis campos, os de 3 a 7 subiram à ficha (29/11), e o outro (o 8) já está
+    // em «Paralelos e relações» (O-2, 04/12/2026): a seção não aparece
+    expect(screen.queryByRole('button', { name: /^Catálogo/ })).toBeNull()
   })
 
   it('fix 1 da Tarefa 26 (desenho 6): na peça de dois livros, a legenda de cada imagem diz de que livro ela é', async () => {

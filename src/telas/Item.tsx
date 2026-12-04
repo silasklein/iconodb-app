@@ -28,7 +28,7 @@ import { NoLivro } from '../item/NoLivro'
 import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
 import { useResumoDasHipoteses } from '../item/resumoDasHipoteses'
-import { camposDoCatalogo, Catalogo, contarHipoteses, HipotesesPorNivel, irmasDaHipotese, Relacoes, Secao, TextoComTermos } from '../item/Secoes'
+import { camposDoCatalogo, Catalogo, contarHipoteses, contarObras, HipotesesPorNivel, irmasDaHipotese, Relacoes, Secao, TextoComTermos } from '../item/Secoes'
 import { abbildungDe, campoDoCredito, CreditoDaFigura, figurasDe, MarcaDoTexto, numeroDaFigura, pecasDoCapituloDe, VozDaFigura, VozDaPecaDoCapitulo } from '../item/Figura'
 import { BibliografiaDoObjeto } from '../revisao/BibliografiaDoObjeto'
 import { useReferenciasComLigacoes } from '../revisao/referencias'
@@ -217,7 +217,12 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const pecasDoCapitulo = useMemo(() => pecasDoCapituloDe(d.itens), [d.itens])
   const soFigura = figuras.length > 0 && figuras.length === d.itens.length
   const catalogo = useMemo(() => camposDoCatalogo(d), [d])
-  const catalogoRestante = useMemo(() => catalogo.filter((c) => !CAMPOS_NA_FICHA.has(c.categoria)), [catalogo])
+  // O campo 8 (paralelos) já está em «Paralelos e relações» quando o processamento os separou: não se repete (O-2, 04/12/2026).
+  const comParalelos = d.relacoes.paralelos.length > 0
+  const catalogoRestante = useMemo(
+    () => catalogo.filter((c) => !CAMPOS_NA_FICHA.has(c.categoria) && !(comParalelos && c.categoria === 8)),
+    [catalogo, comParalelos],
+  )
   // A Abbildung do livro em capítulos (Tarefa 25b da Nunn; decisão 106): não é peça; nenhuma parte de objeto na página.
   const abb = abbildungDe(d)
 
@@ -865,7 +870,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         <Secao
           id="bibliografia"
           titulo="Bibliografia"
-          contagem={d.bibliografia.length + citacoesDaCssl.length || null}
+          contagem={contarObras(bibliografia, citacoesDaCssl) || null}
           aberta={!!secoes.bibliografia}
           aoAlternar={() => alternar('bibliografia')}
         >

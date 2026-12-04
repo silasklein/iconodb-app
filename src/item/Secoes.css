@@ -391,3 +391,24 @@
   outline: 2px solid var(--texto);
   outline-offset: 2px;
 }
+
+/* A Bibliografia agrupada por obra (O-2, 04/12/2026): a obra uma vez, em cima; as citações embaixo, recuadas, cada uma com
+   a página e a marca da fonte. */
+.bibliografia-obra > .bibliografia-chicago {
+  color: var(--texto);
+}
+.bibliografia-citacoes {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--filete);
+}
+.bibliografia-item .bibliografia-citacoes li {
+  padding: 2px 0;
+  border-top: 0;
+  font-size: 13px;
+}
+.bibliografia-paralelo {
+  font-size: 12px;
+  color: var(--secundario);
+}
