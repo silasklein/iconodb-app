@@ -627,3 +627,15 @@ a.busca-usuario-rotulo {
 .busca-no-texto {
   margin: 8px 0 0;
 }
+/* A língua do recorte que só casou no original (B-5, 04/12/2026). */
+.busca-paragrafo-lingua {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--controle);
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--secundario);
+  font-style: normal;
+}

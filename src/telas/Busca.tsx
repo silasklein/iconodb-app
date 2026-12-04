@@ -542,6 +542,15 @@ function ParagrafosAchados({
                 )}
                 <span className="busca-paragrafo-corpo">
                   <span className="busca-paragrafo-recorte" lang={p.trecho.lingua}>
+                    {/* Só o original casou (B-5, 04/12/2026): a língua dele, antes do recorte */}
+                    {p.trecho.lingua !== 'pt-BR' && (
+                      <span lang="pt-BR">
+                        <span className="busca-paragrafo-lingua codigo" aria-hidden="true">
+                          {p.trecho.lingua.toUpperCase()}
+                        </span>
+                        <span className="so-leitor">{p.trecho.lingua === 'en' ? 'em inglês: ' : 'em alemão: '}</span>
+                      </span>
+                    )}
                     {p.trecho.recorte.map((r, i) => (r.forte ? <strong key={i}>{r.texto}</strong> : <span key={i}>{r.texto}</span>))}
                   </span>
                   {p.trilha.length > 0 && <span className="busca-paragrafo-trilha">{p.trilha.join(' › ')}</span>}
