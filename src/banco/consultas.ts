@@ -9,6 +9,7 @@
 import { ESQUEMA_DA_CSSL, LIVRO_EM_CAPITULOS } from './arquivos'
 import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
 import { periodoDoNumero, somar, type PorPeriodo } from '../sitios/periodos'
+import { classeDaCssl, classeDaSerie, classeDoCodigo, type Classe } from './classes'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type Parametro, type PublicacaoAberta } from './cliente'
 import { chaveDaFonte, formatarReferencias, type ReferenciaDeFonte } from './referencias'
 import { rotuloDoLivro } from '../leitura/rotulos'
@@ -2494,6 +2495,78 @@ export async function objetosDosSitiosPorPeriodo(): Promise<PorPeriodo> {
  * literal do livro fica como impresso.
  */
 export const nomeDeSitioParaExibir = (nome: string): string => nome.replace(/[\u2010\u2011]/g, '-')
+
+// ---------------------------------------------------------------------------
+// A classe do artefato (pedido do usuário de 04/12/2026; src/banco/classes.ts)
+// ---------------------------------------------------------------------------
+
+let classes: { motor: number; mapa: Promise<ReadonlyMap<string, Classe>> } | null = null
+
+/**
+ * A classe de cada objeto do pacote (número → classe; o que não tem classe fica de fora: «Sem classe»). Na ordem das fontes:
+ * o tipo de artefato do livro (`item_vocab`), a série do livro em capítulos, a CSSL. Guardado enquanto o mesmo pacote está aberto.
+ */
+export function classesDosObjetos(): Promise<ReadonlyMap<string, Classe>> {
+  const motor = geracaoDoBanco()
+  if (classes?.motor !== motor) classes = { motor, mapa: lerClasses() }
+  return classes.mapa
+}
+
+async function lerClasses(): Promise<ReadonlyMap<string, Classe>> {
+  const mapa = new Map<string, Classe>()
+  const guardar = (numero: string | null, c: Classe | null) => {
+    if (numero && c && !mapa.has(numero)) mapa.set(numero, c)
+  }
+  // 1. o tipo de artefato do livro (o primeiro do item, pela certeza)
+  // um livro por vez: o que não tem a tabela (a tradução, um pacote antigo) não derruba os outros
+  const vocab = (
+    await Promise.all(
+      (await publicacoesAbertas()).map((p) =>
+        executar<L>(
+          `SELECT om.object_id AS numero, iv.code AS codigo FROM ${p.esquema}.item_vocab iv JOIN main.object_member om ON om.item_id = iv.item_id
+            WHERE iv.list = 'artifact_type' ORDER BY om.object_id, iv.certainty DESC`,
+        ).catch((): L[] => []),
+      ),
+    )
+  ).flat()
+  for (const l of vocab) guardar(s(l.numero), classeDoCodigo(s(l.codigo) ?? ''))
+  // 2. a série do livro em capítulos (a Nunn)
+  const capitulos = await livrosEmCapitulos()
+  const pubs = (await publicacoesAbertas()).filter((p) => capitulos.has(p.sigla))
+  const series = pubs.length
+    ? await executar<L>(
+        pubs
+          .map((p) => `SELECT om.object_id AS numero, i.series AS serie, i.heading_path AS caminho FROM ${p.esquema}.item i JOIN main.object_member om ON om.item_id = i.id WHERE i.series IS NOT NULL AND i.series != ''`)
+          .join(' UNION ALL '),
+      ).catch((): L[] => [])
+    : []
+  for (const l of series) guardar(s(l.numero), classeDaSerie(s(l.serie) ?? '', s(l.caminho)))
+  // 3. a CSSL
+  if (await temTabelaDaCssl('cssl_ligacao')) {
+    const daCssl = await executar<L>(
+      `SELECT g.objeto AS numero, r.objeto AS texto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+        WHERE g.objeto IS NOT NULL ORDER BY g.objeto, r.identificador`,
+    )
+    for (const l of daCssl) guardar(s(l.numero), classeDaCssl(s(l.texto)))
+  }
+  return mapa
+}
+
+/** Os pares sítio → objeto do pacote (cada objeto uma vez por sítio; os da CSSL em `CSSL-<n>`), para o filtro por classe do mapa. */
+export async function objetosDoPacotePorSitio(): Promise<{ sitio: string; numero: string }[]> {
+  const capitulos = await livrosEmCapitulos()
+  const linhas = await linhasPorPublicacao((esq, sigla) => SQL_OBJETOS_POR_SITIO_E_PERIODO(esq, sigla, capitulos.has(sigla)))
+  const pares = linhas.map((l) => ({ sitio: `${s(l.sigla)}-${n(l.sid)}`, numero: s(l.numero) ?? '' }))
+  if (await temTabelaDaCssl('cssl_sitio')) {
+    const daCssl = await executar<L>(
+      `SELECT DISTINCT st.numero, g.objeto FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st
+         JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.sitio_uuid = st.uuid
+         JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao g ON g.uuid = r.uuid AND g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL`,
+    )
+    for (const l of daCssl) pares.push({ sitio: `${PREFIXO_DO_SITIO_DA_CSSL}${n(l.numero)}`, numero: s(l.objeto) ?? '' })
+  }
+  return pares.filter((p) => p.numero !== '')
+}
 
 function sitioResumoDe(l: L): SitioResumo {
   return {

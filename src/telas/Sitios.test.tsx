@@ -214,6 +214,32 @@ describe('Sítios: coordenada 0', () => {
   })
 })
 
+describe('Sítios: o filtro por classe do artefato (pedido do usuário, 04/12/2026)', () => {
+  beforeEach(async () => usarMotor(await bancoDeTeste()))
+
+  it('a faixa vem recolhida; marcar uma classe filtra a lista, a linha diz «n/total», e «Limpar filtro» desfaz', async () => {
+    renderizarRota('/sitios')
+    await screen.findAllByRole('link', { name: /^Tell Probe Teste/ })
+    const botao = screen.getByRole('button', { name: 'Classe do artefato' })
+    expect(botao).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(botao)
+    const grupo = screen.getByRole('group', { name: 'Filtrar por classe do artefato' })
+    expect(within(grupo).getByRole('button', { name: 'Todas, 10 sítios' })).toHaveAttribute('aria-pressed', 'true')
+    // os rótulos curtos (04/12): «· estampar» embaixo de «Selo»; «Impressão»
+    expect(within(grupo).getByRole('button', { name: /^Selo de estampar, / })).toHaveTextContent(/^· estampar/)
+    expect(within(grupo).getByRole('button', { name: /^Impressão, / })).toBeInTheDocument()
+    // os objetos do TESTE têm tipos de artefato inventados (TST.*): «Outros»
+    const outros = await within(grupo).findByRole('button', { name: /^Outros, [1-9]/ })
+    await userEvent.click(outros)
+    await waitFor(() => expect(linhas().length).toBeGreaterThan(0))
+    expect(linhas().length).toBeLessThan(10)
+    expect(document.querySelector('.sitio-linha .lista-n')).toHaveTextContent(/nos filtros marcados$/)
+    expect(screen.getByRole('button', { name: 'Classe do artefato: Outros' })).toHaveTextContent('Classe do artefato · Outros')
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar filtro' }))
+    await waitFor(() => expect(linhas()).toHaveLength(10))
+  })
+})
+
 describe('Sítios: o filtro de período (pedido do usuário, 29/11/2026)', () => {
   beforeEach(async () => usarMotor(await bancoDeTeste()))
 

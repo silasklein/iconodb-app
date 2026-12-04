@@ -1,6 +1,10 @@
 import { lazy, memo, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
-import { objetosDosSitiosPorPeriodo, sitios } from '../banco/consultas'
+import { classesDosObjetos, objetosDoPacotePorSitio, objetosDosSitiosPorPeriodo, sitios } from '../banco/consultas'
+import { CLASSES, classeValida, cumpre, type Classe } from '../banco/classes'
+import { FiltroDeClasses } from '../sitios/FiltroDeClasses'
+import { useTrocasDeSitio } from '../sitios/doUsuario'
+import { periodoDoNumero } from '../sitios/periodos'
 import { useSitiosDaLista, type SitioDaLista } from '../sitios/sitiosDaLista'
 import { restaurarSitio } from '../sitios/operacoes'
 import { fold, tabelaDoPacote } from '../busca/fold'
@@ -52,9 +56,18 @@ const IDS_DE_REGIAO = new Set([...REGIOES.map((r) => r.id), CHAVE_SEM_COORDENADA
 const SEM_DESTAQUE: ReadonlySet<string> = new Set()
 
 async function carregar() {
-  const [lista, tabela, porPeriodo] = await Promise.all([sitios(), tabelaDoPacote(), objetosDosSitiosPorPeriodo()])
-  return { lista, tabela, porPeriodo }
+  const [lista, tabela, porPeriodo, classes, pares] = await Promise.all([sitios(), tabelaDoPacote(), objetosDosSitiosPorPeriodo(), classesDosObjetos(), objetosDoPacotePorSitio()])
+  return { lista, tabela, porPeriodo, classes, pares }
 }
+
+/** Um objeto do pacote num sítio, para o filtro por classe (04/12/2026): o período (do número) e a classe. */
+interface ObjetoNoSitio {
+  periodo: CodigoDePeriodo | null
+  classe: Classe
+}
+/** Os objetos de um sítio que cumprem os períodos e as classes marcados (sem marcados, todos). */
+const objetosNosFiltros = (objs: readonly ObjetoNoSitio[] | undefined, periodos: ReadonlySet<CodigoDePeriodo>, classes: ReadonlySet<Classe>): number =>
+  (objs ?? []).reduce((n, o) => n + ((periodos.size === 0 || (o.periodo !== null && periodos.has(o.periodo))) && cumpre(o.classe, classes) ? 1 : 0), 0)
 
 /** Os objetos de um sítio nos períodos marcados (o filtro de período, 29/11/2026). */
 const objetosNosPeriodos = (s: SitioDaLista, ativos: ReadonlySet<CodigoDePeriodo>): number => [...ativos].reduce((n, p) => n + (s.porPeriodo?.get(p) ?? 0), 0)
@@ -100,13 +113,15 @@ interface PropsDaLinha {
   computador: boolean
   /** Com período marcado, os objetos do sítio nesses períodos: a linha mostra «9/31» (decisão do usuário, 29/11/2026). */
   nosPeriodos: number | null
+  /** Com classe marcada (04/12/2026), o leitor de tela ouve «nos filtros marcados». */
+  comClasse?: boolean
 }
 
 /**
  * Uma linha da lista: o nome, a coordenada em graus e quantos objetos há lá, e «Mostrar no mapa» (PC-SitiosMapa.dc.html,
  * SitiosMapa.dc.html): leva ao ponto do sítio no mapa interno. Passar o mouse acende o ponto (e o ponto acende a linha).
  */
-const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, aoDestacar, aoMostrar, computador, nosPeriodos }: PropsDaLinha) {
+const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, aoDestacar, aoMostrar, computador, nosPeriodos, comClasse = false }: PropsDaLinha) {
   const comCoordenada = s.lat !== null && s.lon !== null
   return (
     <div
@@ -133,7 +148,7 @@ const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, 
       ) : (
         <span className="lista-n">
           {numeroPtBr(nosPeriodos)}/{numeroPtBr(s.objetos)}
-          <span className="so-leitor"> {s.objetos === 1 ? 'objeto' : 'objetos'}, {numeroPtBr(nosPeriodos)} nos períodos marcados</span>
+          <span className="so-leitor"> {s.objetos === 1 ? 'objeto' : 'objetos'}, {numeroPtBr(nosPeriodos)} {comClasse ? 'nos filtros marcados' : 'nos períodos marcados'}</span>
         </span>
       )}
       {comCoordenada ? (
@@ -164,12 +179,13 @@ export function Sitios() {
   const navegar = useNavigate()
   const { key: chaveDoEndereco } = useLocation()
   const tipoDeNavegacao = useNavigationType()
-  const { valores, transitorios, definir } = useParametrosNaUrl(['filtro', 'regioes', 'periodos', 'vista'] as const, ['foco'] as const)
+  const { valores, transitorios, definir } = useParametrosNaUrl(['filtro', 'regioes', 'periodos', 'classes', 'vista'] as const, ['foco'] as const)
   const texto = valores.filtro
   const setTexto = (t: string) => definir({ filtro: t })
   const consulta = useDeferredValue(texto)
   const regioesAtivas = useMemo(() => new Set(valores.regioes.split(',').filter((r) => IDS_DE_REGIAO.has(r))), [valores.regioes])
   const periodosAtivos = useMemo(() => new Set(valores.periodos.split(',').filter(periodoValido)), [valores.periodos])
+  const classesAtivas = useMemo(() => new Set(valores.classes.split(',').filter(classeValida)), [valores.classes])
   const focoDaUrl = transitorios.foco
   const vista: 'lista' | 'mapa' = valores.vista === 'mapa' || focoDaUrl ? 'mapa' : 'lista'
   const carga = useCarregar(carregar)
@@ -201,15 +217,39 @@ export function Sitios() {
     return { itens, entradas, tabela: carga.dados.tabela, // As regiões agrupam a lista só quando o PACOTE as tem (R18); o texto de região do usuário não muda o modo da lista.
       comRegiao: carga.dados.lista.some((s) => s.regiao !== null), comCoordenada: itens.filter((s) => s.lat !== null && s.lon !== null).length }
   }, [carga, juntos])
-  // Região e período se cruzam; cada grupo de etiquetas conta os sítios com o filtro do outro (não o de texto, como antes).
+  // A classe do artefato (04/12/2026): os objetos do pacote de cada sítio (o da troca da pessoa, e o destino da mescla), cada um
+  // uma vez, com o período e a classe. Os objetos SKC não têm classe e não entram aqui (com uma classe marcada, não contam).
+  const trocas = useTrocasDeSitio()
+  const objetosPorSitio = useMemo(() => {
+    if (carga.fase !== 'ok') return null
+    const destino = (sitio: string) => daLista?.destinos.get(sitio) ?? sitio
+    const vistos = new Set<string>()
+    const mapa = new Map<string, ObjetoNoSitio[]>()
+    for (const { sitio, numero } of carga.dados.pares) {
+      const troca = trocas.get(numero)
+      const onde = destino(troca ? (troca.sitio ?? '') : sitio)
+      if (!onde || vistos.has(`${onde}|${numero}`)) continue
+      vistos.add(`${onde}|${numero}`)
+      mapa.set(onde, [...(mapa.get(onde) ?? []), { periodo: periodoDoNumero(numero), classe: carga.dados.classes.get(numero) ?? 'sem' }])
+    }
+    return mapa
+  }, [carga, daLista, trocas])
+  // Os objetos nos períodos e classes marcados: com classe, pela lista dos objetos; só com período, como antes (com os SKC).
+  const nosFiltros = useCallback(
+    (s: SitioDaLista): number => (classesAtivas.size > 0 ? objetosNosFiltros(objetosPorSitio?.get(s.id), periodosAtivos, classesAtivas) : objetosNosPeriodos(s, periodosAtivos)),
+    [classesAtivas, periodosAtivos, objetosPorSitio],
+  )
+  // Região, período e classe se cruzam; cada grupo de etiquetas conta os sítios com o filtro dos outros (não o de texto).
   const naRegiao = useCallback((s: SitioDaLista) => regioesAtivas.size === 0 || regioesAtivas.has(s.regiaoGeo), [regioesAtivas])
-  const noPeriodo = useCallback((s: SitioDaLista) => periodosAtivos.size === 0 || objetosNosPeriodos(s, periodosAtivos) > 0, [periodosAtivos])
+  const noPeriodo = useCallback((s: SitioDaLista) => (periodosAtivos.size === 0 && classesAtivas.size === 0) || nosFiltros(s) > 0, [periodosAtivos, classesAtivas, nosFiltros])
   const contagens = useMemo(() => {
     if (!dados) return null
     const porRegiao = new Map<string, number>()
     const porPeriodo = new Map<CodigoDePeriodo, number>()
     let nosPeriodos = 0
     let nasRegioes = 0
+    const porClasse = new Map<Classe, number>()
+    let naRegiaoENoPeriodo = 0
     for (const s of dados.itens) {
       if (noPeriodo(s)) {
         porRegiao.set(s.regiaoGeo, (porRegiao.get(s.regiaoGeo) ?? 0) + 1)
@@ -217,15 +257,24 @@ export function Sitios() {
       }
       if (naRegiao(s)) {
         nasRegioes++
-        for (const p of CODIGOS_DE_PERIODO) if ((s.porPeriodo?.get(p) ?? 0) > 0) porPeriodo.set(p, (porPeriodo.get(p) ?? 0) + 1)
+        // os períodos contam com a classe marcada (e a classe, com os períodos marcados)
+        const objs = objetosPorSitio?.get(s.id)
+        for (const p of CODIGOS_DE_PERIODO) {
+          const n = classesAtivas.size > 0 ? objetosNosFiltros(objs, new Set([p]), classesAtivas) : (s.porPeriodo?.get(p) ?? 0)
+          if (n > 0) porPeriodo.set(p, (porPeriodo.get(p) ?? 0) + 1)
+        }
+        if (periodosAtivos.size === 0 || objetosNosPeriodos(s, periodosAtivos) > 0) {
+          naRegiaoENoPeriodo++
+          for (const c of CLASSES) if (objetosNosFiltros(objs, periodosAtivos, new Set([c.codigo])) > 0) porClasse.set(c.codigo, (porClasse.get(c.codigo) ?? 0) + 1)
+        }
       }
     }
-    return { porRegiao, porPeriodo, nosPeriodos, nasRegioes }
-  }, [dados, naRegiao, noPeriodo])
+    return { porRegiao, porPeriodo, porClasse: objetosPorSitio ? porClasse : null, nosPeriodos, nasRegioes, naRegiaoENoPeriodo }
+  }, [dados, naRegiao, noPeriodo, objetosPorSitio, classesAtivas, periodosAtivos])
   const visiveis = useMemo(() => {
     const porTexto = dados ? filtrar(dados.entradas, consulta, dados.tabela) : []
-    return regioesAtivas.size === 0 && periodosAtivos.size === 0 ? porTexto : porTexto.filter((e) => naRegiao(e.item) && noPeriodo(e.item))
-  }, [dados, consulta, regioesAtivas, periodosAtivos, naRegiao, noPeriodo])
+    return regioesAtivas.size === 0 && periodosAtivos.size === 0 && classesAtivas.size === 0 ? porTexto : porTexto.filter((e) => naRegiao(e.item) && noPeriodo(e.item))
+  }, [dados, consulta, regioesAtivas, periodosAtivos, classesAtivas, naRegiao, noPeriodo])
   const grupos = useMemo(() => (dados ? gruposDa(visiveis, dados.comRegiao, dados.tabela, regioesAtivas.size > 0) : []), [dados, visiveis, regioesAtivas])
   // A região que vem aberta é a primeira da lista inteira (pelo nome), não a primeira que sobrou numa busca.
   const primeiraRegiao = useMemo(() => (dados ? gruposDa(dados.entradas, dados.comRegiao, dados.tabela)[0]?.chave : undefined), [dados])
@@ -244,18 +293,21 @@ export function Sitios() {
               lat: e.item.lat!,
               lon: e.item.lon!,
               objetos: e.item.objetos,
-              ...(periodosAtivos.size > 0 ? { nosPeriodos: objetosNosPeriodos(e.item, periodosAtivos) } : {}),
+              ...(periodosAtivos.size > 0 || classesAtivas.size > 0 ? { nosPeriodos: nosFiltros(e.item) } : {}),
               regiao: e.item.regiaoGeo,
               doUsuario: e.item.doUsuario,
             }),
           ),
       ),
-    [visiveis, periodosAtivos],
+    [visiveis, periodosAtivos, classesAtivas, nosFiltros],
   )
   // O mapa se reenquadra quando o conjunto de pontos muda de propósito: a etiqueta de região na hora; a busca só depois de uma pausa,
   // para o mapa não correr a cada letra digitada (T17-C-25). Os pontos, esses, acompanham cada letra.
   const consultaDoMapa = useAposPausa(consulta.trim(), PAUSA_DA_BUSCA_NO_MAPA_MS)
-  const assinatura = useMemo(() => `${[...regioesAtivas].sort().join(',')}|${[...periodosAtivos].sort().join(',')}|${consultaDoMapa}`, [regioesAtivas, periodosAtivos, consultaDoMapa])
+  const assinatura = useMemo(
+    () => `${[...regioesAtivas].sort().join(',')}|${[...periodosAtivos].sort().join(',')}|${[...classesAtivas].sort().join(',')}|${consultaDoMapa}`,
+    [regioesAtivas, periodosAtivos, classesAtivas, consultaDoMapa],
+  )
   const selecionados = useMemo(() => new Set(pontos.find((p) => p.chave === selecionada)?.sitios.map((s) => s.id)), [pontos, selecionada])
   useEffect(() => {
     if (selecionada !== null && !pontos.some((p) => p.chave === selecionada)) setSelecionada(null)
@@ -276,7 +328,7 @@ export function Sitios() {
     }
     const chave = chaveDaCoordenada(item.lat, item.lon)
     // Um filtro que esconde o sítio é desfeito: «Abrir no mapa» sempre mostra o sítio.
-    if (!visiveis.some((e) => e.item.id === sitioId)) definir({ filtro: '', regioes: '', periodos: '' })
+    if (!visiveis.some((e) => e.item.id === sitioId)) definir({ filtro: '', regioes: '', periodos: '', classes: '' })
     setSelecionada(chave)
     setFoco((f) => ({ chave, n: (f?.n ?? 0) + 1 }))
     if (!computador && !doEndereco) definir({ vista: 'mapa' })
@@ -308,14 +360,19 @@ export function Sitios() {
       ? `${numeroPtBr(visiveis.length)} de ${numeroPtBr(total)} ${total === 1 ? 'sítio' : 'sítios'}`
       : `${numeroPtBr(total)} ${total === 1 ? 'sítio' : 'sítios'} · ${numeroPtBr(dados.comCoordenada)} com coordenada${dados.comRegiao ? ' · por região' : ''}`
   // Com período marcado, as regiões do celular vêm abertas, como na busca: o que sobrou fica à vista.
-  const buscando = consulta.trim() !== '' || periodosAtivos.size > 0
+  const buscando = consulta.trim() !== '' || periodosAtivos.size > 0 || classesAtivas.size > 0
   const mostraMapa = !id && (computador || vista === 'mapa')
   const alternarRegiao = (regiaoId: string) => {
     const novo = new Set(regioesAtivas)
     if (!novo.delete(regiaoId)) novo.add(regiaoId)
     definir({ regioes: [...novo].join(',') })
   }
-  const limparFiltro = () => definir({ regioes: '', periodos: '', filtro: '' })
+  const limparFiltro = () => definir({ regioes: '', periodos: '', classes: '', filtro: '' })
+  const alternarClasse = (c: Classe) => {
+    const novo = new Set(classesAtivas)
+    if (!novo.delete(c)) novo.add(c)
+    definir({ classes: CLASSES.map((x) => x.codigo).filter((x) => novo.has(x)).join(',') })
+  }
   const alternarPeriodo = (p: CodigoDePeriodo) => {
     const novo = new Set(periodosAtivos)
     if (!novo.delete(p)) novo.add(p)
@@ -337,6 +394,13 @@ export function Sitios() {
         ativos={periodosAtivos}
         aoAlternar={alternarPeriodo}
         aoLimpar={() => definir({ periodos: '' })}
+      />
+      <FiltroDeClasses
+        contagens={contagens?.porClasse ?? null}
+        total={contagens ? contagens.naRegiaoENoPeriodo : null}
+        ativas={classesAtivas}
+        aoAlternar={alternarClasse}
+        aoLimpar={() => definir({ classes: '' })}
       />
     </>
   )
@@ -429,7 +493,7 @@ export function Sitios() {
         </p>
       )}
       {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
-      {!modoDoCelular && (regioesAtivas.size > 0 || periodosAtivos.size > 0) && dados && (
+      {!modoDoCelular && (regioesAtivas.size > 0 || periodosAtivos.size > 0 || classesAtivas.size > 0) && dados && (
         <div className="sitios-contagem">
           <span role="status">
             {numeroPtBr(visiveis.length)} {visiveis.length === 1 ? 'sítio' : 'sítios'}
@@ -456,7 +520,8 @@ export function Sitios() {
                 aoDestacar={aoDestacarLinha}
                 aoMostrar={aoMostrar}
                 computador={computador}
-                nosPeriodos={periodosAtivos.size > 0 ? objetosNosPeriodos(e.item, periodosAtivos) : null}
+                nosPeriodos={periodosAtivos.size > 0 || classesAtivas.size > 0 ? nosFiltros(e.item) : null}
+                comClasse={classesAtivas.size > 0}
               />
             ))
             if (g.plana) {

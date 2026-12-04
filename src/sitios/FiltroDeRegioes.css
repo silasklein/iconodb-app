@@ -101,3 +101,7 @@
 .periodos-filtro[hidden] {
   display: none;
 }
+/* A classe do artefato (04/12/2026): os nomes em texto (não nas siglas dos períodos). */
+.classes .periodos-marcados {
+  font-family: var(--fonte-texto);
+}
