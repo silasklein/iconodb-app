@@ -1,4 +1,5 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { verbetes, type VerbeteDaLista } from '../banco/consultas'
 import { tabelaDoPacote, type FoldTabela } from '../busca/fold'
@@ -249,7 +250,7 @@ export function Glossario() {
 
   // No computador, abrir um verbete por link direto (ou pela Busca) leva a lista até ele.
   useEffect(() => {
-    if (computador && id) rolagem.current?.querySelector('[data-atual]')?.scrollIntoView?.({ block: 'nearest' })
+    if (computador && id) mostrarNaLista(rolagem.current?.querySelector('[data-atual]'))
   }, [computador, id, dados])
 
   const mudar = (mudanca: Record<string, string | null>) =>

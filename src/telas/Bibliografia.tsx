@@ -1,4 +1,5 @@
 import { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, Navigate, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { livrosNaBibliografia, obra, type LivroNaBibliografia } from '../banco/consultas'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
@@ -126,7 +127,7 @@ export function Bibliografia() {
   )
 
   useEffect(() => {
-    if (computador && id) rolagem.current?.querySelector('[data-atual]')?.scrollIntoView?.({ block: 'nearest' })
+    if (computador && id) mostrarNaLista(rolagem.current?.querySelector('[data-atual]'))
   }, [computador, id, dados])
 
   const alternarOrdem = () =>

@@ -118,6 +118,10 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
   const publicada = useEdicaoPublicada(id)
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const editando = publicada !== null && editandoId === id
+  // A edição da forma, aberta por «Editar» (G-1); fecha ao trocar de verbete (no computador a tela fica montada).
+  const [formaAbertaEm, setFormaAbertaEm] = useState<string | null>(null)
+  const formaAberta = formaAbertaEm === id
+  const setFormaAberta = (f: (a: boolean) => boolean) => setFormaAbertaEm(f(formaAberta) ? id : null)
 
   if (carga.fase === 'carregando') return <div className={pagina ? 'detalhe-pagina' : 'detalhe'} aria-busy="true" />
   if (carga.fase === 'erro') return <ErroNoDetalhe pagina={pagina} voltar={voltar} erro={carga.erro} aoTentar={carga.tentarDeNovo} />
@@ -141,6 +145,8 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
   // As grafias (alemãs) dos mesclados também; o nome em português deles fica em «Mesclado aqui».
   const grafias = [...new Set([...campos.variantes, ...mesclados.flatMap((m) => [m.de, ...m.variantes].filter((x): x is string => !!x))])]
   const { status, aprovacaoDesatualizada } = situacaoDoVerbete(edicao, original, v.status)
+  const jaNaPagina = new Set([nome, original, campos.de, campos.en, campos.he, campos.ar].filter((x): x is string => !!x).map((x) => x.trim()))
+  const outrasGrafias = grafias.filter((g) => !jaNaPagina.has(g.trim()))
   const acoes = (
     <>
       <IconButton icon="buscar" label="Buscar objetos com este termo" href={`#${caminhoDaBusca(nome, { escopo: 'termo' })}`} />
@@ -161,10 +167,22 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
       <AvisoDeCopia aviso={aviso} />
 
       <section className="detalhe-bloco" aria-label="Forma em português">
-        <EditorDaForma key={id} id={id} original={original} emUso={nome} status={status} aprovacaoDesatualizada={aprovacaoDesatualizada} statusDoPacote={v.status} doPacote aprovadoPeloPacote={status === 'approved' && v.status === 'approved' && (edicao?.status ?? null) === null} />
+        {/* O verbete abre em modo de leitura (auditoria de UI de 04/12/2026, G-1): a edição (a forma em português, aprovar ou
+            voltar a revisar, a explicação) abre no lugar com «Editar»; o estado já está na etiqueta de cima. */}
+        <div className="detalhe-fila verbete-acoes">
+          <button type="button" className="detalhe-botao-botao" aria-expanded={formaAberta} aria-controls={`editor-${id}`} onClick={() => setFormaAberta((a) => !a)}>
+            <Icon name="editarFicha" size={18} />
+            {formaAberta ? 'Fechar a edição' : 'Editar'}
+          </button>
+          {mesclar.botao}
+        </div>
+        {formaAberta && (
+          <div id={`editor-${id}`}>
+            <EditorDaForma key={id} id={id} original={original} emUso={nome} status={status} aprovacaoDesatualizada={aprovacaoDesatualizada} statusDoPacote={v.status} doPacote aprovadoPeloPacote={status === 'approved' && v.status === 'approved' && (edicao?.status ?? null) === null} />
+          </div>
+        )}
         <AvisoDeDuplicado parecidos={parecidos} doUsuario={false} aoMesclar={mesclar.abrirCom} />
         <AvisosDaMescla nome={nome} voltou={mesclar.voltou} />
-        {mesclar.botao}
         {mesclar.caixa}
         <dl className="detalhe-dl detalhe-dl-depois-do-editor">
           <Linha rotulo="Proposta do tradutor" vazio={!v.ptProposta || v.ptProposta === v.pt}>
@@ -241,8 +259,9 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
             <Linha rotulo="Definição" vazio={!v.definicao}>
               {v.definicao}
             </Linha>
-            <Linha rotulo="Grafias" lang="de" vazio={!grafias.some((g) => g !== campos.de)}>
-              {grafias.join(', ')}
+            {/* Só as grafias que a página ainda não mostra (G-2, 04/12/2026): sem o título, o alemão, o inglês e o hebraico. */}
+            <Linha rotulo="Outras grafias" lang="de" vazio={outrasGrafias.length === 0}>
+              {outrasGrafias.join(', ')}
             </Linha>
             <Linha rotulo="Mesclado aqui" vazio={absorvidos.length === 0}>
               <MescladosAqui id={id} aoDesfazer={mesclar.setVoltou} />

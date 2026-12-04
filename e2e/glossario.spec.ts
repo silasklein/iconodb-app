@@ -4,6 +4,12 @@ import type { Locator, Page } from '@playwright/test'
 import { apertarAteAparecer } from './teclas'
 import { expect, test } from './fixtures'
 
+/** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma. */
+async function abrirEdicao(page: Page) {
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+}
+
+
 /**
  * Tarefa 11 no navegador de verdade, nos dois tamanhos, sobre o pacote sintético (TESTE): editar a forma em uso de um
  * verbete do livro, vê-la na leitura, achar o verbete pela forma nova e pela antiga, aprovar e conferir a ✓ na lista;
@@ -36,6 +42,7 @@ test('editar a forma de um termo do livro: na leitura, na busca (nova e antiga),
 
   // 1. O verbete "a revisar": edita a forma; o título acompanha e aparece "Voltar à proposta original".
   await page.goto('#/verbete/GL-900007')
+  await abrirEdicao(page)
   await expect(page.getByRole('heading', { level: celular ? 1 : 2, name: 'filhote de leão-de-teste' })).toBeVisible()
   await expect(page.getByText('Conceito · a revisar')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Voltar à proposta original' })).toHaveCount(0)
@@ -71,6 +78,7 @@ test('editar a forma de um termo do livro: na leitura, na busca (nova e antiga),
 
   // 4. Aprovar: a etiqueta muda, o botão vira "Aprovado por você"; na lista, a ✓; fora do filtro "a revisar".
   await page.goto('#/verbete/GL-900007')
+  await abrirEdicao(page)
   await page.getByRole('button', { name: 'Aprovar' }).click()
   await expect(page.getByText('Conceito · aprovado')).toBeVisible()
   await expect(page.getByText('Aprovado por você')).toBeVisible()
@@ -87,6 +95,7 @@ test('editar a forma de um termo do livro: na leitura, na busca (nova e antiga),
 
   // 5. Voltar à proposta original: a leitura volta ao texto do livro.
   await page.goto('#/verbete/GL-900007')
+  await abrirEdicao(page)
   await page.getByRole('button', { name: 'Voltar à proposta original' }).click()
   await expect(page.getByRole('heading', { level: celular ? 1 : 2, name: 'filhote de leão-de-teste' })).toBeVisible()
   await page.goto('#/item/BA00001')
@@ -167,11 +176,13 @@ test('a hipótese SKC na página do verbete do livro, e dois termos do usuário 
 test('uma forma que não é a do pacote fica como foi escrita na leitura, com a forma em uso na dica (verbete com pt_text); a que é a do pacote é trocada', async ({ page }) => {
   await entrar(page)
   await page.goto('#/verbete/GL-900003')
+  await abrirEdicao(page)
   const forma = page.getByRole('textbox', { name: 'Forma em português' })
   await forma.fill('olhos (forma de gota)')
   await forma.press('Tab')
   await expect(page.getByRole('button', { name: 'Voltar à proposta original' })).toBeVisible()
   await page.goto('#/verbete/GL-900002')
+  await abrirEdicao(page)
   await forma.fill('figura serrilhada')
   await forma.press('Tab')
   await expect(page.getByRole('button', { name: 'Voltar à proposta original' })).toBeVisible()

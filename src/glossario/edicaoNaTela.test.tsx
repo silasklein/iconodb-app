@@ -12,6 +12,13 @@ import { instalarMatchMedia } from '../test/larguraDeTela'
 import { estadoAtual, registrar } from '../usuario/estado'
 import { lerEdicaoDoVerbete } from './modelo'
 
+/** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma (no-op quando já aberta). */
+async function abrirEdicao() {
+  const b = screen.queryByRole('button', { name: 'Editar' })
+  if (b) await userEvent.click(b)
+}
+
+
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
 vi.mock('../usuario/useSincronizacao', async () => (await import('../../tests/suporte/syncSimulada')).modulo)
 
@@ -32,6 +39,7 @@ describe('o verbete do livro: forma em uso, voltar à proposta e aprovar (Verbet
   it('mostra o campo com a forma de agora, "Proposta original: …", Aprovar e o texto de ajuda; sem "Voltar" enquanto nada mudou', async () => {
     renderizarRota('/verbete/GL-900007')
     expect(await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(campoDaForma()).toHaveValue('filhote de leão-de-teste')
     expect(screen.getByText('Proposta original: filhote de leão-de-teste')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Aprovar' })).toBeInTheDocument()
@@ -44,12 +52,14 @@ describe('o verbete do livro: forma em uso, voltar à proposta e aprovar (Verbet
   it('editar a forma e sair do campo grava `formaEmUso` (um campo, sem `forma`); o título e a etiqueta acompanham; aparece "Voltar à proposta original"', async () => {
     renderizarRota('/verbete/GL-900007')
     await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })
+    await abrirEdicao()
     await userEvent.clear(campoDaForma())
     await userEvent.type(campoDaForma(), '  cria   de leão ')
     await userEvent.tab()
     await waitFor(() => expect(edicao('GL-900007')?.formaEmUso).toBe('cria de leão'))
     expect(estadoAtual().registro('verbete', 'GL-900007')!.campos).toEqual({ formaEmUso: 'cria de leão' })
     expect(await screen.findByRole('heading', { level: 1, name: 'cria de leão' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(campoDaForma()).toHaveValue('cria de leão')
     // a proposta original continua sendo a do pacote
     expect(screen.getByText('Proposta original: filhote de leão-de-teste')).toBeInTheDocument()
@@ -61,6 +71,7 @@ describe('o verbete do livro: forma em uso, voltar à proposta e aprovar (Verbet
   it('apagar tudo e sair do campo não grava nada: o campo volta à forma de agora (uma forma vazia não é forma)', async () => {
     renderizarRota('/verbete/GL-900007')
     await screen.findByRole('heading', { level: 1, name: 'cria de leão' })
+    await abrirEdicao()
     const antes = (await import('../usuario/armazem')).todosEventos
     const n = (await antes()).length
     await userEvent.clear(campoDaForma())
@@ -72,9 +83,11 @@ describe('o verbete do livro: forma em uso, voltar à proposta e aprovar (Verbet
   it('"Voltar à proposta original" grava null, o campo e o título voltam, e "Desfazer" traz de volta a forma que valia', async () => {
     renderizarRota('/verbete/GL-900007')
     await screen.findByRole('heading', { level: 1, name: 'cria de leão' })
+    await abrirEdicao()
     await userEvent.click(screen.getByRole('button', { name: 'Voltar à proposta original' }))
     await waitFor(() => expect(edicao('GL-900007')?.formaEmUso).toBeNull())
     expect(await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(campoDaForma()).toHaveValue('filhote de leão-de-teste')
     expect(screen.queryByRole('button', { name: 'Voltar à proposta original' })).toBeNull()
     const aviso = screen.getByText(/Voltou à proposta original/).closest('p')!
@@ -82,6 +95,7 @@ describe('o verbete do livro: forma em uso, voltar à proposta e aprovar (Verbet
     await userEvent.click(within(aviso).getByRole('button', { name: 'Desfazer' }))
     await waitFor(() => expect(edicao('GL-900007')?.formaEmUso).toBe('cria de leão'))
     expect(await screen.findByRole('heading', { level: 1, name: 'cria de leão' })).toBeInTheDocument()
+    await abrirEdicao()
     // a forma que valia antes continua no histórico do campo
     expect(estadoAtual().historico('GL-900007', 'formaEmUso', 'verbete').map((h) => h.valor)).toContain(null)
   })
@@ -89,6 +103,7 @@ describe('o verbete do livro: forma em uso, voltar à proposta e aprovar (Verbet
   it('escrever a forma original à mão é o mesmo que voltar à proposta (null)', async () => {
     renderizarRota('/verbete/GL-900007')
     await screen.findByRole('heading', { level: 1, name: 'cria de leão' })
+    await abrirEdicao()
     await userEvent.clear(campoDaForma())
     await userEvent.type(campoDaForma(), 'filhote de leão-de-teste')
     await userEvent.tab()
@@ -98,6 +113,7 @@ describe('o verbete do livro: forma em uso, voltar à proposta e aprovar (Verbet
   it('Aprovar: grava só o estado, a etiqueta diz "aprovado", o botão vira "Aprovado ✓" e "Voltar a revisar"; esta tira a aprovação', async () => {
     renderizarRota('/verbete/GL-900007')
     await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })
+    await abrirEdicao()
     await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
     await waitFor(() => expect(edicao('GL-900007')?.status).toBe('approved'))
     // T17-B-9: a aprovação guarda a forma por extenso, nunca «null = o pt de agora»
@@ -114,6 +130,7 @@ describe('o verbete do livro: forma em uso, voltar à proposta e aprovar (Verbet
   it('Aprovar com texto ainda no campo (antes de o atraso gravar) grava a forma E a aprovação', async () => {
     renderizarRota('/verbete/GL-900008')
     const titulo = await screen.findByRole('heading', { level: 1 })
+    await abrirEdicao()
     const original = titulo.textContent!
     await userEvent.clear(campoDaForma())
     await userEvent.type(campoDaForma(), 'forma digitada na pressa')
@@ -164,6 +181,7 @@ describe('o verbete do usuário: o mesmo editor, a forma criada é a proposta or
   it('edita, volta à proposta (a forma criada) e aprova, como o do livro; a etiqueta e o título acompanham', async () => {
     renderizarRota('/verbete/GL-editor01-1')
     expect(await screen.findByRole('heading', { level: 1, name: 'termo criado' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(screen.getByText('Proposta original: termo criado')).toBeInTheDocument()
     await userEvent.clear(campoDaForma())
     await userEvent.type(campoDaForma(), 'termo renomeado')
@@ -172,12 +190,14 @@ describe('o verbete do usuário: o mesmo editor, a forma criada é a proposta or
     // o `criar` e a `forma` criada não são tocados
     expect(estadoAtual().registro('verbete', 'GL-editor01-1')!.campos.forma).toBe('termo criado')
     expect(await screen.findByRole('heading', { level: 1, name: 'termo renomeado' })).toBeInTheDocument()
+    await abrirEdicao()
     await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
     await waitFor(() => expect(edicao('GL-editor01-1')?.status).toBe('approved'))
     expect(await screen.findByText('Verbete do SKC · aprovado')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Voltar à proposta original' }))
     await waitFor(() => expect(edicao('GL-editor01-1')?.formaEmUso).toBeNull())
     expect(await screen.findByRole('heading', { level: 1, name: 'termo criado' })).toBeInTheDocument()
+    await abrirEdicao()
     // M2: a forma aprovada era outra; a aprovação não vale para esta
     await waitFor(() => expect(edicao('GL-editor01-1')?.status).toBe('proposed'))
   })
@@ -185,6 +205,7 @@ describe('o verbete do usuário: o mesmo editor, a forma criada é a proposta or
   it('excluir pede a confirmação com o nome e conta hipóteses e notas; o foco vai a "Cancelar", volta ao botão e, depois de excluir, vai à lista, onde dá para restaurar', async () => {
     const r = renderizarRota('/verbete/GL-editor01-1')
     await screen.findByRole('heading', { level: 1, name: 'termo criado' })
+    await abrirEdicao()
     const gatilho = screen.getByRole('button', { name: 'Excluir o verbete' })
     await userEvent.click(gatilho)
     const pergunta = screen.getByRole('group', { name: 'Excluir o verbete «termo criado»?' })
@@ -219,6 +240,7 @@ describe('o verbete do usuário: o mesmo editor, a forma criada é a proposta or
   it('um verbete do livro não tem "Excluir"', async () => {
     renderizarRota('/verbete/GL-900007')
     await screen.findByRole('heading', { level: 1 })
+    await abrirEdicao()
     expect(screen.queryByRole('button', { name: 'Excluir o verbete' })).toBeNull()
   })
 })
@@ -245,6 +267,7 @@ describe('possível duplicado (dois aparelhos criaram o mesmo termo sem internet
   it('a página do verbete diz com quem pode ser o mesmo, com link; renomear um deles tira o aviso', async () => {
     renderizarRota('/verbete/GL-dupa0001-1')
     await screen.findByRole('heading', { level: 1, name: 'termo gêmeo' })
+    await abrirEdicao()
     const aviso = screen.getByRole('note', { name: 'Possível duplicado' })
     expect(within(aviso).getByRole('link', { name: 'Termo Gemeo' })).toHaveAttribute('href', '/verbete/GL-dupb0001-1')
     await userEvent.clear(campoDaForma())
@@ -262,6 +285,7 @@ describe('revisão 1, M2: mudar a forma de um verbete aprovado o devolve a "a re
   it('aprovar e depois editar a forma: o estado volta a "a revisar", com o aviso, e "Aprovar" reaparece', async () => {
     renderizarRota('/verbete/GL-900005')
     await screen.findByRole('heading', { level: 1, name: 'Tell Probe Teste' })
+    await abrirEdicao()
     await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
     await waitFor(() => expect(edicao('GL-900005')?.status).toBe('approved'))
     expect(avisoDeMudanca()).toBeNull()
@@ -280,6 +304,7 @@ describe('revisão 1, M2: mudar a forma de um verbete aprovado o devolve a "a re
   it('"Voltar à proposta original" num aprovado também devolve a "a revisar", com o aviso', async () => {
     renderizarRota('/verbete/GL-900005')
     await screen.findByRole('heading', { level: 1, name: 'Tell Teste' })
+    await abrirEdicao()
     await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
     await waitFor(() => expect(edicao('GL-900005')?.status).toBe('approved'))
     await userEvent.click(screen.getByRole('button', { name: 'Voltar à proposta original' }))
@@ -290,6 +315,7 @@ describe('revisão 1, M2: mudar a forma de um verbete aprovado o devolve a "a re
   it('um verbete aprovado no pacote (sem escrita de estado) também reabre ao mudar a forma', async () => {
     renderizarRota('/verbete/GL-900006')
     await screen.findByRole('heading', { level: 1, name: 'gravação de teste' })
+    await abrirEdicao()
     expect(screen.getByText('Aprovado')).toBeInTheDocument()
     await userEvent.clear(campoDaForma())
     await userEvent.type(campoDaForma(), 'gravura de teste')
@@ -304,6 +330,7 @@ describe('revisão 1, M2: mudar a forma de um verbete aprovado o devolve a "a re
     await registrar('verbete', 'GL-900004', 'alterar', { formaEmUso: 'Maḥteṣ de outro aparelho' }) // depois, sem reabrir (outro aparelho)
     renderizarRota('/verbete/GL-900004')
     await screen.findByRole('heading', { level: 1, name: 'Maḥteṣ de outro aparelho' })
+    await abrirEdicao()
     // o estado de agora é derivado: a aprovação é de outra forma
     expect(screen.getByText('Nome · a revisar')).toBeInTheDocument()
     expect(await screen.findByText(AVISO)).toBeInTheDocument()
@@ -346,6 +373,7 @@ describe('revisão 2, I-A: o estado de agora é derivado da forma aprovada, qual
     for (const [id, nome] of [['GL-r2aaaaaa-1', 'forma G'], ['GL-r2bbbbbb-1', 'forma I']] as const) {
       const r = renderizarRota(`/verbete/${id}`)
       await screen.findByRole('heading', { level: 1, name: nome })
+      await abrirEdicao()
       expect(screen.getByText('Verbete do SKC · a revisar')).toBeInTheDocument()
       expect(screen.queryByText('Aprovado por você')).toBeNull()
       expect(await screen.findByText(AVISO)).toBeInTheDocument()
@@ -368,6 +396,7 @@ describe('revisão 2, I-A: o estado de agora é derivado da forma aprovada, qual
   it('aprovar de novo grava a forma que a pessoa vê (um evento) e então vale; a lista ganha a ✓', async () => {
     const r = renderizarRota('/verbete/GL-r2aaaaaa-1')
     await screen.findByRole('heading', { level: 1, name: 'forma G' })
+    await abrirEdicao()
     await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
     await waitFor(() => expect(edicao('GL-r2aaaaaa-1')).toMatchObject({ status: 'approved', formaAprovada: 'forma G', formaEmUso: 'forma G' }))
     expect(await screen.findByText('Verbete do SKC · aprovado')).toBeInTheDocument()
@@ -385,6 +414,7 @@ describe('revisão 1, M3: "Desfazer" traz de volta a forma que acabou de ser dig
     await registrar('verbete', 'GL-m3aaaaaa-1', 'alterar', { formaEmUso: 'forma mais velha' })
     renderizarRota('/verbete/GL-m3aaaaaa-1')
     await screen.findByRole('heading', { level: 1, name: 'forma mais velha' })
+    await abrirEdicao()
     await userEvent.clear(campoDaForma())
     await userEvent.type(campoDaForma(), 'abc')
     fireEvent.click(screen.getByRole('button', { name: 'Voltar à proposta original' }))
@@ -409,6 +439,7 @@ describe('revisão 1, M5: possível duplicado entre um verbete do usuário e um 
     r.unmount()
     renderizarRota('/verbete/GL-m5aaaaaa-1')
     await screen.findByRole('heading', { level: 1, name: 'Leão-de-Teste' })
+    await abrirEdicao()
     expect(await within(screen.getByRole('note', { name: 'Possível duplicado' })).findByRole('link', { name: 'leão-de-teste' })).toHaveAttribute('href', '/verbete/GL-900001')
   })
 
@@ -422,6 +453,7 @@ describe('revisão 1, M5: possível duplicado entre um verbete do usuário e um 
     r.unmount()
     renderizarRota('/verbete/GL-900008')
     await screen.findByRole('heading', { level: 1, name: 'Termo Unico do M5' })
+    await abrirEdicao()
     expect(await within(screen.getByRole('note', { name: 'Possível duplicado' })).findByRole('link', { name: 'termo único do m5' })).toHaveAttribute('href', '/verbete/GL-m5bbbbbb-1')
   })
 })
@@ -431,6 +463,7 @@ describe('revisão 2, m4: o aviso de duplicado fala conforme os verbetes envolvi
     await registrar('verbete', 'GL-900002', 'alterar', { formaEmUso: 'filhote de leão-de-teste' })
     renderizarRota('/verbete/GL-900002')
     await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })
+    await abrirEdicao()
     const aviso = await screen.findByRole('note', { name: 'Possível duplicado' })
     expect(within(aviso).getByRole('link', { name: 'filhote de leão-de-teste' })).toHaveAttribute('href', '/verbete/GL-900007')
     expect(aviso).toHaveTextContent('Mescle os dois ou renomeie um deles')

@@ -6,6 +6,13 @@ import { registrar } from '../usuario/estado'
 import { renderizarRota, usarFoldDoPacoteSintetico } from '../test/renderizarRota'
 import { instalarMatchMedia } from '../test/larguraDeTela'
 
+/** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma (no-op quando já aberta). */
+async function abrirEdicao() {
+  const b = screen.queryByRole('button', { name: 'Editar' })
+  if (b) await userEvent.click(b)
+}
+
+
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
 
 beforeAll(async () => {
@@ -43,9 +50,23 @@ describe('revisão 4: o locator que não se lê fica como veio, sem a publicaç�
 })
 
 describe('Verbete (celular)', () => {
+  it('abre em modo de leitura (G-1, 04/12/2026): sem o campo da forma até «Editar»; «Fechar a edição» o recolhe', async () => {
+    renderizarRota('/verbete/GL-900001')
+    await screen.findByRole('heading', { level: 1, name: 'leão-de-teste' })
+    expect(screen.queryByRole('textbox', { name: 'Forma em português' })).toBeNull()
+    const editar = screen.getByRole('button', { name: 'Editar' })
+    expect(editar).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /^Mesclar com outro verbete/ })).toBeInTheDocument()
+    await userEvent.click(editar)
+    expect(screen.getByRole('textbox', { name: 'Forma em português' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar a edição' }))
+    expect(screen.queryByRole('textbox', { name: 'Forma em português' })).toBeNull()
+  })
+
   it('mostra o nome, o tipo, o estado e o código', async () => {
     renderizarRota('/verbete/GL-900001')
     expect(await screen.findByRole('heading', { level: 1, name: 'leão-de-teste' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(screen.getByText('Conceito · aprovado')).toBeInTheDocument()
     expect(screen.getByText('GL-900001')).toHaveClass('codigo')
     expect(screen.getByRole('link', { name: 'Voltar ao glossário' })).toHaveAttribute('href', '#/glossario')
@@ -54,6 +75,7 @@ describe('Verbete (celular)', () => {
   it('mostra a forma em uso, a proposta original, o alemão, o inglês, o pai, o Iconclass e o SSSL', async () => {
     renderizarRota('/verbete/GL-900003')
     expect(await screen.findByRole('heading', { level: 1, name: 'olhos (forma de botão)' })).toBeInTheDocument()
+    await abrirEdicao()
     const forma = screen.getByRole('region', { name: 'Forma em português' })
     // Tarefa 11: a forma em português é o campo editável; a proposta original, embaixo dele; a do tradutor, só se difere.
     expect(within(forma).getByRole('textbox', { name: 'Forma em português' })).toHaveValue('olhos (forma de botão)')
@@ -70,6 +92,7 @@ describe('Verbete (celular)', () => {
   it('Tarefa 11: só a forma em português é campo de entrada (o resto é leitura); Aprovar nos a revisar, "Aprovado por você" nos aprovados; sem botão Salvar', async () => {
     const { container, unmount } = renderizarRota('/verbete/GL-900003')
     await screen.findByRole('heading', { level: 1, name: 'olhos (forma de botão)' })
+    await abrirEdicao()
     expect(container.querySelectorAll('input, textarea, select, [contenteditable="true"]')).toHaveLength(1)
     expect(screen.getByRole('textbox', { name: 'Forma em português' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Salvar|Voltar à proposta/ })).not.toBeInTheDocument()
@@ -81,12 +104,14 @@ describe('Verbete (celular)', () => {
     unmount()
     renderizarRota('/verbete/GL-900008')
     await screen.findByRole('heading', { level: 1 })
+    await abrirEdicao()
     expect(screen.getByRole('button', { name: 'Aprovar' })).toBeInTheDocument()
   })
 
   it('traz o pai (link), o Iconclass e o SSSL com os rótulos', async () => {
     renderizarRota('/verbete/GL-900007')
     expect(await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(screen.getByRole('link', { name: 'leão-de-teste' })).toHaveAttribute('href', '/verbete/GL-900001')
     expect(screen.getByText('Conceito · a revisar')).toBeInTheDocument()
   })
@@ -95,6 +120,7 @@ describe('Verbete (celular)', () => {
     await registrar('verbete', 'GL-900001', 'alterar', { formaEmUso: 'cria-mãe de teste' })
     renderizarRota('/verbete/GL-900007')
     await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })
+    await abrirEdicao()
     expect(await screen.findByRole('link', { name: 'cria-mãe de teste' })).toHaveAttribute('href', '/verbete/GL-900001')
     await registrar('verbete', 'GL-900001', 'alterar', { formaEmUso: null })
   })
@@ -102,13 +128,15 @@ describe('Verbete (celular)', () => {
   it('Iconclass com a notação e o texto, SSSL com o código e o rótulo, definição e grafias', async () => {
     renderizarRota('/verbete/GL-900001')
     await screen.findByRole('heading', { level: 1, name: 'leão-de-teste' })
+    await abrirEdicao()
     const dados = screen.getByRole('region', { name: 'Dados do verbete' })
     expect(within(dados).getByText('99A1')).toHaveClass('codigo')
     expect(within(dados).getByText(/leão-de-teste \(inventado\)/)).toBeInTheDocument()
     expect(within(dados).getByText('9.1')).toHaveClass('codigo')
     expect(within(dados).getByText(/Invented test animal/)).toBeInTheDocument()
     expect(within(dados).getByText('Leão inventado para os testes do aplicativo.')).toBeInTheDocument()
-    expect(within(dados).getByText('Testlöwe, Testlöwen')).toBeInTheDocument()
+    // «Outras grafias» sem o que a página já mostra (G-2, 04/12/2026): «Testlöwe» é o alemão, na linha de cima
+    expect(within(dados).getByText('Outras grafias').nextElementSibling).toHaveTextContent(/^Testlöwen$/)
   })
 
   it('lista os objetos do termo (cartões que levam ao item) e as hipóteses (que levam ao item, aberta)', async () => {
@@ -163,6 +191,7 @@ describe('Verbete (celular)', () => {
   it('verbete que não existe: aviso e volta ao glossário', async () => {
     renderizarRota('/verbete/GL-000000')
     expect(await screen.findByRole('heading', { level: 1, name: 'Verbete não encontrado' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(screen.getByRole('link', { name: 'Ver o glossário' })).toHaveAttribute('href', '/glossario')
   })
 })
@@ -186,6 +215,7 @@ describe('Verbete: direção do texto e unidades', () => {
     await executar("UPDATE main.glossary_entry SET ar = 'مرد', he = 'מרדוך' WHERE id = 'GL-900004'")
     renderizarRota('/verbete/GL-900004')
     await screen.findByRole('heading', { level: 1, name: 'Maḥteṣ Teste' })
+    await abrirEdicao()
     // fix round 1 da Tarefa 12 (N2): a direção num <bdi>, para o texto correr rtl sem ir para a borda da coluna
     expect(screen.getByText('مرد', { selector: 'bdi' })).toHaveAttribute('dir', 'auto')
     expect(screen.getByText('מרדוך', { selector: 'bdi' })).toHaveAttribute('dir', 'auto')

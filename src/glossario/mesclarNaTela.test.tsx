@@ -11,6 +11,13 @@ import { instalarMatchMedia } from '../test/larguraDeTela'
 import { estadoAtual, registrar } from '../usuario/estado'
 import { duplicadosNoGlossario } from './doUsuario'
 
+/** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma (no-op quando já aberta). */
+async function abrirEdicao() {
+  const b = screen.queryByRole('button', { name: 'Editar' })
+  if (b) await userEvent.click(b)
+}
+
+
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
 vi.mock('../usuario/useSincronizacao', async () => (await import('../../tests/suporte/syncSimulada')).modulo)
 
@@ -68,6 +75,7 @@ describe('a página do verbete', () => {
     await mesclar()
     renderizarRota('/verbete/GL-900008')
     expect(await screen.findByRole('heading', { level: 1, name: 'figura denteada' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(await screen.findByText('Você abriu estrela de prova, que foi mesclado em figura denteada.')).toHaveAttribute('role', 'status')
   })
 
@@ -75,6 +83,7 @@ describe('a página do verbete', () => {
     await mesclar()
     renderizarRota('/verbete/GL-900002')
     await screen.findByRole('heading', { level: 1, name: 'figura denteada' })
+    await abrirEdicao()
     const linhaDaMescla = (await screen.findByText('Mesclado aqui')).closest('div')!
     expect(within(linhaDaMescla).getByRole('link', { name: 'estrela de prova' })).toHaveAttribute('href', expect.stringContaining('GL-900008'))
     expect(linhaDaMescla).toHaveTextContent('GL-900008')
@@ -84,7 +93,8 @@ describe('a página do verbete', () => {
     expect(objetos.textContent).toContain('CA00003')
     const hipoteses = screen.getByRole('region', { name: 'Hipóteses com este termo' })
     expect(hipoteses.querySelector('.detalhe-secao-topo')).toHaveTextContent('3 hipóteses')
-    expect(screen.getByText('Grafias').closest('div')).toHaveTextContent('Probestern')
+    // «Outras grafias»: só as que a página ainda não mostra (G-2, 04/12/2026)
+    expect(screen.getByText('Outras grafias').closest('div')).toHaveTextContent('Probestern')
 
     await userEvent.click(within(linhaDaMescla).getByRole('button', { name: 'Desfazer a mescla de estrela de prova' }))
     const confirmar = screen.getByRole('group', { name: 'Desfazer a mescla de estrela de prova?' })
@@ -103,6 +113,7 @@ describe('«Mesclar com outro verbete…»', () => {
   it('a) com qual, b) qual fica (sugerido o de mais objetos), c) Mesclar grava e leva ao que ficou', async () => {
     renderizarRota('/verbete/GL-900008')
     await screen.findByRole('heading', { level: 1, name: 'estrela de prova' })
+    await abrirEdicao()
     await userEvent.click(screen.getByRole('button', { name: 'Mesclar com outro verbete…' }))
     const campo = await screen.findByRole('combobox', { name: 'Com qual verbete?' })
     expect(campo).toHaveFocus()
@@ -118,6 +129,7 @@ describe('«Mesclar com outro verbete…»', () => {
     await userEvent.click(within(caixa).getByRole('button', { name: 'Mesclar' }))
     await waitFor(() => expect(estadoAtual().registro('verbete', 'GL-900008')!.campos.mescladoEm).toBe('GL-900002'))
     expect(await screen.findByRole('heading', { level: 1, name: 'figura denteada' })).toBeInTheDocument()
+    await abrirEdicao()
     expect(await screen.findByText('figura denteada e estrela de prova agora são um só.')).toHaveAttribute('role', 'status')
   })
 
@@ -144,6 +156,7 @@ describe('um verbete seu', () => {
     await registrar('verbete', 'GL-aaaaaaaa-9', 'alterar', { mescladoEm: 'GL-900002' })
     renderizarRota('/verbete/GL-aaaaaaaa-9')
     expect(await screen.findByRole('heading', { level: 1, name: 'figura denteada' })).toBeInTheDocument()
+    await abrirEdicao()
     const linhaDaMescla = (await screen.findByText('Mesclado aqui')).closest('div')!
     expect(linhaDaMescla).toHaveTextContent('estrelinha-de-teste(seu)')
     const hipoteses = screen.getByRole('region', { name: 'Hipóteses com este termo' })

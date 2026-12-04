@@ -1,4 +1,5 @@
 import { lazy, memo, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
 import { classesDosObjetos, objetosDoPacotePorSitio, objetosDosSitiosPorPeriodo, sitios } from '../banco/consultas'
 import { CLASSES, classeValida, cumpre, type Classe } from '../banco/classes'
@@ -314,7 +315,7 @@ export function Sitios() {
   }, [pontos, selecionada])
 
   useEffect(() => {
-    if (computador && id) rolagem.current?.querySelector('[data-atual]')?.scrollIntoView?.({ block: 'nearest' })
+    if (computador && id) mostrarNaLista(rolagem.current?.querySelector('[data-atual]'))
   }, [computador, id, dados])
 
   /** Põe o ponto de um sítio no foco do mapa e abre o cartão dele. */

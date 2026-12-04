@@ -3,6 +3,12 @@ import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
+/** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma. */
+async function abrirEdicao(page: Page) {
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+}
+
+
 /**
  * Tarefa 18, decisão 35, no navegador de verdade, nos dois tamanhos e sobre o pacote sintético (TESTE): os níveis das
  * hipóteses em destaque no Item (com uma hipótese SKC), o painel/folha, a prévia do mouse e as medidas da interface.
@@ -104,7 +110,7 @@ test('os três níveis em destaque, a hipótese SKC, o painel e as medidas', asy
     return ruins
   })
   expect(pequenos, 'texto menor que 12 px').toEqual([])
-  // Celular: o alvo e «sem trecho» numa segunda linha; computador: «nome · alvo · sem trecho no texto PT» numa linha só (PC-ItemNiveis).
+  // Celular: o alvo e «sem trecho» numa segunda linha; computador: «nome · alvo · ◌ (sem trecho no texto em português)» numa linha só (PC-ItemNiveis).
   const semTrecho = secao.locator('a[data-hipotese-linha="HY-900004"]')
   const nome = await semTrecho.locator('.item-hipotese-linha-nome').boundingBox()
   const sobre = await semTrecho.locator('.item-hipotese-linha-sobre').boundingBox()
@@ -127,14 +133,14 @@ test('os três níveis em destaque, a hipótese SKC, o painel e as medidas', asy
     expect(separador).toBe('inline')
     // Uma linha de texto (23 px) com o respiro de 10 + 10; a segunda linha de antes dava 64.
     expect(alturaDaLinha).toBeLessThanOrEqual(48)
-    await expect(semTrecho.locator('.item-hipotese-linha-texto')).toHaveText(/ · objeto inteiro ·\s+sem trecho no texto PT$/)
+    await expect(semTrecho.locator('.item-hipotese-linha-texto')).toHaveText(/ · objeto inteiro\s+◌sem trecho no texto em português$/)
   }
-  // O aviso anda inteiro, com o «·» (que o leitor de tela não lê), e cabe na linha.
-  await expect(semTrecho.locator('.item-hipotese-linha-sobre')).toContainText('sem trecho no texto PT')
+  // O aviso é o sinal «◌» (O-1, 04/12/2026; o leitor de tela ouve «sem trecho no texto em português») e cabe na linha.
+  await expect(semTrecho.locator('.item-hipotese-linha-sobre')).toContainText('◌')
   const aviso = await semTrecho.locator('.item-hipotese-linha-aviso').boundingBox()
   const linhaBox = await semTrecho.boundingBox()
   expect(aviso!.x + aviso!.width).toBeLessThanOrEqual(linhaBox!.x + linhaBox!.width + 0.5)
-  await expect(semTrecho).toHaveAccessibleName(/objeto inteiro.*sem trecho no texto PT/)
+  await expect(semTrecho).toHaveAccessibleName(/objeto inteiro.*sem trecho no texto em português/)
   expect(await semTrecho.evaluate((el) => el.getAttribute('aria-label'))).toBeNull()
   // Decisão 52: a legenda vem depois de «Registrar hipótese»; no celular é de uma linha só; os quadrados têm 30×8 na cor do texto.
   const registrar = secao.getByRole('button', { name: 'Registrar hipótese' })
@@ -220,6 +226,7 @@ test('prévia do mouse num parágrafo longo: junto da linha do trecho, na tela, 
   await expect(page.getByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })).toBeVisible()
   // O termo com a forma em uso (Tarefa 11) ganha dica; ela tem que ficar DENTRO da prévia.
   await page.goto('#/verbete/GL-900003')
+  await abrirEdicao(page)
   const forma = page.getByRole('textbox', { name: 'Forma em português' })
   await forma.fill('olhos (forma de gota)')
   await forma.press('Tab')

@@ -8,6 +8,9 @@ import { excluirLigacao, ligar } from '../revisao/ligacoes'
 import { estadoAtual, registrar } from '../usuario/estado'
 import { guardarPaineis } from '../app/rolagem'
 import { chicagoEmTexto } from './Bibliografia'
+import { mostrarNaLista } from '../ui/mostrarNaLista'
+
+vi.mock('../ui/mostrarNaLista', () => ({ mostrarNaLista: vi.fn() }))
 
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
 
@@ -324,8 +327,7 @@ describe('Tarefa 6c: a lista com 5 000 obras (sintéticas, geradas no teste) é 
   it('fix round 1: computador, a obra do meio aberta a frio: a janela começa em volta dela (≤ 300 linhas), marcada e rolada até ela', { timeout: 20_000 }, async () => {
     instalarMatchMedia(1280)
     sessionStorage.clear()
-    const rolar = vi.fn()
-    Element.prototype.scrollIntoView = rolar
+    vi.mocked(mostrarNaLista).mockClear()
     renderizarRota('/obra/BIB-T02500')
     const atual = await marcada()
     expect(atual).toHaveAttribute('href', '/obra/BIB-T02500')
@@ -333,7 +335,8 @@ describe('Tarefa 6c: a lista com 5 000 obras (sintéticas, geradas no teste) é 
     // as de antes dela não estão desenhadas: o espaço de cima tem a altura delas
     expect(linhas().some((l) => l.getAttribute('href') === '/obra/BIB-T00001')).toBe(false)
     expect(document.querySelector('.lista-janela > .lista-espaco')).not.toBeNull()
-    await waitFor(() => expect(rolar.mock.contexts).toContain(atual))
+    // a coluna da lista rola até ela, sem rolar a página (G-3, 04/12/2026)
+    await waitFor(() => expect(vi.mocked(mostrarNaLista).mock.calls.map((c) => c[0])).toContain(atual))
   })
 
   it('fix round 1: subindo pelo teclado (o foco na primeira linha desenhada), desenham-se as de cima', { timeout: 20_000 }, async () => {
