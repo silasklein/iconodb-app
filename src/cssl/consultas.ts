@@ -116,7 +116,8 @@ export interface RegistroCssl {
 
 /** Uma leitura da inscrição: a da CSSL (principal, alternativa, anterior, recusada) ou a de conferência do PN e do Onomasticon. */
 export interface LeituraDaInscricao {
-  fonte: 'CSSL' | 'PN' | 'ONOM'
+  /** CSSL, PN, ONOM; SKC na inscrição de um objeto seu. */
+  fonte: 'CSSL' | 'PN' | 'ONOM' | 'SKC'
   estado: string
   /** A transliteração (SBL), exibida em itálico. */
   leitura: string

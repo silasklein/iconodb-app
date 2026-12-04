@@ -24,6 +24,7 @@ import { garantirOsDonosDosTrechos } from '../hipoteses/garantirDonos'
 import { lerAncora, objetoDaHipotese } from '../hipoteses/modelo'
 import { nivelDaHipoteseDoLivro, type NiveisDaCamada } from '../hipoteses/niveis'
 import { lerFicha, textoDaOrigem, tipoCurtoDe } from '../objetos-skc/modelo'
+import { lerNomes } from '../objetos-skc/inscricao'
 import { edicoesDosVerbetes, formasEmUso } from '../glossario/doUsuario'
 import { eVerbeteSkc, situacaoDoVerbete, type EdicaoDoVerbete, type StatusDoVerbete } from '../glossario/modelo'
 import { numerosNoTexto } from '../objetos-skc/numeracao'
@@ -853,9 +854,22 @@ function candidatoSkc(numero: string, r: Registro, estado: Estado, livro: Sitios
     certeza: null,
     niveis: new Set(),
     modalidades: new Set(),
-    papeis: new Set(),
-    elementos: new Map(),
+    // os nomes da inscrição do objeto (04/12/2026), nos filtros «Nome na inscrição» e «Elemento teofórico»
+    papeis: new Set(lerNomes(r.campos).map((n) => n.papel)),
+    elementos: new Map(lerNomes(r.campos).flatMap((n) => (n.elemento ? [[n.elemento, n.elementoRotulo ?? n.elemento] as [string, string]] : []))),
   }
+}
+
+/**
+ * Os objetos SKC cuja inscrição tem um nome que os verbetes achados alcançam (04/12/2026): o próprio nome, o elemento
+ * («-yhw»), a divindade dele («JHWH», «Javé») ou uma parte do título («servo do rei»).
+ */
+function objetosSkcDosNomes(skc: ReadonlyMap<string, Registro>, glIds: ReadonlySet<string>): string[] {
+  if (glIds.size === 0) return []
+  const saida: string[] = []
+  for (const [nr, r] of skc)
+    if (lerNomes(r.campos).some((n) => [n.nome, n.elemento, n.divindade, ...n.titulos].some((x) => x !== null && glIds.has(x)))) saida.push(nr)
+  return saida
 }
 
 /** O sítio de um objeto do livro depois da troca da pessoa e com o nome corrigido: é o que a faceta Sítio conta e rotula. */
@@ -1197,6 +1211,9 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     exatos ? Promise.resolve([...exatos]) : objetosCitados(digitado),
   ])
   if (!exatos) for (const nr of numerosNoTexto(digitado)) if (skc.has(nr)) citados.push(nr)
+  // os objetos SKC pelos nomes da inscrição: os verbetes do pacote achados e os seus (04/12/2026)
+  const dosNomesSkc = objetosSkcDosNomes(skc, new Set([...verbetes.map((d) => d.ref), ...acertos.filter((a) => a.tipo === 'verbete').map((a) => a.ref)]))
+  itensDeTermos.push(...dosNomesSkc)
   const doTexto = new Set([...itensDeTexto, ...doTipo('trecho', 'catalogo').flatMap((d) => (d.objeto ? [d.objeto] : []))])
   const porEscopo: Record<Escopo, Set<string>> = {
     texto: new Set(),

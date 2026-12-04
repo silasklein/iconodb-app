@@ -1658,6 +1658,56 @@ export async function itensDosNomes(glIds: readonly string[]): Promise<string[]>
   return linhas.map((l) => s(l.item_id)!).filter(Boolean)
 }
 
+/** O que o formulário da inscrição de um objeto SKC escolhe: os nomes pessoais, os títulos e os elementos teofóricos do glossário. */
+export interface EscolhasDosNomes {
+  nomes: { id: string; pt: string; he: string | null; transliteracao: string }[]
+  titulos: { id: string; pt: string }[]
+  elementos: { id: string; forma: string; posicao: 'prefixo' | 'sufixo'; divindade: { id: string; pt: string } | null }[]
+}
+
+/** As escolhas do formulário da inscrição (vazias num pacote sem a camada dos nomes). */
+export async function escolhasDosNomes(): Promise<EscolhasDosNomes> {
+  if (!(await temNomesNoPacote())) return { nomes: [], titulos: [], elementos: [] }
+  const [nomes, titulos, elementos] = await Promise.all([
+    executar<L>(
+      `SELECT g.id, g.pt, g.de, g.he, p.transliteracao FROM main.nome_pessoal p JOIN main.glossary_entry g ON g.id = p.gl_id ORDER BY g.pt COLLATE NOCASE`,
+    ),
+    executar<L>(`SELECT id, pt, de FROM main.glossary_entry WHERE definition LIKE 'Título de pessoa%' ORDER BY pt COLLATE NOCASE`),
+    executar<L>(
+      `SELECT DISTINCT e.elemento_gl AS id, e.elemento, e.posicao, e.divindade_gl, dg.pt AS divindade_pt FROM main.nome_elemento e
+         LEFT JOIN main.glossary_entry dg ON dg.id = e.divindade_gl ORDER BY e.elemento`,
+    ),
+  ])
+  return {
+    nomes: nomes.map((l) => ({ id: s(l.id)!, pt: s(l.pt) ?? s(l.de) ?? s(l.id)!, he: s(l.he), transliteracao: s(l.transliteracao) ?? '' })),
+    titulos: titulos.map((l) => ({ id: s(l.id)!, pt: s(l.pt) ?? s(l.de) ?? s(l.id)! })),
+    elementos: elementos.map((l) => ({
+      id: s(l.id)!,
+      forma: s(l.elemento) ?? '',
+      posicao: s(l.posicao) === 'prefixo' ? 'prefixo' : 'sufixo',
+      divindade: s(l.divindade_gl) ? { id: s(l.divindade_gl)!, pt: s(l.divindade_pt) ?? s(l.divindade_gl)! } : null,
+    })),
+  }
+}
+
+/** O nome, o hebraico, a transliteração e o pai de verbetes do pacote (para a ficha da inscrição de um objeto SKC). */
+export async function formasDosVerbetesDosNomes(ids: readonly string[]): Promise<Map<string, { pt: string; he: string | null; transliteracao: string | null; pai: { id: string; pt: string } | null }>> {
+  if (ids.length === 0) return new Map()
+  const comNomes = await temNomesNoPacote()
+  const linhas = await executar<L>(
+    `SELECT g.id, g.pt, g.de, g.he, g.parent_id, pg.pt AS pai_pt${comNomes ? ', p.transliteracao' : ''} FROM main.glossary_entry g
+       LEFT JOIN main.glossary_entry pg ON pg.id = g.parent_id ${comNomes ? 'LEFT JOIN main.nome_pessoal p ON p.gl_id = g.id' : ''}
+      WHERE g.id IN (SELECT value FROM json_each($ids))`,
+    { $ids: JSON.stringify(ids) },
+  )
+  return new Map(
+    linhas.map((l) => [
+      s(l.id)!,
+      { pt: s(l.pt) ?? s(l.de) ?? s(l.id)!, he: s(l.he), transliteracao: s(l.transliteracao), pai: s(l.parent_id) ? { id: s(l.parent_id)!, pt: s(l.pai_pt) ?? s(l.parent_id)! } : null },
+    ]),
+  )
+}
+
 async function nomePessoalDe(glId: string): Promise<Pick<Verbete, 'nomePessoal' | 'nomesComElemento'>> {
   if (!(await temNomesNoPacote())) return { nomePessoal: null, nomesComElemento: [] }
   const [[p], els, com] = await Promise.all([

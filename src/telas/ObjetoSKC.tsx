@@ -33,6 +33,8 @@ import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { useNumeracao, useGrupos } from '../objetos-skc/atual'
 import { EditarFicha } from '../objetos-skc/EditarFicha'
 import { EscolhaDoPeriodo, type ManejoDoPeriodo } from '../objetos-skc/EscolhaDoPeriodo'
+import type { Json } from '../usuario/eventos'
+import { useLinhasDaInscricaoSkc } from '../objetos-skc/InscricaoSkc'
 import { LeituraSkc } from '../objetos-skc/LeituraSkc'
 import { lerObjeto, textoDaOrigem, textoDasMedidas, tituloDe } from '../objetos-skc/modelo'
 import { nomeDoPeriodo, textoDoNrSkc, type CodigoDePeriodo, type NumeroDoObjeto } from '../objetos-skc/numeracao'
@@ -404,7 +406,7 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
           }}
         />
       ) : (
-        <Ficha o={o} />
+        <Ficha o={o} campos={registro.campos} />
       )}
       {!computador && (
         <section className="item-imagem" aria-label="Imagem">
@@ -690,7 +692,9 @@ function EstadoDoNumero({ id, info, focarPeriodo = false }: { id: string; info: 
   )
 }
 
-function Ficha({ o }: { o: ReturnType<typeof lerObjeto> }) {
+function Ficha({ o, campos }: { o: ReturnType<typeof lerObjeto>; campos: Readonly<Record<string, Json>> }) {
+  // a inscrição e os nomes (04/12/2026), sempre à vista, depois das Medidas
+  const daInscricao = useLinhasDaInscricaoSkc(campos)
   // O nome de agora do sítio (Tarefa 12): o corrigido, o do livro ou o escrito; e a marca "excluído" se o sítio foi excluído.
   const vivos = useSitiosVivos()
   const sitioId = o.sitio.trim()
@@ -716,6 +720,7 @@ function Ficha({ o }: { o: ReturnType<typeof lerObjeto> }) {
   if (o.material.trim()) linhas.push(['Material', o.material.trim()])
   const medidas = textoDasMedidas(o)
   if (medidas) linhas.push(['Medidas', medidas])
+  linhas.push(...daInscricao)
   const acervo = [o.acervo.trim(), o.inventario.trim()].filter(Boolean).join(', ')
   if (acervo) linhas.push(['Acervo', acervo])
   const origem = textoDaOrigem(o)
@@ -737,8 +742,8 @@ function Ficha({ o }: { o: ReturnType<typeof lerObjeto> }) {
   if (linhas.length === 0) return <p className="objeto-nota item-ficha-vazia">Ficha vazia: use «Editar a ficha» (F).</p>
   return (
     <dl className="item-ficha" role="group" aria-label="Ficha">
-      {linhas.map(([rotulo, valor]) => (
-        <div key={rotulo}>
+      {linhas.map(([rotulo, valor], k) => (
+        <div key={`${rotulo}-${k}`}>
           <dt>{rotulo}</dt>
           <dd>{valor}</dd>
         </div>

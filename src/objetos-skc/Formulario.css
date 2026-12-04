@@ -384,3 +384,42 @@
 .form-escolha-opcao[data-nivel='6'] {
   padding-left: 108px;
 }
+
+/* a inscrição e os nomes de um objeto SKC (04/12/2026): a transliteração em itálico, o hebraico da direita para a esquerda */
+.form-translit,
+.form-campo input.form-translit {
+  font-style: italic;
+}
+.form-hebraico,
+.form-campo input.form-hebraico {
+  font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Times New Roman', serif;
+  font-size: 18px;
+}
+.objeto-editar-inscricao,
+.objeto-editar-nomes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.objeto-editar-nome {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 0;
+  border-top: 1px solid var(--controle);
+  padding: 12px 0 0;
+  margin: 0;
+}
+.form-campo select {
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--controle);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--texto);
+  background: transparent;
+}

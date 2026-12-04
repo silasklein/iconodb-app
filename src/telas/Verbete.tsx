@@ -9,6 +9,9 @@ import { EditorDaForma } from '../glossario/EditorDaForma'
 import { LinhasDeHipoteseSkc } from '../glossario/LinhasDeHipoteseSkc'
 import { eVerbeteSkc, outrasInteiras, type CamposCompletos, ROTULO_DO_GENERO, ROTULO_DO_NUMERO, ROTULO_DO_TIPO } from '../glossario/modelo'
 import { VerbeteSkc } from '../glossario/VerbeteSkc'
+import { useObjetosSkc } from '../colecoes/objetosSkc'
+import { lerNomes } from '../objetos-skc/inscricao'
+import { estadoAtual } from '../usuario/estado'
 import { nivelDaHipoteseDoLivro, useNiveisDaCamada } from '../hipoteses/niveis'
 import { EditarCamposDoVerbete, FormaNaLingua, ListaDeOutras } from '../glossario/CamposDoVerbete'
 import { Icon } from '../ui/Icon'
@@ -91,6 +94,11 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
   const voltar = { href: `#${voltarPara}`, rotulo: 'Voltar ao glossário' }
   // As hipóteses SKC que usam este termo (Tarefa 11): vêm depois das do livro, com a marca SKC.
   const hipotesesSkc = useHipotesesDoVerbete(id)
+  // Os seus objetos com este nome, elemento ou título na inscrição (04/12/2026), depois dos do livro.
+  const skcDoNome = useObjetosSkc().filter((o) => {
+    const r = o.itemId ? estadoAtual().registro('objeto', o.itemId) : undefined
+    return !!r && lerNomes(r.campos).some((n) => [n.nome, n.elemento, ...n.titulos].includes(id))
+  })
   // O que a pessoa escreveu neste verbete (forma em uso e estado) vale sobre o do pacote.
   const edicao = useEdicaoDoVerbete(id)
   const formas = useFormasEmUso()
@@ -226,7 +234,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
         )}
       </section>
 
-      <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={v.objetos} computador={computador} />
+      <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={[...v.objetos, ...skcDoNome]} computador={computador} />
 
       {v.nomesComElemento.length > 0 && (
         <section className="detalhe-secao" aria-label="Nomes pessoais com este elemento">

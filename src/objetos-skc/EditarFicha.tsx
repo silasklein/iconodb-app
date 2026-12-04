@@ -1,9 +1,15 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { escolhasDosNomes } from '../banco/consultas'
+import { alterarCamposDoVerbete } from '../glossario/operacoes'
+import { camposDoVerbeteNovo, eVerbeteSkc } from '../glossario/modelo'
+import { useCarregar } from '../ui/useCarregar'
+import { proximoId } from '../usuario/armazem'
+import { camposDosNomes, lerNomes, LINGUAS, linguaDoWss, nomeDaLingua, PAPEIS, paraHebraico, proporElemento, rotuloDoPapel, sbl, type NomeSkc } from './inscricao'
 import { useOpcoesDeObra } from '../bibliografia/doUsuario'
 import { useCampoSalvo } from '../usuario/campoSalvo'
 import { criarSitio, pedidoDeFicha, reservarIdDoSitio } from '../sitios/operacoes'
 import { eSitioNovoEscolhido, nomeDoSitioNovoEscolhido, useEscolhaDeSitio } from '../sitios/escolha'
-import { registrar, useEstado } from '../usuario/estado'
+import { registrar, registrarVarios, useEstado } from '../usuario/estado'
 import { CampoDeEscolha, type OpcaoDeEscolha } from './CampoDeEscolha'
 import { lerObjeto, type CampoDeTexto } from './modelo'
 import { nomeDoPeriodo } from './numeracao'
@@ -19,13 +25,41 @@ function useValor(id: string, campo: CampoDeTexto): string {
 }
 
 /** Um campo de texto da ficha que grava sozinho (`useCampoSalvo`, Tarefa 7): 1 s depois da última tecla, ao sair, em Ctrl/⌘S e ao esconder a página. */
-function CampoDaFicha({ id, campo, rotulo, ajuda, longo = false, decimal = false, aoDigitar }: { id: string; campo: CampoDeTexto; rotulo: string; ajuda?: string; longo?: boolean; decimal?: boolean; aoDigitar?: () => void }) {
+function CampoDaFicha({
+  id,
+  campo,
+  rotulo,
+  ajuda,
+  longo = false,
+  decimal = false,
+  aoDigitar,
+  normalizar,
+  italico = false,
+  rtl = false,
+}: {
+  id: string
+  campo: CampoDeTexto
+  rotulo: string
+  ajuda?: string
+  longo?: boolean
+  decimal?: boolean
+  aoDigitar?: () => void
+  /** A forma gravada (a transliteração vira SBL). */
+  normalizar?: (t: string) => string
+  /** A transliteração, em itálico (pedido do usuário). */
+  italico?: boolean
+  /** O hebraico, da direita para a esquerda. */
+  rtl?: boolean
+}) {
   const valor = useValor(id, campo)
-  const c = useCampoSalvo({ tipo: 'objeto', reg: id, campo, valor })
+  const c = useCampoSalvo({ tipo: 'objeto', reg: id, campo, valor, normalizar })
   const idCampo = useId()
   const props = {
     id: idCampo,
     value: c.texto,
+    className: italico ? 'form-translit' : rtl ? 'form-hebraico' : undefined,
+    dir: rtl ? ('rtl' as const) : undefined,
+    lang: rtl ? 'he' : undefined,
     onFocus: c.aoFocar,
     onBlur: () => void c.aoDesfocar(),
     'aria-describedby': ajuda ? `${idCampo}-ajuda` : undefined,
@@ -211,6 +245,304 @@ export function EditarFicha({ id, aoFechar, foco }: { id: string; aoFechar: () =
           <CampoDaFicha id={id} campo="achado" rotulo="Nota do achado (quem, quando, onde)" longo />
         )}
       </fieldset>
+      <InscricaoDaFicha id={id} />
+      <NomesDaFicha id={id} />
     </section>
+  )
+}
+
+/**
+ * A inscrição (04/12/2026; formato em src/objetos-skc/inscricao.ts): a transliteração vira a forma do SBL ao gravar e preenche
+ * o hebraico enquanto ele é o que a transliteração dá (ou está vazio); o hebraico se corrige à mão.
+ */
+function InscricaoDaFicha({ id }: { id: string }) {
+  const translit = useValor(id, 'inscricaoTranslit')
+  const he = useValor(id, 'inscricaoHe')
+  const lingua = useValor(id, 'inscricaoLingua')
+  const wss = useValor(id, 'inscricaoWss')
+  const anterior = useRef(translit)
+  useEffect(() => {
+    if (translit === anterior.current) return
+    const feito = paraHebraico(anterior.current) ?? ''
+    anterior.current = translit
+    if (he === '' || he === feito) {
+      const novo = paraHebraico(translit) ?? ''
+      if (novo !== he) void registrar('objeto', id, 'alterar', { inscricaoHe: novo })
+    }
+  }, [translit, he, id])
+  const idLingua = useId()
+  const doWss = linguaDoWss(wss)
+  return (
+    <fieldset className="form-campo objeto-editar-inscricao">
+      <legend className="form-legenda">Inscrição</legend>
+      <CampoDaFicha
+        id={id}
+        campo="inscricaoTranslit"
+        rotulo="Transliteração (SBL, em itálico)"
+        italico
+        normalizar={sbl}
+        ajuda="Pode digitar ' para ʾ, ` para ʿ e j por y: o app passa para a forma do SBL ao gravar. ‹ › e [ ] marcam o restaurado."
+      />
+      <CampoDaFicha id={id} campo="inscricaoHe" rotulo="Hebraico" rtl ajuda="Preenchido da transliteração; pode corrigir à mão." />
+      <CampoDaFicha id={id} campo="inscricaoTraducao" rotulo="Tradução" />
+      <div className="objeto-editar-duas">
+        <div className="form-campo">
+          <label htmlFor={idLingua}>Língua</label>
+          <select id={idLingua} value={lingua} onChange={(e) => void registrar('objeto', id, 'alterar', { inscricaoLingua: e.target.value })}>
+            <option value="">—</option>
+            {LINGUAS.map(([v, r]) => (
+              <option key={v} value={v}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </div>
+        <CampoDaFicha
+          id={id}
+          campo="inscricaoWss"
+          rotulo="Avigad e Sass 1997, nº"
+          decimal
+          ajuda={doWss ? `Pelo número, a língua é: ${nomeDaLingua(doWss)}.` : 'Opcional: com o número do corpus, a língua vem de Avigad e Sass.'}
+        />
+      </div>
+    </fieldset>
+  )
+}
+
+type Escolhas = Awaited<ReturnType<typeof escolhasDosNomes>>
+const SEM_ESCOLHAS: Escolhas = { nomes: [], titulos: [], elementos: [] }
+const NOME_VAZIO: NomeSkc = { papel: 'dono', genero: 'm', nome: null, leitura: '', elemento: null, divindade: null, elementoRotulo: null, titulos: [] }
+const rotuloDoElemento = (e: Escolhas['elementos'][number]) => `${e.posicao === 'sufixo' ? '-' + e.forma : e.forma + '-'}${e.divindade ? ` · ${e.divindade.pt}` : ''}`
+
+/** Os nomes na inscrição: uma linha por pessoa (papel, nome do glossário ou novo, leitura, elemento, título). */
+function NomesDaFicha({ id }: { id: string }) {
+  const registro = useEstado((e) => e.registro('objeto', id))
+  const salvos = registro ? lerNomes(registro.campos) : []
+  const [linhas, setLinhas] = useState<NomeSkc[]>(salvos)
+  const chaveSalva = JSON.stringify(camposDosNomes(salvos))
+  // o que chega de fora (outro aparelho) substitui as linhas, salvo as que estão pela metade aqui
+  const ultima = useRef(chaveSalva)
+  useEffect(() => {
+    if (chaveSalva !== ultima.current) {
+      ultima.current = chaveSalva
+      setLinhas(salvos)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveSalva])
+  const carga = useCarregar(() => escolhasDosNomes(), '')
+  const escolhas = carga.fase === 'ok' ? carga.dados : SEM_ESCOLHAS
+  const verbetesSeus = useEstado((e) => e.registros.get('verbete'))
+  const opcoesDeNome: OpcaoDeEscolha[] = [
+    ...escolhas.nomes.map((n) => ({ id: n.id, rotulo: n.pt, apoio: [n.he, n.transliteracao].filter(Boolean).join(' · ') })),
+    ...[...(verbetesSeus?.values() ?? [])]
+      .filter((v) => !v.excluido && eVerbeteSkc(v.id) && v.campos.tipo === 'name')
+      .map((v) => ({ id: v.id, rotulo: String(v.campos.formaEmUso || v.campos.forma || v.id), apoio: typeof v.campos.he === 'string' ? v.campos.he : undefined, skc: true })),
+  ]
+  const opcoesDeTitulo: OpcaoDeEscolha[] = [
+    ...escolhas.titulos.map((t) => ({ id: t.id, rotulo: t.pt })),
+    ...[...(verbetesSeus?.values() ?? [])]
+      .filter((v) => !v.excluido && eVerbeteSkc(v.id) && v.campos.tipo === 'concept' && v.campos.titulo === true)
+      .map((v) => ({ id: v.id, rotulo: String(v.campos.formaEmUso || v.campos.forma || v.id), skc: true })),
+  ]
+  const salvar = (novas: NomeSkc[]) => {
+    setLinhas(novas)
+    const valor = camposDosNomes(novas)
+    if (JSON.stringify(valor) !== ultima.current) {
+      ultima.current = JSON.stringify(valor)
+      void registrar('objeto', id, 'alterar', { nomes: valor })
+    }
+  }
+  const mudar = (k: number, m: Partial<NomeSkc>) => salvar(linhas.map((l, i) => (i === k ? { ...l, ...m } : l)))
+  const elementoDe = (leitura: string): Pick<NomeSkc, 'elemento' | 'divindade' | 'elementoRotulo'> => {
+    const e = proporElemento(leitura, escolhas.elementos)
+    return e ? { elemento: e.id, divindade: e.divindade?.id ?? null, elementoRotulo: rotuloDoElemento(e) } : { elemento: null, divindade: null, elementoRotulo: null }
+  }
+  return (
+    <fieldset className="form-campo objeto-editar-nomes">
+      <legend className="form-legenda">Nomes na inscrição</legend>
+      {linhas.map((l, k) => (
+        <LinhaDoNome
+          key={k}
+          ordem={k + 1}
+          linha={l}
+          opcoesDeNome={opcoesDeNome}
+          opcoesDeTitulo={opcoesDeTitulo}
+          elementos={escolhas.elementos}
+          escolhas={escolhas}
+          mudar={(m) => mudar(k, m)}
+          elementoDe={elementoDe}
+          tirar={() => salvar(linhas.filter((_, i) => i !== k))}
+        />
+      ))}
+      <div>
+        <button type="button" className="objeto-botao" onClick={() => setLinhas([...linhas, { ...NOME_VAZIO, titulos: [] }])}>
+          Acrescentar nome
+        </button>
+      </div>
+      <p className="form-ajuda">
+        O nome vem do glossário, ou vira um verbete seu («a revisar»), achado pela mesma busca. Um fragmento fica só com a leitura.
+      </p>
+    </fieldset>
+  )
+}
+
+function LinhaDoNome({
+  ordem,
+  linha,
+  opcoesDeNome,
+  opcoesDeTitulo,
+  elementos,
+  escolhas,
+  mudar,
+  elementoDe,
+  tirar,
+}: {
+  ordem: number
+  linha: NomeSkc
+  opcoesDeNome: readonly OpcaoDeEscolha[]
+  opcoesDeTitulo: readonly OpcaoDeEscolha[]
+  elementos: Escolhas['elementos']
+  escolhas: Escolhas
+  mudar: (m: Partial<NomeSkc>) => void
+  elementoDe: (leitura: string) => Pick<NomeSkc, 'elemento' | 'divindade' | 'elementoRotulo'>
+  tirar: () => void
+}) {
+  const rotuloDoNome = opcoesDeNome.find((o) => o.id === linha.nome)?.rotulo ?? ''
+  const [textoDoNome, setTextoDoNome] = useState(rotuloDoNome)
+  useEffect(() => setTextoDoNome(rotuloDoNome), [rotuloDoNome])
+  const rotuloDoTitulo = opcoesDeTitulo.find((o) => o.id === linha.titulos[0])?.rotulo ?? ''
+  const [textoDoTitulo, setTextoDoTitulo] = useState(rotuloDoTitulo)
+  useEffect(() => setTextoDoTitulo(rotuloDoTitulo), [rotuloDoTitulo])
+  const [leitura, setLeitura] = useState(linha.leitura)
+  useEffect(() => setLeitura(linha.leitura), [linha.leitura])
+  const [erro, setErro] = useState<string | null>(null)
+  const idPapel = useId()
+  const idLeitura = useId()
+  const idElemento = useId()
+  const papel = rotuloDoPapel(linha.papel, linha.genero)
+  const escolherNome = async (o: OpcaoDeEscolha) => {
+    setErro(null)
+    if (o.id.startsWith('novo:')) {
+      const forma = o.id.slice('novo:'.length)
+      try {
+        const vid = await proximoId('GL')
+        await registrarVarios([
+          { tipo: 'verbete', reg: vid, op: 'criar', campos: camposDoVerbeteNovo(forma) },
+          { tipo: 'verbete', reg: vid, op: 'alterar', campos: { tipo: 'name' } },
+        ])
+        setTextoDoNome(forma)
+        mudar({ nome: vid })
+      } catch {
+        setErro(`Não foi possível criar o nome «${forma}»; tente de novo.`)
+      }
+      return
+    }
+    const doPacote = escolhas.nomes.find((n) => n.id === o.id)
+    const l = linha.leitura || doPacote?.transliteracao || ''
+    setTextoDoNome(o.rotulo)
+    mudar({ nome: o.id, leitura: l, ...(linha.elemento ? {} : elementoDe(l)) })
+  }
+  const escolherTitulo = async (o: OpcaoDeEscolha) => {
+    setErro(null)
+    if (o.id.startsWith('novo:')) {
+      const forma = o.id.slice('novo:'.length)
+      try {
+        const vid = await proximoId('GL')
+        await registrarVarios([
+          { tipo: 'verbete', reg: vid, op: 'criar', campos: camposDoVerbeteNovo(forma) },
+          { tipo: 'verbete', reg: vid, op: 'alterar', campos: { tipo: 'concept' } },
+          { tipo: 'verbete', reg: vid, op: 'alterar', campos: { titulo: true } },
+        ])
+        setTextoDoTitulo(forma)
+        mudar({ titulos: [vid] })
+      } catch {
+        setErro(`Não foi possível criar o título «${forma}»; tente de novo.`)
+      }
+      return
+    }
+    setTextoDoTitulo(o.rotulo)
+    mudar({ titulos: [o.id] })
+  }
+  const gravarLeitura = () => {
+    const l = sbl(leitura).trim()
+    setLeitura(l)
+    if (l === linha.leitura) return
+    mudar({ leitura: l, ...(linha.elemento ? {} : elementoDe(l)) })
+    // o nome novo (seu) guarda o hebraico e a transliteração para a busca
+    if (linha.nome && eVerbeteSkc(linha.nome) && l) void alterarCamposDoVerbete(linha.nome, { he: paraHebraico(l), variantes: [l] }).catch(() => undefined)
+  }
+  return (
+    <fieldset className="objeto-editar-nome" aria-label={`Nome ${ordem}`}>
+      <div className="objeto-editar-duas">
+        <div className="form-campo">
+          <label htmlFor={idPapel}>Papel</label>
+          <select
+            id={idPapel}
+            value={papel}
+            onChange={(e) => {
+              const p = PAPEIS.find(([, , r]) => r === e.target.value)
+              if (p) mudar({ papel: p[0], genero: p[1] })
+            }}
+          >
+            {PAPEIS.map(([, , r]) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+        </div>
+        <CampoDeEscolha
+          rotulo="Nome"
+          valor={textoDoNome}
+          aoMudarTexto={setTextoDoNome}
+          opcoes={opcoesDeNome}
+          livre={(t) => (t.trim() ? { id: `novo:${t.trim()}`, rotulo: `Novo nome «${t.trim()}»` } : null)}
+          aoEscolher={(o) => void escolherNome(o)}
+        />
+      </div>
+      <div className="objeto-editar-duas">
+        <div className="form-campo">
+          <label htmlFor={idLeitura}>Leitura (transliteração)</label>
+          <input id={idLeitura} type="text" autoComplete="off" className="form-translit" value={leitura} onChange={(e) => setLeitura(e.target.value)} onBlur={gravarLeitura} />
+        </div>
+        <div className="form-campo">
+          <label htmlFor={idElemento}>Elemento teofórico</label>
+          <select
+            id={idElemento}
+            value={linha.elemento ?? ''}
+            onChange={(e) => {
+              const el = elementos.find((x) => x.id === e.target.value)
+              mudar(el ? { elemento: el.id, divindade: el.divindade?.id ?? null, elementoRotulo: rotuloDoElemento(el) } : { elemento: null, divindade: null, elementoRotulo: null })
+            }}
+          >
+            <option value="">nenhum</option>
+            {elementos.map((el) => (
+              <option key={el.id} value={el.id}>
+                {rotuloDoElemento(el)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <CampoDeEscolha
+        rotulo="Título (opcional)"
+        valor={textoDoTitulo}
+        aoMudarTexto={(t) => {
+          setTextoDoTitulo(t)
+          if (t.trim() === '' && linha.titulos.length > 0) mudar({ titulos: [] })
+        }}
+        opcoes={opcoesDeTitulo}
+        livre={(t) => (t.trim() ? { id: `novo:${t.trim()}`, rotulo: `Novo título «${t.trim()}»` } : null)}
+        aoEscolher={(o) => void escolherTitulo(o)}
+      />
+      <div>
+        <button type="button" className="objeto-botao" onClick={tirar}>
+          Tirar este nome
+        </button>
+      </div>
+      {erro && (
+        <p className="form-erro" role="alert">
+          {erro}
+        </p>
+      )}
+    </fieldset>
   )
 }

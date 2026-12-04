@@ -8,6 +8,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { InscricaoCssl, LeituraDaInscricao, NomeNaInscricao, RegistroCssl } from './consultas'
+import { nomeDaLingua } from '../objetos-skc/inscricao'
 import { MarcaDaFonte } from './NaPagina'
 import './NomesNaFicha.css'
 
@@ -46,20 +47,20 @@ function Marcas({ fontes }: { fontes: readonly string[] }) {
 }
 
 function Inscricao({ i }: { i: InscricaoCssl }) {
-  const principal = i.leituras.find((l) => l.fonte === 'CSSL' && l.estado === 'principal')
+  const principal = i.leituras.find((l) => l.estado === 'principal')
   const pn = i.leituras.find((l) => l.fonte === 'PN')
   const onom = i.leituras.find((l) => l.fonte === 'ONOM')
   const pnIgual = !!(pn && principal && chave(pn.leitura) === chave(principal.leitura))
   // o Onomasticon só dá os nomes (sem o l- e às vezes sem o patronímico: usuário, 03/12 22:40): a marca vai à leitura da
   // CSSL quando nenhum nome diverge; a divergência aparece na linha do nome
   const onomConcorda = !!onom && i.nomes.every((n) => !n.outras.some((o) => o.fonte === 'ONOM'))
-  const outras = i.leituras.filter((l) => l.fonte === 'CSSL' && l.estado !== 'principal')
+  const outras = i.leituras.filter((l) => (l.fonte === 'CSSL' || l.fonte === 'SKC') && l.estado !== 'principal')
   return (
     <span className="nome-inscricao">
       {principal && (
         <span className="nome-leitura">
           {principal.he && <Hebraico texto={principal.he} />} <Translit texto={principal.leitura} />{' '}
-          <Marcas fontes={['CSSL', ...(pnIgual ? ['PN'] : []), ...(onomConcorda ? ['ONOM'] : [])]} />
+          <Marcas fontes={[principal.fonte, ...(pnIgual ? ['PN'] : []), ...(onomConcorda ? ['ONOM'] : [])]} />
         </span>
       )}
       {pn && !pnIgual && (
@@ -105,12 +106,7 @@ function Titulo({ n }: { n: NomeNaInscricao }) {
   )
 }
 
-const LINGUA: Record<string, string> = { fenicio: 'fenício', egipcio: 'egípcio', acadio: 'acádio', 'atribuicao duvidosa': 'atribuição duvidosa' }
-const lingua = (l: string) =>
-  l
-    .split(/( ou |-)/)
-    .map((x) => LINGUA[x] ?? x)
-    .join('')
+const lingua = nomeDaLingua
 
 function Elementos({ n }: { n: NomeNaInscricao }) {
   return (
@@ -194,6 +190,17 @@ function Nome({ n }: { n: NomeNaInscricao }) {
   )
 }
 
+/** As linhas [rótulo, valor] de uma inscrição e dos nomes dela (também a de um objeto SKC, com a marca «SKC»). */
+export function linhasDaInscricao(i: InscricaoCssl): [string, ReactNode][] {
+  const linhas: [string, ReactNode][] = []
+  if (i.leituras.length > 0) linhas.push(['Inscrição', <Inscricao i={i} />])
+  for (const n of i.nomes) {
+    const [m, f] = ROTULO[n.papel] ?? ROTULO.indeterminado!
+    linhas.push([n.genero === 'f' ? f : m, <Nome n={n} />])
+  }
+  return linhas
+}
+
 /** As linhas [rótulo, valor] da inscrição e dos nomes dos registros da CSSL do objeto (a primeira inscrição de cada leitura). */
 export function linhasDosNomes(registros: readonly RegistroCssl[]): [string, ReactNode][] {
   const vistas = new Set<string>()
@@ -204,11 +211,7 @@ export function linhasDosNomes(registros: readonly RegistroCssl[]): [string, Rea
     const k = i.leituras.map((l) => l.leitura).join('|')
     if (vistas.has(k)) continue
     vistas.add(k)
-    if (i.leituras.length > 0) linhas.push(['Inscrição', <Inscricao i={i} />])
-    for (const n of i.nomes) {
-      const [m, f] = ROTULO[n.papel] ?? ROTULO.indeterminado!
-      linhas.push([n.genero === 'f' ? f : m, <Nome n={n} />])
-    }
+    linhas.push(...linhasDaInscricao(i))
   }
   return linhas
 }

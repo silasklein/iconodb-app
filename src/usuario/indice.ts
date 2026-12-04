@@ -30,6 +30,7 @@ import { lerAncora, objetoDaHipotese } from '../hipoteses/modelo'
 import { numeracaoDe } from '../objetos-skc/atual'
 import { assinarConfirmados } from '../objetos-skc/confirmados'
 import { eObjetoSkc, lerFicha, textoDaOrigem, textoDasMedidas } from '../objetos-skc/modelo'
+import { lerNomes, paraHebraico } from '../objetos-skc/inscricao'
 import { idDeObjetoSkc, lerNrSkc, RE_NUMERO_DIGITADO, type Numeracao } from '../objetos-skc/numeracao'
 import { assinarNumerosDoPacote, numerosDoPacote } from '../objetos-skc/pacote'
 import { eSitioSkc, lerDadosDoSitio } from '../sitios/modelo'
@@ -187,7 +188,9 @@ export const camposIndexaveis: Record<Tipo, CampoIndexavel> = {
     const f = lerFicha(c)
     const numero = ctx ? ctx.numeroDe(r.id) : numeroDeObjeto(c.numero)
     const nrSkc = ctx ? (ctx.nrSkcDe?.(r.id) ?? null) : lerNrSkc(c.nrSkc)
-    const partes = [numero ?? '', nrSkc !== null && numero ? termoDoNrSkc(nrSkc) : '', f.titulo, f.sitioNome, f.datacao, f.material, textoDasMedidas(f), f.acervo, f.inventario, f.origemTipo === 'achado' ? f.achado : textoDaOrigem(f), f.leitura]
+    // a inscrição (04/12/2026): a transliteração, o hebraico (o escrito, ou o que a transliteração dá), a tradução e as leituras dos nomes
+    const inscricao = [f.inscricaoTranslit, f.inscricaoHe || (paraHebraico(f.inscricaoTranslit) ?? ''), f.inscricaoTraducao, ...lerNomes(c).map((n) => n.leitura)]
+    const partes = [numero ?? '', nrSkc !== null && numero ? termoDoNrSkc(nrSkc) : '', f.titulo, f.sitioNome, f.datacao, f.material, textoDasMedidas(f), f.acervo, f.inventario, f.origemTipo === 'achado' ? f.achado : textoDaOrigem(f), f.leitura, ...inscricao]
     const corpo = semLinks(partes.filter((p) => p.trim() !== '').join('\n'))
     if (corpo.trim() === '') return null
     const titulo = f.titulo.trim()

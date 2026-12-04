@@ -28,6 +28,8 @@
  *   pagina, figura texto livre.
  *   achado         a nota do achado recente / comunicação pessoal (quem, quando, onde).
  *   leitura        a leitura SKC, texto com links `[[ref|rótulo]]` (Tarefa 6).
+ *   inscricaoTranslit, inscricaoHe, inscricaoTraducao, inscricaoLingua, inscricaoWss, nomes   a inscrição e os nomes
+ *                  pessoais dela (04/12/2026): o formato em src/objetos-skc/inscricao.ts.
  * Valores ausentes, null ou que não são texto contam como "". Campos desconhecidos são ignorados.
  */
 import type { Json } from '../usuario/eventos'
@@ -51,6 +53,12 @@ export const CAMPOS_DE_TEXTO = [
   'figura',
   'achado',
   'leitura',
+  // a inscrição (04/12/2026; src/objetos-skc/inscricao.ts)
+  'inscricaoTranslit',
+  'inscricaoHe',
+  'inscricaoTraducao',
+  'inscricaoLingua',
+  'inscricaoWss',
 ] as const
 export type CampoDeTexto = (typeof CAMPOS_DE_TEXTO)[number]
 
