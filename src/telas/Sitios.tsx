@@ -2,7 +2,7 @@ import { lazy, memo, Suspense, useCallback, useDeferredValue, useEffect, useMemo
 import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
 import { classesDosObjetos, objetosDoPacotePorSitio, objetosDosSitiosPorPeriodo, sitios } from '../banco/consultas'
-import { CLASSES, classeValida, cumpre, type Classe } from '../banco/classes'
+import { CLASSES, classeValida, cumpre, rotuloDaClasse, type Classe } from '../banco/classes'
 import { FiltroDeClasses } from '../sitios/FiltroDeClasses'
 import { useTrocasDeSitio } from '../sitios/doUsuario'
 import { periodoDoNumero } from '../sitios/periodos'
@@ -396,6 +396,8 @@ export function Sitios() {
         aoAlternar={alternarPeriodo}
         aoLimpar={() => definir({ periodos: '' })}
       />
+      {/* No celular, o modo mapa fica com a altura de antes: a classe se escolhe na lista (o filtro continua valendo no mapa). */}
+      {(computador || vista !== 'mapa') && (
       <FiltroDeClasses
         contagens={contagens?.porClasse ?? null}
         total={contagens ? contagens.naRegiaoENoPeriodo : null}
@@ -403,6 +405,7 @@ export function Sitios() {
         aoAlternar={alternarClasse}
         aoLimpar={() => definir({ classes: '' })}
       />
+      )}
     </>
   )
   // O mapa é uma tela de origem (decisão 85): o objeto aberto do cartão de um ponto mostra «‹ Sítios».
@@ -501,6 +504,7 @@ export function Sitios() {
             {/* Celular: a região na faixa («8 SÍTIOS · LEVANTE NORTE», SitiosMapa); o computador só conta (PC-SitiosMapa). */}
             {!computador && regioesAtivas.size > 0 && ` · ${nomesDasRegioesAtivas(regioesAtivas)}`}
             {!computador && periodosAtivos.size > 0 && ` · ${CODIGOS_DE_PERIODO.filter((p) => periodosAtivos.has(p)).join(', ')}`}
+            {!computador && classesAtivas.size > 0 && ` · ${CLASSES.filter((c) => classesAtivas.has(c.codigo)).map((c) => rotuloDaClasse(c.codigo, true)).join(', ')}`}
           </span>
           <button type="button" className="hit" onClick={limparFiltro}>
             Limpar filtro
