@@ -681,3 +681,15 @@
 .lista-espaco {
   overflow-anchor: none;
 }
+/* «Editar» e «Mesclar com outro verbete…» lado a lado, centrados na mesma linha (G-1, 04/12/2026). */
+.verbete-acoes {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  /* dentro do bloco, que já tem a margem lateral */
+  padding-left: 0;
+  padding-right: 0;
+}
+.verbete-acoes .verbete-mesclar {
+  margin: 0;
+}
