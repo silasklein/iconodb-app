@@ -11,9 +11,11 @@ export const MSG_ERRO_GERAL = 'Não foi possível carregar agora. Tente de novo.
  */
 export function AvisoDeErro({ erro, aoTentar, mensagem = MSG_ERRO_GERAL }: { erro: unknown; aoTentar?: () => void; mensagem?: string }) {
   const semPacote = erro instanceof ErroSemPacote
+  // Os livros estão no pool do OPFS, de uma janela por vez (auditoria de 04/12/2026, T1): a mensagem diz o que fazer.
+  const outraJanela = erro instanceof Error && erro.name === 'ErroBancoEmOutraJanela'
   return (
     <div className="aviso-de-erro" role="alert">
-      <p>{semPacote ? MSG_SEM_PACOTE : mensagem}</p>
+      <p>{semPacote ? MSG_SEM_PACOTE : outraJanela ? erro.message : mensagem}</p>
       {semPacote && (
         <p>
           <Link to="/preparando">Preparar o banco</Link>

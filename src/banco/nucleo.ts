@@ -15,10 +15,10 @@
  */
 import sqlite3InitModule, { type BindingSpec, type Database, type SAHPoolUtil, type Sqlite3Static } from '@sqlite.org/sqlite-wasm'
 import type { Armazem } from '../pacote/armazem'
-import { caminhoDoBlob, lerEstado } from '../pacote/local'
+import { caminhoDaMarcaNoPool, caminhoDoBlob, esquecerBancoPerdido, lerEstado, liberarBlob } from '../pacote/local'
 import type { Manifesto } from '../pacote/manifesto'
 import { arquivosDoBanco, LIVRO_EM_CAPITULOS, ordenarPorTipoDeLivro, type ArquivoDoBanco, type TipoDoLivro } from './arquivos'
-import { ErroSemPacote, type EstadoBanco, type Instrucao, type Linha, type Motor, type Parametros, type PublicacaoAberta } from './protocolo'
+import { ErroBancoEmOutraJanela, ErroSemPacote, type EstadoBanco, type Instrucao, type Linha, type Motor, type Parametros, type PublicacaoAberta } from './protocolo'
 
 export { arquivosDoBanco, ESQUEMA_DA_BUSCA, esquemaDaPublicacao, type ArquivoDoBanco } from './arquivos'
 
@@ -203,6 +203,8 @@ export class Banco implements Motor {
       } catch (erro) {
         // Nada fica meio aberto: sem estado guardado, o próximo abrir() tenta do zero.
         this.fechar()
+        // Um banco sumiu do pool (T1): o estado foi esquecido, e o app volta a «Preparar o banco».
+        if (erro instanceof ErroSemPacote) return { estado: 'sem-pacote' }
         if (!(erro instanceof PacoteMudou) || tentativa >= 2) throw erro
       }
     }
@@ -218,7 +220,7 @@ export class Banco implements Motor {
         this.db = await this.abrirNoPool(sqlite3, pool, arquivos)
         modo = 'opfs-sahpool'
       } catch (erro) {
-        if (erro instanceof PacoteMudou) throw erro
+        if (erro instanceof PacoteMudou || erro instanceof ErroSemPacote) throw erro
         console.warn('IconoDB: o banco abre em memória (falha no pool do OPFS).', erro)
       }
     }
@@ -251,7 +253,14 @@ export class Banco implements Motor {
     }
     for (const arquivo of arquivos.filter((a) => plano.importar.includes(a.nome))) {
       const bytes = await lerArquivo(this.opcoes.armazem, arquivo)
-      if (!bytes) throw new PacoteMudou()
+      if (!bytes) {
+        // O blob já tinha saído (está «no pool»), mas o pool não tem o arquivo: volta a «Preparar o banco», que baixa só ele.
+        if (await this.opcoes.armazem.existe(caminhoDaMarcaNoPool(arquivo.sha256))) {
+          await esquecerBancoPerdido(this.opcoes.armazem, arquivo.sha256)
+          throw new ErroSemPacote()
+        }
+        throw new PacoteMudou()
+      }
       // Desmarca antes: se a importação for cortada, o arquivo é importado de novo na próxima abertura.
       delete importados[arquivo.nome]
       await marcador.gravar(importados)
@@ -269,6 +278,9 @@ export class Banco implements Motor {
       db.close()
       throw erro
     }
+    // Abriu: cada banco está inteiro no pool, e a cópia em blobs/ sai do aparelho (auditoria de 04/12/2026, T1: −163 MB).
+    // Falhar aqui não impede nada: o blob fica e sai na próxima abertura.
+    for (const a of arquivos) if (importados[a.nome] === a.sha256) await liberarBlob(this.opcoes.armazem, a.sha256).catch(() => undefined)
     return db
   }
 
@@ -281,7 +293,11 @@ export class Banco implements Motor {
     try {
       for (const arquivo of arquivos) {
         const bytes = await lerArquivo(this.opcoes.armazem, arquivo)
-        if (!bytes) throw new PacoteMudou()
+        if (!bytes) {
+          // Os bancos estão só no pool do OPFS, que é de uma janela por vez (T1): outra janela do app está com ele.
+          if (await this.opcoes.armazem.existe(caminhoDaMarcaNoPool(arquivo.sha256))) throw new ErroBancoEmOutraJanela()
+          throw new PacoteMudou()
+        }
         if (arquivo.esquema !== 'main') db.exec(`ATTACH ':memory:' AS ${arquivo.esquema}`)
         const p = wasm.allocFromTypedArray(bytes)
         const rc = capi.sqlite3_deserialize(db.pointer!, arquivo.esquema, p, bytes.byteLength, bytes.byteLength, flags)

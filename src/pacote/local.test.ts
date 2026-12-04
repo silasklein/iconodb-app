@@ -2,7 +2,7 @@ import { fonteDeTeste } from '../../tests/suporte/fonteDeTeste'
 import { armazemMemoria, type Armazem } from './armazem'
 import { sincronizarPacote } from './baixar'
 import { cacheMemoria } from './imagens'
-import { ARQUIVO_ESTADO, gravarEstado, lerEstado } from './local'
+import { ARQUIVO_ESTADO, caminhoDaMarcaNoPool, caminhoDoBlob, esquecerBancoPerdido, gravarEstado, lerEstado, liberarBlob, temNoAparelho } from './local'
 
 /** O armazém da memória com `arquivo()` (como o OPFS: o File traz tamanho e data) e a contagem das leituras do estado.json. */
 function armazemComArquivo(): Armazem & { leiturasDoEstado: number; datas: Map<string, number> } {
@@ -65,5 +65,52 @@ describe('lerEstado guarda o estado.json lido enquanto o arquivo é o mesmo (aud
     await armazem.remover(ARQUIVO_ESTADO)
     await armazem.remover('estado.tmp')
     expect(await lerEstado(armazem)).toBeNull()
+  })
+})
+
+describe('os bancos só no pool (auditoria de 04/12/2026, T1)', () => {
+  const comum = async (armazem: Armazem) => (await lerEstado(armazem))!.arquivos['nucleo/comum.sqlite']!.sha256
+
+  it('liberarBlob: grava a marca e tira o blob; temNoAparelho vale pela marca', async () => {
+    const armazem = armazemMemoria()
+    await sincronizarPacote(fonteDeTeste(), () => undefined, { armazem, cache: cacheMemoria() })
+    const sha = await comum(armazem)
+    await liberarBlob(armazem, sha)
+    expect(await armazem.existe(caminhoDoBlob(sha))).toBe(false)
+    expect(await armazem.existe(caminhoDaMarcaNoPool(sha))).toBe(true)
+    expect(await temNoAparelho(armazem, sha)).toBe(true)
+    // de novo: nada a fazer
+    await liberarBlob(armazem, sha)
+    expect(await armazem.existe(caminhoDaMarcaNoPool(sha))).toBe(true)
+  })
+
+  it('a sincronização seguinte não baixa o banco que está no pool, e a limpeza guarda a marca', async () => {
+    const armazem = armazemMemoria()
+    const opcoes = { armazem, cache: cacheMemoria() }
+    await sincronizarPacote(fonteDeTeste(), () => undefined, opcoes)
+    const sha = await comum(armazem)
+    await liberarBlob(armazem, sha)
+    const baixados: string[] = []
+    const fonte = fonteDeTeste()
+    const observada = { ...fonte, baixar: (c: string) => (baixados.push(c), fonte.baixar(c)) }
+    expect(await sincronizarPacote(observada, () => undefined, opcoes)).toBe('igual')
+    expect(baixados.filter((c) => c !== 'nucleo/manifest.json')).toEqual([])
+    expect(await armazem.existe(caminhoDaMarcaNoPool(sha))).toBe(true)
+  })
+
+  it('esquecerBancoPerdido: sem estado (volta a «Preparar o banco»), e o download traz só o banco perdido', async () => {
+    const armazem = armazemMemoria()
+    const opcoes = { armazem, cache: cacheMemoria() }
+    await sincronizarPacote(fonteDeTeste(), () => undefined, opcoes)
+    const sha = await comum(armazem)
+    await liberarBlob(armazem, sha)
+    await esquecerBancoPerdido(armazem, sha)
+    expect(await lerEstado(armazem)).toBeNull()
+    const baixados: string[] = []
+    const fonte = fonteDeTeste()
+    const observada = { ...fonte, baixar: (c: string) => (baixados.push(c), fonte.baixar(c)) }
+    await sincronizarPacote(observada, () => undefined, opcoes)
+    expect(baixados.filter((c) => c !== 'nucleo/manifest.json')).toEqual(['nucleo/comum.sqlite'])
+    expect(await armazem.existe(caminhoDoBlob(sha))).toBe(true)
   })
 })

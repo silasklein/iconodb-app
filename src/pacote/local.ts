@@ -29,6 +29,37 @@ export const ARQUIVO_NOVIDADE = 'novidade.json'
 export const PASTA_BLOBS = 'blobs'
 
 export const caminhoDoBlob = (sha256: string) => `${PASTA_BLOBS}/${sha256}`
+/**
+ * A marca de um banco que está inteiro no pool do OPFS (auditoria de 04/12/2026, T1): o blob dele sai do aparelho (−163 MB)
+ * e fica esta marca vazia, para o download saber que não precisa baixá-lo de novo.
+ */
+export const caminhoDaMarcaNoPool = (sha256: string) => `${PASTA_BLOBS}/${sha256}.no-pool`
+
+/** O blob do banco já está no pool: grava a marca e depois tira o blob. Sem o blob (já tirado), nada a fazer. */
+export async function liberarBlob(armazem: Armazem, sha256: string): Promise<void> {
+  const blob = caminhoDoBlob(sha256)
+  if (!(await armazem.existe(blob))) return
+  await armazem.gravar(caminhoDaMarcaNoPool(sha256), new Uint8Array())
+  await armazem.remover(blob)
+}
+
+/** O conteúdo está no aparelho: o blob, ou a marca de que ele está no pool do banco. */
+export async function temNoAparelho(armazem: Armazem, sha256: string): Promise<boolean> {
+  return (await armazem.existe(caminhoDoBlob(sha256))) || (await armazem.existe(caminhoDaMarcaNoPool(sha256)))
+}
+
+/**
+ * O pool perdeu um banco cujo blob já tinha saído (raro: o navegador apagou parte do OPFS). Esquece a marca e o estado do
+ * pacote: o app volta a «Preparar o banco», e o download baixa só o que falta (o resto está no registro e nas marcas).
+ */
+export async function esquecerBancoPerdido(armazem: Armazem, sha256: string): Promise<void> {
+  await armazem.remover(caminhoDaMarcaNoPool(sha256)).catch(() => undefined)
+  await armazem.remover(ARQUIVO_ORIGEM).catch(() => undefined)
+  await armazem.remover(ARQUIVO_NOVIDADE).catch(() => undefined)
+  await armazem.remover(ARQUIVO_ESTADO_TMP).catch(() => undefined)
+  await armazem.remover(ARQUIVO_ESTADO)
+  guardados.delete(armazem)
+}
 
 export const ehDoNucleo = (caminho: string) => caminho.startsWith('nucleo/')
 export const ehMiniatura = (caminho: string) => caminho.startsWith('imagens/') && /\/thumb-[^/]+$/.test(caminho)

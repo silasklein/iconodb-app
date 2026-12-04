@@ -21,6 +21,7 @@ import { cacheImagensPadrao, esquecerUrl, tipoDaImagem, type CacheImagens } from
 import {
   ARQUIVO_PERSISTENCIA,
   ARQUIVO_PROGRESSO,
+  caminhoDaMarcaNoPool,
   caminhoDoBlob,
   ehDoNucleo,
   ehMiniatura,
@@ -31,6 +32,7 @@ import {
   lerJson,
   lerPersistencia,
   PASTA_BLOBS,
+  temNoAparelho,
 } from './local'
 import {
   assinatura,
@@ -213,7 +215,7 @@ async function limpar(armazem: Armazem, cache: CacheImagens, antes: Manifesto | 
   const blobsVivos = new Set(
     Object.entries(novo.arquivos)
       .filter(([c]) => ehDoNucleo(c))
-      .map(([, a]) => caminhoDoBlob(a.sha256)),
+      .flatMap(([, a]) => [caminhoDoBlob(a.sha256), caminhoDaMarcaNoPool(a.sha256)]),
   )
   for (const blob of await armazem.listar(PASTA_BLOBS)) if (!blobsVivos.has(blob)) await armazem.remover(blob)
 
@@ -295,7 +297,7 @@ async function sincronizar(
     // O núcleo precisa do blob no disco; a miniatura, da cópia no cache (o sistema pode ter esvaziado o cache).
     // Conferidos vários ao mesmo tempo: com dezenas de milhares de miniaturas, um a um levava minutos.
     const prontos = await mapaEmParalelo(lista, CONCORRENCIA_DA_CONFERENCIA, async ([c, a]) =>
-      jaTem(c, a) && (ehDoNucleo(c) ? await armazem.existe(caminhoDoBlob(a.sha256)) : await cache.tem(c)),
+      jaTem(c, a) && (ehDoNucleo(c) ? await temNoAparelho(armazem, a.sha256) : await cache.tem(c)),
     )
     const pendentes: Entrada[] = []
     let feito = 0
@@ -319,7 +321,7 @@ async function sincronizar(
   try {
     await etapa('Banco de dados', entradas.filter(([c]) => ehDoNucleo(c)), concorrencia, async (_c, a, bytes) => {
       const blob = caminhoDoBlob(a.sha256)
-      if (completos.has(a.sha256) && (await armazem.existe(blob))) return
+      if (completos.has(a.sha256) && (await temNoAparelho(armazem, a.sha256))) return
       await armazem.gravar(blob, bytes)
       completos.add(a.sha256)
     })

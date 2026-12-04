@@ -136,9 +136,13 @@ test('do sítio ao objeto e de volta, na mesma rolagem; da Busca, «‹ Busca» 
 
 test('link direto (sem origem no app): o objeto fica como sempre, sem «‹ …»', async ({ page }) => {
   await entrar(page)
-  // Uma aba nova com o endereço guardado: a primeira entrada do histórico, sem estado.
-  const nova = await page.context().newPage()
-  await nova.goto(page.url().replace(/#.*$/, '#/item/CA00001?hipotese=HY-900001'))
+  // Uma aba nova com o endereço guardado: a primeira entrada do histórico, sem estado. Os livros ficam só no pool do OPFS, de
+  // uma aba por vez (auditoria de 04/12/2026, T1): a aba de antes fecha primeiro, como quem abre um link guardado.
+  const endereco = page.url().replace(/#.*$/, '#/item/CA00001?hipotese=HY-900001')
+  const contexto = page.context()
+  await page.close()
+  const nova = await contexto.newPage()
+  await nova.goto(endereco)
   await expect(nova.getByTestId('item-cabeca')).toContainText('CA00001')
   await expect(nova.getByRole('navigation', { name: 'Origem' })).toHaveCount(0)
   // o voltar de hoje: o do grupo do objeto (todos os objetos do pacote sintético estão num grupo; o «Voltar às coleções»

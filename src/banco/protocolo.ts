@@ -56,6 +56,14 @@ export class ErroSemPacote extends Error {
   }
 }
 
+/** Os livros estão só no pool do OPFS, e outra janela ou aba do app está com ele (o pool é de uma janela por vez). */
+export class ErroBancoEmOutraJanela extends Error {
+  constructor() {
+    super('O IconoDB está aberto em outra janela ou aba. Feche-a e tente de novo.')
+    this.name = 'ErroBancoEmOutraJanela'
+  }
+}
+
 /** Mensagens entre o cliente e o worker. */
 export type Pedido =
   | { id: number; op: 'abrir' | 'reabrir' }
