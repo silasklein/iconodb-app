@@ -248,6 +248,7 @@ export const camposIndexaveis: Record<Tipo, CampoIndexavel> = {
     return { rotulo: v.emUso, texto: [v.forma, v.formaEmUso, ...formasDaBusca(v.campos)].filter((x) => x !== null).join('\n'), escopo: 'termo' }
   },
   'item-sitio': () => null,
+  classe: () => null,
   revisao: () => null,
   imagem: () => null,
   ligacao: () => null,

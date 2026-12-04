@@ -101,7 +101,7 @@ describe('a ficha: o que fica à vista e o que começa fechado (pedido do usuár
       abrir('/item/PE00005')
       await linhaDaFicha('Acervo')
       const vista = screen.getByRole('group', { name: 'Ficha' })
-      expect(within(vista).getAllByRole('term').map((t) => t.textContent)).toEqual(['Sítio', 'Data', 'Medidas'])
+      expect(within(vista).getAllByRole('term').map((t) => t.textContent)).toEqual(['Sítio', 'Classe', 'Data', 'Medidas'])
       const botao = screen.getByRole('button', { name: 'Mais dados da ficha (3)' })
       expect(botao).toHaveAttribute('aria-expanded', 'false')
       const mais = document.getElementById(botao.getAttribute('aria-controls')!)!

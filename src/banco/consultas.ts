@@ -2535,22 +2535,40 @@ export const nomeDeSitioParaExibir = (nome: string): string => nome.replace(/[\u
 // A classe do artefato (pedido do usuário de 04/12/2026; src/banco/classes.ts)
 // ---------------------------------------------------------------------------
 
-let classes: { motor: number; mapa: Promise<ReadonlyMap<string, Classe>> } | null = null
+/** A classe de um objeto do pacote e a fonte que a deu (a sigla do livro, «NUNN», ou «CSSL»), para a linha «Classe» da ficha. */
+export interface ClasseComFonte {
+  classe: Classe
+  fonte: string
+}
+
+let classes: { motor: number; comFonte: Promise<ReadonlyMap<string, ClasseComFonte>>; mapa: Promise<ReadonlyMap<string, Classe>> } | null = null
+
+function lerClassesGuardadas() {
+  const motor = geracaoDoBanco()
+  if (classes?.motor !== motor) {
+    const comFonte = lerClasses()
+    classes = { motor, comFonte, mapa: comFonte.then((m) => new Map([...m].map(([numero, c]) => [numero, c.classe]))) }
+  }
+  return classes
+}
 
 /**
  * A classe de cada objeto do pacote (número → classe; o que não tem classe fica de fora: «Sem classe»). Na ordem das fontes:
  * o tipo de artefato do livro (`item_vocab`), a série do livro em capítulos, a CSSL. Guardado enquanto o mesmo pacote está aberto.
  */
 export function classesDosObjetos(): Promise<ReadonlyMap<string, Classe>> {
-  const motor = geracaoDoBanco()
-  if (classes?.motor !== motor) classes = { motor, mapa: lerClasses() }
-  return classes.mapa
+  return lerClassesGuardadas().mapa
 }
 
-async function lerClasses(): Promise<ReadonlyMap<string, Classe>> {
-  const mapa = new Map<string, Classe>()
-  const guardar = (numero: string | null, c: Classe | null) => {
-    if (numero && c && !mapa.has(numero)) mapa.set(numero, c)
+/** A classe que o pacote dá a um objeto e a fonte dela; null: «Sem classe» no pacote. */
+export async function classeDoObjetoNoPacote(numero: string): Promise<ClasseComFonte | null> {
+  return (await lerClassesGuardadas().comFonte).get(numero) ?? null
+}
+
+async function lerClasses(): Promise<ReadonlyMap<string, ClasseComFonte>> {
+  const mapa = new Map<string, ClasseComFonte>()
+  const guardar = (numero: string | null, c: Classe | null, fonte: string) => {
+    if (numero && c && !mapa.has(numero)) mapa.set(numero, { classe: c, fonte })
   }
   // 1. o tipo de artefato do livro (o primeiro do item, pela certeza)
   // um livro por vez: o que não tem a tabela (a tradução, um pacote antigo) não derruba os outros
@@ -2558,31 +2576,31 @@ async function lerClasses(): Promise<ReadonlyMap<string, Classe>> {
     await Promise.all(
       (await publicacoesAbertas()).map((p) =>
         executar<L>(
-          `SELECT om.object_id AS numero, iv.code AS codigo FROM ${p.esquema}.item_vocab iv JOIN main.object_member om ON om.item_id = iv.item_id
+          `SELECT om.object_id AS numero, iv.code AS codigo, '${p.sigla}' AS sigla FROM ${p.esquema}.item_vocab iv JOIN main.object_member om ON om.item_id = iv.item_id
             WHERE iv.list = 'artifact_type' ORDER BY om.object_id, iv.certainty DESC`,
         ).catch((): L[] => []),
       ),
     )
   ).flat()
-  for (const l of vocab) guardar(s(l.numero), classeDoCodigo(s(l.codigo) ?? ''))
+  for (const l of vocab) guardar(s(l.numero), classeDoCodigo(s(l.codigo) ?? ''), s(l.sigla) ?? '')
   // 2. a série do livro em capítulos (a Nunn)
   const capitulos = await livrosEmCapitulos()
   const pubs = (await publicacoesAbertas()).filter((p) => capitulos.has(p.sigla))
   const series = pubs.length
     ? await executar<L>(
         pubs
-          .map((p) => `SELECT om.object_id AS numero, i.series AS serie, i.heading_path AS caminho FROM ${p.esquema}.item i JOIN main.object_member om ON om.item_id = i.id WHERE i.series IS NOT NULL AND i.series != ''`)
+          .map((p) => `SELECT om.object_id AS numero, i.series AS serie, i.heading_path AS caminho, '${p.sigla}' AS sigla FROM ${p.esquema}.item i JOIN main.object_member om ON om.item_id = i.id WHERE i.series IS NOT NULL AND i.series != ''`)
           .join(' UNION ALL '),
       ).catch((): L[] => [])
     : []
-  for (const l of series) guardar(s(l.numero), classeDaSerie(s(l.serie) ?? '', s(l.caminho)))
+  for (const l of series) guardar(s(l.numero), classeDaSerie(s(l.serie) ?? '', s(l.caminho)), s(l.sigla) ?? '')
   // 3. a CSSL
   if (await temTabelaDaCssl('cssl_ligacao')) {
     const daCssl = await executar<L>(
       `SELECT g.objeto AS numero, r.objeto AS texto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
         WHERE g.objeto IS NOT NULL ORDER BY g.objeto, r.identificador`,
     )
-    for (const l of daCssl) guardar(s(l.numero), classeDaCssl(s(l.texto)))
+    for (const l of daCssl) guardar(s(l.numero), classeDaCssl(s(l.texto)), 'CSSL')
   }
   return mapa
 }

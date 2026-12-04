@@ -56,7 +56,7 @@ describe.each([
     abrir('/item/PE00006')
     await titulo()
     // os campos 3, 5 e 7 do catálogo subiram à ficha e a CSSL entrou (29/11); no celular, Achado e Tipo atrás de «Mais dados»
-    await waitFor(() => expect(linhasDaFicha()).toEqual(['Sítio', 'Data', 'Medidas', 'Achado', 'Tipo', 'Acervo']))
+    await waitFor(() => expect(linhasDaFicha()).toEqual(['Sítio', 'Classe', 'Data', 'Medidas', 'Achado', 'Tipo', 'Acervo']))
     expect(valorDaFicha('Data')).toHaveTextContent(/^Período persa \(séc\. 6–4 aEC\) TESTEN \(do texto do capítulo\)/)
     // a marca diz o livro (o objeto pode ser aberto de outro lugar que não a leitura do livro); a dica, que veio do capítulo
     const marca = within(valorDaFicha('Data')).getByTestId('marca-do-capitulo')
@@ -89,7 +89,7 @@ describe.each([
     abrir('/item/PE00001')
     expect(await titulo()).toHaveTextContent(/^TESTEN Tf\. 9,1$/)
     expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^figura da TESTEN$/)
-    expect(linhasDaFicha()).toEqual(['Data', 'Medidas', 'Tipo', 'Crédito'])
+    expect(linhasDaFicha()).toEqual(['Classe', 'Data', 'Medidas', 'Tipo', 'Crédito'])
     expect(valorDaFicha('Tipo')).toHaveTextContent('rosa Musterton')
     const noLivro = screen.getByRole('region', { name: 'No livro' })
     expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'))

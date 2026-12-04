@@ -52,6 +52,7 @@ import { FolhaDeColecao } from '../colecoes/FolhaDeColecao'
 import { useAdicionarAComparar } from '../comparar/AdicionarAComparar'
 import { useSitiosVivos } from '../sitios/doUsuario'
 import { TrocarSitio } from '../sitios/TrocarSitio'
+import { ClasseDaFicha } from '../item/ClasseDaFicha'
 import { juntarImagens, useImagensDoUsuario } from '../imagens-usuario/exibicao'
 import { useOrdenarAsImagens } from '../imagens-usuario/OrdemDasImagens'
 import { excluirImagem, restaurarImagem } from '../imagens-usuario/operacoes'
@@ -186,7 +187,7 @@ const SEM_CSSL: readonly RegistroCssl[] = []
 /** Os campos do catálogo que a ficha mostra no topo (3 sítio e achado, 4 datação, 5 descrição, 6 medidas, 7 acervo e publicação). */
 const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7])
 /** As linhas da ficha sempre à vista; as outras começam fechadas em «Mais dados da ficha» (pedido do usuário, 29/11). */
-const SEMPRE_A_VISTA = new Set(['Sítio', 'Data', 'Medidas'])
+const SEMPRE_A_VISTA = new Set(['Sítio', 'Classe', 'Data', 'Medidas'])
 
 function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; ligados?: readonly string[]; ligadoDe?: string | null }) {
   const numeracao = useNumeracao()
@@ -1232,6 +1233,9 @@ function Ficha({
     doLivro.length === 0 && !(campo && daCssl.some((r) => r[campo])) ? null : <ValorComFontes doLivro={doLivro} registros={daCssl} campo={campo} idioma={idioma} />
   const sitioDaCssl = daCssl.some((r) => r.sitio)
   if (!soFigura || temSitio || pedidoDeSitio || sitioDaCssl) linhas.push(['Sítio', <SitioDaFicha d={d} figura={figuraDoAchado} daCssl={daCssl} />, false])
+  // a classe do artefato (04/12/2026): a que vale nos filtros, com a fonte e o lápis que a troca; também na figura sozinha (as
+  // figuras do GGG sem tipo são as que mais pedem a classe)
+  linhas.push(['Classe', <ClasseDaFicha numero={d.numero} />, false])
   const achado = linha(doCampo(3), 'contexto')
   if (achado) linhas.push(['Achado', achado, true])
   // o tipo: o campo 5; na figura do livro em capítulos (sem catálogo), o tipo da figura

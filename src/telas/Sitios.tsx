@@ -3,6 +3,7 @@ import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
 import { classesDosObjetos, objetosDoPacotePorSitio, objetosDosSitiosPorPeriodo, sitios } from '../banco/consultas'
 import { CLASSES, classeValida, cumpre, rotuloDaClasse, type Classe } from '../banco/classes'
+import { comAsClassesDaCamada, useClassesDaCamada } from '../item/classe'
 import { FiltroDeClasses } from '../sitios/FiltroDeClasses'
 import { useTrocasDeSitio } from '../sitios/doUsuario'
 import { periodoDoNumero } from '../sitios/periodos'
@@ -221,8 +222,11 @@ export function Sitios() {
   // A classe do artefato (04/12/2026): os objetos do pacote de cada sítio (o da troca da pessoa, e o destino da mescla), cada um
   // uma vez, com o período e a classe. Os objetos SKC não têm classe e não entram aqui (com uma classe marcada, não contam).
   const trocas = useTrocasDeSitio()
+  // a classe escolhida pela pessoa na ficha vale por cima da do pacote
+  const classesDaCamada = useClassesDaCamada()
   const objetosPorSitio = useMemo(() => {
     if (carga.fase !== 'ok') return null
+    const classes = comAsClassesDaCamada(carga.dados.classes, classesDaCamada)
     const destino = (sitio: string) => daLista?.destinos.get(sitio) ?? sitio
     const vistos = new Set<string>()
     const mapa = new Map<string, ObjetoNoSitio[]>()
@@ -231,10 +235,10 @@ export function Sitios() {
       const onde = destino(troca ? (troca.sitio ?? '') : sitio)
       if (!onde || vistos.has(`${onde}|${numero}`)) continue
       vistos.add(`${onde}|${numero}`)
-      mapa.set(onde, [...(mapa.get(onde) ?? []), { periodo: periodoDoNumero(numero), classe: carga.dados.classes.get(numero) ?? 'sem' }])
+      mapa.set(onde, [...(mapa.get(onde) ?? []), { periodo: periodoDoNumero(numero), classe: classes.get(numero) ?? 'sem' }])
     }
     return mapa
-  }, [carga, daLista, trocas])
+  }, [carga, daLista, trocas, classesDaCamada])
   // Os objetos nos períodos e classes marcados: com classe, pela lista dos objetos; só com período, como antes (com os SKC).
   const nosFiltros = useCallback(
     (s: SitioDaLista): number => (classesAtivas.size > 0 ? objetosNosFiltros(objetosPorSitio?.get(s.id), periodosAtivos, classesAtivas) : objetosNosPeriodos(s, periodosAtivos)),

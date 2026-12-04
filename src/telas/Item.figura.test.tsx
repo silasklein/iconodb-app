@@ -85,7 +85,7 @@ describe.each([
   it('a ficha: só o crédito (sem sítio, a linha vazia some); sem a seção Catálogo', async () => {
     abrir('/item/F200001')
     await titulo()
-    expect(linhasDaFicha()).toEqual(['Crédito'])
+    expect(linhasDaFicha()).toEqual(['Classe', 'Crédito'])
     // sem o prefixo da figura («1a-b»), como no desenho aprovado
     expect(valorDaFicha('Crédito')).toHaveTextContent(/^Autor 1999: 22 Abb\. 4 \(Testkredit\)$/)
     expect(screen.queryByRole('button', { name: /^Catálogo/ })).toBeNull()
@@ -107,11 +107,11 @@ describe.each([
   it('a figura sem sítio aberta pela Revisão (?corrigir=sitio): a linha Sítio aparece e a folha da escolha fica aberta', async () => {
     abrir('/item/F200001?corrigir=sitio')
     const dialogo = await screen.findByRole('dialog', { name: 'Sítio deste objeto' })
-    expect(linhasDaFicha()).toEqual(['Sítio', 'Crédito'])
+    expect(linhasDaFicha()).toEqual(['Sítio', 'Classe', 'Crédito'])
     // o parâmetro sai do endereço logo depois; a linha e a folha continuam
     await waitFor(() => expect(screen.getByTestId('local')).toHaveTextContent(/^\/item\/F200001$/))
     expect(dialogo).toBeInTheDocument()
-    expect(linhasDaFicha()).toEqual(['Sítio', 'Crédito'])
+    expect(linhasDaFicha()).toEqual(['Sítio', 'Classe', 'Crédito'])
   })
 
   it('a voz do livro: «TESTEG / 1a», «Discutida em 1 §», o § 2 com a frase que cita a figura; sem o aviso de «nenhum texto»', async () => {
@@ -129,7 +129,7 @@ describe.each([
   it('o sítio achado pelo §: «do texto» e «pela fig. 2 no § 3», com o link ao §', async () => {
     abrir('/item/F200002')
     expect(await titulo()).toHaveTextContent('TESTEG: 2')
-    expect(linhasDaFicha()).toEqual(['Sítio', 'Crédito'])
+    expect(linhasDaFicha()).toEqual(['Sítio', 'Classe', 'Crédito'])
     expect(within(ficha()).getByRole('link', { name: 'Tell Achado Teste' })).toHaveAttribute('href', '/sitio/TESTEG-9')
     const marca = within(ficha()).getByTestId('marca-do-texto')
     expect(marca).toHaveTextContent('do texto pela fig. 2 no § 3')
@@ -141,7 +141,7 @@ describe.each([
     abrir('/item/CA00004')
     expect(await titulo()).toHaveTextContent('Selo de teste. Pedra de prova.')
     // os campos 3 e 5 do catálogo subiram à ficha (29/11); no celular, Achado e Tipo ficam atrás de «Mais dados da ficha»
-    expect(linhasDaFicha()).toEqual(['Sítio', 'Data', 'Medidas', 'Achado', 'Tipo', 'Acervo'])
+    expect(linhasDaFicha()).toEqual(['Sítio', 'Classe', 'Data', 'Medidas', 'Achado', 'Tipo', 'Acervo'])
     expect(within(ficha()).queryByTestId('marca-do-texto')).toBeNull()
     const fontes = within(leituras()).getAllByTestId('leitura-fonte').map((f) => f.textContent)
     expect(fontes.slice(0, 2)).toEqual(['TESTEI: 4', 'TESTEG1b'])
@@ -220,7 +220,7 @@ describe('revisão final da Etapa 4 (M6): a figura 1a achada no TESTEG-2, mescla
   it('a ficha tem o sítio (com o nome do destino da mescla) e o crédito; a marca «do texto» leva ao § 2', async () => {
     abrir('/item/F200001')
     await titulo()
-    expect(linhasDaFicha()).toEqual(['Sítio', 'Crédito'])
+    expect(linhasDaFicha()).toEqual(['Sítio', 'Classe', 'Crédito'])
     // o link é o do sítio do livro, e a página dele leva ao destino (como o TESTE-4)
     expect(within(ficha()).getByRole('link', { name: 'Tell Probe Teste' })).toHaveAttribute('href', '/sitio/TESTEG-2')
     const marca = within(ficha()).getByTestId('marca-do-texto')

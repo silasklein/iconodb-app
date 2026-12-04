@@ -353,10 +353,10 @@ export const NOMES_DOS_TIPOS: readonly [Tipo, string, string][] = [
 ]
 /**
  * Os tipos sem nome próprio no resumo (posições, sítios de objetos, revisão, ligações, a bandeja de comparação; Parte 2C,
- * bloco 3: as ligações de citação e os níveis revistos; a ordem das imagens de um objeto). Todo tipo está aqui ou em
+ * bloco 3: as ligações de citação e os níveis revistos; a ordem das imagens de um objeto; a classe escolhida). Todo tipo está aqui ou em
  * `NOMES_DOS_TIPOS`.
  */
-export const OUTROS_TIPOS: readonly Tipo[] = ['posicao', 'item-sitio', 'revisao', 'ligacao', 'comparar', 'citacao', 'nivel', 'ordem']
+export const OUTROS_TIPOS: readonly Tipo[] = ['posicao', 'item-sitio', 'revisao', 'ligacao', 'comparar', 'citacao', 'nivel', 'ordem', 'classe']
 
 const quantos = (n: number, um: string, varios: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
 

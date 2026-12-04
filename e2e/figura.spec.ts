@@ -33,7 +33,7 @@ test('abrir a figura TESTEG-0001a pela busca: o rótulo no título, o sítio, o 
 
   const ficha = page.getByRole('group', { name: 'Ficha' })
   // o crédito começa fechado em «Mais dados da ficha» (29/11)
-  await expect(ficha.getByRole('term')).toHaveText(['Sítio'])
+  await expect(ficha.getByRole('term')).toHaveText(['Sítio', 'Classe'])
   await page.getByRole('button', { name: 'Mais dados da ficha (1)' }).click()
   const mais = page.getByRole('group', { name: 'Mais dados', exact: true })
   await expect(mais.getByRole('term')).toHaveText(['Crédito'])

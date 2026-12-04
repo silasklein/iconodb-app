@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router'
 import type { ObjetoResumo } from '../banco/tipos'
 import { CLASSES, classeDoTipoEmPortugues, classeValida, cumpre, rotuloDaClasse, type Classe } from '../banco/classes'
 import { classesDosObjetos } from '../banco/consultas'
+import { comAsClassesDaCamada, useClassesDaCamada } from '../item/classe'
 import { periodoValido, type CodigoDePeriodo } from '../objetos-skc/numeracao'
 import { CODIGOS_DE_PERIODO, periodoDoNumero } from './periodos'
 
@@ -47,9 +48,14 @@ export function useClassesDoEndereco(): Classe[] {
   }, [texto])
 }
 
-/** A classe de cada objeto do pacote (`classesDosObjetos`), só quando há classe marcada; null enquanto carrega. */
+/**
+ * A classe de cada objeto do pacote (`classesDosObjetos`), com a escolhida pela pessoa na ficha por cima, só quando há classe
+ * marcada; null enquanto carrega.
+ */
 export function useClassesDosObjetos(precisa: boolean): ReadonlyMap<string, Classe> | null {
   const [mapa, setMapa] = useState<ReadonlyMap<string, Classe> | null>(null)
+  const daCamada = useClassesDaCamada()
+  const comAsDaCamada = useMemo(() => (mapa ? comAsClassesDaCamada(mapa, daCamada) : null), [mapa, daCamada])
   useEffect(() => {
     if (!precisa || mapa) return
     let vivo = true
@@ -61,7 +67,7 @@ export function useClassesDosObjetos(precisa: boolean): ReadonlyMap<string, Clas
       vivo = false
     }
   }, [precisa, mapa])
-  return mapa
+  return comAsDaCamada
 }
 
 /** A classe de um objeto: a do pacote; a do objeto SKC, pelo tipo escrito na ficha. */

@@ -37,7 +37,7 @@ test('a peça com CSSL (PE00005): cabeça, voz, ficha e bibliografia integradas;
 
   // Sítio, Data e Medidas à vista; Achado, Tipo e Acervo começam fechados em «Mais dados da ficha» (29/11), nos dois tamanhos
   const ficha = page.getByRole('group', { name: 'Ficha', exact: true })
-  await expect(ficha.getByRole('term')).toHaveText(['Sítio', 'Data', 'Medidas'])
+  await expect(ficha.getByRole('term')).toHaveText(['Sítio', 'Classe', 'Data', 'Medidas'])
   await expect(ficha).toContainText('Tell Probe Teste CSSL')
   await expect(ficha).toContainText('MB II B (teste) CSSL')
   const mais = page.getByRole('button', { name: 'Mais dados da ficha (3)' })

@@ -36,7 +36,7 @@ test('a ficha com a inscrição e os nomes; o nome leva ao verbete, o elemento a
   await entrar(page)
   await page.goto('#/item/PE00005')
   const ficha = page.getByRole('group', { name: 'Ficha', exact: true })
-  await expect(ficha.getByRole('term')).toHaveText(['Sítio', 'Data', 'Medidas', 'Inscrição', 'Dono', 'Pai'])
+  await expect(ficha.getByRole('term')).toHaveText(['Sítio', 'Classe', 'Data', 'Medidas', 'Inscrição', 'Dono', 'Pai'])
   const he = ficha.getByText('לגמריהו / <ב>ן שפן')
   await expect(he).toHaveAttribute('dir', 'rtl')
   const tr = ficha.getByText('lgmryhw / <b>n špn')

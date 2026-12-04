@@ -14,6 +14,7 @@ import { CLASSES, classeDoTipoEmPortugues, classeValida, rotuloDaClasse, type Cl
 import { classesDosObjetos, itensDosNomes, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
+import { comAsClassesDaCamada, type ClassesDaCamada } from '../item/classe'
 import type { Registro } from '../usuario/fusao'
 import { garantirIndiceDoUsuario, numeroDeObjeto, SIGLA_SKC } from '../usuario/indice'
 import { chaveDaFonte, lerReferenciaDigitada } from '../banco/referencias'
@@ -682,10 +683,12 @@ function passa(c: Candidato, filtros: Filtros, ignorar?: ChaveDeFiltro): boolean
 }
 
 /** `niveis`: os níveis revistos da camada; a faceta Nível conta o nível que vale de cada hipótese do livro (Tarefa 13). */
-async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly string[], niveis: NiveisDaCamada): Promise<Map<string, Candidato>> {
+async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly string[], niveis: NiveisDaCamada, classesDaCamada: ClassesDaCamada): Promise<Map<string, Candidato>> {
   const itensPorNumero = await itensDosNumeros(numeros)
   const todosOsItens = unicos([...itensPorNumero.values()].flat())
-  const [resumosDaLista, classes] = await Promise.all([resumosDosItens(todosOsItens, 'fonte'), classesDosObjetos()])
+  const [resumosDaLista, classesDoPacote] = await Promise.all([resumosDosItens(todosOsItens, 'fonte'), classesDosObjetos()])
+  // a classe escolhida pela pessoa na ficha (04/12/2026) vale por cima da do pacote
+  const classes = comAsClassesDaCamada(classesDoPacote, classesDaCamada)
   const resumos = new Map(resumosDaLista.map((r) => [r.numero, r]))
   const donoDoItem = new Map<string, string>()
   for (const [numero, itens] of itensPorNumero) for (const i of itens) donoDoItem.set(i, numero)
@@ -1270,7 +1273,7 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     for (const e of doUsuario(a)) for (const nr of objetos) porEscopo[e].add(nr)
   }
 
-  const todos = await candidatos(pubs, [...porEscopo.tudo], estadoDoUsuario.registros.get('nivel'))
+  const todos = await candidatos(pubs, [...porEscopo.tudo], estadoDoUsuario.registros.get('nivel'), estadoDoUsuario.registros.get('classe'))
   for (const nr of porEscopo.tudo) {
     const r = skc.get(nr)
     if (r && !todos.has(nr)) todos.set(nr, candidatoSkc(nr, r, estadoDoUsuario, livro, destinos))

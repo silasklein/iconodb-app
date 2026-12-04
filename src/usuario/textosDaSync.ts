@@ -56,6 +56,7 @@ const TIPOS: Record<Tipo, { nome: string; feminino: boolean }> = {
   citacao: { nome: 'Ligação de citação', feminino: true },
   nivel: { nome: 'Nível revisto', feminino: false },
   ordem: { nome: 'Ordem das imagens', feminino: true },
+  classe: { nome: 'Classe do artefato', feminino: true },
 }
 
 const PARTICIPIOS: Record<Op, [string, string]> = {
@@ -139,6 +140,7 @@ export function descreverRegistro(tipo: Tipo, reg: string, campos?: Readonly<Cam
     case 'nivel':
       return `${nome} de ${reg}`
     case 'ordem':
+    case 'classe':
       return `${nome} de ${numeroDe?.(reg) ?? reg}`
     default:
       return padrao
@@ -163,6 +165,7 @@ export function caminhoDoRegistro(tipo: Tipo, reg: string, campos?: Readonly<Cam
       return `/grupo/${id}`
     case 'objeto':
     case 'item-sitio':
+    case 'classe':
       return `/item/${id}`
     case 'sitio':
       return `/sitio/${id}`
