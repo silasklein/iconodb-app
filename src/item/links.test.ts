@@ -109,7 +109,8 @@ describe('acharLinks', () => {
   })
 
   it('o número de uma citação ("Autor 1999: 12 Nr. 3"), um ano ou um decimal não é remissão', () => {
-    const texto = 'Mede 4,2 cm (Autor 1999: 12 Nr. 3), de 1999.'
+    // (o ano igual a um número citado só fica texto dentro da citação: na frase, o número que o livro marca vale; 04/12/2026)
+    const texto = 'Mede 4,2 cm (Autor 1999: 12 Nr. 3).'
     const links = acharLinks(texto, [], {
       ...base,
       bibliografia: [],
@@ -155,6 +156,32 @@ describe('acharLinks', () => {
       ['142', '/item/CA00142'],
       ['638', '/item/CA00638'],
     ])
+  })
+
+  it('o hífen inseparável da tradução e o «cf.» com palavras antes do número (pedido do usuário, 04/12/2026)', () => {
+    const fonte = { fonte: 'TESTE III: 565', itemId: 'TESTE-0565', bibliografia: [] }
+    const t1 = 'um inimigo que jaz no chão (125.128.343\u2011344). Aqui o homem'
+    const r1 = ['125', '128', '343', '344'].map((n) => rem(`CA00${n}`, `TESTE I: ${n}`))
+    expect(acharLinks(t1, [], { ...fonte, remissoes: r1 }).map((l) => recorte(t1, l))).toEqual(['125', '128', '343', '344'])
+    const t2 = 'não são abertas (cf. os grifos em 356). Atrás da esfinge'
+    expect(acharLinks(t2, [], { ...fonte, remissoes: [rem('CA00356', 'TESTE II: 356')] }).map((l) => recorte(t2, l))).toEqual(['356'])
+    const t3 = 'as asas (cf. dos grifos em 1378-1380). Acima'
+    const r3 = [rem('CA01378', 'TESTE IV: 1378'), rem('CA01380', 'TESTE IV: 1380')]
+    expect(acharLinks(t3, [], { ...fonte, remissoes: r3 }).map((l) => recorte(t3, l))).toEqual(['1378', '1380'])
+    const t5 = 'Os traços do rosto são femininos (575\u2011576). Na cabeça'
+    const r5 = [rem('CA00575', 'TESTE III: 575'), rem('CA00576', 'TESTE III: 576')]
+    expect(acharLinks(t5, [], { ...fonte, remissoes: r5 }).map((l) => recorte(t5, l))).toEqual(['575', '576'])
+    // o número que o livro marca como remissão também na frase: «como em 218», «(275.316.330 e muitas outras)»
+    const t6 = 'devem ser lidos, como em 218, como se fossem; reforçam a eficácia (275.316.330 e muitas outras).'
+    const r6 = ['218', '275', '316', '330'].map((n) => rem(`CA00${n}`, `TESTE I: ${n}`))
+    expect(acharLinks(t6, [], { ...fonte, remissoes: r6 }).map((l) => recorte(t6, l))).toEqual(['218', '275', '316', '330'])
+    // mas não o ano, a página depois do ano nem o decimal
+    const t7 = 'desde 3500 aEC (Keel 2004: 148; NBL 2,467).'
+    const r7 = [rem('CA03500', 'TESTE I: 3500'), rem('CA00148', 'TESTE I: 148'), rem('CA00467', 'TESTE I: 467')]
+    expect(acharLinks(t7, [], { ...fonte, remissoes: r7 })).toEqual([])
+    // a figura, a prancha e a página continuam texto
+    const t4 = '(cf. a figura Abb. 356) e (cf. Keel, p. 356)'
+    expect(acharLinks(t4, [], { ...fonte, remissoes: [rem('CA00356', 'TESTE II: 356')] })).toEqual([])
   })
 
   it('remissão órfã (sem número no pacote) ou de outra obra não vira link', () => {
