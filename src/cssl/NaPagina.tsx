@@ -4,6 +4,8 @@
  * A marca é texto, não só estilo: o leitor de tela diz de onde vem o dado.
  */
 import { createContext, Fragment, useContext, useId, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { useSitiosVivos } from '../sitios/doUsuario'
 import { htmlComItalico, TextoComTermos } from '../item/Secoes'
 import type { Idioma } from '../item/Leitura'
 import type { Termo } from '../banco/tipos'
@@ -301,12 +303,23 @@ export function ValorComFontes({
 
 /** Os sítios da CSSL (decisão 2, opção A): quando o objeto está «sem sítio», o nome que a CSSL dá, com a marca. */
 export function SitiosDaCssl({ registros }: { registros: readonly RegistroCssl[] }) {
-  const nomes = [...new Map(registros.filter((r) => r.sitio).map((r) => [r.sitio, r] as const)).values()]
+  // O sítio do cadastro (N-1, 04/12/2026): o nome de agora (o do livro, quando a CSSL e um livro têm o mesmo sítio; o corrigido
+  // pela pessoa), com o link à página dele; o mesmo sítio por dois registros, uma vez.
+  const vivos = useSitiosVivos()
+  const nomeDe = (r: RegistroCssl) => (r.sitioId ? (vivos.nome(r.sitioId, r.sitio) ?? r.sitio) : r.sitio)
+  const nomes = [...new Map(registros.filter((r) => r.sitio).map((r) => [r.sitioId ?? r.sitio, r] as const)).values()]
   return (
     <>
       {nomes.map((r) => (
-        <span key={r.sitio} className="ficha-sitio-cssl">
-          {r.sitio} <MarcaCssl texto={nomes.length > 1 || registros.length > 1 ? marcaDoRegistro(r, registros.length) : 'CSSL'} />
+        <span key={r.sitioId ?? r.sitio} className="ficha-sitio-cssl">
+          {r.sitioId ? (
+            <Link className="item-ficha-link" to={`/sitio/${encodeURIComponent(r.sitioId)}`}>
+              {nomeDe(r)}
+            </Link>
+          ) : (
+            nomeDe(r)
+          )}{' '}
+          <MarcaCssl texto={nomes.length > 1 || registros.length > 1 ? marcaDoRegistro(r, registros.length) : 'CSSL'} />
         </span>
       ))}
     </>

@@ -65,7 +65,8 @@ describe('a peça só da CSSL', () => {
   })
 
   it('os resumos, os números do pacote e a contagem', async () => {
-    expect(await resumosDosObjetos(['SD00001'])).toEqual([expect.objectContaining({ numero: 'SD00001', itemId: ITEM, origem: 'CSSL Tell Novo 7', sitio: 'Tell Novo' })])
+    // com o sítio do cadastro (N-1, 04/12/2026): `CSSL-<n>`, que as telas resolvem como os do livro
+    expect(await resumosDosObjetos(['SD00001'])).toEqual([expect.objectContaining({ numero: 'SD00001', itemId: ITEM, origem: 'CSSL Tell Novo 7', sitio: 'Tell Novo', sitioId: 'CSSL-7777' })])
     expect(await numerosDosObjetos()).toContain('SD00001')
     expect((await contagens()).objetos).toBe(antes + 1)
   })

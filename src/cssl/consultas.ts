@@ -9,7 +9,7 @@
 import type { LinkNoTexto } from '../item/trechos'
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { aoReabrir, executar } from '../banco/cliente'
-import { termos as termosDe, type Imagem, type ModoDeExibicao, type Termo } from '../banco/consultas'
+import { temTabelaDaCssl, termos as termosDe, type Imagem, type ModoDeExibicao, type Termo } from '../banco/consultas'
 
 export { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 
@@ -92,6 +92,8 @@ export interface RegistroCssl {
   identificador: string
   doi: string | null
   sitio: string
+  /** O sítio no cadastro (`CSSL-<n>`; N-1 de 04/12/2026): a ficha mostra o nome de agora e leva à página dele. */
+  sitioId?: string | null
   objeto: string | null
   contexto: string | null
   datacao: string | null
@@ -237,7 +239,14 @@ async function registros(uuids: readonly string[], ligacoes: Map<string, Ligacao
   if (uuids.length === 0) return []
   const $ids = JSON.stringify(uuids)
   const [regs, imgs, pts, rems, obras, insc] = await Promise.all([
-    executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_registro WHERE uuid IN ${EM_IDS} ORDER BY identificador`, { $ids }),
+    // com o número do sítio no cadastro (`cssl_sitio`; N-1 de 04/12/2026), quando o pacote tem a tabela
+    temTabelaDaCssl('cssl_sitio').then((comSitios) =>
+      executar<L>(
+        `SELECT r.*, ${comSitios ? `(SELECT st.numero FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st WHERE st.uuid = r.sitio_uuid)` : 'NULL'} AS sitio_numero
+           FROM ${ESQUEMA_DA_CSSL}.cssl_registro r WHERE r.uuid IN ${EM_IDS} ORDER BY r.identificador`,
+        { $ids },
+      ),
+    ),
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_imagem WHERE uuid IN ${EM_IDS} ORDER BY uuid, ordinal`, { $ids }),
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt WHERE uuid IN ${EM_IDS}`, { $ids }),
     remissoesDe(uuids),
@@ -268,6 +277,7 @@ async function registros(uuids: readonly string[], ligacoes: Map<string, Ligacao
       identificador: s(r.identificador)!,
       doi: s(r.doi),
       sitio: s(r.sitio) ?? '',
+      sitioId: n(r.sitio_numero) !== null ? `CSSL-${n(r.sitio_numero)}` : null,
       objeto: s(r.objeto),
       contexto: s(r.contexto),
       datacao: s(r.datacao),

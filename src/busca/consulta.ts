@@ -10,7 +10,7 @@ import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
 import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
-import { itensDosNomes, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { itensDosNomes, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import type { Registro } from '../usuario/fusao'
@@ -727,8 +727,13 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
   // as peças só da CSSL: a publicação «CSSL» e o sítio do registro (as facetas)
   const daCssl = todosOsItens.filter((i) => i.startsWith('CSSL-'))
   if (daCssl.length > 0) {
+    // O sítio do cadastro (auditoria de UI de 04/12/2026, N-1): `CSSL-<n>` (`cssl_sitio`), que a busca resolve como os do livro
+    // (`aplicarSitioDeAgora`: o destino da mescla do pacote, `cssl_sitio.alvo`, e o nome de agora). Num pacote sem a tabela, o
+    // de antes.
+    const comSitios = await temTabelaDaCssl('cssl_sitio')
     const linhas = await executar<L>(
-      `SELECT g.item_id, r.sitio, r.sitio_uuid FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+      `SELECT g.item_id, r.sitio, r.sitio_uuid, ${comSitios ? `(SELECT st.numero FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st WHERE st.uuid = r.sitio_uuid)` : 'NULL'} AS sitio_numero
+         FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
         WHERE g.item_id IN ${EM_IDS}`,
       { $ids: lista(daCssl) },
     )
@@ -736,7 +741,8 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
       const c = mapa.get(donoDoItem.get(s(l.item_id)!) ?? '')
       if (!c) continue
       c.publicacoes.set('CSSL', 'CSSL')
-      if (!c.sitio) c.sitio = { id: `CSSL-SITIO-${s(l.sitio_uuid)}`, nome: s(l.sitio) ?? '—' }
+      const numero = n(l.sitio_numero)
+      if (!c.sitio) c.sitio = { id: numero !== null ? `CSSL-${numero}` : `CSSL-SITIO-${s(l.sitio_uuid)}`, nome: s(l.sitio) ?? '—' }
     }
   }
   // as hipóteses da CSSL dos itens (segunda passada da CSSL), nas facetas Nível e Modalidade

@@ -360,7 +360,7 @@ async function sitiosDaCssl(): Promise<SitioDaCssl[]> {
   return linhas.map((l) => ({
     resumo: {
       id: `${PREFIXO_DO_SITIO_DA_CSSL}${n(l.numero)}`,
-      nome: s(l.nome)!,
+      nome: nomeDeSitioParaExibir(s(l.nome)!),
       literal: s(l.nome)!,
       glId: null,
       lat: n(l.lat),
@@ -435,8 +435,9 @@ async function itensDosSitiosDaCssl(ids: readonly string[]): Promise<Map<string,
   return saida
 }
 
-const SQL_RESUMO_DA_CSSL = (onde: string) => `
+const SQL_RESUMO_DA_CSSL = (onde: string, comSitios: boolean) => `
   SELECT g.item_id AS item_id, g.objeto AS numero, r.identificador AS identificador, r.sitio AS sitio, r.objeto AS objeto,
+         ${comSitios ? `(SELECT st.numero FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st WHERE st.uuid = r.sitio_uuid)` : 'NULL'} AS sitio_numero,
          (SELECT texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = r.uuid AND t.campo = 'objeto') AS objeto_pt,
          (SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS miniatura,
          (SELECT display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS modo
@@ -449,6 +450,9 @@ const resumoDaCssl = (l: L): ObjetoResumo => ({
   origem: `CSSL ${s(l.identificador)}`,
   tipo: primeiraFrase(s(l.objeto_pt) ?? s(l.objeto)),
   sitio: s(l.sitio),
+  // O sítio do cadastro (auditoria de UI de 04/12/2026, N-1): `CSSL-<n>`, que as telas resolvem como os do livro (o nome de agora
+  // e o destino da mescla do pacote, `cssl_sitio.alvo`). Sem a tabela de sítios (pacote antigo), sem id.
+  sitioId: n(l.sitio_numero) !== null ? `${PREFIXO_DO_SITIO_DA_CSSL}${n(l.sitio_numero)}` : null,
   miniatura: s(l.miniatura),
   display_mode: s(l.modo) as ModoDeExibicao | null,
 })
@@ -456,7 +460,7 @@ const resumoDaCssl = (l: L): ObjetoResumo => ({
 /** Os resumos das peças só da CSSL destes itens `CSSL-<uuid>` (na ordem dada). [] sem a CSSL no pacote. */
 async function resumosDaCssl(itens: readonly string[]): Promise<ObjetoResumo[]> {
   if (itens.length === 0 || !(await temTabelaDaCssl('cssl_ligacao'))) return []
-  const linhas = await executar<L>(SQL_RESUMO_DA_CSSL(`g.item_id IN ${EM_IDS}`), { $ids: ids(itens) })
+  const linhas = await executar<L>(SQL_RESUMO_DA_CSSL(`g.item_id IN ${EM_IDS}`, await temTabelaDaCssl('cssl_sitio')), { $ids: ids(itens) })
   const porItem = new Map(linhas.map((l) => [s(l.item_id)!, resumoDaCssl(l)]))
   return itens.flatMap((id) => (porItem.has(id) ? [porItem.get(id)!] : []))
 }
@@ -1747,7 +1751,7 @@ async function nomePessoalDe(glId: string): Promise<Pick<Verbete, 'nomePessoal' 
   return { nomePessoal, nomesComElemento }
 }
 
-function temTabelaDaCssl(t: string): Promise<boolean> {
+export function temTabelaDaCssl(t: string): Promise<boolean> {
   if (tabelasDaCssl?.geracao !== geracaoDoBanco()) tabelasDaCssl = { geracao: geracaoDoBanco(), mapa: new Map() }
   const ja = tabelasDaCssl.mapa.get(t)
   if (ja) return ja
@@ -2484,10 +2488,17 @@ export async function objetosDosSitiosPorPeriodo(): Promise<PorPeriodo> {
   return mapa
 }
 
+/**
+ * O nome de um sítio como as telas o mostram (auditoria de UI de 04/12/2026, N-2): o mesmo hífen em todos. Os livros usam o
+ * hífen inseparável («Bet‑Shean»), a CSSL o comum («Bet-Shemesh»); lado a lado na lista, pareciam grafias diferentes. O
+ * literal do livro fica como impresso.
+ */
+export const nomeDeSitioParaExibir = (nome: string): string => nome.replace(/[\u2010\u2011]/g, '-')
+
 function sitioResumoDe(l: L): SitioResumo {
   return {
     id: `${s(l.sigla)}-${n(l.id)}`,
-    nome: s(l.gl_pt) ?? s(l.literal_name)!,
+    nome: nomeDeSitioParaExibir(s(l.gl_pt) ?? s(l.literal_name)!),
     literal: s(l.literal_name)!,
     glId: s(l.name_entry_id),
     lat: n(l.lat),
