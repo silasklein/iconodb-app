@@ -2139,6 +2139,31 @@ function verbeteResumoDe(l: L): VerbeteResumo {
   }
 }
 
+/** Para os verbetes com hipótese da CSSL: quantos objetos, os dos livros (`pares`) e os da CSSL juntos, cada um uma vez. */
+async function objetosDosVerbetesPelaCssl(pares: string | null): Promise<Map<string, number>> {
+  if (!(await temHipotesesDaCssl())) return new Map()
+  const daCssl = await executar<L>(
+    `SELECT DISTINCT ht.glossary_id AS gl, l.objeto AS numero FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht
+       JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id
+       JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid AND l.objeto IS NOT NULL`,
+  ).catch((): L[] => [])
+  const porVerbete = new Map<string, Set<string>>()
+  for (const l of daCssl) {
+    const gl = s(l.gl)
+    if (gl) porVerbete.set(gl, (porVerbete.get(gl) ?? new Set()).add(s(l.numero)!))
+  }
+  if (porVerbete.size === 0) return new Map()
+  if (pares) {
+    const doLivro = await executar<L>(
+      `SELECT DISTINCT p.gl, coalesce(om.object_id, p.item_id) AS numero FROM (${pares}) p
+         LEFT JOIN main.object_member om ON om.item_id = p.item_id WHERE p.item_id IS NOT NULL AND p.gl IN (SELECT value FROM json_each($gls))`,
+      { $gls: JSON.stringify([...porVerbete.keys()]) },
+    )
+    for (const l of doLivro) porVerbete.get(s(l.gl)!)?.add(s(l.numero)!)
+  }
+  return new Map([...porVerbete].map(([gl, numeros]) => [gl, numeros.size]))
+}
+
 /**
  * Todos os verbetes, em ordem alfabética da forma em português, cada um com o inglês e a
  * contagem de objetos (a mesma de `verbete(id).objetos`: hipótese no termo, ou achado no sítio de mesmo nome).
@@ -2160,11 +2185,14 @@ export async function verbetes(): Promise<VerbeteDaLista[]> {
                     LEFT JOIN main.object_member om ON om.item_id = p.item_id WHERE p.gl = g.id AND p.item_id IS NOT NULL)` : '0'} AS objetos
      FROM main.glossary_entry g`,
   )
+  // As hipóteses da CSSL (a segunda passada) também dão objetos ao verbete, como na página dele (B-1, 04/12/2026: a lista
+  // contava 24 e a página 27 para JHWH). Os verbetes que a CSSL toca contam pela união dos objetos das duas.
+  const comCssl = await objetosDosVerbetesPelaCssl(pares)
   return linhas
     .map((l): VerbeteDaLista => ({
       ...verbeteResumoDe(l),
       en: s(l.en),
-      objetos: n(l.objetos) ?? 0,
+      objetos: comCssl.get(s(l.id)!) ?? n(l.objetos) ?? 0,
       formas: [s(l.ar), s(l.he), ...outrasFormas(l.other_forms).map((o) => o.forma), ...json<unknown[]>(l.variants, []).filter((x): x is string => typeof x === 'string')].filter((x): x is string => !!x),
     }))
     .sort((x, y) => (x.pt ?? x.de ?? '').localeCompare(y.pt ?? y.de ?? '', 'pt'))

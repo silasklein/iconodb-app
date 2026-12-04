@@ -344,7 +344,9 @@ export function Busca() {
 
             {resultado && (
               <>
-                {resultado.verbeteDestaque && <VerbeteEmDestaque verbete={resultado.verbeteDestaque} computador={computador} />}
+                {resultado.verbeteDestaque && (
+                  <VerbeteEmDestaque verbete={resultado.verbeteDestaque} computador={computador} noTermo={resultado.contagens.termo} peloVerbete={resultado.termoPeloDestaque ?? null} />
+                )}
                 {resultado.verbetesRelacionados.length > 0 && (
                   <p className="busca-ver-tambem">
                     <span>Ver também: </span>
@@ -579,7 +581,22 @@ function SemResultado({ q, escopo, resultado, aoTudo, aoLimpar }: { q: string; e
   )
 }
 
-function VerbeteEmDestaque({ verbete, computador }: { verbete: Verbete; computador: boolean }) {
+function VerbeteEmDestaque({
+  verbete,
+  computador,
+  noTermo = null,
+  peloVerbete = null,
+}: {
+  verbete: Verbete
+  computador: boolean
+  /** Quantos objetos a aba «Termo» tem e quantos deles são do verbete (B-1): o cartão explica a diferença. */
+  noTermo?: number | null
+  peloVerbete?: number | null
+}) {
+  const n = (x: number) => x.toLocaleString('pt-BR')
+  // Uma contagem só para o verbete em toda parte (B-1, 04/12/2026): «27 objetos pelo verbete», e o que a aba Termo tem a mais
+  // («104 pelos termos ligados»: os outros verbetes achados e os nomes), para a soma ser a da aba.
+  const aMais = noTermo !== null && peloVerbete !== null ? Math.max(0, noTermo - peloVerbete) : 0
   const nome = verbete.pt ?? verbete.de ?? verbete.id
   const np = verbete.nomePessoal
   const rotulo = ['Verbete', np ? 'nome pessoal' : TIPO_DO_VERBETE[verbete.tipo], verbete.status === 'proposed' ? 'a revisar' : null].filter(Boolean).join(' · ')
@@ -606,8 +623,8 @@ function VerbeteEmDestaque({ verbete, computador }: { verbete: Verbete; computad
         </Link>
       </div>
       <p className="busca-verbete-resumo">
-        {verbete.objetos.length.toLocaleString('pt-BR')} {verbete.objetos.length === 1 ? 'objeto' : 'objetos'} com {verbete.hipoteses.length.toLocaleString('pt-BR')}{' '}
-        {verbete.hipoteses.length === 1 ? 'hipótese' : 'hipóteses'}
+        {n(verbete.objetos.length)} {verbete.objetos.length === 1 ? 'objeto' : 'objetos'} pelo verbete
+        {aMais > 0 && ` · ${n(aMais)} pelos termos ligados`}
         {np && np.elementos.map((e) => ` · ${e.forma}${e.divindade ? `, ${e.divindade.pt}` : ''}`).join('')}
         {np?.foraDaCssl && <> · fora da CSSL: {comMarcasDasBases(np.foraDaCssl)}</>}
       </p>

@@ -97,6 +97,9 @@ describe('buscar() sobre o pacote sintético', () => {
     expect(r.verbeteDestaque?.id).toBe('GL-900001')
     expect(r.verbeteDestaque?.objetos.map((o) => o.numero)).toEqual(['CA00001', 'CA00002'])
     expect(numeros(r)).toEqual(expect.arrayContaining(['CA00001', 'CA00002']))
+    // B-1: dos objetos da aba Termo, os dois são do verbete; o resto, dos termos ligados
+    expect(r.termoPeloDestaque).toBe(2)
+    expect(r.contagens.termo).toBeGreaterThanOrEqual(2)
   })
 
   it('um único verbete que casa por prefixo também vai em destaque', async () => {

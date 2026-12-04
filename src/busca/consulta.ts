@@ -171,6 +171,11 @@ export interface ResultadoDaBusca {
   /** A consulta tem letras mas menos de MINIMO_DE_CARACTERES: a tela pede mais letras. */
   curta: boolean
   verbeteDestaque?: Verbete
+  /**
+   * Dos objetos da aba «Termo» (com os filtros), quantos são do verbete em destaque (B-1, 04/12/2026): o cartão diz «N pelo
+   * verbete · M pelos termos ligados», e a soma é a aba. Ausente sem destaque.
+   */
+  termoPeloDestaque?: number
   /** Outros verbetes que casam ("ver também"), sem o destaque. */
   verbetesRelacionados: { id: string; rotulo: string }[]
   /** Os primeiros `limite` objetos do escopo, já filtrados, por número. */
@@ -1353,12 +1358,15 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
   }
 
   const paragrafos = opcoes.escopo === 'tudo' || opcoes.escopo === 'texto' ? todosOsParagrafos : []
+  const doDestaque = verbeteDestaque ? new Set(verbeteDestaque.objetos.map((o) => o.numero)) : null
+  const termoPeloDestaque = doDestaque ? doEscopo('termo').filter((c) => doDestaque.has(c.numero) && passa(c, opcoes.filtros)).length : undefined
 
   const porNumero = new Map(filtrados.map((c) => [c.numero, c.resumo]))
   return {
     vazia: false,
     curta: false,
     verbeteDestaque,
+    ...(termoPeloDestaque !== undefined ? { termoPeloDestaque } : {}),
     verbetesRelacionados: relacionados.slice(0, 12).map((d) => ({ id: d.ref, rotulo: formas.get(d.ref) ?? d.rotulo })),
     objetos: numeros.slice(0, opcoes.limite ?? LIMITE_PADRAO).map((nr) => porNumero.get(nr)!),
     numeros,

@@ -87,13 +87,16 @@ describe('tela Busca: resultados', () => {
   }
 
   it('mostra a contagem, a grade de objetos e o verbete em destaque', async () => {
-    mock.mockResolvedValue(resultado({ verbeteDestaque: verbeteDe(), verbetesRelacionados: [{ id: 'GL-900007', rotulo: 'filhote de leão-de-teste' }] }))
+    mock.mockResolvedValue(
+      resultado({ verbeteDestaque: verbeteDe(), termoPeloDestaque: 2, contagens: { tudo: 3, texto: 0, termo: 5, local: 0, bibliografia: 1, colecao: 0 }, verbetesRelacionados: [{ id: 'GL-900007', rotulo: 'filhote de leão-de-teste' }] }),
+    )
     abrirComRota('/busca?q=leao')
     expect(await screen.findByRole('heading', { level: 2, name: '3 objetos' })).toBeInTheDocument()
     const verbete = screen.getByRole('region', { name: 'Verbete correspondente' })
     expect(within(verbete).getByRole('heading', { name: 'leão-de-teste' })).toBeInTheDocument()
     expect(within(verbete).getByText('Verbete · conceito · a revisar')).toBeInTheDocument()
-    expect(within(verbete).getByText('2 objetos com 2 hipóteses')).toBeInTheDocument()
+    // uma contagem só para o verbete, e o que a aba Termo tem a mais (B-1, 04/12/2026)
+    expect(within(verbete).getByText('2 objetos pelo verbete · 3 pelos termos ligados')).toBeInTheDocument()
     expect(within(verbete).getByRole('link', { name: 'Abrir verbete' })).toHaveAttribute('href', '/verbete/GL-900001')
     expect(within(verbete).getByRole('link', { name: 'felino de teste' })).toHaveAttribute('href', '/verbete/GL-900009')
     expect(screen.getByRole('link', { name: 'filhote de leão-de-teste' })).toHaveAttribute('href', '/verbete/GL-900007')

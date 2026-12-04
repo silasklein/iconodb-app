@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { AUTOR, ITEM, pacoteComHipotesesDaCssl } from '../../tests/suporte/csslComHipoteses'
 import { abrirBanco, usarMotor } from './cliente'
-import { contagens, hipotese, item, verbete } from './consultas'
+import { contagens, hipotese, item, verbete, verbetes } from './consultas'
 
 describe('as hipóteses da CSSL', () => {
   let pacote: { raiz: string; limpar: () => void }
@@ -61,5 +61,10 @@ describe('as hipóteses da CSSL', () => {
     expect(d.hipotesesPorNivel.iconographic.map((h) => h.id)).toContain('HY-990001')
     expect(d.outrasHipoteses.map((h) => h.id)).not.toContain('HY-990001')
     expect((await verbete('GL-900001'))!.objetos.map((o) => o.numero)).toEqual(expect.arrayContaining(['PE00005', 'F200002', 'SD00001']))
+  })
+
+  it('a lista do Glossário conta os objetos do verbete como a página dele, com os da CSSL (B-1, 04/12/2026)', async () => {
+    const naLista = (await verbetes()).find((v) => v.id === 'GL-900001')!
+    expect(naLista.objetos).toBe((await verbete('GL-900001'))!.objetos.length)
   })
 })
