@@ -27,6 +27,7 @@ const NOME_DA_VISTA: Record<string, string> = {
   photoRear: 'foto da parte de trás',
   photoObject: 'foto do objeto',
   photoModernImpression: 'foto da impressão moderna',
+  plate: 'prancha com escala',   // CSSL vol. VI: a prancha composta do livro, inteira
 }
 
 /** «desenho da base»; uma vista que a tabela não conhece aparece como vem («drawingTop»). */

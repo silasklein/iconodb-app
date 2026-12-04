@@ -117,6 +117,7 @@ describe('o rótulo do botão dos originais e as vistas', () => {
   it('a vista em português; a imagem do livro não é da CSSL', () => {
     expect(nomeDaVista('drawingBase')).toBe('desenho da base')
     expect(nomeDaVista('photoSide')).toBe('foto lateral')
+    expect(nomeDaVista('plate')).toBe('prancha com escala')
     expect(nomeDaVista('drawingTop')).toBe('drawingTop')
     expect(vistaDaImagemCssl({ id: 'CSSL-u-1', identificador: 'Teste-CSSL 4', vista: 'photoBase' })).toEqual({ identificador: 'Teste-CSSL 4', vista: 'photoBase' })
     expect(vistaDaImagemCssl({ id: 'IMG-TESTE-0023-1' })).toBeNull()
