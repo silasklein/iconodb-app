@@ -1,13 +1,9 @@
-import type { ReactElement } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { Busca } from '../telas/Busca'
 import { Bibliografia } from '../telas/Bibliografia'
-import { EditarObra, NovaObra } from '../bibliografia/NovaObra'
 import { Colecoes } from '../telas/Colecoes'
-import { Comparar } from '../telas/Comparar'
 import { Entrar } from '../telas/Entrar'
-import { Excluidos } from '../excluidos/Excluidos'
-import { Exportar } from '../telas/Exportar'
 import { Glossario } from '../telas/Glossario'
 import { Grupo } from '../telas/Grupo'
 import { Imagem } from '../telas/Imagem'
@@ -17,18 +13,29 @@ import { MinhasNotas } from '../telas/MinhasNotas'
 import { Paragrafo } from '../telas/Paragrafo'
 import { Leitura, ROTA_DA_LEITURA_DA_ENTRADA, ROTA_DA_LEITURA_DO_TRECHO } from '../telas/Leitura'
 import { ROTA_DO_PARAGRAFO } from '../banco/paragrafos'
-import { NovoObjeto } from '../telas/NovoObjeto'
 import { Preparando } from '../telas/Preparando'
-import { Revisao } from '../telas/Revisao'
-import { Sincronizacao } from '../telas/Sincronizacao'
-import { NovoSitio } from '../sitios/NovoSitio'
 import { Sitios } from '../telas/Sitios'
 import { BarraSuperior } from '../ui/BarraSuperior'
 import { useBreakpoint } from '../ui/useBreakpoint'
-import { Atalhos } from '../telas/Atalhos'
 import { RotaInicial } from './RotaInicial'
 import { AtalhosGlobais } from './useAtalhosDeNavegacao'
 import { useRestaurarRolagem } from './useRestaurarRolagem'
+
+/**
+ * As telas raras saem do arquivo principal e vêm quando abertas (auditoria de 04/12/2026, T3): o Início não baixa nem
+ * interpreta Revisão, Exportar, Excluídos, Nova obra, Novo objeto, Comparar, Sincronização, Novo sítio e Atalhos.
+ * O service worker já guarda os pedaços, então abrir uma delas é imediato também sem internet.
+ */
+const EditarObra = lazy(() => import('../bibliografia/NovaObra').then((m) => ({ default: m.EditarObra })))
+const NovaObra = lazy(() => import('../bibliografia/NovaObra').then((m) => ({ default: m.NovaObra })))
+const Comparar = lazy(() => import('../telas/Comparar').then((m) => ({ default: m.Comparar })))
+const Excluidos = lazy(() => import('../excluidos/Excluidos').then((m) => ({ default: m.Excluidos })))
+const Exportar = lazy(() => import('../telas/Exportar').then((m) => ({ default: m.Exportar })))
+const NovoObjeto = lazy(() => import('../telas/NovoObjeto').then((m) => ({ default: m.NovoObjeto })))
+const Revisao = lazy(() => import('../telas/Revisao').then((m) => ({ default: m.Revisao })))
+const Sincronizacao = lazy(() => import('../telas/Sincronizacao').then((m) => ({ default: m.Sincronizacao })))
+const NovoSitio = lazy(() => import('../sitios/NovoSitio').then((m) => ({ default: m.NovoSitio })))
+const Atalhos = lazy(() => import('../telas/Atalhos').then((m) => ({ default: m.Atalhos })))
 
 export interface Rota {
   path: string
@@ -115,12 +122,14 @@ export function AppRoutes() {
     <>
       <AtalhosGlobais />
       <BarraDasTelasLargas />
-      <Routes>
-        {ROTAS.map((r) => (
-          <Route key={r.path} path={r.path} element={r.elemento} />
-        ))}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={null}>
+        <Routes>
+          {ROTAS.map((r) => (
+            <Route key={r.path} path={r.path} element={r.elemento} />
+          ))}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </>
   )
 }
