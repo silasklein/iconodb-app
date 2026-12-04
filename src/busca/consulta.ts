@@ -8,6 +8,8 @@
  */
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
+import { mesclasDoGlossario } from '../glossario/mesclas'
+import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
 import { itensDosNomes, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
@@ -1199,12 +1201,17 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
   const doTipo = (...tipos: string[]) => docs.filter((d) => tipos.includes(d.tipo))
   const verbetes = [...doTipo('verbete')]
   for (const a of doLivro) if (!verbetes.some((d) => d.ref === a.ref)) verbetes.push({ tipo: 'verbete', ref: a.ref, objeto: null, rotulo: a.rotulo })
+  // As mesclas do glossário (04/12/2026): um verbete mesclado em outro vale pelo que ficou, e o que ficou leva os objetos dos
+  // mesclados nele (as hipóteses continuam com o número de cada um).
+  const mesclas = mesclasDoGlossario(estadoDoUsuario)
+  const comOsMesclados = (refs: readonly string[]) =>
+    mesclas.mapa.size === 0 ? [...refs] : [...new Set(refs.flatMap((r) => [mesclas.destino(r), ...mesclas.absorvidos(mesclas.destino(r))]))]
 
   // Cada fonte vira um conjunto de números de objeto.
   const nenhum = Promise.resolve<string[]>([])
   const [itensDeTexto, itensDeTermos, itensDeObras, itensDeSitios, itensDeGrupos, citados] = await Promise.all([
     numerosDosItens(doTipo('item').map((d) => d.ref)),
-    itensDosTermos(pubs, verbetes.map((d) => d.ref)).then(numerosDosItens),
+    itensDosTermos(pubs, comOsMesclados(verbetes.map((d) => d.ref))).then(numerosDosItens),
     itensDasObras(pubs, doTipo('obra').map((d) => d.ref)).then(numerosDosItens),
     exatos ? nenhum : itensDosSitios(pubs, palavras, tabela, sitiosDaBusca).then(numerosDosItens),
     exatos ? nenhum : itensDosGrupos(pubs, palavras, tabela).then(numerosDosItens),
@@ -1212,7 +1219,7 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
   ])
   if (!exatos) for (const nr of numerosNoTexto(digitado)) if (skc.has(nr)) citados.push(nr)
   // os objetos SKC pelos nomes da inscrição: os verbetes do pacote achados e os seus (04/12/2026)
-  const dosNomesSkc = objetosSkcDosNomes(skc, new Set([...verbetes.map((d) => d.ref), ...acertos.filter((a) => a.tipo === 'verbete').map((a) => a.ref)]))
+  const dosNomesSkc = objetosSkcDosNomes(skc, new Set(comOsMesclados([...verbetes.map((d) => d.ref), ...acertos.filter((a) => a.tipo === 'verbete').map((a) => a.ref)])))
   itensDeTermos.push(...dosNomesSkc)
   const doTexto = new Set([...itensDeTexto, ...doTipo('trecho', 'catalogo').flatMap((d) => (d.objeto ? [d.objeto] : []))])
   const porEscopo: Record<Escopo, Set<string>> = {
@@ -1307,10 +1314,22 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
       formas,
       edicoesDosVerbetes(estadoDoUsuario),
     )
-    const doPacote = glId ? ((await verbete(glId)) ?? undefined) : undefined
+    const destaque = glId ? mesclas.destino(glId) : null
+    const doPacote = destaque && !eVerbeteSkc(destaque) ? ((await verbete(destaque)) ?? undefined) : undefined
+    // Os objetos dos verbetes dos livros mesclados no destaque (04/12/2026) também são dele.
+    const dosMesclados = doPacote ? (await Promise.all(mesclas.absorvidos(doPacote.id).filter((x) => !eVerbeteSkc(x)).map((x) => verbete(x)))).flatMap((v) => v?.objetos ?? []) : []
+    const objetosDoDestaque = doPacote ? [...new Map([...doPacote.objetos, ...dosMesclados].map((o) => [o.numero, o] as const)).values()].sort((a, b) => comparar(a.numero, b.numero)) : []
     // O que o usuário fez no verbete (forma em uso e estado, Tarefa 11) vale sobre o do pacote.
-    verbeteDestaque = doPacote && { ...doPacote, pt: formas.get(doPacote.id) ?? doPacote.pt, status: situacaoDoVerbete(edicoesDosVerbetes(estadoDoUsuario).get(doPacote.id) ?? null, doPacote.pt ?? doPacote.de ?? doPacote.id, doPacote.status).status }
-    relacionados = verbetes.filter((d) => d.ref !== glId)
+    verbeteDestaque = doPacote && { ...doPacote, objetos: objetosDoDestaque, pt: formas.get(doPacote.id) ?? doPacote.pt, status: situacaoDoVerbete(edicoesDosVerbetes(estadoDoUsuario).get(doPacote.id) ?? null, doPacote.pt ?? doPacote.de ?? doPacote.id, doPacote.status).status }
+    // «Ver também»: cada mesclado vale pelo que ficou, uma vez, com o nome dele.
+    const doPacoteNomes = mesclas.mapa.size > 0 ? await formasDoPacote().catch(() => null) : null
+    const vistos = new Set<string>(destaque ? [destaque] : [])
+    relacionados = verbetes.flatMap((d) => {
+      const r = mesclas.destino(d.ref)
+      if (vistos.has(r)) return []
+      vistos.add(r)
+      return [r === d.ref ? d : { ...d, ref: r, rotulo: nomeVivo(r, d.rotulo, formas, doPacoteNomes) }]
+    })
   } else {
     relacionados = []
   }

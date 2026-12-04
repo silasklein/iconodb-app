@@ -3,6 +3,7 @@
  * seu não aparecia em «yhwh»): os objetos de um verbete (o nome, o elemento, o título) e os nomes de um elemento ou de uma
  * divindade, como os dos selos da CSSL.
  */
+import { useMesclasDoGlossario } from '../glossario/mesclas'
 import { useMemo } from 'react'
 import type { ObjetoResumo } from '../banco/tipos'
 import { useObjetosSkc } from '../colecoes/objetosSkc'
@@ -15,14 +16,15 @@ import { lerNomes, paraHebraico } from './inscricao'
 export function useObjetosSkcComVerbete(id: string): ObjetoResumo[] {
   const objetos = useObjetosSkc()
   const registros = useEstado((e) => e.registros.get('objeto'))
-  return useMemo(
-    () =>
-      objetos.filter((o) => {
-        const r = o.itemId ? registros?.get(o.itemId) : undefined
-        return !!r && lerNomes(r.campos).some((n) => [n.nome, n.elemento, ...n.titulos].includes(id))
-      }),
-    [objetos, registros, id],
-  )
+  // Também os nomes com um verbete mesclado neste (04/12/2026).
+  const mesclas = useMesclasDoGlossario()
+  return useMemo(() => {
+    const ids = new Set([id, ...mesclas.absorvidos(id)])
+    return objetos.filter((o) => {
+      const r = o.itemId ? registros?.get(o.itemId) : undefined
+      return !!r && lerNomes(r.campos).some((n) => [n.nome, n.elemento, ...n.titulos].some((x) => x !== null && ids.has(x)))
+    })
+  }, [objetos, registros, id, mesclas])
 }
 
 /** Um nome dos seus objetos com um elemento (ou com um elemento de uma divindade). */

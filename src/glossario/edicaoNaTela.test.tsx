@@ -433,7 +433,7 @@ describe('revisão 2, m4: o aviso de duplicado fala conforme os verbetes envolvi
     await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })
     const aviso = await screen.findByRole('note', { name: 'Possível duplicado' })
     expect(within(aviso).getByRole('link', { name: 'filhote de leão-de-teste' })).toHaveAttribute('href', '/verbete/GL-900007')
-    expect(aviso).toHaveTextContent('Renomeie um dos dois')
+    expect(aviso).toHaveTextContent('Mescle os dois ou renomeie um deles')
     expect(aviso).not.toHaveTextContent(/outro aparelho|exclua/)
   })
 

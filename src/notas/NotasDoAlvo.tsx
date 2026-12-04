@@ -76,7 +76,9 @@ function NotasDeUmAlvo({ tipo, ref_, variante, ancorar, pedido = 0, rotuloDoAlvo
   const redirecionamentos = useRedirecionamentos()
   const chaveDosOutros = (outros ?? []).join('\u0000')
   const origens = useMemo(() => {
-    if (tipo === 'verbete' || tipo === 'obra') return origensDe(redirecionamentos, ref_)
+    // Um verbete também com os mesclados nele (`outros`, 04/12/2026) e as origens deles.
+    if (tipo === 'verbete') return [...origensDe(redirecionamentos, ref_), ...(outros ?? []).flatMap((o) => [o, ...origensDe(redirecionamentos, o)])]
+    if (tipo === 'obra') return origensDe(redirecionamentos, ref_)
     if (tipo !== 'sitio') return []
     return [...origensDe(redirecionamentos, ref_), ...(outros ?? []).flatMap((o) => [o, ...origensDe(redirecionamentos, o)])]
   }, [tipo, ref_, redirecionamentos, chaveDosOutros]) // eslint-disable-line react-hooks/exhaustive-deps

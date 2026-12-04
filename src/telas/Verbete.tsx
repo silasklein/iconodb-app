@@ -9,6 +9,8 @@ import { EditorDaForma } from '../glossario/EditorDaForma'
 import { LinhasDeHipoteseSkc } from '../glossario/LinhasDeHipoteseSkc'
 import { eVerbeteSkc, outrasInteiras, type CamposCompletos, ROTULO_DO_GENERO, ROTULO_DO_NUMERO, ROTULO_DO_TIPO } from '../glossario/modelo'
 import { VerbeteSkc } from '../glossario/VerbeteSkc'
+import { useMesclasDoGlossario } from '../glossario/mesclas'
+import { AvisosDaMescla, MescladosAqui, useMesclarNaPagina, useVerbetesMesclados } from '../glossario/MesclarVerbete'
 import { comMarcasDasBases, MarcaDaBase } from '../cssl/MarcaDaBase'
 import { useNomesSkcDoElemento, useObjetosSkcComVerbete } from '../objetos-skc/nomesNosObjetos'
 import { nivelDaHipoteseDoLivro, useNiveisDaCamada } from '../hipoteses/niveis'
@@ -50,6 +52,11 @@ interface Props {
  * as SKC). O gênero e "No texto corrido" do desenho ficam como texto: o registro da edição não tem esses campos.
  */
 export function Verbete(props: Props) {
+  // Um verbete mesclado em outro (04/12/2026) leva ao que ficou, com «Você abriu…».
+  const mesclas = useMesclasDoGlossario()
+  const { search } = useLocation()
+  const destino = mesclas.destino(props.id)
+  if (destino !== props.id) return <Navigate replace to={`/verbete/${encodeURIComponent(destino)}${search}`} state={{ mescladoDe: props.id }} />
   // Um verbete do usuário (decisão 41) tem a sua página, lida da camada do usuário; o que o pacote publicou (Tarefa 16) leva
   // ao verbete do livro.
   return eVerbeteSkc(props.id) ? <VerbeteDoUsuario {...props} /> : <VerbeteDoPacote {...props} />
@@ -102,6 +109,10 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
   const niveis = useNiveisDaCamada()
   const nomeDe = useNomeVivo()
   const parecidos = useDuplicadosDoGlossario().get(id) ?? []
+  // As mesclas (04/12/2026): os verbetes dos livros mesclados neste somam objetos, hipóteses e grafias.
+  const mesclados = useVerbetesMesclados(id)
+  const absorvidos = useMesclasDoGlossario().absorvidos(id)
+  const mesclar = useMesclarNaPagina(id)
   // Fix round 1 da Tarefa 12: o verbete que o pacote criou de um verbete seu continua editável («Editar os dados»), e o que a
   // camada escreveu depois vale sobre o pacote, campo a campo.
   const publicada = useEdicaoPublicada(id)
@@ -125,6 +136,10 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
   const outras = outrasInteiras(campos.outras)
   const rotuloDaIconclass = new Map(v.iconclass.map((i) => [i.notacao, i.pt ?? i.en ?? i.de] as const))
   const rotuloDoSssl = new Map(v.sssl.map((x) => [x.codigo, x.rotulo] as const))
+  const objetosDaPagina = [...new Map([...v.objetos, ...mesclados.flatMap((m) => m.objetos)].map((o) => [o.numero, o] as const)).values()]
+  const hipotesesDoLivro = [...new Map([...v.hipoteses, ...mesclados.flatMap((m) => m.hipoteses)].map((h) => [h.id, h] as const)).values()]
+  // As grafias (alemãs) dos mesclados também; o nome em português deles fica em «Mesclado aqui».
+  const grafias = [...new Set([...campos.variantes, ...mesclados.flatMap((m) => [m.de, ...m.variantes].filter((x): x is string => !!x))])]
   const { status, aprovacaoDesatualizada } = situacaoDoVerbete(edicao, original, v.status)
   const acoes = (
     <>
@@ -147,7 +162,10 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
 
       <section className="detalhe-bloco" aria-label="Forma em português">
         <EditorDaForma key={id} id={id} original={original} emUso={nome} status={status} aprovacaoDesatualizada={aprovacaoDesatualizada} statusDoPacote={v.status} doPacote aprovadoPeloPacote={status === 'approved' && v.status === 'approved' && (edicao?.status ?? null) === null} />
-        <AvisoDeDuplicado parecidos={parecidos} doUsuario={false} />
+        <AvisoDeDuplicado parecidos={parecidos} doUsuario={false} aoMesclar={mesclar.abrirCom} />
+        <AvisosDaMescla nome={nome} voltou={mesclar.voltou} />
+        {mesclar.botao}
+        {mesclar.caixa}
         <dl className="detalhe-dl detalhe-dl-depois-do-editor">
           <Linha rotulo="Proposta do tradutor" vazio={!v.ptProposta || v.ptProposta === v.pt}>
             {v.ptProposta}
@@ -223,24 +241,27 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
             <Linha rotulo="Definição" vazio={!v.definicao}>
               {v.definicao}
             </Linha>
-            <Linha rotulo="Grafias" lang="de" vazio={!campos.variantes.some((g) => g !== campos.de)}>
-              {campos.variantes.join(', ')}
+            <Linha rotulo="Grafias" lang="de" vazio={!grafias.some((g) => g !== campos.de)}>
+              {grafias.join(', ')}
+            </Linha>
+            <Linha rotulo="Mesclado aqui" vazio={absorvidos.length === 0}>
+              <MescladosAqui id={id} aoDesfazer={mesclar.setVoltou} />
             </Linha>
           </dl>
         )}
       </section>
 
-      <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={[...v.objetos, ...skcDoNome]} computador={computador} />
+      <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={[...objetosDaPagina, ...skcDoNome]} computador={computador} />
 
       <NomesComElemento id={v.id} doPacote={v.nomesComElemento} />
 
       <section className="detalhe-secao" aria-label="Hipóteses com este termo">
         <div className="detalhe-secao-topo">
           <h2>Hipóteses</h2>
-          <Contagem n={v.hipoteses.length + hipotesesSkc.length} um="hipótese" varios="hipóteses" className="codigo" />
+          <Contagem n={hipotesesDoLivro.length + hipotesesSkc.length} um="hipótese" varios="hipóteses" className="codigo" />
         </div>
-        {v.hipoteses.length + hipotesesSkc.length === 0 && <p className="detalhe-vazio">Nenhuma hipótese com este termo.</p>}
-        {v.hipoteses.map((h) => {
+        {hipotesesDoLivro.length + hipotesesSkc.length === 0 && <p className="detalhe-vazio">Nenhuma hipótese com este termo.</p>}
+        {hipotesesDoLivro.map((h) => {
           // O locator já traz a obra ("TESTE I, Nr. 1", mostrado "TESTE I: 1"; decisão 39). Um que não se lê fica como veio
           // (revisão 4: sem colar a publicação com vírgula); sem locator, a publicação.
           const fonte = h.locator ? formatarLocalizador(h.locator) : (h.publicacao ?? '')
@@ -276,7 +297,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
           dos livros (o do pacote), nunca a forma corrigida nem o id: é o que fica guardado para «Excluídos» (m-1) */}
       <VeioDeVoce key={v.id} tipo="verbete" id={v.id} nomeDoLivro={v.pt ?? undefined} />
 
-      <NotasDoAlvo tipo="verbete" ref_={v.id} variante="secao" />
+      <NotasDoAlvo tipo="verbete" ref_={v.id} variante="secao" outros={absorvidos} />
     </MolduraDoDetalhe>
   )
 }

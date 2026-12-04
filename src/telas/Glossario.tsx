@@ -2,6 +2,7 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 're
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { verbetes, type VerbeteDaLista } from '../banco/consultas'
 import { tabelaDoPacote, type FoldTabela } from '../busca/fold'
+import { useMesclasDoGlossario, type MesclasDoGlossario } from '../glossario/mesclas'
 import { useDuplicadosDoGlossario, useFormasEmUso, useObjetosPorVerbeteSkc, useEdicoesDosVerbetes, useVerbeteSkc, useVerbetesSkc } from '../glossario/doUsuario'
 import { formasDaBusca, ROTULO_DO_STATUS, situacaoDoVerbete } from '../glossario/modelo'
 import { restaurarVerbete } from '../glossario/operacoes'
@@ -60,6 +61,30 @@ async function carregar() {
     tabela,
   )
   return { entradas, tabela }
+}
+
+/**
+ * As mesclas do glossário (04/12/2026): o verbete mesclado em outro sai da lista; o que fica soma os objetos dele e é achado
+ * pelas formas dele (o nome, o de antes, o alemão, o inglês e as outras).
+ */
+function comAsMesclas(entradas: readonly Entrada<VerbeteNaLista>[], mesclas: MesclasDoGlossario, tabela: FoldTabela): Entrada<VerbeteNaLista>[] {
+  const porId = new Map(entradas.map((e) => [e.item.id, e.item] as const))
+  const saida: Entrada<VerbeteNaLista>[] = []
+  const refazer: VerbeteNaLista[] = []
+  for (const e of entradas) {
+    if (mesclas.mapa.has(e.item.id)) continue
+    const absorvidos = mesclas.absorvidos(e.item.id).flatMap((id) => porId.get(id) ?? [])
+    if (absorvidos.length === 0) {
+      saida.push(e)
+      continue
+    }
+    refazer.push({
+      ...e.item,
+      objetos: absorvidos.reduce((n, a) => n + a.objetos, e.item.objetos),
+      formas: [...(e.item.formas ?? []), ...absorvidos.flatMap((a) => [a.pt, a.antes, a.de, a.en, ...(a.formas ?? [])].filter((x): x is string => !!x))],
+    })
+  }
+  return [...saida, ...indexarVerbetes(refazer, tabela)].sort(porOrdem)
 }
 
 const porOrdem = (x: Entrada<VerbeteNaLista>, y: Entrada<VerbeteNaLista>) => (x.ordem < y.ordem ? -1 : x.ordem > y.ordem ? 1 : 0)
@@ -140,6 +165,7 @@ export function Glossario() {
   const formas = useFormasEmUso()
   const edicoes = useEdicoesDosVerbetes()
   const duplicados = useDuplicadosDoGlossario()
+  const mesclas = useMesclasDoGlossario()
   // Quem acabou de excluir um verbete do usuário chega aqui com o aviso e o "Restaurar" (revisão 1, M4); some ao restaurar.
   const excluidoAgora = (state as { verbeteExcluido?: { id: string; nome: string } } | null)?.verbeteExcluido ?? null
   const aindaExcluido = useVerbeteSkc(excluidoAgora?.id ?? '')?.excluido === true
@@ -205,9 +231,10 @@ export function Glossario() {
       })),
       doPacote.tabela,
     )
-    const entradas = mexidos.length === 0 && skc.length === 0 ? doPacote.entradas : [...doPacote.entradas.filter((e) => !mexidos.includes(e)), ...refeitos, ...skc].sort(porOrdem)
+    const juntas = mexidos.length === 0 && skc.length === 0 ? doPacote.entradas : [...doPacote.entradas.filter((e) => !mexidos.includes(e)), ...refeitos, ...skc].sort(porOrdem)
+    const entradas = mesclas.mapa.size === 0 ? juntas : comAsMesclas(juntas, mesclas, doPacote.tabela)
     return { ...doPacote, entradas, aprovados: entradas.filter((e) => e.item.status === 'approved').length }
-  }, [doPacote, doUsuario, objetosDoUsuario, formas, edicoes])
+  }, [doPacote, doUsuario, objetosDoUsuario, formas, edicoes, mesclas])
   const visiveis = useMemo(() => {
     if (!dados) return []
     const dosFiltros =

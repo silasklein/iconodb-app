@@ -6,6 +6,8 @@
 import { criadosDoPacote, destinoDe, origensDe, redirecionamentosDoPacote, SEM_REDIRECIONAMENTOS } from '../pacote/redirecionamentos'
 import { registrar } from '../usuario/estado'
 import type { Evento } from '../usuario/eventos'
+import { estadoAtual } from '../usuario/estado'
+import { eIdDeVerbete, mesclasDoGlossario } from './mesclas'
 import { camposParaGravar, eVerbeteSkc, normalizarForma, RE_VERBETE_DO_PACOTE, type CamposCompletos } from './modelo'
 
 /**
@@ -72,3 +74,19 @@ export async function alterarCamposDoVerbete(id: string, campos: Partial<CamposC
   }
   return registrar('verbete', id, 'alterar', gravar)
 }
+
+/**
+ * Mescla `entra` em `fica` (04/12/2026): `mescladoEm = fica` no registro de `entra`, um evento. Recusa o próprio, um id que
+ * não é de verbete, mesclar num verbete que já saiu (o destino dele é outro) e o que faria um círculo.
+ */
+export async function mesclarVerbetes(fica: string, entra: string): Promise<Evento> {
+  if (!eIdDeVerbete(fica) || !eIdDeVerbete(entra)) throw new Error('só verbetes se mesclam')
+  if (fica === entra) throw new Error('um verbete não se mescla consigo')
+  const m = mesclasDoGlossario(estadoAtual())
+  if (m.destino(fica) !== fica) throw new Error(`${fica} já foi mesclado em ${m.destino(fica)}`)
+  if (m.destino(entra) !== entra) throw new Error(`${entra} já foi mesclado em ${m.destino(entra)}`)
+  return registrar('verbete', entra, 'alterar', { mescladoEm: fica })
+}
+
+/** Desfaz a mescla de `entra`: `mescladoEm = null` (ele volta ao glossário, com o que é dele). */
+export const desfazerMesclaDoVerbete = (entra: string): Promise<Evento> => registrar('verbete', entra, 'alterar', { mescladoEm: null })

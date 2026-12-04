@@ -120,6 +120,16 @@ describe('Termo: "Criar termo «…»" (decisão 41)', () => {
     expect(lerHipotese(vivos('hipotese')[0]!).termos.map((t) => t.rotulo)).toEqual(['Árvore-de-Teste', 'Coisa Nova'])
   })
 
+  it('um verbete mesclado em outro (04/12/2026) não é opção: as formas dele acham o que ficou, com «também: …»', async () => {
+    await registrar('verbete', 'GL-900008', 'alterar', { mescladoEm: 'GL-900002' })
+    const form = await abrirFormulario()
+    await userEvent.type(within(form).getByRole('combobox', { name: 'Termo' }), 'estrela de prova')
+    const lista = await opcoes(form)
+    expect(lista[0]).toMatch(/^figura denteada.*também: estrela de prova/)
+    expect(lista.some((o) => o?.startsWith('estrela de prova'))).toBe(false)
+    expect(lista.some((o) => o?.startsWith('Criar termo'))).toBe(false)
+  })
+
   it('"Hipóteses por nível" e o painel mostram o termo novo, e o painel leva à página dele; o agrupamento por nível segue', async () => {
     const form = await abrirFormulario()
     await userEvent.type(within(form).getByRole('combobox', { name: 'Termo' }), 'termo-no-painel')

@@ -10,6 +10,8 @@ import { IconButton } from '../ui/IconButton'
 import { AvisoDeCopia, useCopiar } from '../ui/useCopiar'
 import { estadoAtual } from '../usuario/estado'
 import { AvisoDeDuplicado } from './AvisoDeDuplicado'
+import { useMesclasDoGlossario } from './mesclas'
+import { AvisosDaMescla, MescladosAqui, useMesclarNaPagina } from './MesclarVerbete'
 import { useDuplicadosDoGlossario, useHipotesesDoVerbete, useVerbeteSkc, usosDoVerbete } from './doUsuario'
 import { DadosDoVerbeteSkc, EditarCamposDoVerbete, GeneroENumero } from './CamposDoVerbete'
 import { EditorDaForma } from './EditorDaForma'
@@ -63,6 +65,9 @@ export function VerbeteSkc({ id, pagina, voltarPara, computador }: Props) {
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const editando = editandoId === id
   const duplicados = useDuplicadosDoGlossario().get(id) ?? []
+  // As mesclas (04/12/2026): «Mesclar com outro verbete…» e os seus verbetes mesclados neste.
+  const mesclar = useMesclarNaPagina(id)
+  const absorvidos = useMesclasDoGlossario().absorvidos(id)
   const navegar = useNavigate()
   // O foco (revisão 1, M4): vai a "Cancelar" quando a confirmação abre e volta ao botão quando ela fecha sem excluir.
   const gatilhoRef = useRef<HTMLButtonElement>(null)
@@ -119,7 +124,10 @@ export function VerbeteSkc({ id, pagina, voltarPara, computador }: Props) {
 
         <section className="detalhe-bloco" aria-label="Forma em português">
           <EditorDaForma key={id} id={id} original={v.forma} emUso={nome} status={v.status} aprovacaoDesatualizada={v.aprovacaoDesatualizada} statusDoPacote="proposed" doPacote={false} />
-          <AvisoDeDuplicado parecidos={duplicados} doUsuario />
+          <AvisoDeDuplicado parecidos={duplicados} doUsuario aoMesclar={v.excluido ? undefined : mesclar.abrirCom} />
+          <AvisosDaMescla nome={nome} voltou={mesclar.voltou} />
+          {!v.excluido && mesclar.botao}
+          {mesclar.caixa}
           <dl className="detalhe-dl detalhe-dl-depois-do-editor">
             {!editando && <GeneroENumero campos={campos} />}
             <Linha rotulo="Fonte">
@@ -127,6 +135,9 @@ export function VerbeteSkc({ id, pagina, voltarPara, computador }: Props) {
             </Linha>
             <Linha rotulo="Criado em" vazio={criadoEm === null}>
               {criadoEm}
+            </Linha>
+            <Linha rotulo="Mesclado aqui" vazio={absorvidos.length === 0}>
+              <MescladosAqui id={id} aoDesfazer={mesclar.setVoltou} />
             </Linha>
           </dl>
         </section>
@@ -200,7 +211,7 @@ export function VerbeteSkc({ id, pagina, voltarPara, computador }: Props) {
           </div>
         )}
 
-        <NotasDoAlvo tipo="verbete" ref_={v.id} variante="secao" />
+        <NotasDoAlvo tipo="verbete" ref_={v.id} variante="secao" outros={absorvidos} />
       </div>
     </MolduraDoDetalhe>
   )

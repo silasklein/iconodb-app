@@ -11,6 +11,8 @@
  * `Sugestao` serve também ao autocompletar de `[[` das notas (Tarefa 6): `alvoTipo` + `ref` dizem o que ligar
  * (`[[ref|rótulo]]`); `ListaDeSugestoes` desenha a lista.
  */
+import { mesclasDoGlossario } from '../glossario/mesclas'
+import { formasDoPacote, nomeVivo, type FormasDoPacote } from '../glossario/formasDoPacote'
 import { consultarUsuario, executar, geracaoDoBanco, publicacoesAbertas } from '../banco/cliente'
 import { resumosDosItens, sitios as listaDosSitios, tabelaDosObjetos } from '../banco/consultas'
 import { eObraSkc, lerObra } from '../bibliografia/modelo'
@@ -497,6 +499,24 @@ async function comFormasEmUso(c: Contexto, doPacote: Sugestao[], achadosPelaForm
 }
 
 /** Os do pacote primeiro; os do usuário reservam um lugar (se há) em vez de serem empurrados para fora. */
+/**
+ * As mesclas do glossário (04/12/2026): um verbete mesclado em outro não é sugerido; o que casou nele sugere o que ficou (uma
+ * vez), com o nome do que saiu ao lado.
+ */
+function semOsMesclados(c: Contexto, verbetes: Sugestao[], pacote: FormasDoPacote | null): Sugestao[] {
+  const mesclas = mesclasDoGlossario(c.estado)
+  if (mesclas.mapa.size === 0) return verbetes
+  const formas = formasEmUso(c.estado)
+  const vistos = new Set(verbetes.filter((v) => !mesclas.mapa.has(v.ref)).map((v) => v.ref))
+  return verbetes.flatMap((v) => {
+    const r = mesclas.destino(v.ref)
+    if (r === v.ref) return [v]
+    if (vistos.has(r)) return []
+    vistos.add(r)
+    return [montar(c, { categoria: 'verbetes', alvoTipo: 'verbete', ref: r, rotulo: nomeVivo(r, r, formas, pacote), id: r, complemento: v.rotulo, skc: eVerbeteSkc(r), destino: `/verbete/${encodeURIComponent(r)}` })]
+  })
+}
+
 function juntar(pacote: Sugestao[], usuario: Sugestao[], limite: number): Sugestao[] {
   const reservado = Math.min(usuario.length, 1)
   const doPacote = pacote.slice(0, Math.max(0, limite - reservado))
@@ -549,7 +569,7 @@ export async function sugerir(digitado: string, opcoes: OpcoesDeSugestao = {}): 
       doUsuario(c, consulta, estado),
     ])
     return {
-      verbetes: juntar(await comFormasEmUso(c, ve.verbetes, usuario.verbetesDoLivro, formasEmUso(estado)), usuario.verbetes, c.limite),
+      verbetes: semOsMesclados(c, juntar(await comFormasEmUso(c, ve.verbetes, usuario.verbetesDoLivro, formasEmUso(estado)), usuario.verbetes, c.limite), await formasDoPacote().catch(() => null)),
       objetos: juntar(pacoteObjetos, usuario.objetos, c.limite),
       sitios: juntar(pacoteSitios, usuario.sitios, c.limite),
       obras: juntar(ve.obras, usuario.obras, c.limite),

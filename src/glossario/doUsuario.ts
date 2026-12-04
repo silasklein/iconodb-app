@@ -13,6 +13,7 @@ import type { Estado } from '../usuario/estado'
 import { refsDeObjetosExcluidos } from '../colecoes/visiveis'
 import { useLido } from '../usuario/useLido'
 import { nomeVivo, useFormasDoPacote } from './formasDoPacote'
+import { useMesclasDoGlossario } from './mesclas'
 import { CAMPOS_COMPLETOS, chaveDaForma, eVerbeteSkc, lerCamposCompletos, lerEdicaoDoVerbete, lerVerbeteSkc, type CamposCompletos, type EdicaoDoVerbete, type VerbeteSkc } from './modelo'
 
 const porCriacao = (a: VerbeteSkc, b: VerbeteSkc) => (a.criadoEm < b.criadoEm ? -1 : a.criadoEm > b.criadoEm ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -113,9 +114,12 @@ export interface ParecidoNoGlossario {
 export function duplicadosNoGlossario(
   usuario: readonly VerbeteSkc[],
   livros: readonly { id: string; nome: string; /** A pessoa mudou a forma deste verbete do livro (a renomeação é dela). */ editado?: boolean }[],
+  /** Os verbetes mesclados em outro (04/12/2026): saíram do glossário, não são duplicados de ninguém. */
+  mesclados: ReadonlySet<string> | ReadonlyMap<string, string> = new Set(),
 ): Map<string, ParecidoNoGlossario[]> {
   const grupos = new Map<string, { id: string; nome: string; doUsuario: boolean; dela: boolean }[]>()
   const pôr = (id: string, nome: string, doUsuario: boolean, dela: boolean) => {
+    if (mesclados.has(id)) return
     const chave = chaveDaForma(nome)
     if (chave === '') return
     ;(grupos.get(chave) ?? grupos.set(chave, []).get(chave)!).push({ id, nome, doUsuario, dela })
@@ -135,7 +139,12 @@ export function duplicadosNoGlossario(
 export function useVerbetesSkc(): VerbeteSkc[] {
   const todos = useLido(['verbete'], '', verbetesSkc)
   const redirecionados = useRedirecionamentos()
-  return useMemo(() => (redirecionados && redirecionados.size > 0 ? todos.filter((v) => !redirecionados.has(v.id)) : todos), [todos, redirecionados])
+  // Um verbete seu mesclado em outro (04/12/2026) também sai: quem aparece é o que ficou.
+  const mesclados = useMesclasDoGlossario().mapa
+  return useMemo(
+    () => ((redirecionados && redirecionados.size > 0) || mesclados.size > 0 ? todos.filter((v) => !redirecionados?.has(v.id) && !mesclados.has(v.id)) : todos),
+    [todos, redirecionados, mesclados],
+  )
 }
 
 /**
@@ -146,14 +155,15 @@ export function useDuplicadosDoGlossario(): ReadonlyMap<string, readonly Parecid
   const usuario = useVerbetesSkc()
   const formas = useFormasEmUso()
   const pacote = useFormasDoPacote()
+  const mesclados = useMesclasDoGlossario().mapa
   return useMemo(() => {
     const livros: { id: string; nome: string; editado: boolean }[] = []
     for (const [id, f] of pacote ?? []) {
       const nome = formas.get(id) ?? f.pt
       if (nome) livros.push({ id, nome, editado: formas.has(id) })
     }
-    return duplicadosNoGlossario(usuario, livros)
-  }, [usuario, formas, pacote])
+    return duplicadosNoGlossario(usuario, livros, mesclados)
+  }, [usuario, formas, pacote, mesclados])
 }
 
 /** As formas em uso (`formasEmUso`); refaz só quando um verbete muda. */
@@ -179,7 +189,10 @@ export const useVerbeteSkc = (id: string): VerbeteSkc | null =>
 
 /** As hipóteses SKC do verbete, com as dos verbetes do usuário que o pacote publicou como ele (Tarefa 16). */
 export function useHipotesesDoVerbete(id: string): HipoteseSkc[] {
-  const origens = origensDe(useRedirecionamentos(), id)
+  const redirecionados = useRedirecionamentos()
+  // Também as dos verbetes mesclados neste (04/12/2026), e as das origens deles.
+  const mesclados = useMesclasDoGlossario().absorvidos(id)
+  const origens = [...origensDe(redirecionados, id), ...mesclados.flatMap((m) => [m, ...origensDe(redirecionados, m)])]
   const chave = [id, ...origens].join('|')
   return useLido(['hipotese', 'objeto'], chave, (e) => hipotesesDoVerbete(e, id, origens))
 }
@@ -229,8 +242,13 @@ export function useNomeVivo(): (id: string, guardado: string) => string {
   const formas = useFormasEmUso()
   const pacote = useFormasDoPacote()
   const redirecionados = useRedirecionamentos()
-  // Um verbete do usuário que o pacote publicou (Tarefa 16) tem o nome do verbete do livro.
-  return useCallback((id, guardado) => nomeVivo(destinoDe(redirecionados, id), guardado, formas, pacote), [formas, pacote, redirecionados])
+  const mesclas = useMesclasDoGlossario()
+  // Um verbete do usuário que o pacote publicou (Tarefa 16) tem o nome do verbete do livro; um mesclado em outro (04/12/2026),
+  // o do que ficou.
+  return useCallback(
+    (id, guardado) => nomeVivo(mesclas.destino(destinoDe(redirecionados, id)), guardado, formas, pacote),
+    [formas, pacote, redirecionados, mesclas],
+  )
 }
 
 /**

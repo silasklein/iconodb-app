@@ -3,6 +3,7 @@ import { aoReabrir } from '../banco/cliente'
 import { verbetes } from '../banco/consultas'
 import type { VerbeteDaLista } from '../banco/tipos'
 import { useFormasEmUso, useNomeVivo, useVerbetesSkc } from '../glossario/doUsuario'
+import { useMesclasDoGlossario } from '../glossario/mesclas'
 import { chaveDaForma, normalizarForma, ROTULO_DO_STATUS } from '../glossario/modelo'
 import { CampoDeEscolha, type OpcaoDeEscolha } from '../objetos-skc/CampoDeEscolha'
 import { Icon } from '../ui/Icon'
@@ -13,7 +14,7 @@ import './Hipoteses.css'
 // A lista dos verbetes (uma consulta) vale até o pacote ser reaberto.
 let pedido: Promise<VerbeteDaLista[]> | null = null
 let ouvindo = false
-function listaDeVerbetes(): Promise<VerbeteDaLista[]> {
+export function listaDeVerbetes(): Promise<VerbeteDaLista[]> {
   if (!ouvindo) {
     ouvindo = true
     aoReabrir(() => {
@@ -62,6 +63,7 @@ export function CampoDeTermos({ termos, aoMudar, erro = null }: Props) {
   const doUsuario = useVerbetesSkc()
   const formas = useFormasEmUso()
   const nomeDe = useNomeVivo()
+  const mesclas = useMesclasDoGlossario()
 
   const candidatos = useMemo<Candidato[]>(() => {
     const dosLivros: Candidato[] =
@@ -80,8 +82,18 @@ export function CampoDeTermos({ termos, aoMudar, erro = null }: Props) {
       opcao: { id: v.id, rotulo: v.emUso, apoio: [`SKC · ${ROTULO_DO_STATUS[v.status]}`, v.formaEmUso !== null ? `antes: ${v.forma}` : null].filter(Boolean).join(' · ') },
       chaves: [v.forma, v.formaEmUso].filter((x): x is string => x !== null).map(chaveDaForma),
     }))
-    return [...dosLivros, ...doSkc]
-  }, [carga, doUsuario, formas])
+    const todos = [...dosLivros, ...doSkc]
+    if (mesclas.mapa.size === 0) return todos
+    // Um verbete mesclado em outro (04/12/2026) não é opção: as formas dele acham o que ficou.
+    const porId = new Map(todos.map((c) => [c.opcao.id, c] as const))
+    return todos.flatMap((c) => {
+      if (mesclas.mapa.has(c.opcao.id)) return []
+      const absorvidos = mesclas.absorvidos(c.opcao.id).flatMap((id) => porId.get(id) ?? [])
+      if (absorvidos.length === 0) return [c]
+      const apoio = [c.opcao.apoio, `também: ${absorvidos.map((a) => a.opcao.rotulo).join(', ')}`].filter(Boolean).join(' · ')
+      return [{ opcao: { ...c.opcao, apoio }, chaves: [...c.chaves, ...absorvidos.flatMap((a) => a.chaves)] }]
+    })
+  }, [carga, doUsuario, formas, mesclas])
 
   const chave = chaveDaForma(texto)
   const opcoes = useMemo<OpcaoDeEscolha[]>(() => {

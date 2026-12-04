@@ -51,6 +51,14 @@ function e(tipo: Tipo, reg: string, campos: Record<string, Json>): Evento {
 const sugerir = (digitado: string, limitePorCategoria = 3) => m.sugestoes.sugerir(digitado, { limitePorCategoria, tabela })
 const rotulos = (l: { rotulo: string }[]) => l.map((s) => s.rotulo)
 
+describe('sugerir(): as mesclas do glossário (04/12/2026)', () => {
+  it('o verbete que saiu não é sugerido: o nome dele sugere o que ficou, uma vez, com o nome dele ao lado', async () => {
+    await m.estado.registrar('verbete', 'GL-900008', 'alterar', { mescladoEm: 'GL-900002' })
+    const r = await sugerir('estrela de prova')
+    expect(r.verbetes.map((v) => [v.ref, v.rotulo, v.complemento, v.destino])).toEqual([['GL-900002', 'figura denteada', 'estrela de prova', '/verbete/GL-900002']])
+  })
+})
+
 describe('sugerir(): o pacote', () => {
   it('um prefixo sugere o verbete (com o id e o destino) e os objetos, com tipo curto, número e miniatura', async () => {
     const r = await sugerir('lea')
