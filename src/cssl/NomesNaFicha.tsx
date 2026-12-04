@@ -153,7 +153,13 @@ function Nome({ n }: { n: NomeNaInscricao }) {
         <Link to={`/verbete/${encodeURIComponent(n.glId)}`} className="nome-pt">
           {n.pt ?? n.leitura}
         </Link>{' '}
-        {n.he && <Hebraico texto={n.he} />} · <Translit texto={n.leitura} />
+        {n.he && <Hebraico texto={n.he} />}
+        {n.leitura && (
+          <>
+            {' · '}
+            <Translit texto={n.leitura} />
+          </>
+        )}
         <Elementos n={n} /> <Marcas fontes={n.fontes} />
       </span>
       {n.alternativas.length > 0 && (

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import { verbete, type Verbete as VerbeteCompleto } from '../banco/consultas'
@@ -9,9 +9,7 @@ import { EditorDaForma } from '../glossario/EditorDaForma'
 import { LinhasDeHipoteseSkc } from '../glossario/LinhasDeHipoteseSkc'
 import { eVerbeteSkc, outrasInteiras, type CamposCompletos, ROTULO_DO_GENERO, ROTULO_DO_NUMERO, ROTULO_DO_TIPO } from '../glossario/modelo'
 import { VerbeteSkc } from '../glossario/VerbeteSkc'
-import { useObjetosSkc } from '../colecoes/objetosSkc'
-import { lerNomes } from '../objetos-skc/inscricao'
-import { estadoAtual } from '../usuario/estado'
+import { useNomesSkcDoElemento, useObjetosSkcComVerbete } from '../objetos-skc/nomesNosObjetos'
 import { nivelDaHipoteseDoLivro, useNiveisDaCamada } from '../hipoteses/niveis'
 import { EditarCamposDoVerbete, FormaNaLingua, ListaDeOutras } from '../glossario/CamposDoVerbete'
 import { Icon } from '../ui/Icon'
@@ -95,10 +93,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
   // As hipóteses SKC que usam este termo (Tarefa 11): vêm depois das do livro, com a marca SKC.
   const hipotesesSkc = useHipotesesDoVerbete(id)
   // Os seus objetos com este nome, elemento ou título na inscrição (04/12/2026), depois dos do livro.
-  const skcDoNome = useObjetosSkc().filter((o) => {
-    const r = o.itemId ? estadoAtual().registro('objeto', o.itemId) : undefined
-    return !!r && lerNomes(r.campos).some((n) => [n.nome, n.elemento, ...n.titulos].includes(id))
-  })
+  const skcDoNome = useObjetosSkcComVerbete(id)
   // O que a pessoa escreveu neste verbete (forma em uso e estado) vale sobre o do pacote.
   const edicao = useEdicaoDoVerbete(id)
   const formas = useFormasEmUso()
@@ -236,30 +231,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
 
       <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={[...v.objetos, ...skcDoNome]} computador={computador} />
 
-      {v.nomesComElemento.length > 0 && (
-        <section className="detalhe-secao" aria-label="Nomes pessoais com este elemento">
-          <div className="detalhe-secao-topo">
-            <h2>Nomes pessoais</h2>
-            <Contagem n={v.nomesComElemento.length} um="nome" varios="nomes" className="codigo" />
-          </div>
-          <ul className="nomes-com-elemento">
-            {v.nomesComElemento.map((x) => (
-              <li key={x.id}>
-                <Link to={`/verbete/${encodeURIComponent(x.id)}`}>
-                  <span className="nome-pt">{x.pt}</span>{' '}
-                  {x.he && (
-                    <span className="nome-he" lang="he" dir="rtl">
-                      {x.he}
-                    </span>
-                  )}{' '}
-                  <i className="nome-translit">{x.transliteracao}</i>
-                </Link>{' '}
-                <small>{x.elemento}</small>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <NomesComElemento id={v.id} doPacote={v.nomesComElemento} />
 
       <section className="detalhe-secao" aria-label="Hipóteses com este termo">
         <div className="detalhe-secao-topo">
@@ -350,5 +322,40 @@ function LinhasDoNomePessoal({ n }: { n: NonNullable<VerbeteCompleto['nomePessoa
         {n.foraDaCssl}
       </Linha>
     </>
+  )
+}
+
+/**
+ * Os nomes pessoais com o elemento (no verbete «-yhw») ou com um elemento da divindade (no verbete «JHWH»): os dos selos da
+ * CSSL e os das inscrições dos seus objetos (marca SKC; 04/12/2026, 09:15).
+ */
+function NomesComElemento({ id, doPacote }: { id: string; doPacote: VerbeteCompleto['nomesComElemento'] }) {
+  const listados = useMemo(() => new Set(doPacote.map((x) => x.id)), [doPacote])
+  const seus = useNomesSkcDoElemento(id, listados)
+  const nomes = [...doPacote.map((x) => ({ ...x, skc: false })), ...seus]
+  if (nomes.length === 0) return null
+  return (
+    <section className="detalhe-secao" aria-label="Nomes pessoais com este elemento">
+      <div className="detalhe-secao-topo">
+        <h2>Nomes pessoais</h2>
+        <Contagem n={nomes.length} um="nome" varios="nomes" className="codigo" />
+      </div>
+      <ul className="nomes-com-elemento">
+        {nomes.map((x) => (
+          <li key={x.id}>
+            <Link to={`/verbete/${encodeURIComponent(x.id)}`}>
+              <span className="nome-pt">{x.pt}</span>{' '}
+              {x.he && (
+                <span className="nome-he" lang="he" dir="rtl">
+                  {x.he}
+                </span>
+              )}{' '}
+              {x.transliteracao && <i className="nome-translit">{x.transliteracao}</i>}
+            </Link>{' '}
+            <small>{x.elemento}</small> {x.skc && <span className="marca-skc">SKC</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

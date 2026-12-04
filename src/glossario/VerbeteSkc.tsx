@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { caminhoDaBusca } from '../busca/url'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
-import { CabecalhoDoDetalhe, Linha, MolduraDoDetalhe, NaoEncontrado } from '../telas/detalhe'
+import { CabecalhoDoDetalhe, Linha, MolduraDoDetalhe, NaoEncontrado, SecaoDeObjetos } from '../telas/detalhe'
+import { useObjetosSkcComVerbete } from '../objetos-skc/nomesNosObjetos'
 import { Contagem } from '../ui/Contagem'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
@@ -49,7 +50,9 @@ const dataDoHlc = (hlc: string) => {
  * proposta original); "Excluir o verbete" (reversível, com a confirmação nomeada); e o aviso de "possível duplicado" quando
  * dois aparelhos criaram o mesmo termo sem internet.
  */
-export function VerbeteSkc({ id, pagina, voltarPara }: Props) {
+export function VerbeteSkc({ id, pagina, voltarPara, computador }: Props) {
+  // os seus objetos com este nome (ou elemento, ou título) na inscrição (04/12/2026)
+  const objetosDoNome = useObjetosSkcComVerbete(id)
   const v = useVerbeteSkc(id)
   const hipoteses = useHipotesesDoVerbete(id)
   const nomeRef = useRef<HTMLHeadingElement>(null)
@@ -146,6 +149,10 @@ export function VerbeteSkc({ id, pagina, voltarPara }: Props) {
               <DadosDoVerbeteSkc campos={campos} />
             </section>
           )
+        )}
+
+        {objetosDoNome.length > 0 && (
+          <SecaoDeObjetos rotulo="Objetos com este nome" titulo="Objetos" objetos={objetosDoNome} computador={computador ?? false} />
         )}
 
         <section className="detalhe-secao" aria-label="Hipóteses com este termo">

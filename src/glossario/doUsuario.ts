@@ -3,6 +3,8 @@
  * da forma (para nunca criar um repetido no mesmo aparelho), quem usa um verbete (hipóteses e notas) e as hipóteses SKC
  * que apontam para ele (a página do verbete). Puro sobre o `Estado`, mais os hooks.
  */
+import { lerNomes } from '../objetos-skc/inscricao'
+import { eObjetoSkc } from '../objetos-skc/modelo'
 import { useCallback, useMemo } from 'react'
 import { useDonosDosTrechos } from '../hipoteses/garantirDonos'
 import { lerHipotese, objetoDaHipotese, type HipoteseSkc } from '../hipoteses/modelo'
@@ -200,6 +202,12 @@ export function objetosPorVerbeteSkc(estado: Estado, criados: Redirecionamentos 
       const id = destinoDe(criados, t.id)
       ;(objetos.get(id) ?? objetos.set(id, new Set()).get(id)!).add(objeto)
     }
+  }
+  // os nomes das inscrições dos seus objetos (04/12/2026): o nome, o elemento teofórico e as partes do título
+  for (const r of estado.registros.get('objeto')?.values() ?? []) {
+    if (r.excluido || !eObjetoSkc(r)) continue
+    for (const n of lerNomes(r.campos))
+      for (const v of [n.nome, n.elemento, ...n.titulos]) if (v) (objetos.get(destinoDe(criados, v)) ?? objetos.set(destinoDe(criados, v), new Set()).get(destinoDe(criados, v))!).add(r.id)
   }
   return new Map([...objetos].map(([id, s]) => [id, s.size]))
 }

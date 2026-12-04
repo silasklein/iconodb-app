@@ -195,3 +195,50 @@ it('no campo da transliteração, o hebraico digitado vira transliteração', as
   await waitFor(() => expect(estadoAtual().registro('objeto', id)!.campos.inscricaoTranslit).toBe('lšpn'))
   await waitFor(() => expect(estadoAtual().registro('objeto', id)!.campos.inscricaoHe).toBe('לשפן'))
 })
+
+describe('o nome seu, javista, no glossário (04/12, 09:15: «it was not integrated into the "yhwh" glossary»)', () => {
+  async function comNomeSeu() {
+    const vid = 'GL-testeaaa-77'
+    await registrar('verbete', vid, 'criar', { forma: 'Yaʾazanyahu', status: 'proposed' })
+    await registrar('verbete', vid, 'alterar', { tipo: 'name' })
+    const id = await objeto({
+      inscricaoTranslit: 'lyʾznyhw ʿbd hmlk',
+      nomes: [{ papel: 'dono', genero: 'm', nome: vid, leitura: '', elemento: YHW, divindade: JHWH, elementoRotulo: '-yhw · JHWH', titulos: [] }],
+    })
+    return { vid, id }
+  }
+  it('a página de JHWH e a de -yhw listam o nome seu entre os nomes pessoais, com a marca SKC', async () => {
+    const { renderizarRota, usarFoldDoPacoteSintetico } = await import('../test/renderizarRota')
+    usarFoldDoPacoteSintetico()
+    const { vid } = await comNomeSeu()
+    for (const v of [JHWH, YHW]) {
+      const r = renderizarRota(`/verbete/${v}`)
+      const secao = await screen.findByRole('region', { name: 'Nomes pessoais com este elemento' })
+      expect(within(secao).getByRole('link', { name: /Yaʾazanyahu/ })).toHaveAttribute('href', `/verbete/${vid}`)
+      expect(within(secao).getByText('SKC')).toBeInTheDocument()
+      r.unmount()
+    }
+  })
+  it('a página do nome seu lista o objeto', async () => {
+    const { renderizarRota, usarFoldDoPacoteSintetico } = await import('../test/renderizarRota')
+    usarFoldDoPacoteSintetico()
+    const { vid } = await comNomeSeu()
+    renderizarRota(`/verbete/${vid}`)
+    const objetos = await screen.findByRole('region', { name: 'Objetos com este nome' })
+    expect(within(objetos).getAllByText(/SKC/).length).toBeGreaterThan(0)
+  })
+  it('sem a leitura do nome, a ficha não mostra pontos soltos', async () => {
+    const { id } = await comNomeSeu()
+    abrir(`/item/${id}`)
+    const dono = await valorDe('Dono')
+    expect(dono.textContent).not.toMatch(/·\s*·/)
+  })
+  it('a contagem do glossário conta o objeto seu no nome, no elemento e no título', async () => {
+    const { vid, id } = await comNomeSeu()
+    const { objetosPorVerbeteSkc } = await import('../glossario/doUsuario')
+    const m = objetosPorVerbeteSkc(estadoAtual())
+    expect(m.get(vid)).toBe(1)
+    expect(m.get(YHW)).toBeGreaterThanOrEqual(1)
+    void id
+  })
+})
