@@ -3,7 +3,7 @@
  * CSSL fica no lugar do seu tipo, com a marca «CSSL» (a etiqueta contornada que o app já usa para «do texto» e «do capítulo»).
  * A marca é texto, não só estilo: o leitor de tela diz de onde vem o dado.
  */
-import { Fragment, useId, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useId, type ReactNode } from 'react'
 import { htmlComItalico, TextoComTermos } from '../item/Secoes'
 import type { Idioma } from '../item/Leitura'
 import type { Termo } from '../banco/tipos'
@@ -11,8 +11,17 @@ import type { MetaCssl, RegistroCssl } from './consultas'
 import { cabeEm, frases, frasesRepetidas, linguaDoCampo, marcaDoRegistro, mesmoTexto, recortar, textoMostrado, type Trecho, type CampoDaFicha, type LinhaDaBibliografiaCssl } from './integracao'
 import './Integracao.css'
 
+/**
+ * A fonte única do objeto («CSSL», «NUNN»…), quando ele tem uma só: a cabeça já diz de onde vem, e a ficha não repete a
+ * marca em cada linha (decisão do usuário, 04/12/2026, O-8). A marca que diz mais que o nome da fonte (outro registro, uma
+ * dica de onde veio o dado) fica.
+ */
+export const FonteUnica = createContext<string | null>(null)
+const marcaRedundante = (unica: string | null, texto: string, dica?: string) => unica !== null && texto === unica && !dica
+
 /** A marca da fonte: «CSSL», ou «CSSL Prova 7» quando a peça tem mais de um registro. */
 export function MarcaCssl({ texto = 'CSSL', dica }: { texto?: string; dica?: string }) {
+  if (marcaRedundante(useContext(FonteUnica), texto, dica)) return null
   return (
     <small className="item-ficha-do-texto marca-cssl" data-testid="marca-cssl">
       <span className={`marca-skc${dica ? ' tip-start' : ''}`} data-tip={dica}>
@@ -109,6 +118,7 @@ export function CampoDaCssl({ r, campo, idioma, fora }: { r: RegistroCssl; campo
  * leitor de tela.
  */
 export function MarcaDaFonte({ texto, dica, testId = 'marca-da-fonte' }: { texto: string; dica?: string; testId?: string }) {
+  if (marcaRedundante(useContext(FonteUnica), texto, dica)) return null
   return (
     <small className="item-ficha-do-texto marca-da-fonte" data-testid={testId}>
       <span className={`marca-skc${dica ? ' tip-start' : ''}`} data-tip={dica}>

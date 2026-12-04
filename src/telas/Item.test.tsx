@@ -401,7 +401,7 @@ describe('Item', () => {
       await userEvent.click(botao)
       const secao = screen.getByRole('region', { name: 'Hipóteses por nível' })
       const linha = within(secao).getByRole('link', { name: /estrela de prova/ })
-      expect(linha).toHaveTextContent('sem trecho no texto PT')
+      expect(linha).toHaveAccessibleName(/sem trecho no texto em português/)
       expect(linha).toHaveTextContent('possível')
       expect(within(secao).getByRole('heading', { name: 'Iconológico' })).toBeInTheDocument()
       expect(within(within(secao).getByRole('region', { name: 'Iconológico' })).getByText('1 hipótese')).toBeInTheDocument()

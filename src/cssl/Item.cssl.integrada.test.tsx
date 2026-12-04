@@ -108,7 +108,7 @@ describe('a ficha: o que fica à vista e o que começa fechado (pedido do usuár
       expect(mais).not.toBeVisible()
       await userEvent.click(botao)
       expect(botao).toHaveAttribute('aria-expanded', 'true')
-      expect(botao).toHaveTextContent('Menos dados da ficha')
+      expect(botao).toHaveAccessibleName('Menos dados da ficha')
       expect(mais).toBeVisible()
       expect(within(mais).getAllByRole('term').map((t) => t.textContent)).toEqual(['Achado', 'Tipo', 'Acervo'])
       expect(within(mais).getByText('Achado', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Tomb teste 1. CSSL')
@@ -283,13 +283,13 @@ describe('as fontes na ficha (pedidos do usuário, 29/11)', () => {
     for (const v of acervo.querySelectorAll('.ficha-valor')) expect(v.tagName).toBe('SPAN')
   })
 
-  it('na página: cada dado do topo com a marca do livro; o Catálogo fica só com o que não subiu', async () => {
+  it('na página: o objeto de uma fonte só não repete a marca dela (O-8, 04/12/2026); o Catálogo fica só com o que não subiu', async () => {
     instalarMatchMedia(1400)
     abrir('/item/CA00001')
     const tipo = await linhaDaFicha('Tipo')
-    expect(tipo).toHaveTextContent(/^Pingente com leão-de-teste\. Pedra de teste\. TESTE$/)
-    expect(within(await linhaDaFicha('Achado')).getByTestId('marca-da-fonte')).toHaveTextContent('TESTE')
-    expect(within(await linhaDaFicha('Sítio')).getByTestId('marca-da-fonte')).toHaveTextContent('TESTE')
+    expect(tipo).toHaveTextContent(/^Pingente com leão-de-teste\. Pedra de teste\.$/)
+    expect(within(await linhaDaFicha('Achado')).queryByTestId('marca-da-fonte')).toBeNull()
+    expect(within(await linhaDaFicha('Sítio')).queryByTestId('marca-da-fonte')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /^Catálogo/ }))
     const cat = screen.getByRole('region', { name: 'Catálogo' })
     const campos = within(cat).getAllByRole('term').map((t) => t.textContent)

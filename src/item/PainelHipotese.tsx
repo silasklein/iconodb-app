@@ -52,9 +52,12 @@ interface Props {
   /** Hipótese SKC (Tarefa 10): os textos das leituras, para o aviso "o texto da fonte mudou", e o rótulo de cada fonte. */
   textos?: TextosDasLeituras
   rotulosDasFontes?: ReadonlyMap<string, string>
+  /** As hipóteses iguais de outras fontes (a mesma linha em «Hipóteses por nível», O-1): «Também em» leva a cada uma. */
+  irmas?: readonly { id: string; publicacao: string | null }[]
 }
 
 const SEM_VERBETES: readonly VerbeteDoTrecho[] = []
+const SEM_IRMAS: NonNullable<Props['irmas']> = []
 const SEM_TEXTOS: TextosDasLeituras = new Map()
 
 /**
@@ -70,7 +73,7 @@ const SEM_TEXTOS: TextosDasLeituras = new Map()
  * Parte 2C, bloco 3 (Tarefa 13): antes de "Sua posição", o nível da hipótese do livro, que a pessoa pode rever
  * (NivelDaHipotese); o cabeçalho leva o nível que vale.
  */
-export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = null, aoIr, regiaoAcesa = false, verbetes = SEM_VERBETES, textos = SEM_TEXTOS, rotulosDasFontes = SEM_TEXTOS }: Props) {
+export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = null, aoIr, regiaoAcesa = false, verbetes = SEM_VERBETES, textos = SEM_TEXTOS, rotulosDasFontes = SEM_TEXTOS, irmas = SEM_IRMAS }: Props) {
   const skc = eHipoteseSkc(id)
   const carga = useCarregar(() => (skc ? Promise.resolve(null) : hipotese(id)), id)
   const hSkc = useHipoteseSkc(skc ? id : '')
@@ -134,6 +137,16 @@ export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = n
             {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
             {carga.fase === 'ok' && h === null && <p>Hipótese não encontrada.</p>}
             {h && doPacote && <Conteudo h={h} doPacote={doPacote} regiaoAcesa={regiaoAcesa} verbetes={verbetes} formas={formas} />}
+            {h && irmas.length > 0 && (
+              <p className="painel-hipotese-irmas">
+                <span>Também em</span>{' '}
+                {irmas.map((x) => (
+                  <button key={x.id} type="button" className="marca-skc" aria-label={`A mesma hipótese segundo ${x.publicacao ?? x.id}`} onClick={() => aoIr?.(x.id)}>
+                    {x.publicacao ?? x.id}
+                  </button>
+                ))}
+              </p>
+            )}
           </>
         )}
       </div>

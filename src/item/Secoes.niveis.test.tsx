@@ -9,7 +9,7 @@ import type { Hipotese, Nivel } from '../banco/tipos'
 import type { HipoteseSkc } from '../hipoteses/modelo'
 import type { PorNivel } from '../hipoteses/doUsuario'
 import { instalarMatchMedia } from '../test/larguraDeTela'
-import { contarHipoteses, HipotesesPorNivel } from './Secoes'
+import { agruparHipoteses, contarHipoteses, HipotesesPorNivel, irmasDaHipotese } from './Secoes'
 
 const livro = (id: string, nivel: Nivel, nome: string, extra: Partial<Hipotese> = {}): Hipotese => ({
   id,
@@ -213,22 +213,23 @@ describe('cada nível é um bloco (decisão 35)', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('celular: o alvo e «sem trecho no texto PT» ficam numa segunda linha, e a certeza à direita', () => {
+  it('celular: o alvo e o sinal «◌» (sem trecho no texto em português, O-1 de 04/12/2026) ficam numa segunda linha, e a certeza à direita', () => {
     desenhar({ iconological: [livro('HY-900104', 'iconological', 'ideia de teste', { ancora: null })] })
     const linha = bloco('Iconológico').querySelector('[data-hipotese-linha="HY-900104"]') as HTMLElement
     const nome = linha.querySelector('.item-hipotese-linha-nome') as HTMLElement
     const sobre = linha.querySelector('.item-hipotese-linha-sobre') as HTMLElement
     expect(nome).toHaveTextContent('ideia de teste')
-    expect(sobre).toHaveTextContent('objeto inteiro · sem trecho no texto PT')
+    expect(sobre).toHaveTextContent('objeto inteiro ◌sem trecho no texto em português')
     // Linhas separadas: o nome e o alvo são irmãos, sem o «·» na ponta do nome.
     expect(nome.parentElement).toBe(sobre.parentElement)
     expect(nome).not.toHaveTextContent('·')
     expect(linha.querySelector('.item-hipotese-linha-modalidade')).toHaveTextContent('afirmada')
-    // O «·» do aviso anda junto com ele (nunca sobra sozinho na ponta da linha) e os «·» são só visuais: o nome do link não os lê.
-    const aviso = sobre.querySelector('.item-hipotese-linha-aviso') as HTMLElement
-    expect(aviso.textContent).toBe('·\u00a0sem trecho no texto PT')
+    // O sinal é só visual (o leitor de tela ouve o texto), com a dica; os «·» também são só visuais: o nome do link não os lê.
+    const aviso = sobre.querySelector('.item-hipotese-sem-trecho') as HTMLElement
+    expect(aviso).toHaveAttribute('data-tip', 'sem trecho no texto em português')
+    expect(aviso.querySelector('[aria-hidden="true"]')).toHaveTextContent('◌')
     expect(linha.textContent).toContain('·')
-    expect(linha).toHaveAccessibleName(/ideia de teste.*objeto inteiro.*sem trecho no texto PT.*afirmada/)
+    expect(linha).toHaveAccessibleName(/ideia de teste.*objeto inteiro.*sem trecho no texto em português.*afirmada/)
     expect(linha.getAttribute('aria-label') ?? '').not.toContain('·')
     expect(linha.querySelector('.item-hipotese-linha-sep')).toHaveAttribute('aria-hidden', 'true')
   })
@@ -282,11 +283,11 @@ describe('as hipóteses SKC entram no nível delas (decisão 35 + Tarefa 10)', (
     expect(linha.querySelectorAll('rect[data-cheio="true"]')).toHaveLength(3)
   })
 
-  it('SKC sem trecho: «sem trecho» na segunda linha, junto do alvo', () => {
+  it('SKC sem trecho: o sinal «◌» na segunda linha, junto do alvo', () => {
     desenhar({}, { iconographic: [skc('HY-testeaaa-1', 'iconographic', 'forma de teste')] })
     const sobre = bloco('Iconográfico').querySelector('.item-hipotese-linha-sobre')!
-    expect(sobre).toHaveTextContent('objeto inteiro · sem trecho')
-    expect(sobre.querySelector('.item-hipotese-linha-aviso')!.textContent).toBe('·\u00a0sem trecho')
+    expect(sobre).toHaveTextContent('objeto inteiro ◌sem trecho no texto')
+    expect(sobre.querySelector('.item-hipotese-sem-trecho')).toHaveAttribute('data-tip', 'sem trecho no texto')
   })
 })
 
@@ -311,5 +312,39 @@ describe('hipóteses sobre outros objetos', () => {
     expect(um).toHaveAccessibleName(/^figura de outro.*nível iconográfico/)
     expect(within(b).getByRole('link', { name: /^ideia de outro.*nível iconológico/ })).toBeInTheDocument()
     expect(um.getAttribute('aria-label') ?? um.textContent).not.toMatch(/^nível/)
+  })
+})
+
+describe('hipóteses iguais de fontes diferentes numa linha só (O-1, 04/12/2026)', () => {
+  const bloco = (nome: string) => screen.getByRole('region', { name: nome })
+
+  it('o mesmo termo, alvo e certeza em duas fontes: uma linha, com as marcas das duas, que abre a que tem trecho', () => {
+    const a = livro('HY-1', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO', ancora: null })
+    const b = livro('HY-2', 'iconographic', 'deusa de teste', { publicacao: 'GGG' })
+    desenhar({ iconographic: [a, b] })
+    const linhas = bloco('Iconográfico').querySelectorAll('[data-hipotese-linha]')
+    expect(linhas).toHaveLength(1)
+    expect(linhas[0]).toHaveAttribute('data-hipotese-linha', 'HY-2')
+    expect(linhas[0]!.querySelector('.item-hipotese-linha-fontes')).toHaveTextContent('IPIAO · GGG')
+    // com trecho (a do GGG): sem o sinal
+    expect(linhas[0]!.querySelector('.item-hipotese-sem-trecho')).toBeNull()
+    expect(within(bloco('Iconográfico')).getByText('1 hipótese')).toBeInTheDocument()
+    expect(contarHipoteses({ hipotesesPorNivel: { pre_iconographic: [], iconographic: [a, b], iconological: [] } })).toBe(1)
+    expect(irmasDaHipotese({ hipotesesPorNivel: { pre_iconographic: [], iconographic: [a, b], iconological: [] } }, 'HY-2').map((h) => h.id)).toEqual(['HY-1'])
+  })
+
+  it('do mesmo livro, duas vezes: duas linhas; outra certeza ou outro alvo: outra linha', () => {
+    const grupos = agruparHipoteses([
+      livro('HY-1', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO' }),
+      livro('HY-2', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO' }),
+      livro('HY-3', 'iconographic', 'deusa de teste', { publicacao: 'GGG', modalidade: 'possible' }),
+      livro('HY-4', 'iconographic', 'deusa de teste', { publicacao: 'CSSL', alvo: { tipo: 'element', id: 'E', numero: null, itemId: 'IT-1', rotulo: 'ramo' } }),
+    ])
+    expect(grupos.map((g) => g.todas.map((h) => h.id))).toEqual([['HY-1'], ['HY-2'], ['HY-3'], ['HY-4']])
+  })
+
+  it('o objeto de uma fonte só: a linha não leva marca de fonte (O-8)', () => {
+    desenhar({ iconographic: [livro('HY-1', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO' })] })
+    expect(bloco('Iconográfico').querySelector('.item-hipotese-linha-fontes')).toBeNull()
   })
 })

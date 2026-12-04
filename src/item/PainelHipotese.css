@@ -251,3 +251,23 @@
   text-transform: uppercase;
   text-decoration: none;
 }
+
+/* «Também em»: a mesma hipótese segundo outra fonte (O-1, 04/12/2026). */
+.painel-hipotese-irmas {
+  margin: 16px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--secundario);
+}
+.painel-hipotese-irmas button {
+  min-height: 32px;
+  padding: 0 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  color: var(--texto);
+}

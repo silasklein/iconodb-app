@@ -16,7 +16,7 @@ import { imagensComCssl } from '../cssl/ordem'
 // a descrição é uma voz, os dados vão à cabeça e à ficha, a bibliografia e o crédito à Bibliografia.
 import { VozDaCssl } from '../cssl/VozDaCssl'
 import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
-import { CsslNaCabeca, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
+import { CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
 import { acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { Leitura, type Idioma } from '../item/Leitura'
@@ -28,7 +28,7 @@ import { NoLivro } from '../item/NoLivro'
 import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
 import { useResumoDasHipoteses } from '../item/resumoDasHipoteses'
-import { camposDoCatalogo, Catalogo, contarHipoteses, HipotesesPorNivel, Relacoes, Secao, TextoComTermos } from '../item/Secoes'
+import { camposDoCatalogo, Catalogo, contarHipoteses, HipotesesPorNivel, irmasDaHipotese, Relacoes, Secao, TextoComTermos } from '../item/Secoes'
 import { abbildungDe, campoDoCredito, CreditoDaFigura, figurasDe, MarcaDoTexto, numeroDaFigura, pecasDoCapituloDe, VozDaFigura, VozDaPecaDoCapitulo } from '../item/Figura'
 import { BibliografiaDoObjeto } from '../revisao/BibliografiaDoObjeto'
 import { useReferenciasComLigacoes } from '../revisao/referencias'
@@ -282,6 +282,9 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   // sempre um desenho de traço quando houver: src/cssl/ordem.ts), e a seção «CSSL» traz o registro.
   const cargaDaCssl = useCarregar(() => csslDosItens(d.itens.map((i) => i.id)), d.numero)
   const daCssl = cargaDaCssl.fase === 'ok' ? cargaDaCssl.dados : SEM_CSSL
+  // Uma fonte só (só a CSSL, ou só um livro): a ficha não repete a marca dela em cada linha (O-8, 04/12/2026).
+  const fontes = new Set([...d.itens.map((i) => i.publicacao), ...(daCssl.length > 0 ? ['CSSL'] : [])])
+  const fonteUnica = fontes.size === 1 ? [...fontes][0]! : null
   const cargaDaMeta = useCarregar(() => metaDaCssl(), 'cssl')
   // A CSSL integrada (auditoria e plano de 29/11/2026, fase 1): a descrição como voz; a bibliografia do registro em linhas,
   // embaixo da mesma obra do livro ou no fim; a marca da fonte em cada citação quando a peça tem mais de uma fonte.
@@ -736,6 +739,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         verbetes={verbetes}
         textos={textos}
         rotulosDasFontes={rotulosDasFontes}
+        irmas={irmasDaHipotese(d, aberta)}
       />
     )
   )
@@ -755,7 +759,11 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         </p>
       )}
       <Cabeca d={d} skcLigados={skcLigados} livrosLigados={livrosLigados} daCssl={daCssl} />
-      {!abb && <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />}
+      {!abb && (
+        <FonteUnica.Provider value={fonteUnica}>
+          <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />
+        </FonteUnica.Provider>
+      )}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} />
       {!computador && (
         <section className="item-imagem" aria-label="Imagem">
@@ -842,15 +850,18 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
             <Catalogo campos={catalogoRestante} idioma={idioma} />
           </Secao>
         )}
-        <Secao
-          id="relacoes"
-          titulo="Paralelos e relações"
-          contagem={d.relacoes.paralelos.length + d.relacoes.remissoes.length || null}
-          aberta={!!secoes.relacoes}
-          aoAlternar={() => alternar('relacoes')}
-        >
-          <Relacoes relacoes={d.relacoes} />
-        </Secao>
+        {/* Sem paralelos nem remissões, a seção some, como o Catálogo (O-4, 04/12/2026). */}
+        {d.relacoes.paralelos.length + d.relacoes.remissoes.length > 0 && (
+          <Secao
+            id="relacoes"
+            titulo="Paralelos e relações"
+            contagem={d.relacoes.paralelos.length + d.relacoes.remissoes.length}
+            aberta={!!secoes.relacoes}
+            aoAlternar={() => alternar('relacoes')}
+          >
+            <Relacoes relacoes={d.relacoes} />
+          </Secao>
+        )}
         <Secao
           id="bibliografia"
           titulo="Bibliografia"
@@ -1277,8 +1288,17 @@ function Ficha({
       {atras.length > 0 && (
         <>
           <p className="ficha-mais">
-            <button type="button" aria-expanded={maisAberto} aria-controls={idDoMais} onClick={() => setMaisAberto((a) => !a)}>
-              {maisAberto ? 'Menos dados da ficha' : `Mais dados da ficha (${atras.length})`}
+            {/* um «+» simples (pedido do usuário, 04/12/2026); o nome acessível e a dica dizem o que ele abre */}
+            <button
+              type="button"
+              className="ficha-mais-botao tip-start"
+              aria-expanded={maisAberto}
+              aria-controls={idDoMais}
+              aria-label={maisAberto ? 'Menos dados da ficha' : `Mais dados da ficha (${atras.length})`}
+              data-tip={maisAberto ? 'Menos dados da ficha' : `Mais dados da ficha (${atras.length})`}
+              onClick={() => setMaisAberto((a) => !a)}
+            >
+              <span aria-hidden="true">{maisAberto ? '−' : '+'}</span>
             </button>
           </p>
           <dl className="item-ficha ficha-mais-lista" id={idDoMais} role="group" aria-label="Mais dados" hidden={!maisAberto}>

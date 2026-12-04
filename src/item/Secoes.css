@@ -139,6 +139,14 @@
 }
 /* No celular o alvo e o aviso correm juntos e quebram como texto (T17-C-23); o «·» do aviso fica colado à primeira
    palavra dele por um espaço que não quebra, então nunca sobra sozinho na ponta da linha nem abre a linha de baixo. */
+.item-hipotese-linha-fontes .marca-skc {
+  font-size: 11px;
+}
+/* O sinal da hipótese sem trecho no texto em português (O-1, 04/12/2026): pequeno e claro, a dica diz o que é. */
+.item-hipotese-sem-trecho {
+  color: var(--secundario);
+  font-size: 13px;
+}
 .item-hipotese-linha-modalidade {
   padding: 10px 0 10px 16px;
   font-size: 12px;

@@ -30,18 +30,25 @@
 .ficha-mais {
   margin: 8px 24px 0;
 }
+/* Um «+» redondo (04/12/2026): 44 px de alvo, o contorno do tema. */
 .ficha-mais button {
-  min-height: 44px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--controle, #6b6b6b);
+  border-radius: 50%;
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 14px;
-  text-decoration: underline;
-  text-decoration-color: #6b6b6b;
-  text-underline-offset: 3px;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+}
+.ficha-mais button:hover {
+  border-color: currentColor;
 }
 .ficha-mais-lista {
   margin-top: 0;

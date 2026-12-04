@@ -91,8 +91,8 @@ describe.each([
     expect(screen.queryByRole('button', { name: /^Catálogo/ })).toBeNull()
     // as hipóteses dos §§ (segunda passada do GGG, q8): HY-900201, HY-900205 e HY-900206 (Tarefa 5b) são sobre a 1a
     expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('3')
-    // as outras seções ficam
-    expect(screen.getByRole('button', { name: /^Paralelos e relações/ })).toBeInTheDocument()
+    // a Bibliografia fica; «Paralelos e relações» sem nenhum some (O-4, 04/12/2026)
+    expect(screen.queryByRole('button', { name: /^Paralelos e relações/ })).toBeNull()
     expect(screen.getByRole('button', { name: /^Bibliografia/ })).toBeInTheDocument()
   })
 

@@ -50,9 +50,52 @@ export function Secao({ id, titulo, contagem, aberta, aoAlternar, children }: Pr
 
 const SEM_SKC: PorNivel = { pre_iconographic: [], iconographic: [], iconological: [], semNivel: [] }
 
-/** Quantas hipóteses (do livro e SKC) há por nível: a contagem da seção. */
+/**
+ * As hipóteses iguais de fontes diferentes numa linha só (auditoria de UI de 04/12/2026, O-1; a regra do usuário: «dado igual
+ * nas fontes aparece uma vez, com as marcas de todas»). Iguais: o mesmo termo (o verbete; sem ele, o nome), o mesmo alvo
+ * (pelo rótulo) e a mesma modalidade. A linha abre a que tem trecho no texto em português (senão a primeira); o painel dela
+ * leva às outras («Também em»).
+ */
+export interface GrupoDeHipoteses {
+  principal: Hipotese
+  todas: Hipotese[]
+  /** As fontes, sem repetir, na ordem em que aparecem («IPIAO», «GGG», «CSSL»). */
+  fontes: string[]
+}
+const chaveDaHipotese = (h: Hipotese) =>
+  [h.termos[0]?.glId ?? nomeDaHipotese(h).toLocaleLowerCase('pt'), sobreDaHipotese(h).toLocaleLowerCase('pt'), h.modalidade].join('|')
+export function agruparHipoteses(hs: readonly Hipotese[]): GrupoDeHipoteses[] {
+  // Só fontes DIFERENTES se juntam: duas hipóteses iguais do mesmo livro (de trechos diferentes) continuam duas linhas.
+  const lista: GrupoDeHipoteses[] = []
+  const porChave = new Map<string, GrupoDeHipoteses[]>()
+  for (const h of hs) {
+    const chave = chaveDaHipotese(h)
+    const doMesmo = porChave.get(chave) ?? []
+    const g = h.publicacao ? doMesmo.find((x) => !x.todas.some((o) => o.publicacao === h.publicacao)) : undefined
+    if (!g) {
+      const novo = { principal: h, todas: [h], fontes: h.publicacao ? [h.publicacao] : [] }
+      lista.push(novo)
+      porChave.set(chave, [...doMesmo, novo])
+      continue
+    }
+    g.todas.push(h)
+    g.fontes.push(h.publicacao!)
+    if (!temAncora(g.principal) && temAncora(h)) g.principal = h
+  }
+  return lista
+}
+/** As outras hipóteses da linha de `id` (as iguais de outras fontes), para o «Também em» do painel. */
+export function irmasDaHipotese(item: Pick<ItemDetalhe, 'hipotesesPorNivel'>, id: string): Hipotese[] {
+  for (const n of NIVEIS) {
+    const g = agruparHipoteses(item.hipotesesPorNivel[n]).find((x) => x.todas.some((h) => h.id === id))
+    if (g) return g.todas.filter((h) => h.id !== id)
+  }
+  return []
+}
+
+/** Quantas linhas (do livro, já juntas as iguais, e SKC) há por nível: a contagem da seção. */
 export const contarHipoteses = (item: Pick<ItemDetalhe, 'hipotesesPorNivel'>, skc: PorNivel = SEM_SKC) =>
-  NIVEIS.reduce((n, nv) => n + item.hipotesesPorNivel[nv].length + skc[nv].length, 0) + skc.semNivel.length
+  NIVEIS.reduce((n, nv) => n + agruparHipoteses(item.hipotesesPorNivel[nv]).length + skc[nv].length, 0) + skc.semNivel.length
 
 /**
  * Uma parte de "Hipóteses por nível": o nível (com marcador e linha explicativa), ou um grupo sem nível. A coluna do
@@ -144,6 +187,9 @@ export function HipotesesPorNivel({
   acoes?: ReactNode
 }) {
   const niveis = NIVEIS.filter((n) => item.hipotesesPorNivel[n].length + skc[n].length > 0)
+  // As marcas das fontes só quando o objeto tem hipóteses de mais de uma (O-8: a fonte única já está na cabeça).
+  const fontesDoObjeto = new Set(NIVEIS.flatMap((n) => item.hipotesesPorNivel[n].map((h) => h.publicacao)).filter(Boolean))
+  const comMarcas = fontesDoObjeto.size > 1
   if (niveis.length === 0 && item.outrasHipoteses.length === 0 && skc.semNivel.length === 0)
     return (
       <>
@@ -154,9 +200,9 @@ export function HipotesesPorNivel({
   return (
     <>
       {niveis.map((n: Nivel) => (
-        <BlocoDoNivel key={n} titulo={ROTULO_DO_NIVEL[n]} nivel={n} quantas={item.hipotesesPorNivel[n].length + skc[n].length}>
-          {item.hipotesesPorNivel[n].map((h) => (
-            <LinhaDeHipotese key={h.id} h={h} aoAbrir={aoAbrir} />
+        <BlocoDoNivel key={n} titulo={ROTULO_DO_NIVEL[n]} nivel={n} quantas={agruparHipoteses(item.hipotesesPorNivel[n]).length + skc[n].length}>
+          {agruparHipoteses(item.hipotesesPorNivel[n]).map((g) => (
+            <LinhaDeHipotese key={g.principal.id} h={g.principal} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} />
           ))}
           {skc[n].map((h) => (
             <LinhaSkc key={h.id} h={h} aoAbrir={aoAbrir} />
@@ -184,7 +230,17 @@ export function HipotesesPorNivel({
 }
 
 /** «nome · alvo · sem trecho»: no celular o alvo e o aviso descem para uma segunda linha; no computador ficam na mesma (CSS). */
-function TextoDaLinha({ nome, aposONome, sobre, aviso }: { nome: string; aposONome?: ReactNode; sobre: string; aviso: string | null }) {
+/** O sinal «◌» da hipótese sem trecho no texto em português (O-1): pequeno, com a dica e o texto para o leitor de tela. */
+function SemTrecho({ texto = 'sem trecho no texto em português' }: { texto?: string }) {
+  return (
+    <span className="item-hipotese-sem-trecho tip-start" data-tip={texto}>
+      <span aria-hidden="true">◌</span>
+      <span className="so-leitor">{texto}</span>
+    </span>
+  )
+}
+
+function TextoDaLinha({ nome, aposONome, sobre, aviso }: { nome: string; aposONome?: ReactNode; sobre: string; aviso: ReactNode | null }) {
   return (
     <span className="item-hipotese-linha-texto">
       <span className="item-hipotese-linha-nome">{nome}</span>
@@ -198,8 +254,8 @@ function TextoDaLinha({ nome, aposONome, sobre, aviso }: { nome: string; aposONo
           <>
             {' '}
             <span className="item-hipotese-linha-aviso">
-              {/* espaço que não quebra: o «·» fica colado à primeira palavra do aviso (T17-C-23) */}
-              <span aria-hidden="true">·{'\u00a0'}</span>
+              {/* espaço que não quebra: o «·» fica colado à primeira palavra do aviso (T17-C-23); o sinal «◌» vem sem ele */}
+              {typeof aviso === 'string' && <span aria-hidden="true">·{'\u00a0'}</span>}
               {aviso}
             </span>
           </>
@@ -209,7 +265,18 @@ function TextoDaLinha({ nome, aposONome, sobre, aviso }: { nome: string; aposONo
   )
 }
 
-function LinhaDeHipotese({ h, aoAbrir, outro = false }: { h: Hipotese; aoAbrir?: (id: string, gatilho: HTMLElement) => void; outro?: boolean }) {
+function LinhaDeHipotese({
+  h,
+  aoAbrir,
+  outro = false,
+  fontes = [],
+}: {
+  h: Hipotese
+  aoAbrir?: (id: string, gatilho: HTMLElement) => void
+  outro?: boolean
+  /** As marcas das fontes da linha (as hipóteses iguais juntas, O-1); vazio no objeto de uma fonte só. */
+  fontes?: readonly string[]
+}) {
   const { pathname, state } = useLocation()
   const formas = useFormasEmUso()
   const sobre = outro ? [h.alvo.numero ?? h.alvo.id, h.alvo.rotulo].filter(Boolean).join(', ') : sobreDaHipotese(h)
@@ -231,9 +298,21 @@ function LinhaDeHipotese({ h, aoAbrir, outro = false }: { h: Hipotese; aoAbrir?:
         nome={nomeDaHipotese(h, formas)}
         aposONome={outro && <span className="so-leitor">{`, ${TEXTO_DO_NIVEL[h.nivel]}`}</span>}
         sobre={sobre}
-        aviso={temAncora(h) ? null : 'sem trecho no texto PT'}
+        aviso={temAncora(h) ? null : <SemTrecho />}
       />{' '}
-      <span className="item-hipotese-linha-modalidade codigo">{ROTULO_DA_MODALIDADE[h.modalidade]}</span>
+      <span className="item-hipotese-linha-modalidade codigo">
+        {fontes.length > 0 && (
+          <span className="item-hipotese-linha-fontes">
+            {fontes.map((f, i) => (
+              <Fragment key={f}>
+                {i > 0 && <span aria-hidden="true"> · </span>}
+                <span className="marca-skc">{f}</span>
+              </Fragment>
+            ))}{' '}
+          </span>
+        )}
+        {ROTULO_DA_MODALIDADE[h.modalidade]}
+      </span>
     </Link>
   )
 }
@@ -256,7 +335,7 @@ function LinhaSkc({ h, aoAbrir }: { h: HipoteseSkc; aoAbrir?: (id: string, gatil
       <span className="item-hipotese-linha-marcador">
         <MarcadorDeNivel nivel={h.nivel} comTexto={false} />
       </span>
-      <TextoDaLinha nome={nome} sobre={sobre} aviso={h.ancora ? null : 'sem trecho'} />{' '}
+      <TextoDaLinha nome={nome} sobre={sobre} aviso={h.ancora ? null : <SemTrecho texto="sem trecho no texto" />} />{' '}
       <span className="item-hipotese-linha-modalidade codigo">
         <span className="marca-skc">SKC</span> {h.modalidade ? ROTULO_DA_MODALIDADE[h.modalidade] : ''}
       </span>
