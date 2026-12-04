@@ -30,25 +30,23 @@
 .ficha-mais {
   margin: 8px 24px 0;
 }
-/* Um «+» redondo (04/12/2026): 44 px de alvo, o contorno do tema. */
+/* Uma linha fina com o «+» à direita, como a dos acordeões (pedido do usuário, 04/12/2026): a largura da ficha, 44 px de alvo. */
 .ficha-mais button {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--controle, #6b6b6b);
-  border-radius: 50%;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  display: inline-flex;
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  justify-content: flex-end;
   align-items: center;
-  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--filete);
+  background: none;
+  color: var(--secundario);
   cursor: pointer;
 }
-.ficha-mais button:hover {
-  border-color: currentColor;
+.ficha-mais button:hover,
+.ficha-mais button:focus-visible {
+  color: var(--texto);
 }
 .ficha-mais-lista {
   margin-top: 0;

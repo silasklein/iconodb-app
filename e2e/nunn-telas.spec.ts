@@ -24,7 +24,8 @@ test('a peça sem figura (tela 2): o painel tracejado no lugar da imagem, o rót
   await entrar(page)
   await page.goto('#/item/PE00006')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cone-modelo. Material?')
-  await expect(page.getByTestId('numeros-nas-fontes')).toHaveText('TESTEN Gl. 13a')
+  // a ligação à CSSL «a confirmar» (do pacote sintético) chega depois e vem em seguida; o rótulo impresso vem primeiro
+  await expect(page.getByTestId('numeros-nas-fontes')).toHaveText(/^TESTEN Gl\. 13a( · CSSL .*)?$/)
   const painel = page.locator('.imagem-item-sem-figura .imagem-item-painel')
   await expect(painel).toContainText('Sem figura no livro')
   await expect(painel).toContainText('O catálogo da TESTEN descreve este selo só em texto.')
