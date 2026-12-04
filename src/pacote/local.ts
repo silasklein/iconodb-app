@@ -62,13 +62,44 @@ async function estadoDe(armazem: Armazem, caminho: string): Promise<Manifesto | 
  * Se o estado.json está ilegível (gravação cortada), vale a cópia estado.tmp, que era gravada antes.
  */
 export async function lerEstado(armazem: Armazem = armazemPadrao()): Promise<Manifesto | null> {
-  return (await estadoDe(armazem, ARQUIVO_ESTADO)) ?? (await estadoDe(armazem, ARQUIVO_ESTADO_TMP))
+  return (await estadoGuardado(armazem)) ?? (await estadoDe(armazem, ARQUIVO_ESTADO_TMP))
+}
+
+/**
+ * O estado.json lido e validado fica na memória enquanto o arquivo for o mesmo (tamanho e data de gravação): com a CSSL
+ * inteira ele tem ~10 MB, e a abertura, o banco e cada imagem ainda não guardada o liam de novo (auditoria de 04/12/2026).
+ * Cada contexto (a página, o worker do banco) tem a sua cópia; quem grava noutro contexto muda a data, e a cópia cai.
+ * Sem `arquivo()` no armazém (a memória dos testes), lê sempre. O manifesto devolvido é só para leitura.
+ */
+const guardados = new WeakMap<Armazem, { chave: string; manifesto: Manifesto }>()
+
+async function estadoGuardado(armazem: Armazem): Promise<Manifesto | null> {
+  const arquivo = armazem.arquivo ? await armazem.arquivo(ARQUIVO_ESTADO).catch(() => null) : undefined
+  if (arquivo === undefined) return estadoDe(armazem, ARQUIVO_ESTADO)
+  if (arquivo === null) {
+    guardados.delete(armazem)
+    return null
+  }
+  const chave = `${arquivo.size}:${(arquivo as File).lastModified ?? ''}`
+  const g = guardados.get(armazem)
+  if (g && g.chave === chave) return g.manifesto
+  let manifesto: Manifesto | null
+  try {
+    manifesto = validarManifesto(JSON.parse(await arquivo.text()))
+  } catch {
+    manifesto = null
+  }
+  if (manifesto) guardados.set(armazem, { chave, manifesto })
+  else guardados.delete(armazem)
+  return manifesto
 }
 
 /** Grava o estado: primeiro a cópia, depois o estado.json (o ponto de troca). */
 export async function gravarEstado(armazem: Armazem, manifesto: Manifesto): Promise<void> {
+  guardados.delete(armazem)
   await gravarJson(armazem, ARQUIVO_ESTADO_TMP, manifesto)
   await gravarJson(armazem, ARQUIVO_ESTADO, manifesto)
+  guardados.delete(armazem)
 }
 
 /**

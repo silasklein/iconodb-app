@@ -17,6 +17,7 @@ function falso(sobrescrever: Record<string, unknown> = {}) {
     })),
     filesListFolder: vi.fn(),
     filesListFolderContinue: vi.fn(),
+    filesGetMetadata: vi.fn(),
     ...sobrescrever,
   }
 }
