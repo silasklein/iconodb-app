@@ -64,3 +64,18 @@ describe('o elemento proposto (a regra do Onomasticon)', () => {
     expect(proporElemento('yhw', els)).toBeNull()
   })
 })
+
+describe('do hebraico para a transliteração (04/12: «To me it’s easier writing in Hebrew»)', () => {
+  it('as consoantes do SBL; ש é š, salvo com o ponto de sin; os pontos das vogais saem; as letras finais', async () => {
+    const { deHebraico } = await import('./inscricao')
+    expect(deHebraico('לגמריהו בן שפן')).toBe('lgmryhw bn špn')
+    expect(deHebraico('לְעֲשָׂהאֵל')).toBe('lʿśhʾl')
+    expect(deHebraico('שׁלם')).toBe('šlm')
+    expect(deHebraico('לנתן<יהו>')).toBe('lntn<yhw>')
+  })
+  it('sabe se um texto é hebraico', async () => {
+    const { temHebraico } = await import('./inscricao')
+    expect(temHebraico('גמריהו')).toBe(true)
+    expect(temHebraico('gmryhw')).toBe(false)
+  })
+})

@@ -164,3 +164,34 @@ it('o verbete do nome (e o do elemento) lista também o objeto SKC com ele', asy
   const objetos = await screen.findByRole('region', { name: 'Objetos com este termo' })
   await waitFor(() => expect(within(objetos).getAllByText(/SKC/).length).toBeGreaterThan(0))
 })
+
+it('escrever em hebraico: o hebraico preenche a transliteração; o hebraico no campo da transliteração vira transliteração; a leitura do nome também', async () => {
+  const id = await objeto({})
+  abrir(`/item/${id}`)
+  await userEvent.click(await screen.findByRole('button', { name: 'Editar a ficha' }))
+  const editar = await screen.findByRole('region', { name: 'Editar a ficha' })
+  const he = within(editar).getByLabelText('Hebraico')
+  await userEvent.type(he, 'לחגי בן שבניהו')
+  await act(async () => he.blur())
+  await waitFor(() => expect(estadoAtual().registro('objeto', id)!.campos.inscricaoTranslit).toBe('lḥgy bn šbnyhw'))
+  expect(estadoAtual().registro('objeto', id)!.campos.inscricaoHe).toBe('לחגי בן שבניהו')
+
+  await userEvent.click(within(editar).getByRole('button', { name: 'Acrescentar nome' }))
+  const linha = within(editar).getAllByRole('group', { name: /^Nome \d/ })[0]!
+  const leitura = within(linha).getByLabelText('Leitura (transliteração)')
+  await userEvent.type(leitura, 'חגי')
+  await act(async () => leitura.blur())
+  await waitFor(() => expect(lerNomes(estadoAtual().registro('objeto', id)!.campos)[0]).toMatchObject({ leitura: 'ḥgy' }))
+})
+
+it('no campo da transliteração, o hebraico digitado vira transliteração', async () => {
+  const id = await objeto({})
+  abrir(`/item/${id}`)
+  await userEvent.click(await screen.findByRole('button', { name: 'Editar a ficha' }))
+  const editar = await screen.findByRole('region', { name: 'Editar a ficha' })
+  const tr = within(editar).getByLabelText(/^Transliteração/)
+  await userEvent.type(tr, 'לשפן')
+  await act(async () => tr.blur())
+  await waitFor(() => expect(estadoAtual().registro('objeto', id)!.campos.inscricaoTranslit).toBe('lšpn'))
+  await waitFor(() => expect(estadoAtual().registro('objeto', id)!.campos.inscricaoHe).toBe('לשפן'))
+})

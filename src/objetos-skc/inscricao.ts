@@ -156,6 +156,36 @@ export function paraHebraico(translit: string): string | null {
   return saida.join('')
 }
 
+const DE_HEB: Record<string, string> = Object.fromEntries([
+  ...Object.entries(HEB).filter(([lat]) => lat !== 'ś').map(([lat, he]) => [he, lat]),
+  ...Object.entries(FINAL).map(([n, f]) => [f, Object.entries(HEB).find(([, h]) => h === n)![0]]),
+])
+
+/** O texto tem letras hebraicas? */
+export const temHebraico = (t: string): boolean => /[\u05D0-\u05EA]/.test(t)
+
+/**
+ * A escrita quadrada nas consoantes do SBL (a de iconodb/nomes/grafia.py `de_hebraico`): ש é š, salvo com o ponto de sin
+ * (U+05C2, ś); os pontos das vogais e da cantilação saem; o resto (espaços, siglas) fica.
+ */
+export function deHebraico(he: string): string {
+  const letras = [...he.normalize('NFD')]
+  const saida: string[] = []
+  letras.forEach((ch, i) => {
+    if (ch === '\u05C2' && saida.length > 0 && saida[saida.length - 1] === 'š') {
+      saida[saida.length - 1] = 'ś'
+      return
+    }
+    if (/[\u0591-\u05C7]/.test(ch)) return // pontos (vogais, dagesh, shin/sin, cantilação)
+    saida.push(DE_HEB[ch] ?? ch)
+    void i
+  })
+  return saida.join('')
+}
+
+/** O que a pessoa digitou na transliteração: o hebraico vira transliteração; depois, a forma do SBL. */
+export const paraTransliteracao = (t: string): string => sbl(temHebraico(t) ? deHebraico(t) : t)
+
 /** As consoantes da transliteração (a forma de comparar nomes), com ś = š. */
 export const chave = (t: string): string => sbl(t).replace(/[^a-zʾʿḥṭṣšśḫ]/g, '').replace(/ś/g, 'š')
 

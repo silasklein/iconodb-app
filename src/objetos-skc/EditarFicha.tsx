@@ -4,7 +4,7 @@ import { alterarCamposDoVerbete } from '../glossario/operacoes'
 import { camposDoVerbeteNovo, eVerbeteSkc } from '../glossario/modelo'
 import { useCarregar } from '../ui/useCarregar'
 import { proximoId } from '../usuario/armazem'
-import { camposDosNomes, lerNomes, LINGUAS, linguaDoWss, nomeDaLingua, PAPEIS, paraHebraico, proporElemento, rotuloDoPapel, sbl, type NomeSkc } from './inscricao'
+import { camposDosNomes, lerNomes, LINGUAS, linguaDoWss, nomeDaLingua, PAPEIS, paraHebraico, paraTransliteracao, proporElemento, rotuloDoPapel, temHebraico, type NomeSkc } from './inscricao'
 import { useOpcoesDeObra } from '../bibliografia/doUsuario'
 import { useCampoSalvo } from '../usuario/campoSalvo'
 import { criarSitio, pedidoDeFicha, reservarIdDoSitio } from '../sitios/operacoes'
@@ -260,14 +260,18 @@ function InscricaoDaFicha({ id }: { id: string }) {
   const he = useValor(id, 'inscricaoHe')
   const lingua = useValor(id, 'inscricaoLingua')
   const wss = useValor(id, 'inscricaoWss')
-  const anterior = useRef(translit)
+  // Um campo preenche o outro enquanto o outro está vazio ou é o que o primeiro dava antes (o que a pessoa corrigiu à mão
+  // fica): escreve-se na transliteração ou no hebraico (pedido do usuário, 04/12: «it’s easier writing in Hebrew»).
+  const anterior = useRef({ translit, he })
   useEffect(() => {
-    if (translit === anterior.current) return
-    const feito = paraHebraico(anterior.current) ?? ''
-    anterior.current = translit
-    if (he === '' || he === feito) {
+    const antes = anterior.current
+    anterior.current = { translit, he }
+    if (translit !== antes.translit && (he === '' || he === (paraHebraico(antes.translit) ?? ''))) {
       const novo = paraHebraico(translit) ?? ''
       if (novo !== he) void registrar('objeto', id, 'alterar', { inscricaoHe: novo })
+    } else if (he !== antes.he && (translit === '' || translit === paraTransliteracao(antes.he))) {
+      const novo = paraTransliteracao(he)
+      if (novo !== translit) void registrar('objeto', id, 'alterar', { inscricaoTranslit: novo })
     }
   }, [translit, he, id])
   const idLingua = useId()
@@ -280,10 +284,16 @@ function InscricaoDaFicha({ id }: { id: string }) {
         campo="inscricaoTranslit"
         rotulo="Transliteração (SBL, em itálico)"
         italico
-        normalizar={sbl}
-        ajuda="Pode digitar ' para ʾ, ` para ʿ e j por y: o app passa para a forma do SBL ao gravar. ‹ › e [ ] marcam o restaurado."
+        normalizar={paraTransliteracao}
+        ajuda="Pode digitar ' para ʾ, ` para ʿ e j por y, ou escrever em hebraico: o app passa para a forma do SBL ao gravar. ‹ › e [ ] marcam o restaurado."
       />
-      <CampoDaFicha id={id} campo="inscricaoHe" rotulo="Hebraico" rtl ajuda="Preenchido da transliteração; pode corrigir à mão." />
+      <CampoDaFicha
+        id={id}
+        campo="inscricaoHe"
+        rotulo="Hebraico"
+        rtl
+        ajuda="Escreva aqui ou na transliteração: um preenche o outro (ש vira š; com o ponto de sin, ś). O que você corrigir à mão fica."
+      />
       <CampoDaFicha id={id} campo="inscricaoTraducao" rotulo="Tradução" />
       <div className="objeto-editar-duas">
         <div className="form-campo">
@@ -426,12 +436,16 @@ function LinhaDoNome({
       const forma = o.id.slice('novo:'.length)
       try {
         const vid = await proximoId('GL')
+        // o nome digitado em hebraico: o hebraico do verbete, e a leitura (se ainda vazia) em transliteração
+        const emHebraico = temHebraico(forma)
+        const l = linha.leitura || (emHebraico ? paraTransliteracao(forma) : '')
         await registrarVarios([
           { tipo: 'verbete', reg: vid, op: 'criar', campos: camposDoVerbeteNovo(forma) },
           { tipo: 'verbete', reg: vid, op: 'alterar', campos: { tipo: 'name' } },
+          ...(emHebraico ? [{ tipo: 'verbete' as const, reg: vid, op: 'alterar' as const, campos: { he: forma, variantes: [l] } }] : []),
         ])
         setTextoDoNome(forma)
-        mudar({ nome: vid })
+        mudar({ nome: vid, leitura: l, ...(linha.elemento || !l ? {} : elementoDe(l)) })
       } catch {
         setErro(`Não foi possível criar o nome «${forma}»; tente de novo.`)
       }
@@ -464,7 +478,8 @@ function LinhaDoNome({
     mudar({ titulos: [o.id] })
   }
   const gravarLeitura = () => {
-    const l = sbl(leitura).trim()
+    // a leitura também se escreve em hebraico (vira transliteração)
+    const l = paraTransliteracao(leitura).trim()
     setLeitura(l)
     if (l === linha.leitura) return
     mudar({ leitura: l, ...(linha.elemento ? {} : elementoDe(l)) })
