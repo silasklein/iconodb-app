@@ -68,17 +68,23 @@ test('Coleções: a aba do livro, o capítulo com «Ler o capítulo», a seção
 test('Busca: o bloco «Nos §§» no «Tudo», a aba «Texto» e o § aberto com «‹ Busca»', async ({ page }) => {
   await entrar(page)
   await page.goto('#/busca?q=Probenote')
-  const bloco = page.getByRole('region', { name: 'Nos §§' })
-  await expect(bloco.getByRole('listitem')).toHaveCount(2)
-  const primeira = bloco.getByRole('listitem').first()
-  await expect(primeira).toContainText('TESTEG')
-  await expect(primeira).toContainText('nota 1')
-  await expect(primeira.locator('strong')).toHaveText('Probenote')
-  await expect(primeira).toContainText('I. Época de teste e imagens de prova')
-  await semRolagemHorizontal(page, 'a Busca com §§')
-
   const texto = page.getByRole('button', { name: 'Texto, 2 §§' })
-  await texto.click()
+  if (celular(page)) {
+    // no celular, o bloco vira um link para a aba (B-2, 04/12/2026): a grade vem logo depois do verbete
+    await expect(page.getByRole('region', { name: 'Nos §§' })).toHaveCount(0)
+    await semRolagemHorizontal(page, 'a Busca com §§')
+    await page.getByRole('button', { name: 'Nos §§: 2 §§ →' }).click()
+  } else {
+    const bloco = page.getByRole('region', { name: 'Nos §§' })
+    await expect(bloco.getByRole('listitem')).toHaveCount(2)
+    const primeira = bloco.getByRole('listitem').first()
+    await expect(primeira).toContainText('TESTEG')
+    await expect(primeira).toContainText('nota 1')
+    await expect(primeira.locator('strong')).toHaveText('Probenote')
+    await expect(primeira).toContainText('I. Época de teste e imagens de prova')
+    await semRolagemHorizontal(page, 'a Busca com §§')
+    await texto.click()
+  }
   await expect(texto).toHaveAttribute('aria-pressed', 'true')
   await expect(page).toHaveURL(/escopo=texto/)
   const lista = page.getByRole('region', { name: '§§ achados' })

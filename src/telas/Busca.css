@@ -601,3 +601,29 @@ a.busca-usuario-rotulo {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* O celular (B-2, 04/12/2026): o verbete compacto, «Ver também» recolhido numa linha, o texto como link; a grade logo depois. */
+.busca-verbete-linguas {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--secundario);
+}
+.busca-ver-tambem-recolhido {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+.busca-ver-tambem-recolhido .busca-link {
+  flex: none;
+}
+.busca-ver-tambem-resumo {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--secundario);
+}
+.busca-no-texto {
+  margin: 8px 0 0;
+}

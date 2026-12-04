@@ -98,7 +98,11 @@ describe('tela Busca: resultados', () => {
     // uma contagem só para o verbete, e o que a aba Termo tem a mais (B-1, 04/12/2026)
     expect(within(verbete).getByText('2 objetos pelo verbete · 3 pelos termos ligados')).toBeInTheDocument()
     expect(within(verbete).getByRole('link', { name: 'Abrir verbete' })).toHaveAttribute('href', '/verbete/GL-900001')
-    expect(within(verbete).getByRole('link', { name: 'felino de teste' })).toHaveAttribute('href', '/verbete/GL-900009')
+    // no celular, o verbete em 4 linhas (B-2, 04/12/2026): as línguas numa linha; o pai e o resto, na página do verbete
+    expect(within(verbete).getByText('Testlöwe')).toBeInTheDocument()
+    expect(within(verbete).queryByRole('link', { name: 'felino de teste' })).toBeNull()
+    // «Ver também» recolhido no celular (B-2): o botão abre a lista
+    await userEvent.click(screen.getByRole('button', { name: 'Ver também (1)' }))
     expect(screen.getByRole('link', { name: 'filhote de leão-de-teste' })).toHaveAttribute('href', '/verbete/GL-900007')
     expect(screen.getByRole('link', { name: /CA00001/ })).toHaveAttribute('href', '/item/CA00001')
     expect(mock).toHaveBeenCalledWith('leao', expect.objectContaining({ escopo: 'tudo', filtros: {} }))

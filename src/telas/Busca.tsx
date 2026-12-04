@@ -347,17 +347,7 @@ export function Busca() {
                 {resultado.verbeteDestaque && (
                   <VerbeteEmDestaque verbete={resultado.verbeteDestaque} computador={computador} noTermo={resultado.contagens.termo} peloVerbete={resultado.termoPeloDestaque ?? null} />
                 )}
-                {resultado.verbetesRelacionados.length > 0 && (
-                  <p className="busca-ver-tambem">
-                    <span>Ver também: </span>
-                    {resultado.verbetesRelacionados.map((v, i) => (
-                      <span key={v.id}>
-                        {i > 0 && ', '}
-                        <Link to={`/verbete/${encodeURIComponent(v.id)}`}>{v.rotulo}</Link>
-                      </span>
-                    ))}
-                  </p>
-                )}
+                {resultado.verbetesRelacionados.length > 0 && <VerTambem verbetes={resultado.verbetesRelacionados} recolhivel={!computador} />}
 
                 {filtrosAtivos}
 
@@ -384,7 +374,15 @@ export function Busca() {
                     )
                   ) : (
                     <>
-                      {escopo === 'tudo' && resultado.paragrafos.length > 0 && (
+                      {/* No celular, o texto vira um link para a aba (B-2, 04/12/2026): a grade vem logo depois do verbete. */}
+                      {escopo === 'tudo' && resultado.paragrafos.length > 0 && !computador && (
+                        <p className="busca-no-texto">
+                          <button type="button" className="busca-link" onClick={() => ir({ escopo: 'texto' }, false)}>
+                            {comPaginas ? 'No texto' : 'Nos §§'}: {contarNoTexto(resultado.paragrafos.length)} →
+                          </button>
+                        </p>
+                      )}
+                      {escopo === 'tudo' && resultado.paragrafos.length > 0 && computador && (
                         <ParagrafosAchados
                           titulo={comPaginas ? 'No texto' : 'Nos §§'}
                           paragrafos={resultado.paragrafos}
@@ -443,6 +441,50 @@ export function Busca() {
 
       {folha && resultado && <FolhaDeFiltros resultado={resultado} aoAlternar={alternar} aoLimpar={limparFiltros} aoFechar={() => setFolha(false)} />}
     </OrigemDosLinks>
+  )
+}
+
+/**
+ * «Ver também»: os outros verbetes que casam. No celular (B-2, 04/12/2026), recolhido numa linha («Ver também (12)» e os
+ * primeiros nomes), para a grade vir logo; o botão abre a lista inteira.
+ */
+function VerTambem({ verbetes, recolhivel }: { verbetes: { id: string; rotulo: string }[]; recolhivel: boolean }) {
+  const [aberto, setAberto] = useState(false)
+  const id = useId()
+  const lista = (
+    <span id={id}>
+      {verbetes.map((v, i) => (
+        <span key={v.id}>
+          {i > 0 && ', '}
+          <Link to={`/verbete/${encodeURIComponent(v.id)}`}>{v.rotulo}</Link>
+        </span>
+      ))}
+    </span>
+  )
+  if (!recolhivel)
+    return (
+      <p className="busca-ver-tambem">
+        <span>Ver também: </span>
+        {lista}
+      </p>
+    )
+  return (
+    <p className={`busca-ver-tambem${aberto ? '' : ' busca-ver-tambem-recolhido'}`}>
+      <button type="button" className="busca-link" aria-expanded={aberto} aria-controls={aberto ? id : undefined} onClick={() => setAberto((a) => !a)}>
+        Ver também ({verbetes.length})
+      </button>{' '}
+      {aberto ? (
+        lista
+      ) : (
+        <span className="busca-ver-tambem-resumo" aria-hidden="true">
+          {verbetes
+            .slice(0, 3)
+            .map((v) => v.rotulo)
+            .join(', ')}
+          {verbetes.length > 3 ? ', …' : ''}
+        </span>
+      )}
+    </p>
   )
 }
 
@@ -628,6 +670,15 @@ function VerbeteEmDestaque({
         {np && np.elementos.map((e) => ` · ${e.forma}${e.divindade ? `, ${e.divindade.pt}` : ''}`).join('')}
         {np?.foraDaCssl && <> · fora da CSSL: {comMarcasDasBases(np.foraDaCssl)}</>}
       </p>
+      {/* No celular, o verbete em 4 linhas (B-2): as línguas numa linha só; o resto, na página do verbete. */}
+      {!computador && !np && (verbete.de || verbete.en) && (
+        <p className="busca-verbete-linguas">
+          {verbete.de && <i lang="de">{verbete.de}</i>}
+          {verbete.de && verbete.en && ' · '}
+          {verbete.en && <i lang="en">{verbete.en}</i>}
+        </p>
+      )}
+      {(computador || np) && (
       <dl>
         {np && (
           <>
@@ -670,6 +721,7 @@ function VerbeteEmDestaque({
           </>
         )}
       </dl>
+      )}
     </section>
   )
 }

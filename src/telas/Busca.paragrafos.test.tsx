@@ -95,6 +95,15 @@ describe.each([
   })
   afterAll(() => instalarMatchMedia(375))
 
+  it.skipIf(largura >= 768)('celular (B-2, 04/12/2026): no «Tudo», o texto é um link para a aba, e a grade vem logo', async () => {
+    mock.mockResolvedValue(resultado([achado(1), achado(2), achado(3), achado(4)]))
+    abrir('/busca?q=selo')
+    const link = await screen.findByRole('button', { name: 'Nos §§: 4 §§ →' })
+    expect(screen.queryByRole('region', { name: 'Nos §§' })).toBeNull()
+    await userEvent.click(link)
+    expect(await screen.findByRole('button', { name: 'Texto, 4 §§' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('a aba «Texto» vem depois de «Tudo», com a contagem dos §§', async () => {
     mock.mockResolvedValue(resultado([achado(1), achado(2)]))
     abrir('/busca?q=selo')
@@ -104,7 +113,8 @@ describe.each([
     expect(abas[1]).toBe(texto)
   })
 
-  it('«Tudo»: o bloco «Nos §§» com os 3 primeiros, o livro, o § e a nota, o recorte em destaque e o caminho; «Ver os 4 §§» vai à aba', async () => {
+  // no celular, o bloco vira um link para a aba (B-2, 04/12/2026; o teste abaixo)
+  it.skipIf(largura < 768)('«Tudo»: o bloco «Nos §§» com os 3 primeiros, o livro, o § e a nota, o recorte em destaque e o caminho; «Ver os 4 §§» vai à aba', async () => {
     mock.mockResolvedValue(resultado([achado(1), achado(2, { nota: 2, id: 'PA-TESTEG-§2-nota-2' }), achado(3), achado(4)]))
     abrir('/busca?q=selo')
     const bloco = await screen.findByRole('region', { name: 'Nos §§' })
@@ -127,7 +137,8 @@ describe.each([
     expect(screen.getByTestId('onde')).toHaveTextContent('/busca?q=selo&escopo=texto')
   })
 
-  it('com até 3 §§, sem «Ver os N §§»; sem §§, sem o bloco', async () => {
+  // no celular, o bloco vira um link para a aba (B-2, 04/12/2026; o teste abaixo)
+  it.skipIf(largura < 768)('com até 3 §§, sem «Ver os N §§»; sem §§, sem o bloco', async () => {
     mock.mockResolvedValue(resultado([achado(1)]))
     abrir('/busca?q=selo')
     const bloco = await screen.findByRole('region', { name: 'Nos §§' })
@@ -193,7 +204,8 @@ describe.each([
     expect(estado.voltar).toMatchObject({ rotulo: 'Busca', caminho: '/busca?q=selo&escopo=texto' })
   })
 
-  it('Tarefa 5 da leitura: no «Tudo», com páginas entre os achados, o bloco é «No texto» e «Ver os 4 trechos»; o singular é «1 trecho»', async () => {
+  // no celular, o bloco vira um link para a aba (B-2, 04/12/2026; o teste abaixo)
+  it.skipIf(largura < 768)('Tarefa 5 da leitura: no «Tudo», com páginas entre os achados, o bloco é «No texto» e «Ver os 4 trechos»; o singular é «1 trecho»', async () => {
     mock.mockResolvedValue(resultado([pagina(10), pagina(19), achado(1), achado(2)], { paginasNoTexto: 2 }))
     abrir('/busca?q=selo')
     const bloco = await screen.findByRole('region', { name: 'No texto' })
@@ -208,7 +220,8 @@ describe.each([
     expect(screen.getByRole('region', { name: 'No texto' })).toBeInTheDocument()
   })
 
-  it('«Tudo» só com §§ (nenhum objeto): o bloco, sem «Nada encontrado»', async () => {
+  // no celular, o bloco vira um link para a aba (B-2, 04/12/2026; o teste abaixo)
+  it.skipIf(largura < 768)('«Tudo» só com §§ (nenhum objeto): o bloco, sem «Nada encontrado»', async () => {
     mock.mockResolvedValue(resultado([achado(1)], { objetos: [], numeros: [], total: 0, totalSemFiltros: 0, contagens: { tudo: 0, texto: 1, termo: 0, local: 0, bibliografia: 0, colecao: 0 } }))
     abrir('/busca?q=selo')
     expect(await screen.findByRole('region', { name: 'Nos §§' })).toBeInTheDocument()
