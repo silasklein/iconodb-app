@@ -102,10 +102,12 @@ test('Revisão → citação → «Nova obra com esta citação» → salvar →
   // o objeto: a referência abre a obra (também no texto), com a marca discreta
   await page.goto('#/item/CA00004')
   await page.getByRole('button', { name: /^Bibliografia/ }).click()
-  const ref = page.locator('.bibliografia-item li').filter({ hasText: 'Inventado 2001: 5' })
+  // a Bibliografia agrupada por obra (O-2, 04/12/2026): a obra (o Chicago) em cima, a citação embaixo
+  const obra = page.locator('.bibliografia-obra').filter({ hasText: 'Inventado 2001: 5' })
+  const ref = obra.locator('li[data-ref]').filter({ hasText: 'Inventado 2001: 5' })
   await expect(ref.getByRole('link', { name: 'Inventado 2001: 5' })).toHaveAttribute('href', /#\/obra\/BIB-[a-z0-9]{8}-\d+$/)
   await expect(ref.getByText('ligada por você')).toBeVisible()
-  await expect(ref).toContainText('Selos inventados de teste')
+  await expect(obra.locator('.bibliografia-chicago')).toContainText('Selos inventados de teste')
   await expect(ref.getByRole('button', { name: 'Desligar esta citação: Inventado 2001: 5' })).toBeVisible()
   await foto(page, 'revisao-citacao-5-objeto', ref)
 })
