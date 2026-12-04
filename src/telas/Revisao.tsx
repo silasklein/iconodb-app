@@ -7,7 +7,7 @@ import { dobrar } from '../glossario/modelo'
 import { alvoDaLigacao, fotografia, ligacaoDaCitacao, obraAgora, pedidosDeLigarOCaso, pedidosDeVoltar, TIPO_DA_CITACAO } from '../revisao/citacoes'
 import { DetalheDoCaso, type CasoEscolhido } from '../revisao/DetalheDoCaso'
 import { desfazerResolvido, marcarComoResolvido } from '../revisao/operacoes'
-import { casosIguais, type Caso, type Fila, type GrupoDaFila } from '../revisao/fila'
+import { casosIguais, ROTULO_DAS_REGIOES, ROTULO_DAS_TRADUCOES, ROTULO_DOS_RASCUNHOS, ROTULO_DOS_VERBETES, type Caso, type Fila, type GrupoDaFila } from '../revisao/fila'
 import { ID_DOS_PARES } from '../revisao/pares'
 import { rotuloDaPendencia } from '../revisao/rotulos'
 import { ROTULO_DOS_SITIOS } from '../sitios/pendencias'
@@ -106,6 +106,26 @@ export function filtrarGrupos(grupos: readonly GrupoDaFila[], filtro: string): G
  * `?filtro=`): voltar de um objeto (o «‹ Revisão» da decisão 85, que leva o caminho com o `?…`) encontra a tela como estava,
  * no mesmo caso. A conta é a de `montarFila`, a mesma do Menu e do ponto da barra.
  */
+/**
+ * As filas que afetam a leitura (R-1, 04/12/2026): vêm abertas, em cima; as outras são o controle do processamento, recolhidas.
+ * Pelo rótulo do grupo (`rotuloDaPendencia`, `fila.ts`).
+ */
+const FILAS_DA_LEITURA: ReadonlySet<string> = new Set([
+  ROTULO_DOS_VERBETES,
+  // os seus objetos sem número e as traduções que mudaram também afetam o que se lê
+  ROTULO_DOS_RASCUNHOS,
+  'Traduções com termo alterado',
+  'Traduções desatualizadas',
+  ROTULO_DAS_TRADUCOES,
+  ROTULO_DOS_SITIOS,
+  'Citações não resolvidas',
+  'Citações ambíguas',
+  'Erros do livro',
+  ROTULO_DAS_REGIOES,
+  'Medidas não organizadas',
+  'Datações não organizadas',
+])
+
 export function Revisao() {
   return (
     <OrigemDosLinks rotulo="Revisão">
@@ -487,6 +507,12 @@ function TelaDaRevisao() {
   const corte = iDosSitios >= 0 ? iDosSitios : 0
   const gruposAntesDosPares = grupos.slice(0, corte)
   const gruposDepoisDosPares = grupos.slice(corte)
+  // Duas partes (R-1, 04/12/2026): «Afeta a leitura», aberta; «Controle do processamento», recolhida (com filtro, aberta).
+  const [controleAberto, setControleAberto] = useState(false)
+  const daLeitura = (g: GrupoDaFila) => FILAS_DA_LEITURA.has(g.rotulo)
+  const doControle = grupos.filter((g) => !daLeitura(g))
+  const casosDoControle = doControle.reduce((n, g) => n + g.quantidade, 0)
+  const mostraControle = controleAberto || !!filtro
   const modo = computador ? 'mac' : 'celular'
   const escolhidoNaLista = computador ? casoNoEndereco : null
   const linhaDoGrupo = (g: GrupoDaFila) => (
@@ -599,8 +625,10 @@ function TelaDaRevisao() {
       ) : fila.grupos.length === 0 && !temPares ? (
         <p className="pagina-consulta-vazio">Nada a revisar.</p>
       ) : (
+        <>
+        <h2 className="revisao-parte">Afeta a leitura</h2>
         <ul className="revisao-tipos" aria-label="Casos por tipo">
-          {gruposAntesDosPares.map(linhaDoGrupo)}
+          {gruposAntesDosPares.filter(daLeitura).map(linhaDoGrupo)}
           {pares && temPares && (
             <li data-grupo={ID_DOS_PARES}>
               <GrupoDosPares
@@ -614,8 +642,27 @@ function TelaDaRevisao() {
               />
             </li>
           )}
-          {gruposDepoisDosPares.map(linhaDoGrupo)}
+          {gruposDepoisDosPares.filter(daLeitura).map(linhaDoGrupo)}
         </ul>
+        {doControle.length > 0 && (
+          <>
+            <h2 className="revisao-parte">
+              <button type="button" className="revisao-parte-botao" aria-expanded={mostraControle} aria-controls="revisao-controle" onClick={() => setControleAberto((a) => !a)}>
+                <span>Controle do processamento</span>
+                <span className="revisao-parte-apoio">
+                  {plural(doControle.length, 'fila', 'filas')} · {plural(casosDoControle, 'caso', 'casos')}
+                </span>
+                <Icon name={mostraControle ? 'recolher' : 'adicionar'} size={18} />
+              </button>
+            </h2>
+            {mostraControle && (
+              <ul id="revisao-controle" className="revisao-tipos" aria-label="Casos de controle do processamento">
+                {doControle.map(linhaDoGrupo)}
+              </ul>
+            )}
+          </>
+        )}
+        </>
       )}
     </>
   )

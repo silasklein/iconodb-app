@@ -92,7 +92,7 @@ const ROTULOS = {
   obra_repetida_no_livro: 'Obras repetidas no livro',
   // motivos de antes que também perdiam o acento no nome de reserva
   citacao_religada_a_volume_proprio: 'Citações religadas ao volume próprio',
-  divergencia_markitdown: 'Divergências com o MarkItDown',
+  divergencia_markitdown: 'Diferenças entre duas leituras do PDF',
   divisao_do_aparato_a_mao: 'Divisões do aparato à mão',
   indice_de_lugares_divergente: 'Entradas divergentes do índice de lugares',
   indice_de_lugares_ilegivel: 'Entradas ilegíveis do índice de lugares',
@@ -101,6 +101,24 @@ const ROTULOS = {
   segmentacao_numero_fora_de_ordem: 'Números fora de ordem na segmentação',
   sem_tabela_para_a_regiao: 'Regiões sem tabela',
   verbete_fora_do_indice: 'Verbetes fora do índice',
+  // os que o pacote real traz e ainda saíam pelo código, sem acento (auditoria de UI de 04/12/2026, R-2)
+  citacao_ambigua: 'Citações ambíguas',
+  ao_sem_anterior: 'Citações «a.O.» sem a anterior',
+  ders_sem_anterior: 'Citações «Ders./Dies.» sem a anterior',
+  pagina_do_ggg_a_o: 'Citações «a.O.» do GGG a conferir',
+  mencao_em_outra_prancha: 'Menções em outra prancha',
+  acento_duvidoso: 'Acentos duvidosos',
+  correcao_fora_dos_campos: 'Correções fora dos campos',
+  sigla_sem_expansao: 'Siglas sem expansão',
+  titulo_fora_do_sumario: 'Títulos fora do sumário',
+  nota_numero_deduzido: 'Notas com número deduzido',
+  achado_ambiguo: 'Achados ambíguos',
+  dados_de_varias_figuras: 'Dados de várias figuras',
+  lacuna_do_pdf: 'Lacunas do PDF',
+  abbildung_sem_regiao: 'Abbildungen sem região',
+  figura_em_duas_pranchas: 'Figuras em duas pranchas',
+  horus_ou_homs: 'Dúvidas entre Hórus e Homs',
+  numero_fora_de_ordem: 'Números fora de ordem',
 } satisfies Record<string, string>
 export const ROTULO_DA_PENDENCIA: Record<string, string> = ROTULOS
 

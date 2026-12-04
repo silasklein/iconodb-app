@@ -669,3 +669,38 @@
     min-height: var(--alvo-mouse);
   }
 }
+
+/* As duas partes da Revisão (R-1, 04/12/2026): «Afeta a leitura», aberta; «Controle do processamento», recolhida. */
+.revisao-parte {
+  margin: 24px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--secundario);
+}
+.revisao-parte-botao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--filete);
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.revisao-parte-botao > span:first-child {
+  flex: 1;
+}
+.revisao-parte-apoio {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
