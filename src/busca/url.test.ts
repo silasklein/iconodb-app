@@ -13,9 +13,11 @@ describe('endereço da busca', () => {
   })
 
   it('escopo desconhecido vira "tudo"; sem q é texto vazio; filtro vazio não conta', () => {
-    expect(lerParametros(new URLSearchParams('escopo=nada&tipo='))).toEqual({ q: '', escopo: 'tudo', filtros: {} })
-    expect(temFiltros({ tipo: [] })).toBe(false)
-    expect(temFiltros({ tipo: ['Selo'] })).toBe(true)
+    expect(lerParametros(new URLSearchParams('escopo=nada&classe='))).toEqual({ q: '', escopo: 'tudo', filtros: {} })
+    // o «tipo» de antes (texto livre) já não é filtro: o endereço velho abre sem ele
+    expect(lerParametros(new URLSearchParams('tipo=Selo'))).toEqual({ q: '', escopo: 'tudo', filtros: {} })
+    expect(temFiltros({ classe: [] })).toBe(false)
+    expect(temFiltros({ classe: ['selo'] })).toBe(true)
   })
 
   it('o estado para o item leva a lista de números, o total e o caminho de volta', () => {

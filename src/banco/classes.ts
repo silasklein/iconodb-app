@@ -139,3 +139,27 @@ export function classeDaCssl(objeto: string | null): Classe {
   if (/^\s*(unknown seal type|material:|corresponds|erroneously|the item)/.test(cabeca) || cabeca.trim() === '') return 'selo'
   return 'selo-estampar'
 }
+
+/**
+ * A classe do objeto SKC pelo tipo que a pessoa escreveu na ficha («Selo.», «Escaravelho de esteatita»…), pela primeira
+ * palavra que diz a classe. Sem nenhuma conhecida: «Sem classe».
+ */
+export function classeDoTipoEmPortugues(tipo: string | null): Classe {
+  const t = (tipo ?? '').toLocaleLowerCase('pt').normalize('NFD').replace(/\p{M}/gu, '')
+  if (/\bimpressao\b/.test(t)) return 'impressao'
+  if (/\bselo cilindrico\b|\bcilindro\b/.test(t)) return 'selo-cilindrico'
+  if (/\b(escaravelho|escaraboide|conoide|selo de estampar|placa)\b/.test(t)) return 'selo-estampar'
+  if (/\bselo\b/.test(t)) return 'selo'
+  if (/\bestatueta|\bplaqueta|\bfigurinha/.test(t)) return 'estatueta'
+  if (/\bestatua\b/.test(t)) return 'estatua'
+  if (/\bescultura\b/.test(t)) return 'escultura'
+  if (/\bmascara\b/.test(t)) return 'mascara'
+  if (/\bsuporte\b|\bmodelo\b/.test(t)) return 'suporte'
+  if (/\brelevo\b/.test(t)) return 'relevo'
+  if (/\bestela\b/.test(t)) return 'estela'
+  if (/\b(recipiente|vaso|tigela|jarro|jarra|calice|cratera|anfora|frasco|bacia)\b/.test(t)) return 'recipiente'
+  if (/\b(pingente|amuleto)\b/.test(t)) return 'pingente'
+  if (/\b(joia|anel|bracelete|colar)\b/.test(t)) return 'joia'
+  if (/\b(altar|incensario)\b/.test(t)) return 'altar'
+  return 'sem'
+}

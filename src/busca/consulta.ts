@@ -10,7 +10,8 @@ import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
 import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
-import { itensDosNomes, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { CLASSES, classeDoTipoEmPortugues, classeValida, rotuloDaClasse, type Classe } from '../banco/classes'
+import { classesDosObjetos, itensDosNomes, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import type { Registro } from '../usuario/fusao'
@@ -73,7 +74,8 @@ export const ROTULO_DO_ESCOPO: Record<Escopo, string> = {
   colecao: 'Coleção',
 }
 
-export const CHAVES_DE_FILTRO = ['publicacao', 'periodo', 'sitio', 'tipo', 'papel', 'elemento', 'nivel', 'modalidade', 'certeza'] as const
+// «Classe» (04/12/2026, B-3) no lugar do «Tipo» de texto livre: o vocabulário do pacote juntado em classes (src/banco/classes.ts)
+export const CHAVES_DE_FILTRO = ['publicacao', 'periodo', 'sitio', 'classe', 'papel', 'elemento', 'nivel', 'modalidade', 'certeza'] as const
 export type ChaveDeFiltro = (typeof CHAVES_DE_FILTRO)[number]
 /** Dentro de uma chave os valores são alternativas (OU); entre chaves, todas valem (E). */
 export type Filtros = Partial<Record<ChaveDeFiltro, readonly string[]>>
@@ -82,7 +84,7 @@ export const ROTULO_DA_CHAVE: Record<ChaveDeFiltro, string> = {
   publicacao: 'Publicação',
   periodo: 'Período',
   sitio: 'Sítio',
-  tipo: 'Tipo',
+  classe: 'Classe do artefato',
   papel: 'Nome na inscrição',
   elemento: 'Elemento teofórico',
   nivel: 'Nível',
@@ -623,7 +625,10 @@ interface Candidato {
   papeis: Set<string>
   /** Os elementos teofóricos dos nomes: o verbete do elemento → o rótulo («-yhw · JHWH»). */
   elementos: Map<string, string>
+  /** A classe do artefato (04/12/2026): «sem» para o objeto sem classe (e o SKC). */
+  classe: Classe
 }
+const ORDEM_DAS_CLASSES: readonly string[] = CLASSES.map((c) => c.codigo)
 
 /** Os papéis do filtro «Nome na inscrição», na ordem dele. */
 const ROTULO_DO_PAPEL: Record<string, string> = {
@@ -645,8 +650,11 @@ function valoresDe(c: Candidato, chave: ChaveDeFiltro): string[] {
       return [c.periodo ?? SEM_VALOR]
     case 'sitio':
       return [c.sitio?.id ?? SEM_VALOR]
-    case 'tipo':
-      return [c.resumo.tipo ?? SEM_VALOR]
+    case 'classe': {
+      // a subclasse vale também pela classe de cima: «Selo» acha os de estampar e os cilíndricos
+      const pai = CLASSES.find((x) => x.codigo === c.classe)?.pai
+      return pai ? [c.classe, pai] : [c.classe]
+    }
     case 'nivel':
       return [...c.niveis]
     case 'modalidade':
@@ -672,7 +680,8 @@ function passa(c: Candidato, filtros: Filtros, ignorar?: ChaveDeFiltro): boolean
 async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly string[], niveis: NiveisDaCamada): Promise<Map<string, Candidato>> {
   const itensPorNumero = await itensDosNumeros(numeros)
   const todosOsItens = unicos([...itensPorNumero.values()].flat())
-  const resumos = new Map((await resumosDosItens(todosOsItens, 'fonte')).map((r) => [r.numero, r]))
+  const [resumosDaLista, classes] = await Promise.all([resumosDosItens(todosOsItens, 'fonte'), classesDosObjetos()])
+  const resumos = new Map(resumosDaLista.map((r) => [r.numero, r]))
   const donoDoItem = new Map<string, string>()
   for (const [numero, itens] of itensPorNumero) for (const i of itens) donoDoItem.set(i, numero)
 
@@ -709,7 +718,7 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
   for (const numero of numeros) {
     const resumo = resumos.get(numero)
     if (!resumo) continue
-    mapa.set(numero, { numero, resumo, publicacoes: new Map(), periodo: null, sitio: null, certeza: null, niveis: new Set(), modalidades: new Set(), papeis: new Set(), elementos: new Map() })
+    mapa.set(numero, { numero, resumo, publicacoes: new Map(), periodo: null, sitio: null, certeza: null, niveis: new Set(), modalidades: new Set(), papeis: new Set(), elementos: new Map(), classe: classes.get(numero) ?? 'sem' })
   }
   for (const l of periodos) {
     const c = mapa.get(s(l.id)!)
@@ -865,6 +874,8 @@ function candidatoSkc(numero: string, r: Registro, estado: Estado, livro: Sitios
     // os nomes da inscrição do objeto (04/12/2026), nos filtros «Nome na inscrição» e «Elemento teofórico»
     papeis: new Set(lerNomes(r.campos).map((n) => n.papel)),
     elementos: new Map(lerNomes(r.campos).flatMap((n) => (n.elemento ? [[n.elemento, n.elementoRotulo ?? n.elemento] as [string, string]] : []))),
+    // a classe pelo tipo escrito na ficha (o objeto SKC não tem o vocabulário do livro)
+    classe: classeDoTipoEmPortugues(tipoCurtoDe(ficha)),
   }
 }
 
@@ -908,7 +919,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
   return CHAVES_DE_FILTRO.map((chave) => {
     const contagem = new Map<string, { rotulo: string; n: number }>()
     const rotuloDe = (valor: string, c?: Candidato): string => {
-      if (valor === SEM_VALOR) return chave === 'sitio' ? 'Sem sítio' : 'Sem tipo'
+      if (valor === SEM_VALOR) return 'Sem sítio'
       switch (chave) {
         case 'publicacao':
           return rotuloDaPublicacaoNaFaceta(valor, c?.publicacoes.get(valor))
@@ -916,8 +927,8 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
           return PERIODOS[valor] ?? valor
         case 'sitio':
           return c?.sitio?.nome ?? valor
-        case 'tipo':
-          return valor
+        case 'classe':
+          return classeValida(valor) ? rotuloDaClasse(valor, true) : valor
         case 'nivel':
           return ROTULO_DO_NIVEL[valor as Nivel] ?? valor
         case 'modalidade':
@@ -945,6 +956,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
     const fim = (o: OpcaoDeFaceta) => (o.valor === SEM_VALOR ? 1 : 0)
     if (chave === 'periodo') opcoes.sort((a, b) => fim(a) - fim(b) || ORDEM_DOS_PERIODOS.indexOf(a.valor) - ORDEM_DOS_PERIODOS.indexOf(b.valor))
     else if (chave === 'nivel') opcoes.sort((a, b) => ['pre_iconographic', 'iconographic', 'iconological'].indexOf(a.valor) - ['pre_iconographic', 'iconographic', 'iconological'].indexOf(b.valor))
+    else if (chave === 'classe') opcoes.sort((a, b) => ORDEM_DAS_CLASSES.indexOf(a.valor) - ORDEM_DAS_CLASSES.indexOf(b.valor))
     else if (chave === 'papel') opcoes.sort((a, b) => ORDEM_DOS_PAPEIS.indexOf(a.valor) - ORDEM_DOS_PAPEIS.indexOf(b.valor))
     else if (chave === 'modalidade') opcoes.sort((a, b) => ['asserted', 'probable', 'possible', 'questioned'].indexOf(a.valor) - ['asserted', 'probable', 'possible', 'questioned'].indexOf(b.valor))
     else opcoes.sort((a, b) => fim(a) - fim(b) || b.n - a.n || comparar(a.rotulo, b.rotulo))

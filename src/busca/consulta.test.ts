@@ -172,7 +172,7 @@ describe('buscar() sobre o pacote sintético', () => {
     const r = await buscar('teste', { ...opcoes, filtros: { nivel: ['iconographic'] } })
     expect(r.totalSemFiltros).toBe(todos.total)
     expect(r.total).toBeLessThan(todos.total)
-    expect(r.facetas.map((f) => f.chave)).toEqual(expect.arrayContaining(['publicacao', 'sitio', 'tipo', 'nivel']))
+    expect(r.facetas.map((f) => f.chave)).toEqual(expect.arrayContaining(['publicacao', 'sitio', 'classe', 'nivel']))
   })
 
   it('limite corta os objetos mas não o total nem a lista ordenada de números', async () => {

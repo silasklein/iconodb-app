@@ -647,7 +647,8 @@ describe('buscar() junta o pacote e a camada do usuário', () => {
     )
     expect(faceta(todos, 'nivel')).toEqual([['iconological', 1]])
 
-    const so = await m.consulta.buscar('zebu', { ...opcoes, filtros: { tipo: ['Selo'] } })
+    // a classe do artefato (04/12/2026, no lugar do «Tipo»): a do objeto SKC sai do tipo da ficha («Selo.»)
+    const so = await m.consulta.buscar('zebu', { ...opcoes, filtros: { classe: ['selo'] } })
     expect(numeros(so)).toEqual(['BA00007'])
     expect(so.usuario).toEqual([]) // um acerto sem objeto não tem tipo: não passa por um filtro de objeto
     expect(numeros(await m.consulta.buscar('zebu', { ...opcoes, filtros: { periodo: ['CA'] } }))).toEqual(['CA00005'])
