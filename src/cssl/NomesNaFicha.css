@@ -21,6 +21,7 @@
   color: inherit;
 }
 .nome-outra,
+.nome-lingua,
 .nome-identificacao,
 .nome-fragmento {
   color: #a3a3a3;
@@ -49,5 +50,10 @@
 }
 .nomes-com-elemento a {
   color: inherit;
+  text-underline-offset: 3px;
+}
+.nome-titulo a {
+  color: inherit;
+  text-decoration-color: #6b6b6b;
   text-underline-offset: 3px;
 }

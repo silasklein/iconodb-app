@@ -156,11 +156,16 @@ export interface NomeNaInscricao {
   elementos: ElementoDoNome[]
   /** Outras leituras do mesmo nome (os verbetes delas). */
   alternativas: { glId: string; pt: string; he: string | null }[]
+  /** As partes do título como verbetes («servo do rei»): achadas pela busca (usuário, 04/12). */
+  titulos: { glId: string; pt: string }[]
 }
 
 export interface InscricaoCssl {
   leituras: LeituraDaInscricao[]
   nomes: NomeNaInscricao[]
+  /** A língua do registro e de onde vem (Avigad e Sass 1997 nº…, a CSSL, o usuário); null num pacote sem a coluna. */
+  lingua: string | null
+  linguaFonte: string | null
 }
 
 export type CampoComLinks = 'iconografia' | 'objeto' | 'contexto' | 'datacao' | 'acervo' | 'bibliografia'
@@ -330,7 +335,7 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
   ])
   // os verbetes das leituras alternativas e dos elementos à vista nos fragmentos
   const ids = new Set<string>()
-  for (const l of nomes) for (const x of [...lista(l.alternativas), ...lista(l.elementos)]) ids.add(x)
+  for (const l of nomes) for (const x of [...lista(l.alternativas), ...lista(l.elementos), ...lista(l.titulos)]) ids.add(x)
   const verbetes = new Map(
     (ids.size === 0
       ? []
@@ -348,7 +353,9 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
   }
   for (const l of leituras) {
     const u = s(l.uuid)!
-    const i = saida.get(u) ?? { leituras: [], nomes: [] }
+    const i = saida.get(u) ?? { leituras: [], nomes: [], lingua: null, linguaFonte: null }
+    i.lingua ??= s(l.lingua)
+    i.linguaFonte ??= s(l.lingua_fonte)
     i.leituras.push({
       fonte: s(l.fonte) as LeituraDaInscricao['fonte'],
       estado: s(l.estado) ?? '',
@@ -362,7 +369,7 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
   }
   for (const l of nomes) {
     const u = s(l.uuid)!
-    const i = saida.get(u) ?? { leituras: [], nomes: [] }
+    const i = saida.get(u) ?? { leituras: [], nomes: [], lingua: null, linguaFonte: null }
     const gl = s(l.gl_id)
     const titulo = objeto<{ pt?: string; de?: string }>(l.titulo)
     const genero = s(l.genero)
@@ -391,6 +398,10 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
       alternativas: lista(l.alternativas).flatMap((id) => {
         const g = verbetes.get(id)
         return g ? [{ glId: id, pt: s(g.pt) ?? s(g.de) ?? id, he: s(g.he) }] : []
+      }),
+      titulos: lista(l.titulos).flatMap((id) => {
+        const g = verbetes.get(id)
+        return g ? [{ glId: id, pt: s(g.pt) ?? s(g.de) ?? id }] : []
       }),
     })
     saida.set(u, i)

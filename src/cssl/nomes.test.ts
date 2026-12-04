@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
-import { AZA, GEMARIAS, JHWH, UZA, YHW, pacoteComNomes } from '../../tests/suporte/csslComNomes'
+import { AZA, GEMARIAS, JHWH, SERVO, UZA, YHW, pacoteComNomes } from '../../tests/suporte/csslComNomes'
 import { RAIZ_DO_PACOTE_SINTETICO } from '../../tests/suporte/fonteDeTeste'
 import { reabrirBanco, usarMotor } from '../banco/cliente'
 import { verbete } from '../banco/consultas'
@@ -102,4 +102,16 @@ it('os filtros «Nome na inscrição» e «Elemento teofórico»', async () => {
   expect(el.opcoes.map((o) => [o.rotulo, o.n])).toEqual([['-yhw · JHWH', 2]])
   const so = await buscar('Javé', { escopo: 'tudo', filtros: { elemento: [YHW] }, tabela })
   expect(so.numeros.sort()).toEqual(['F200002', 'PE00005'])
+})
+
+it('o título é um verbete: a ficha liga a ele e a busca por «servo do rei» acha o selo (usuário, 04/12 08:02)', async () => {
+  const [r] = await csslDosItens(['TESTEG-0002'])
+  expect(r!.inscricao!.nomes[0]!.titulos).toEqual([{ glId: SERVO, pt: 'servo do rei' }])
+  expect((await buscar('servo do rei', { escopo: 'tudo', filtros: {}, tabela })).numeros).toContain('F200002')
+  expect((await verbete(SERVO))!.objetos.map((o) => o.numero)).toEqual(['F200002'])
+})
+
+it('a língua do registro e de onde ela vem', async () => {
+  const [r] = await csslDosItens(['TESTEN-G0013'])
+  expect(r!.inscricao).toMatchObject({ lingua: 'hebraico', linguaFonte: 'Avigad e Sass 1997, nº 470' })
 })

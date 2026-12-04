@@ -71,6 +71,12 @@ function Inscricao({ i }: { i: InscricaoCssl }) {
       {outras.map((l, k) => (
         <LeituraOutra key={k} l={l} />
       ))}
+      {i.lingua && (
+        <small className="nome-lingua">
+          Língua: {lingua(i.lingua)}
+          {i.linguaFonte ? ` (${i.linguaFonte})` : ''}
+        </small>
+      )}
     </span>
   )
 }
@@ -83,6 +89,28 @@ function LeituraOutra({ l }: { l: LeituraDaInscricao }) {
     </small>
   )
 }
+
+/** O título da pessoa: as partes ligadas aos verbetes delas (achadas pela busca), ou o texto num pacote sem eles. */
+function Titulo({ n }: { n: NomeNaInscricao }) {
+  if (n.titulos.length === 0) return n.titulo ? <span className="nome-titulo">{n.titulo}</span> : null
+  return (
+    <span className="nome-titulo">
+      {n.titulos.map((t, k) => (
+        <span key={t.glId}>
+          {k > 0 && ', '}
+          <Link to={`/verbete/${encodeURIComponent(t.glId)}`}>{t.pt}</Link>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+const LINGUA: Record<string, string> = { fenicio: 'fenício', egipcio: 'egípcio', acadio: 'acádio', 'atribuicao duvidosa': 'atribuição duvidosa' }
+const lingua = (l: string) =>
+  l
+    .split(/( ou |-)/)
+    .map((x) => LINGUA[x] ?? x)
+    .join('')
 
 function Elementos({ n }: { n: NomeNaInscricao }) {
   return (
@@ -111,7 +139,7 @@ function Nome({ n }: { n: NomeNaInscricao }) {
           <Translit texto={n.leitura} /> <small className="nome-fragmento">fragmento</small>
           <Elementos n={n} />
         </span>
-        {n.titulo && <span className="nome-titulo">{n.titulo}</span>}
+        <Titulo n={n} />
       </span>
     )
   }
@@ -154,7 +182,7 @@ function Nome({ n }: { n: NomeNaInscricao }) {
           {d.he && <Hebraico texto={d.he} />} <Translit texto={leitura} /> <Marcas fontes={d.fontes} />
         </span>
       ))}
-      {n.titulo && <span className="nome-titulo">{n.titulo}</span>}
+      <Titulo n={n} />
       {id && (
         <small className="nome-identificacao">
           {JUIZO[id.juizo] ?? ''}

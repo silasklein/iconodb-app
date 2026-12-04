@@ -77,6 +77,8 @@ it('a leitura divergente do PN lado a lado com a marca; o título; o fragmento s
   expect(pai).toHaveTextContent('fragmento')
   expect(within(pai).queryByRole('link')).toBeNull()
   expect(within(dono).getByRole('link', { name: 'Uza' })).toBeInTheDocument()
+  expect(within(dono).getByRole('link', { name: 'servo do rei' })).toBeInTheDocument()
+  expect(await valorDe('Inscrição')).toHaveTextContent('Língua: aramaico ou amonita (Avigad e Sass 1997, nº 1110)')
   const avo = await valorDe('Avô')
   expect(within(avo).getByRole('link', { name: '-yhw' })).toBeInTheDocument()
 })
