@@ -88,7 +88,7 @@ describe('o livro em capítulos nas Coleções (Tarefa 24a da Nunn)', () => {
       expect(await screen.findByText('sem figura no livro', { selector: '.sem-figura-cartao' })).toBeInTheDocument()
       if (nome === 'computador') {
         // o cartão grande: o rótulo impresso na linha da origem
-        expect(screen.getByText('TESTEN Gl. 12', { exact: false, selector: '.cartao-sitio' })).toBeInTheDocument()
+        expect(screen.getByText('TESTEN Gl. 12', { exact: false, selector: '.cartao-fonte' })).toBeInTheDocument()
         expect(screen.getByText('4 peças · 3 seções · catálogo Gl. 12–13a', { selector: '.grupo-dividido-contagem' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'Todas as peças do capítulo, 4 peças' })).toHaveAttribute('aria-current', 'true')
       }
