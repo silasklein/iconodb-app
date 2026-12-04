@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import type { Verbete } from '../banco/tipos'
 import '../cssl/NomesNaFicha.css'
+import { comMarcasDasBases } from '../cssl/MarcaDaBase'
 import {
   CHAVES_DE_FILTRO,
   ESCOPOS,
@@ -595,7 +596,7 @@ function VerbeteEmDestaque({ verbete, computador }: { verbete: Verbete; computad
         {verbete.objetos.length.toLocaleString('pt-BR')} {verbete.objetos.length === 1 ? 'objeto' : 'objetos'} com {verbete.hipoteses.length.toLocaleString('pt-BR')}{' '}
         {verbete.hipoteses.length === 1 ? 'hipótese' : 'hipóteses'}
         {np && np.elementos.map((e) => ` · ${e.forma}${e.divindade ? `, ${e.divindade.pt}` : ''}`).join('')}
-        {np?.foraDaCssl && ` · fora da CSSL: ${np.foraDaCssl}`}
+        {np?.foraDaCssl && <> · fora da CSSL: {comMarcasDasBases(np.foraDaCssl)}</>}
       </p>
       <dl>
         {np && (

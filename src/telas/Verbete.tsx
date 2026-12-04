@@ -9,6 +9,7 @@ import { EditorDaForma } from '../glossario/EditorDaForma'
 import { LinhasDeHipoteseSkc } from '../glossario/LinhasDeHipoteseSkc'
 import { eVerbeteSkc, outrasInteiras, type CamposCompletos, ROTULO_DO_GENERO, ROTULO_DO_NUMERO, ROTULO_DO_TIPO } from '../glossario/modelo'
 import { VerbeteSkc } from '../glossario/VerbeteSkc'
+import { comMarcasDasBases, MarcaDaBase } from '../cssl/MarcaDaBase'
 import { useNomesSkcDoElemento, useObjetosSkcComVerbete } from '../objetos-skc/nomesNosObjetos'
 import { nivelDaHipoteseDoLivro, useNiveisDaCamada } from '../hipoteses/niveis'
 import { EditarCamposDoVerbete, FormaNaLingua, ListaDeOutras } from '../glossario/CamposDoVerbete'
@@ -281,7 +282,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
 }
 
 const POSICAO: Record<string, string> = { prefixo: 'prefixo', sufixo: 'sufixo' }
-const FONTE_DO_ELEMENTO: Record<string, string> = { onomasticon: 'Onomasticon.net', automatico: 'regra automática', usuario: 'usuário' }
+const FONTE_DO_ELEMENTO: Record<string, string> = { automatico: 'regra automática', usuario: 'usuário' }
 
 /** As linhas do verbete de nome pessoal (camada dos nomes): a transliteração em itálico, as línguas, o elemento, o fora da CSSL. */
 function LinhasDoNomePessoal({ n }: { n: NonNullable<VerbeteCompleto['nomePessoal']> }) {
@@ -310,7 +311,7 @@ function LinhasDoNomePessoal({ n }: { n: NonNullable<VerbeteCompleto['nomePessoa
                   <Link to={`/verbete/${encodeURIComponent(e.divindade.id)}`}>{e.divindade.pt}</Link>
                 </>
               )}{' '}
-              <small>({FONTE_DO_ELEMENTO[e.fonte] ?? e.fonte})</small>
+              {e.fonte === 'onomasticon' ? <MarcaDaBase sigla="ONOM" /> : <small>({FONTE_DO_ELEMENTO[e.fonte] ?? e.fonte})</small>}
             </li>
           ))}
         </ul>
@@ -319,7 +320,7 @@ function LinhasDoNomePessoal({ n }: { n: NonNullable<VerbeteCompleto['nomePessoa
         {n.lema && <Link to={`/verbete/${encodeURIComponent(n.lema.id)}`}>{n.lema.pt}</Link>}
       </Linha>
       <Linha rotulo="Fora da CSSL" vazio={!n.foraDaCssl}>
-        {n.foraDaCssl}
+        {n.foraDaCssl && comMarcasDasBases(n.foraDaCssl)}
       </Linha>
     </>
   )

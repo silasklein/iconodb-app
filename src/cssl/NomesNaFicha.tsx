@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { InscricaoCssl, LeituraDaInscricao, NomeNaInscricao, RegistroCssl } from './consultas'
 import { nomeDaLingua } from '../objetos-skc/inscricao'
-import { MarcaDaFonte } from './NaPagina'
+import { MarcaDaBase } from './MarcaDaBase'
 import './NomesNaFicha.css'
 
 const ROTULO: Record<string, [string, string]> = {
@@ -40,7 +40,7 @@ function Marcas({ fontes }: { fontes: readonly string[] }) {
   return (
     <>
       {fontes.map((f) => (
-        <MarcaDaFonte key={f} texto={f} />
+        <MarcaDaBase key={f} sigla={f} />
       ))}
     </>
   )

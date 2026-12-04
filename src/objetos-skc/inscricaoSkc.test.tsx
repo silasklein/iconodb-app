@@ -87,7 +87,7 @@ it('a ficha do objeto SKC: a inscrição e os nomes, com a marca «SKC» e a lí
   const insc = await valorDe('Inscrição')
   expect(within(insc).getByText('לגמריהו בן שפן')).toHaveAttribute('dir', 'rtl')
   expect(within(insc).getByText('lgmryhw bn špn').tagName).toBe('I')
-  expect(within(insc).getAllByTestId('marca-da-fonte').map((m) => m.textContent)).toEqual(['SKC'])
+  expect(within(insc).getAllByTestId('marca-da-fonte').map((m) => m.querySelector('.marca-skc')!.textContent)).toEqual(['SKC'])
   expect(insc).toHaveTextContent('«(Pertencente) a Gemarias, filho de Safã»')
   expect(insc).toHaveTextContent('Língua: hebraico (você)')
   const dono = await valorDe('Dono')
