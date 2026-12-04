@@ -136,6 +136,27 @@ describe('acharLinks', () => {
     expect(links.map((l) => [recorte(texto, l), l.destino])).toEqual([['2', '/item/CA00002']])
   })
 
+  it('a numeração é única na obra: a leitura do volume IV liga as remissões aos volumes I e II (pedido do usuário, 04/12/2026)', () => {
+    const fonte = { fonte: 'TESTE IV: 1378', itemId: 'TESTE-1378', bibliografia: [] }
+    const remissoes = [rem('CA00571', 'TESTE II: 571'), rem('CA00578', 'TESTE II: 578'), rem('CA00625', 'TESTE II: 625'), rem('CA01376', 'TESTE IV: 1376')]
+    const texto = 'um inimigo à maneira tradicional (578). Ele caminha (sobre a postura dos corpos, cf. 571.625). O tronco do homem (1376).'
+    expect(acharLinks(texto, [], { ...fonte, remissoes }).map((l) => [recorte(texto, l), l.destino])).toEqual([
+      ['578', '/item/CA00578'],
+      ['571', '/item/CA00571'],
+      ['625', '/item/CA00625'],
+      ['1376', '/item/CA01376'],
+    ])
+    const t2 = 'caminha, de maneira tradicional (125), sobre um inimigo'
+    expect(acharLinks(t2, [], { ...fonte, remissoes: [rem('CA00125', 'TESTE I: 125')] }).map((l) => recorte(t2, l))).toEqual(['125'])
+    const t3 = 'a subjugação dos inimigos (141-142.638).'
+    const r3 = [rem('CA00141', 'TESTE I: 141'), rem('CA00142', 'TESTE I: 142'), rem('CA00638', 'TESTE II: 638')]
+    expect(acharLinks(t3, [], { ...fonte, remissoes: r3 }).map((l) => [recorte(t3, l), l.destino])).toEqual([
+      ['141', '/item/CA00141'],
+      ['142', '/item/CA00142'],
+      ['638', '/item/CA00638'],
+    ])
+  })
+
   it('remissão órfã (sem número no pacote) ou de outra obra não vira link', () => {
     const texto = 'veja (cf. 2) e (cf. 7).'
     const links = acharLinks(texto, [], { ...base, bibliografia: [], remissoes: [rem(null, null), rem('BA00007', 'OUTRA I: 7')] })

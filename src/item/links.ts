@@ -8,7 +8,7 @@ export interface Ocupado {
 }
 
 interface Contexto {
-  /** O rótulo da leitura ("TESTE I: 1"): a remissão só vale dentro da mesma obra e volume. */
+  /** O rótulo da leitura ("TESTE I: 1"): a remissão só vale dentro da mesma obra (em qualquer volume dela). */
   fonte: string
   /** O item da leitura: só as referências bibliográficas dele (ou sem item) entram. */
   itemId: string
@@ -36,6 +36,12 @@ const ROTULO_IMPRESSO = /^([^:,]+?)\s(?:Gl\.|Tf\.|Abb\.)\s*\S+$/
 
 /** "TESTE I: 2" (ou "TESTE I, 2") → "TESTE I" (a obra e o volume); «Nunn Gl. 12» → «Nunn». */
 const obraDe = (origem: string) => ROTULO_IMPRESSO.exec(origem)?.[1] ?? origem.replace(/[,:]\s*[^,:]*$/, '')
+
+/**
+ * A obra sem o volume («IPIAO IV» → «IPIAO»; «GGG» e «Nunn» ficam). A numeração do catálogo é única na obra, de um volume ao
+ * outro (o id do item é `<SIGLA>-<número>`): a descrição do IPIAO IV remete ao 125 do volume I (pedido do usuário, 04/12/2026).
+ */
+const obraSemVolume = (origem: string) => obraDe(origem).replace(/\s+[IVXLC]+$/, '')
 
 const LETRA_OU_NUMERO = /[\p{L}\p{N}]/u
 
@@ -152,10 +158,10 @@ export function acharLinks(texto: string, ocupados: readonly Ocupado[], ctx: Con
     }
   }
 
-  const obra = obraDe(ctx.fonte)
+  const obra = obraSemVolume(ctx.fonte)
   for (const r of ctx.remissoes) {
     const numero = numeroDoCatalogo(r.origem)
-    if (!r.numero || !numero || obraDe(r.origem!) !== obra) continue
+    if (!r.numero || !numero || obraSemVolume(r.origem!) !== obra) continue
     const i = melhor(numero, (i, f) => prioridadeDaRemissao(texto, i, f))
     if (i >= 0) tomar(i, i + numero.length, `/item/${encodeURIComponent(r.numero)}`, `Abrir ${r.numero}, ${r.origem}`)
   }
