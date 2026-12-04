@@ -4,6 +4,7 @@ import '@fontsource/geist-sans/500.css'
 import '@fontsource/geist-sans/600.css'
 import '@fontsource/geist-mono/400.css'
 import '@fontsource/geist-mono/500.css'
+import './ui/hebraico.css'
 import './ui/tokens.css'
 
 import { StrictMode } from 'react'

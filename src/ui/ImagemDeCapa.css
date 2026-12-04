@@ -3,3 +3,15 @@
   display: block;
   mix-blend-mode: multiply;
 }
+/* Entra com um esmaecimento curto, em vez de surgir de repente (auditoria de UI de 04/12/2026, I-2). O espaço já está
+   reservado pela caixa da capa: nada se desloca. */
+@media (prefers-reduced-motion: no-preference) {
+  .imagem-capa {
+    animation: capa-entra 240ms ease-out;
+  }
+}
+@keyframes capa-entra {
+  from {
+    opacity: 0;
+  }
+}

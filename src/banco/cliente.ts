@@ -116,11 +116,21 @@ function motor(): Motor {
  */
 function guardar(promessa: Promise<EstadoBanco>): Promise<EstadoBanco> {
   aberto = promessa
+  abertoPronto = false
   const esquecer = () => {
     if (aberto === promessa) aberto = null
   }
-  promessa.then((e) => e.estado !== 'aberto' && esquecer(), esquecer)
+  promessa.then((e) => {
+    if (e.estado !== 'aberto') esquecer()
+    else if (aberto === promessa) abertoPronto = true
+  }, esquecer)
   return promessa
+}
+
+let abertoPronto = false
+/** O banco já terminou de abrir (para a tela dizer «Abrindo os livros…» no lugar de «Buscando…», I-3 de 04/12/2026). */
+export function bancoJaAberto(): boolean {
+  return aberto !== null && abertoPronto
 }
 
 const ouvintesDeReabertura = new Set<() => void>()

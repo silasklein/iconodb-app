@@ -392,7 +392,7 @@
 }
 .form-hebraico,
 .form-campo input.form-hebraico {
-  font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Times New Roman', serif;
+  font-family: var(--fonte-texto); /* o hebraico em Rubik (hebraico.css) */
   font-size: 18px;
 }
 .objeto-editar-inscricao,

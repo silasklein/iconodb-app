@@ -11,8 +11,8 @@
 }
 .nome-he {
   unicode-bidi: isolate;
-  font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Times New Roman', serif;
-  font-size: 1.15em;
+  font-family: var(--fonte-texto); /* o hebraico em Rubik (hebraico.css) */
+  font-size: 1.05em;
 }
 .nome-translit {
   font-style: italic;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
+import { bancoJaAberto } from '../banco/cliente'
 import type { Verbete } from '../banco/tipos'
 import '../cssl/NomesNaFicha.css'
 import { comMarcasDasBases } from '../cssl/MarcaDaBase'
@@ -330,7 +331,8 @@ export function Busca() {
 
             {estado.fase === 'buscando' && (
               <p className="busca-aviso" role="status">
-                Buscando…
+                {/* Logo depois de abrir o app, a primeira busca espera os livros abrirem (I-3): diz o motivo. */}
+                {bancoJaAberto() ? 'Buscando…' : 'Abrindo os livros…'}
               </p>
             )}
 

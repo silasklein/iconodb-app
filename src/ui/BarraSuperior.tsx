@@ -125,9 +125,11 @@ export function BarraSuperior({ busca = true }: Props) {
         )}
       </div>
       <nav className="barra-direita" aria-label="Navegação">
-        {secoes.map((s) => (
-          <IconButton key={s.chave} icon={s.icone} label={s.rotulo} shortcut={s.atalho} href={`#/${s.chave}`} atual={secao === s.chave} />
-        ))}
+        {/* No Início, os quatro já estão como links embaixo da busca (auditoria de UI de 04/12/2026, I-1). */}
+        {pathname !== '/' &&
+          secoes.map((s) => (
+            <IconButton key={s.chave} icon={s.icone} label={s.rotulo} shortcut={s.atalho} href={`#/${s.chave}`} atual={secao === s.chave} />
+          ))}
         <IconButton
           icon="revisao"
           label={rotuloDaRevisao}

@@ -34,9 +34,9 @@
   --filete: var(--filete-consulta);
 
   /* Tipografia */
-  --fonte-titulo: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --fonte-texto: 'Geist Sans', 'Geist', system-ui, sans-serif;
-  --fonte-codigo: 'Geist Mono', ui-monospace, monospace;
+  --fonte-titulo: 'Rubik Hebraico', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --fonte-texto: 'Rubik Hebraico', 'Geist Sans', 'Geist', system-ui, sans-serif;
+  --fonte-codigo: 'Rubik Hebraico', 'Geist Mono', ui-monospace, monospace;
 
   /* Medidas */
   --barra-superior: 48px;

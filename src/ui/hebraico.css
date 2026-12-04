@@ -1,0 +1,30 @@
+/*
+ * O hebraico em Rubik, sem serifa (pedido de 04/12/2026). A família «Rubik Hebraico» cobre só o bloco hebraico
+ * (unicode-range): posta antes da Geist e da Plus Jakarta nas pilhas de fontes (tokens.css), vale para toda letra
+ * hebraica do app, com ou sem lang="he", e não toca o latim. Só o recorte hebraico da Rubik é baixado, e só quando
+ * uma página tem hebraico.
+ */
+@font-face {
+  font-family: 'Rubik Hebraico';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/rubik/files/rubik-hebrew-400-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: 'Rubik Hebraico';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/rubik/files/rubik-hebrew-500-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: 'Rubik Hebraico';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/rubik/files/rubik-hebrew-600-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+FB1D-FB4F;
+}
