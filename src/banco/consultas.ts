@@ -2657,7 +2657,7 @@ async function lerClasses(): Promise<ReadonlyMap<string, ClasseComFonte>> {
     )
     for (const l of daCssl) guardar(s(l.numero), classeDaCssl(s(l.texto)), 'CSSL')
   }
-  // 4. o marfim (05/12/2026): o objeto de marfim que ficou sem classe ou só em «Outros», pelo material no campo 5 ou 11
+  // 4. o marfim (05/12/2026): o objeto de marfim que ficou sem classe, pelo material no campo 5 ou 11
   const deMarfim = (
     await Promise.all(
       (await publicacoesAbertas()).map((p) =>
@@ -2671,8 +2671,7 @@ async function lerClasses(): Promise<ReadonlyMap<string, ClasseComFonte>> {
   for (const l of deMarfim) {
     const numero = s(l.numero)
     if (!numero) continue
-    const atual = mapa.get(numero)
-    if (!atual || atual.classe === 'outros') mapa.set(numero, { classe: 'marfim', fonte: s(l.sigla) ?? '' })
+    if (!mapa.has(numero)) mapa.set(numero, { classe: 'marfim', fonte: s(l.sigla) ?? '' })
   }
   return mapa
 }

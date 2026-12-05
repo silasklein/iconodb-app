@@ -8,9 +8,9 @@
  * 2. a série do livro em capítulos (a Nunn): G = Selo (de estampar ou cilíndrico, pela parte do catálogo), T = Estatueta,
  *    S = Escultura, R = Relevo, K = Recipiente (o catálogo da cerâmica);
  * 3. a CSSL: a primeira expressão do campo «objeto» (Scarab, Cylinder seal, Seal impression…).
- * 4. o marfim (pedido de 05/12/2026): o objeto de marfim sem classe própria (ou só «Outros») — placas, incrustações, caixas,
- *    pentes, entalhes — pelo material no campo 5 ou 11 do livro («Elfenbein», «ivory»). O selo, a estatueta, o relevo ou o
- *    recipiente de marfim ficam na classe deles.
+ * 4. o marfim (pedido de 05/12/2026): classe de artefato própria (categoria difusa, de propósito). Automática só para o objeto
+ *    de marfim sem nenhuma outra classe, pelo material no campo 5 ou 11 do livro («Elfenbein», «ivory»); nos outros, o
+ *    usuário a escolhe na ficha.
  * Sem nenhuma: «Sem classe» (as figuras do GGG sem ligação, a parte do IPIAO não examinada, os objetos SKC).
  *
  * Só funções puras: as consultas estão em `consultas.ts` (`classesDosObjetos`).
