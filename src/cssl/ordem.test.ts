@@ -52,12 +52,17 @@ describe('imagensComCssl', () => {
   it('volumes VI e VII (pelo crédito; 05/12/2026): as imagens deles vêm primeiro, antes do desenho do IPIAO e da outra CSSL', () => {
     const vii = { ...registro([cssl(5, 'foto', '© CSSL VII · CSSL, Megiddo 508 · CC BY-NC-ND 4.0'), cssl(4, 'desenho', '© CSSL VII · CSSL, Megiddo 508 · CC BY-NC-ND 4.0')]), uuid: 'V' }
     const r = imagensComCssl([livro('IMG-IPIAO-0315-1', 'traco', 1), livro('IMG-GGG-0034c-1', 'traco', 2)], [registro([cssl(1, 'desenho')]), vii])
-    expect(r.map((i) => [i.id, i.ordinal])).toEqual([['CSSL-U-4', 1], ['CSSL-U-5', 2], ['IMG-IPIAO-0315-1', 3], ['CSSL-U-1', 4]])
+    expect(r.map((i) => [i.id, i.ordinal])).toEqual([['CSSL-U-4', 1], ['IMG-IPIAO-0315-1', 2], ['CSSL-U-5', 3], ['CSSL-U-1', 4]])
   })
   it('o crédito do VI também vale; uma imagem de outro volume não', () => {
     const vi = cssl(2, 'desenho', '© CSSL VI (Uehlinger et al. 2025) · CSSL, Lachish 1 · CC BY-NC-ND 4.0')
     const r = imagensComCssl([livro('IMG-IPIAO-0001-1', 'traco', 1)], [registro([cssl(1, 'desenho'), vi])])
     expect(r.map((i) => i.id)).toEqual(['CSSL-U-2', 'IMG-IPIAO-0001-1', 'CSSL-U-1'])
+  })
+  it('VII só com a prancha (PNG, sem desenho): o desenho do livro continua o primeiro', () => {
+    const p = cssl(7, 'foto', '© CSSL VII · CSSL, Megiddo 238 · CC BY-NC-ND 4.0')
+    const r = imagensComCssl([livro('IMG-IPIAO-0001-1', 'traco', 1)], [registro([p])])
+    expect(r.map((i) => i.id)).toEqual(['IMG-IPIAO-0001-1', 'CSSL-U-7'])
   })
   it('volume VII sem imagem: vale a regra de antes', () => {
     const r = imagensComCssl([livro('IMG-IPIAO-0315-1', 'traco', 1)], [registro([cssl(1, 'desenho')]), registro([])])

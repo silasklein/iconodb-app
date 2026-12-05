@@ -9,8 +9,9 @@
  * imagem), os desenhos da CSSL vêm primeiro, depois as imagens do livro, depois as fotos da CSSL.
  *
  * Os volumes VI e VII da CSSL (regra do usuário de 05/12/2026): os autores do GGG e do IPIAO revisaram os desenhos para
- * esses volumes, e as imagens deles são as melhores. Quando um registro do VI ou do VII tem imagem, as dele vêm primeiro
- * (o desenho da base, depois a prancha), antes das do livro e das dos outros registros. As imagens do VI e do VII se
+ * esses volumes, e as imagens deles são as melhores. O desenho da base de um registro do VI ou do VII vem primeiro (é a
+ * capa do objeto), antes das imagens do livro; a prancha composta do VI/VII vem depois das do livro (corrigido em
+ * 05/12/2026, 13:11: uma prancha nunca passa à frente de um desenho). As imagens do VI e do VII se
  * reconhecem pelo crédito («© CSSL VI (Uehlinger et al. 2025) · …», «© CSSL VII · …»), não pelo DOI (o VII ainda não tem).
  * A ordem escolhida pela pessoa continua valendo acima de tudo isto.
  */
@@ -26,7 +27,11 @@ export function imagensComCssl<T extends Imagem>(livro: readonly T[], registros:
   const desenhos = outras.filter((i) => i.tipo === 'desenho')
   const fotos = outras.filter((i) => i.tipo !== 'desenho')
   const resto = livro[0]?.display_mode === 'traco' || desenhos.length === 0 ? [...livro, ...desenhos, ...fotos] : [...desenhos, ...livro, ...fotos]
-  const ordem = [...revisadas.filter((i) => i.tipo === 'desenho'), ...revisadas.filter((i) => i.tipo !== 'desenho'), ...resto]
+  const desenhosRevisados = revisadas.filter((i) => i.tipo === 'desenho')
+  const pranchasRevisadas = revisadas.filter((i) => i.tipo !== 'desenho')
+  const ordem = desenhosRevisados.length > 0
+    ? [...desenhosRevisados, ...livro.filter((i) => resto.includes(i)), ...pranchasRevisadas, ...resto.filter((i) => !livro.includes(i as T))]
+    : [...(livro[0]?.display_mode === 'traco' ? [] : pranchasRevisadas), ...resto, ...(livro[0]?.display_mode === 'traco' ? pranchasRevisadas : [])]
   // A posição na lista é o número que a tela mostra («Imagem 2 de …»): as da CSSL entram na conta.
   return ordem.map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
 }
