@@ -1,6 +1,6 @@
 /** A ordem das imagens de um objeto (27/11/2026), com o IndexedDB de teste. Só ids TESTE. */
 import { estadoAtual, registrar } from '../usuario/estado'
-import { aplicarOrdem, gravarOrdem, moverImagemPara, ordemDoObjeto, primeiraDaOrdem, voltarAOrdemPadrao } from './ordem'
+import { aplicarOrdem, gravarOrdem, moverImagemPara, ocultarImagem, ocultasDoObjeto, ordemDoObjeto, primeiraDaOrdem, restaurarImagem, voltarAOrdemPadrao } from './ordem'
 
 const img = (id: string, ordinal: number) => ({ id, ordinal })
 
@@ -69,5 +69,32 @@ describe('primeiraDaOrdem (a capa)', () => {
     expect(primeiraDaOrdem(estadoAtual(), 'CA90004')).toBeNull()
     await gravarOrdem('CA90004', ['IM-naoexiste-1', 'TESTE-0001-2', 'TESTE-0001-1'])
     expect(primeiraDaOrdem(estadoAtual(), 'CA90004')).toBe('TESTE-0001-2')
+  })
+})
+
+describe('remover e restaurar (05/12/2026)', () => {
+  it('remover grava só as removidas (sem ordem escolhida); restaurar tira da lista; vale depois de «Ordem padrão»', async () => {
+    const alvo = 'CA90009'
+    expect(ocultasDoObjeto(estadoAtual(), alvo)).toEqual([])
+    await ocultarImagem(alvo, 'IMG-TESTE-0001-1')
+    await ocultarImagem(alvo, 'IMG-TESTE-0001-1')   // de novo: nada muda
+    expect(ocultasDoObjeto(estadoAtual(), alvo)).toEqual(['IMG-TESTE-0001-1'])
+    expect(ordemDoObjeto(estadoAtual(), alvo)).toBeNull()
+    await gravarOrdem(alvo, ['CSSL-teste-1', 'IMG-TESTE-0001-1'])
+    await ocultarImagem(alvo, 'CSSL-teste-2')
+    expect(ordemDoObjeto(estadoAtual(), alvo)).toEqual(['CSSL-teste-1', 'IMG-TESTE-0001-1'])   // a ordem fica
+    await voltarAOrdemPadrao(alvo)
+    expect(ordemDoObjeto(estadoAtual(), alvo)).toBeNull()
+    expect(ocultasDoObjeto(estadoAtual(), alvo)).toEqual(['IMG-TESTE-0001-1', 'CSSL-teste-2'])   // as removidas ficam
+    await restaurarImagem(alvo, 'IMG-TESTE-0001-1')
+    expect(ocultasDoObjeto(estadoAtual(), alvo)).toEqual(['CSSL-teste-2'])
+  })
+
+  it('a capa pula a removida', async () => {
+    const alvo = 'CA90010'
+    await gravarOrdem(alvo, ['CSSL-teste-1', 'IMG-TESTE-0001-1'])
+    expect(primeiraDaOrdem(estadoAtual(), alvo)).toBe('CSSL-teste-1')
+    await ocultarImagem(alvo, 'CSSL-teste-1')
+    expect(primeiraDaOrdem(estadoAtual(), alvo)).toBe('IMG-TESTE-0001-1')
   })
 })

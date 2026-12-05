@@ -69,3 +69,22 @@ describe('o diálogo', () => {
     expect(screen.queryByRole('button', { name: 'Ordem padrão' })).toBeNull()
   })
 })
+
+describe('Remover e Restaurar (05/12/2026)', () => {
+  it('cada linha tem Remover (salvo a última à vista); as removidas aparecem com Restaurar', async () => {
+    const { render, screen } = await import('@testing-library/react')
+    const { OrdemDasImagens } = await import('./OrdemDasImagens')
+    const im = (id: string, ordinal: number) => ({ id, itemId: 'TESTE-0001', ordinal, display_mode: 'traco' as const, tela: `${id}.webp`, miniatura: null, largura: 10, altura: 10, credito: null, rotacao: null })
+    render(<OrdemDasImagens alvo="CA90011" numero="CA90011" imagens={[im('IMG-TESTE-0001-1', 1), im('CSSL-T-1', 2)]} ocultas={[im('IMG-TESTE-0001-2', 3)]} escolhida={false} variante="dialogo" aoFechar={() => {}} />)
+    expect(screen.getAllByRole('button', { name: /^Remover / })).toHaveLength(2)
+    expect(screen.getByRole('list', { name: 'Imagens removidas' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Restaurar / })).toBeTruthy()
+  })
+  it('com uma só à vista, sem Remover', async () => {
+    const { render, screen } = await import('@testing-library/react')
+    const { OrdemDasImagens } = await import('./OrdemDasImagens')
+    const im = { id: 'IMG-TESTE-0001-1', itemId: 'TESTE-0001', ordinal: 1, display_mode: 'traco' as const, tela: 'x.webp', miniatura: null, largura: 10, altura: 10, credito: null, rotacao: null }
+    render(<OrdemDasImagens alvo="CA90012" numero="CA90012" imagens={[im]} escolhida={false} variante="dialogo" aoFechar={() => {}} />)
+    expect(screen.queryByRole('button', { name: /^Remover / })).toBeNull()
+  })
+})

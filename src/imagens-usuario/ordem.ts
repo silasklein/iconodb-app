@@ -10,6 +10,11 @@
  *
  * Na tela, as imagens da lista vêm primeiro, na ordem dela; as que a lista não tem (uma imagem nova, um pacote novo) vêm
  * depois, na ordem padrão. Um id da lista que o objeto não tem mais é ignorado.
+ *
+ * As imagens removidas (pedido do usuário de 05/12/2026: muitos objetos têm o mesmo desenho duas vezes, o da CSSL e o do
+ * IPIAO, e a pessoa decide depois qual fica): o campo `ocultas` do mesmo registro, a lista dos ids que não aparecem no
+ * objeto (nem na capa). É reversível — os arquivos do pacote ficam; «Restaurar» tira o id da lista — e vale mesmo depois
+ * de «Ordem padrão» (o `excluir` volta só a ordem). Gravado só com `ocultas`, o registro não tem ordem escolhida.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { miniaturaDaImagemDoLivro } from '../banco/consultas'
@@ -25,6 +30,38 @@ export function ordemDoObjeto(estado: Estado, alvo: string): readonly string[] |
   const r = estado.registro('ordem', alvo)
   if (!r || r.excluido) return null
   return eListaDeIds(r.campos.imagens) ? r.campos.imagens : null
+}
+
+/** As imagens removidas do objeto (ids), mesmo com a ordem de volta à padrão. */
+export function ocultasDoObjeto(estado: Estado, alvo: string): readonly string[] {
+  const r = estado.registro('ordem', alvo)
+  return r && eListaDeIds(r.campos.ocultas) ? r.campos.ocultas : NENHUMA
+}
+const NENHUMA: readonly string[] = []
+
+/** As imagens removidas do objeto (re-renderiza só quando a lista muda). */
+export function useOcultas(alvo: string): readonly string[] {
+  return useEstado(useCallback((e: Estado) => ocultasDoObjeto(e, alvo), [alvo]))
+}
+
+/** Remove a imagem `id` do objeto (fica na lista das removidas; reversível). */
+export async function ocultarImagem(alvo: string, id: string): Promise<void> {
+  const atuais = ocultasDoObjeto(estadoAtual(), alvo)
+  if (atuais.includes(id)) return
+  await gravarOcultas(alvo, [...atuais, id])
+}
+
+/** Devolve ao objeto a imagem `id` removida. */
+export async function restaurarImagem(alvo: string, id: string): Promise<void> {
+  const atuais = ocultasDoObjeto(estadoAtual(), alvo)
+  if (!atuais.includes(id)) return
+  await gravarOcultas(alvo, atuais.filter((x) => x !== id))
+}
+
+async function gravarOcultas(alvo: string, ids: readonly string[]): Promise<void> {
+  if (!alvo) throw new Error('ordem sem alvo')
+  const r = estadoAtual().registro('ordem', alvo)
+  await registrarVarios([{ tipo: 'ordem', reg: alvo, op: r ? 'alterar' : 'criar', campos: { ocultas: [...ids] } }])
 }
 
 /** A ordem escolhida para o objeto (re-renderiza só quando ela muda). */
@@ -44,10 +81,20 @@ export function aplicarOrdem<T extends { id: string; ordinal: number }>(imagens:
   return [...escolhidas, ...resto].map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
 }
 
-/** As imagens do objeto na ordem escolhida (a mesma lista enquanto nada muda) e se há uma escolha. */
-export function useImagensNaOrdem<T extends { id: string; ordinal: number }>(alvo: string, imagens: readonly T[]): { imagens: T[]; escolhida: boolean } {
+/**
+ * As imagens do objeto na ordem escolhida, sem as removidas (a mesma lista enquanto nada muda), as removidas e se há uma
+ * escolha. Com todas removidas, a lista à vista fica vazia (o objeto mostra «sem imagem»; as removidas seguem no Ordenar).
+ */
+export function useImagensNaOrdem<T extends { id: string; ordinal: number }>(alvo: string, imagens: readonly T[]): { imagens: T[]; ocultas: T[]; escolhida: boolean } {
   const ordem = useOrdemDasImagens(alvo)
-  return useMemo(() => ({ imagens: aplicarOrdem(imagens, ordem), escolhida: ordem !== null }), [imagens, ordem])
+  const fora = useOcultas(alvo)
+  return useMemo(() => {
+    const todas = aplicarOrdem(imagens, ordem)
+    if (fora.length === 0) return { imagens: todas, ocultas: [], escolhida: ordem !== null }
+    const sai = new Set(fora)
+    const vivas = todas.filter((i) => !sai.has(i.id)).map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
+    return { imagens: vivas, ocultas: todas.filter((i) => sai.has(i.id)), escolhida: ordem !== null }
+  }, [imagens, ordem, fora])
 }
 
 /**
@@ -109,7 +156,8 @@ export function primeiraDaOrdem(estado: Estado, alvo: string): string | null {
   const ordem = ordemDoObjeto(estado, alvo)
   if (!ordem) return null
   const vivas = new Set(imagensDoObjeto(estado, alvo).map((i) => i.id))
-  return ordem.find((id) => !id.startsWith('IM-') || vivas.has(id)) ?? null
+  const fora = new Set(ocultasDoObjeto(estado, alvo))
+  return ordem.find((id) => !fora.has(id) && (!id.startsWith('IM-') || vivas.has(id))) ?? null
 }
 
 /**

@@ -7,6 +7,12 @@
  * de traço quando houver. Quando a primeira imagem do livro é desenho (`traco`), ela continua a primeira e as da CSSL vêm
  * depois dela e das outras do livro (os desenhos da CSSL antes das fotos). Quando o livro só tem foto (ou nenhuma
  * imagem), os desenhos da CSSL vêm primeiro, depois as imagens do livro, depois as fotos da CSSL.
+ *
+ * Os volumes VI e VII da CSSL (regra do usuário de 05/12/2026): os autores do GGG e do IPIAO revisaram os desenhos para
+ * esses volumes, e as imagens deles são as melhores. Quando um registro do VI ou do VII tem imagem, as dele vêm primeiro
+ * (o desenho da base, depois a prancha), antes das do livro e das dos outros registros. As imagens do VI e do VII se
+ * reconhecem pelo crédito («© CSSL VI (Uehlinger et al. 2025) · …», «© CSSL VII · …»), não pelo DOI (o VII ainda não tem).
+ * A ordem escolhida pela pessoa continua valendo acima de tudo isto.
  */
 import type { Imagem } from '../banco/consultas'
 import type { ImagemCssl, RegistroCssl } from './consultas'
@@ -15,12 +21,18 @@ export function imagensComCssl<T extends Imagem>(livro: readonly T[], registros:
   const daCssl = registros.flatMap((r) => r.imagens)
   if (daCssl.length === 0) return [...livro]
   livro = livro.filter((img) => !eImagemDoGgg(img))
-  const desenhos = daCssl.filter((i) => i.tipo === 'desenho')
-  const fotos = daCssl.filter((i) => i.tipo !== 'desenho')
-  const ordem = livro[0]?.display_mode === 'traco' || desenhos.length === 0 ? [...livro, ...desenhos, ...fotos] : [...desenhos, ...livro, ...fotos]
+  const revisadas = daCssl.filter(eImagemRevisada)
+  const outras = daCssl.filter((i) => !eImagemRevisada(i))
+  const desenhos = outras.filter((i) => i.tipo === 'desenho')
+  const fotos = outras.filter((i) => i.tipo !== 'desenho')
+  const resto = livro[0]?.display_mode === 'traco' || desenhos.length === 0 ? [...livro, ...desenhos, ...fotos] : [...desenhos, ...livro, ...fotos]
+  const ordem = [...revisadas.filter((i) => i.tipo === 'desenho'), ...revisadas.filter((i) => i.tipo !== 'desenho'), ...resto]
   // A posição na lista é o número que a tela mostra («Imagem 2 de …»): as da CSSL entram na conta.
   return ordem.map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
 }
+
+/** Uma imagem dos volumes VI e VII da CSSL, pelo crédito (04–05/12/2026). */
+export const eImagemRevisada = (img: Pick<ImagemCssl, 'credito'>): boolean => /^©\s*CSSL VII?\b/.test(img.credito ?? '')
 
 export const eImagemDaCssl = (img: Pick<Imagem, 'id'>): boolean => img.id.startsWith('CSSL-')
 

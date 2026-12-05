@@ -272,3 +272,17 @@
     font-size: 14px;
   }
 }
+
+/* «Remover» e as removidas (05/12/2026) */
+.ordem-imagens-acoes {
+  gap: 8px;
+}
+.ordem-imagens-remover {
+  color: var(--secundario-consulta);
+}
+.ordem-imagens-removidas {
+  margin-top: 24px;
+}
+.ordem-imagens-removida .ordem-imagens-miniatura {
+  opacity: 0.55;
+}

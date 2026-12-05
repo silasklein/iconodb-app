@@ -3,6 +3,8 @@
  * que a pessoa quiser. Os jeitos de mover são os da coleção (src/colecoes/ordenacao.ts): arrastar pelo puxador, Alt+↑/↓,
  * ou «pegar» e usar Subir/Descer; mais «Pôr em primeiro» em cada linha. Cada movimento grava na hora (a camada do usuário,
  * sincronizada); «Ordem padrão» apaga a escolha. A primeira imagem é a que o item abre e a capa do objeto nas grades.
+ * «Remover» (05/12/2026) tira a imagem do objeto — do livro, da CSSL ou do usuário — sem apagar nada: ela vai para
+ * «Removidas», de onde «Restaurar» a devolve (para escolher depois entre dois desenhos da mesma peça).
  */
 import { useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useOrdenacaoDe } from '../colecoes/ordenacao'
@@ -12,7 +14,7 @@ import { IconButton } from '../ui/IconButton'
 import { Miniatura } from '../ui/Miniatura'
 import { creditoDaImagem, type ImagemExibida } from './exibicao'
 import { MiniaturaDoUsuario } from './MiniaturaDoObjeto'
-import { moverImagemPara, useImagensNaOrdem, voltarAOrdemPadrao } from './ordem'
+import { moverImagemPara, ocultarImagem, restaurarImagem, useImagensNaOrdem, voltarAOrdemPadrao } from './ordem'
 import './OrdemDasImagens.css'
 
 interface Props {
@@ -24,6 +26,8 @@ interface Props {
   imagens: readonly ImagemExibida[]
   /** Há uma ordem escolhida (mostra «Ordem padrão»). */
   escolhida: boolean
+  /** As imagens removidas do objeto (a seção «Removidas», com «Restaurar»). */
+  ocultas?: readonly ImagemExibida[]
   variante: 'folha' | 'dialogo'
   aoFechar: () => void
   devolverFoco?: () => HTMLElement | null
@@ -56,10 +60,10 @@ export function nomesDasImagens(imagens: readonly ImagemExibida[]): Map<string, 
 }
 const peso = (img: ImagemExibida) => (img.skc ? 2 : img.id.startsWith('CSSL-') ? 1 : 0)
 
-export function OrdemDasImagens({ alvo, numero, imagens, escolhida, variante, aoFechar, devolverFoco, fonteDaImagem }: Props) {
+export function OrdemDasImagens({ alvo, numero, imagens, escolhida, ocultas = [], variante, aoFechar, devolverFoco, fonteDaImagem }: Props) {
   const ids = useMemo(() => imagens.map((i) => i.id), [imagens])
   const porId = useMemo(() => new Map(imagens.map((i) => [i.id, i])), [imagens])
-  const nomes = useMemo(() => nomesDasImagens(imagens), [imagens])
+  const nomes = useMemo(() => nomesDasImagens([...imagens, ...ocultas]), [imagens, ocultas])
   const idsAtuais = useRef(ids)
   idsAtuais.current = ids
   const mover = useCallback((ref: string, para: number) => moverImagemPara(alvo, idsAtuais.current, ref, para), [alvo])
@@ -78,6 +82,26 @@ export function OrdemDasImagens({ alvo, numero, imagens, escolhida, variante, ao
       setErro('Não foi possível guardar a nova ordem; tente de novo.')
     }
   }
+  const remover = async (ref: string) => {
+    setErro(null)
+    try {
+      await ocultarImagem(alvo, ref)
+      ord.anunciar(`${nome(ref)} ${feminino(ref) ? 'removida' : 'removido'}; está em Removidas, de onde pode voltar.`)
+    } catch {
+      setErro('Não foi possível remover a imagem; tente de novo.')
+    }
+  }
+  const restaurar = async (ref: string) => {
+    setErro(null)
+    try {
+      await restaurarImagem(alvo, ref)
+      ord.anunciar(`${nome(ref)} ${feminino(ref) ? 'restaurada' : 'restaurado'}.`)
+    } catch {
+      setErro('Não foi possível restaurar a imagem; tente de novo.')
+    }
+  }
+  const creditoDe = (img: ImagemExibida) =>
+    img.skc ? creditoDaImagem(img.skc) : [fonteDaImagem?.(img.itemId, img.id), img.creditoPt ?? img.credito].filter(Boolean).join(' · ')
   const padrao = async () => {
     setErro(null)
     try {
@@ -114,7 +138,7 @@ export function OrdemDasImagens({ alvo, numero, imagens, escolhida, variante, ao
             const n = nome(ref)
             const pegado = ord.pegado === ref
             const classe = ['ordem-imagens-linha', pegado ? 'ordem-imagens-pegada' : '', ord.arrastando === ref ? 'ordem-imagens-arrastando' : ''].filter(Boolean).join(' ')
-            const credito = img.skc ? creditoDaImagem(img.skc) : [fonteDaImagem?.(img.itemId, img.id), img.creditoPt ?? img.credito].filter(Boolean).join(' · ')
+            const credito = creditoDe(img)
             return (
               <li key={ref} className={classe} data-ref={ref} data-posicao={`${i + 1}/${ord.ordem.length}`} onKeyDown={ord.aoTeclarNaLinha(ref)}>
                 <button
@@ -146,17 +170,54 @@ export function OrdemDasImagens({ alvo, numero, imagens, escolhida, variante, ao
                       <IconButton icon="descer" label={`Descer ${n}`} onClick={() => void ord.deslocar(ref, 1)} tipPosition="start" />
                     </>
                   ) : (
-                    i > 0 && (
-                      <button type="button" className="ordem-imagens-primeiro" onClick={() => void porEmPrimeiro(ref)}>
-                        Pôr em primeiro
-                      </button>
-                    )
+                    <>
+                      {i > 0 && (
+                        <button type="button" className="ordem-imagens-primeiro" onClick={() => void porEmPrimeiro(ref)}>
+                          Pôr em primeiro
+                        </button>
+                      )}
+                      {/* a última à vista fica: sem imagem, o painel (e o Ordenar, de onde se restaura) some */}
+                      {ord.ordem.length > 1 && (
+                        <button type="button" className="ordem-imagens-primeiro ordem-imagens-remover" aria-label={`Remover ${n}`} onClick={() => void remover(ref)}>
+                          Remover
+                        </button>
+                      )}
+                    </>
                   )}
                 </span>
               </li>
             )
           })}
         </ul>
+        {ocultas.length > 0 && (
+          <section className="ordem-imagens-removidas" aria-labelledby="ordem-imagens-removidas-titulo">
+            <h3 id="ordem-imagens-removidas-titulo" className="ordem-imagens-etiqueta">
+              Removidas · {ocultas.length}
+            </h3>
+            <ul role="list" aria-label="Imagens removidas" className="ordem-imagens-lista">
+              {ocultas.map((img) => {
+                const n = nome(img.id)
+                const credito = creditoDe(img)
+                return (
+                  <li key={img.id} className="ordem-imagens-linha ordem-imagens-removida" data-ref={img.id}>
+                    <span className={`ordem-imagens-miniatura${img.display_mode === 'traco' ? ' ordem-imagens-traco' : ''}`}>
+                      {img.skc ? <MiniaturaDoUsuario id={img.id} alt="" /> : <Miniatura caminho={img.miniatura ?? img.tela} alt="" />}
+                    </span>
+                    <span className="ordem-imagens-texto">
+                      <span className="ordem-imagens-nome">{n}</span>
+                      {credito && <span className="ordem-imagens-credito">{credito}</span>}
+                    </span>
+                    <span className="ordem-imagens-acoes">
+                      <button type="button" className="ordem-imagens-primeiro" aria-label={`Restaurar ${n}`} onClick={() => void restaurar(img.id)}>
+                        Restaurar
+                      </button>
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
         {erro && (
           <p className="form-erro" role="alert">
             <Icon name="aviso" size={16} />
@@ -189,7 +250,7 @@ export function useOrdenarAsImagens({ alvo, numero, imagens, computador, fonteDa
   computador: boolean
   fonteDaImagem?: (itemId: string, imagemId?: string) => string | null
 }): { imagens: ImagemExibida[]; escolhida: boolean; aoOrdenar: (e: MouseEvent<HTMLButtonElement>) => void; dialogo: ReactNode } {
-  const { imagens: naOrdem, escolhida } = useImagensNaOrdem(alvo, imagens)
+  const { imagens: naOrdem, ocultas, escolhida } = useImagensNaOrdem(alvo, imagens)
   const [aberto, setAberto] = useState(false)
   const gatilho = useRef<HTMLElement | null>(null)
   const aoOrdenar = useCallback((e: MouseEvent<HTMLButtonElement>) => {
@@ -201,8 +262,8 @@ export function useOrdenarAsImagens({ alvo, numero, imagens, computador, fonteDa
     return document.querySelector<HTMLElement>('[aria-label="Ordenar as imagens"]')
   }, [])
   const fechar = useCallback(() => setAberto(false), [])
-  const dialogo = aberto && naOrdem.length > 0 && (
-    <OrdemDasImagens alvo={alvo} numero={numero} imagens={naOrdem} escolhida={escolhida} variante={computador ? 'dialogo' : 'folha'} aoFechar={fechar} devolverFoco={devolverFoco} fonteDaImagem={fonteDaImagem} />
+  const dialogo = aberto && naOrdem.length + ocultas.length > 0 && (
+    <OrdemDasImagens alvo={alvo} numero={numero} imagens={naOrdem} escolhida={escolhida} ocultas={ocultas} variante={computador ? 'dialogo' : 'folha'} aoFechar={fechar} devolverFoco={devolverFoco} fonteDaImagem={fonteDaImagem} />
   )
   return { imagens: naOrdem, escolhida, aoOrdenar, dialogo }
 }

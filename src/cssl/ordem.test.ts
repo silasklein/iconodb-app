@@ -8,9 +8,9 @@ import { eImagemDaCssl, eImagemDoGgg, imagensComCssl } from './ordem'
 const livro = (id: string, modo: 'traco' | 'tons', ordinal: number): Imagem => ({
   id, itemId: 'TESTE-0001', ordinal, display_mode: modo, tela: `${id}.webp`, miniatura: null, largura: 10, altura: 10, credito: null, rotacao: null,
 })
-const cssl = (n: number, tipo: 'desenho' | 'foto'): ImagemCssl => ({
+const cssl = (n: number, tipo: 'desenho' | 'foto', credito = '© Teste/OBO · CSSL, Teste-CSSL 1 · CC BY-NC-ND 4.0'): ImagemCssl => ({
   id: `CSSL-U-${n}`, itemId: 'TESTE-0001', ordinal: n, display_mode: tipo === 'desenho' ? 'traco' : 'tons', tela: null, miniatura: null,
-  largura: 10, altura: 10, credito: '© Teste/OBO · CSSL, Teste-CSSL 1 · CC BY-NC-ND 4.0', rotacao: null, uuid: 'U', vista: tipo === 'desenho' ? 'drawingBase' : 'photoBase',
+  largura: 10, altura: 10, credito, rotacao: null, uuid: 'U', vista: tipo === 'desenho' ? 'drawingBase' : 'photoBase',
   tipo, mmPorPx: 0.01, licenca: 'CC BY-NC-ND 4.0', licencaUrl: 'u',
 })
 const registro = (imagens: ImagemCssl[]): RegistroCssl => ({
@@ -48,6 +48,20 @@ describe('imagensComCssl', () => {
   it('sem imagem da CSSL, as do GGG ficam', () => {
     const l = [livro('IMG-GGG-0163a-1', 'traco', 1)]
     expect(imagensComCssl(l, [registro([])])).toEqual(l)
+  })
+  it('volumes VI e VII (pelo crédito; 05/12/2026): as imagens deles vêm primeiro, antes do desenho do IPIAO e da outra CSSL', () => {
+    const vii = { ...registro([cssl(5, 'foto', '© CSSL VII · CSSL, Megiddo 508 · CC BY-NC-ND 4.0'), cssl(4, 'desenho', '© CSSL VII · CSSL, Megiddo 508 · CC BY-NC-ND 4.0')]), uuid: 'V' }
+    const r = imagensComCssl([livro('IMG-IPIAO-0315-1', 'traco', 1), livro('IMG-GGG-0034c-1', 'traco', 2)], [registro([cssl(1, 'desenho')]), vii])
+    expect(r.map((i) => [i.id, i.ordinal])).toEqual([['CSSL-U-4', 1], ['CSSL-U-5', 2], ['IMG-IPIAO-0315-1', 3], ['CSSL-U-1', 4]])
+  })
+  it('o crédito do VI também vale; uma imagem de outro volume não', () => {
+    const vi = cssl(2, 'desenho', '© CSSL VI (Uehlinger et al. 2025) · CSSL, Lachish 1 · CC BY-NC-ND 4.0')
+    const r = imagensComCssl([livro('IMG-IPIAO-0001-1', 'traco', 1)], [registro([cssl(1, 'desenho'), vi])])
+    expect(r.map((i) => i.id)).toEqual(['CSSL-U-2', 'IMG-IPIAO-0001-1', 'CSSL-U-1'])
+  })
+  it('volume VII sem imagem: vale a regra de antes', () => {
+    const r = imagensComCssl([livro('IMG-IPIAO-0315-1', 'traco', 1)], [registro([cssl(1, 'desenho')]), registro([])])
+    expect(r.map((i) => i.id)).toEqual(['IMG-IPIAO-0315-1', 'CSSL-U-1'])
   })
   it('eImagemDoGgg', () => {
     expect(eImagemDoGgg({ id: 'IMG-GGG-0163a-1' })).toBe(true)
