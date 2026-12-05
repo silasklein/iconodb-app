@@ -185,7 +185,7 @@ export { LARGURA_DO_PAINEL_LATERAL }
 
 const SEM_CSSL: readonly RegistroCssl[] = []
 /** Os campos do catálogo que a ficha mostra no topo (3 sítio e achado, 4 datação, 5 descrição, 6 medidas, 7 acervo e publicação). */
-const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7])
+const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7, 9, 10, 11])
 /** As linhas da ficha sempre à vista; as outras começam fechadas em «Mais dados da ficha» (pedido do usuário, 29/11). */
 const SEMPRE_A_VISTA = new Set(['Sítio', 'Classe', 'Data', 'Medidas'])
 
