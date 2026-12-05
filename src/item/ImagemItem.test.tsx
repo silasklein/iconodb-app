@@ -57,6 +57,15 @@ describe('ImagemItem', () => {
     expect(imagem).toHaveStyle({ filter: 'invert(1)' })
   })
 
+  it('a legenda traduzida (KAM) aparece no lugar da impressa, que fica no title', async () => {
+    const kam = { ...img(1, 'tons'), credito: 'Katalognummer 7: Gesichtsmaske (Foto: A. Berlejung)', creditoPt: 'Número de catálogo 7: Máscara facial (Foto: A. Berlejung)' }
+    render(<ImagemItem numero="CA00001" imagens={[kam]} />)
+    await imagemNaTela()
+    const legenda = screen.getByText('Número de catálogo 7: Máscara facial (Foto: A. Berlejung)')
+    expect(legenda).toHaveAttribute('title', 'Katalognummer 7: Gesichtsmaske (Foto: A. Berlejung)')
+    expect(screen.queryByText(/Gesichtsmaske/)).toBeNull()
+  })
+
   it('o teclado também alterna (é um botão)', async () => {
     render(<ImagemItem numero="CA00001" imagens={[img(1, 'traco')]} />)
     await imagemNaTela()

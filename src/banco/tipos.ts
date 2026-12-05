@@ -101,6 +101,8 @@ export interface Imagem {
   largura: number | null
   altura: number | null
   credito: string | null
+  /** A legenda em português (schema 13; só a KAM a tem): mostrada no lugar do `credito`, que fica no `title`. */
+  creditoPt?: string | null
   /** Graus (horário) com que o livro imprime a figura. */
   rotacao: number | null
 }

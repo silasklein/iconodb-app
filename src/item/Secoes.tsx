@@ -351,6 +351,9 @@ const ROTULO_DA_CATEGORIA: Record<number, string> = {
   6: 'Medidas',
   7: 'Acervo e publicação',
   8: 'Paralelos',
+  9: 'Peso',
+  10: 'Estado de conservação',
+  11: 'Material',
 }
 
 /**

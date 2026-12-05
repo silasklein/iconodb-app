@@ -47,6 +47,9 @@ function RegistroDaCssl({ r, idioma }: { r: RegistroCssl; idioma: Idioma }) {
   const iconografiaPt = idioma === 'pt' ? r.pt.iconografia : undefined
   const campos: [string, keyof RegistroCssl['pt'] | null, keyof RegistroCssl['links'], string | null][] = [
     ['Objeto', 'objeto', 'objeto', r.objeto],
+    ['Material', 'material', 'material', r.material ?? null],
+    ['Peso', 'peso', 'peso', r.peso ?? null],
+    ['Estado de conservação', 'conservacao', 'conservacao', r.conservacao ?? null],
     ['Datação', 'datacao', 'datacao', r.datacao],
     ['Contexto', 'contexto', 'contexto', r.contexto],
     ['Acervo', 'acervo', 'acervo', r.acervo],

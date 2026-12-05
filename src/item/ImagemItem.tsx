@@ -354,7 +354,10 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
         </p>
       )}
       {!atual.skc && !daCssl && (atual.credito || fonteDaImagem?.(atual.itemId, atual.id)) && (
-        <p className="imagem-item-credito">{[fonteDaImagem?.(atual.itemId, atual.id), atual.credito].filter(Boolean).join(' · ')}</p>
+        // a legenda traduzida (KAM) no lugar da impressa, que fica no title
+        <p className="imagem-item-credito" title={atual.creditoPt && atual.credito ? atual.credito : undefined}>
+          {[fonteDaImagem?.(atual.itemId, atual.id), atual.creditoPt ?? atual.credito].filter(Boolean).join(' · ')}
+        </p>
       )}
     </div>
   )

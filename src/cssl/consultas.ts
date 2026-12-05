@@ -9,6 +9,7 @@
 import type { LinkNoTexto } from '../item/trechos'
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { aoReabrir, executar } from '../banco/cliente'
+import { separarDoObjeto } from './camposDoObjeto'
 import { temTabelaDaCssl, termos as termosDe, type Imagem, type ModoDeExibicao, type Termo } from '../banco/consultas'
 
 export { ESQUEMA_DA_CSSL } from '../banco/arquivos'
@@ -95,6 +96,10 @@ export interface RegistroCssl {
   /** O sítio no cadastro (`CSSL-<n>`; N-1 de 04/12/2026): a ficha mostra o nome de agora e leva à página dele. */
   sitioId?: string | null
   objeto: string | null
+  /** O material, o peso e o estado de conservação, tirados do objeto (`camposDoObjeto`; pedido de 05/12/2026). */
+  material?: string | null
+  peso?: string | null
+  conservacao?: string | null
   contexto: string | null
   datacao: string | null
   acervo: string | null
@@ -102,7 +107,7 @@ export interface RegistroCssl {
   iconografia: string | null
   /** A língua da descrição iconográfica ('de', 'en'…). */
   lingua: string | null
-  pt: Partial<Record<'iconografia' | 'objeto' | 'contexto' | 'datacao' | 'acervo', TextoPt>>
+  pt: Partial<Record<'iconografia' | 'objeto' | 'material' | 'peso' | 'conservacao' | 'contexto' | 'datacao' | 'acervo', TextoPt>>
   /**
    * As remissões de cada texto (`cssl_remissao`): os números citados do IPIAO, do GGG, da Nunn e do Corpus que levam à
    * peça do app (ou ao DOI do registro), no original e no português. Posições em UTF-16. Vazio num pacote sem a tabela.
@@ -171,7 +176,7 @@ export interface InscricaoCssl {
   linguaFonte: string | null
 }
 
-export type CampoComLinks = 'iconografia' | 'objeto' | 'contexto' | 'datacao' | 'acervo' | 'bibliografia'
+export type CampoComLinks = 'iconografia' | 'objeto' | 'material' | 'peso' | 'conservacao' | 'contexto' | 'datacao' | 'acervo' | 'bibliografia'
 
 /** As remissões dos registros, se o banco da CSSL tem a tabela (um pacote anterior não a tem). */
 async function remissoesDe(uuids: readonly string[]): Promise<L[]> {
@@ -271,14 +276,34 @@ async function registros(uuids: readonly string[], ligacoes: Map<string, Ligacao
       if (!destino || inicio === null || fim === null || !(destino.startsWith('/') || destino.startsWith('https://'))) continue
       ;(links[campo] ??= { original: [], pt: [] })[versao].push({ inicio, fim, destino, rotulo: s(x.rotulo) ?? destino })
     }
+    // o material, o peso e a conservação saem do objeto, no original e no português (com as marcas e as remissões)
+    let objeto = s(r.objeto)
+    const campos: { material: string | null; peso: string | null; conservacao: string | null } = { material: null, peso: null, conservacao: null }
+    if (objeto) {
+      const orig = separarDoObjeto({ texto: objeto, termos: [], links: links.objeto?.original ?? [] }, 'original')
+      const ptObj = pt.objeto
+      const tr = ptObj ? separarDoObjeto({ texto: ptObj.texto, termos: ptObj.termos, links: links.objeto?.pt ?? [] }, 'pt') : null
+      objeto = orig.objeto.texto
+      for (const c of ['material', 'peso', 'conservacao'] as const) {
+        const o = orig[c]
+        if (!o) continue
+        campos[c] = o.texto
+        const p = tr?.[c]
+        if (p && ptObj) pt[c] = { texto: p.texto, termos: p.termos, desatualizada: ptObj.desatualizada }
+        if (o.links.length || p?.links.length) links[c] = { original: o.links, pt: p?.links ?? [] }
+      }
+      if (links.objeto) links.objeto = { original: orig.objeto.links, pt: tr ? tr.objeto.links : links.objeto.pt }
+      if (ptObj && tr) pt.objeto = { ...ptObj, texto: tr.objeto.texto, termos: tr.objeto.termos }
+    }
     return {
       uuid,
       links,
+      ...campos,
       identificador: s(r.identificador)!,
       doi: s(r.doi),
       sitio: s(r.sitio) ?? '',
       sitioId: n(r.sitio_numero) !== null ? `CSSL-${n(r.sitio_numero)}` : null,
-      objeto: s(r.objeto),
+      objeto,
       contexto: s(r.contexto),
       datacao: s(r.datacao),
       acervo: s(r.acervo),

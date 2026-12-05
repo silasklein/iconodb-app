@@ -17,7 +17,7 @@ import { imagensComCssl } from '../cssl/ordem'
 import { VozDaCssl } from '../cssl/VozDaCssl'
 import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
 import { CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
-import { acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
+import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { Leitura, type Idioma } from '../item/Leitura'
 import { acharLinks } from '../item/links'
@@ -1229,7 +1229,7 @@ function Ficha({
           fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : 'de' },
         }
       })
-  const linha = (doLivro: ValorDoLivro[], campo: 'objeto' | 'contexto' | 'datacao' | 'acervo' | null): ReactNode | null =>
+  const linha = (doLivro: ValorDoLivro[], campo: CampoDaFicha | null): ReactNode | null =>
     doLivro.length === 0 && !(campo && daCssl.some((r) => r[campo])) ? null : <ValorComFontes doLivro={doLivro} registros={daCssl} campo={campo} idioma={idioma} />
   const sitioDaCssl = daCssl.some((r) => r.sitio)
   if (!soFigura || temSitio || pedidoDeSitio || sitioDaCssl) linhas.push(['Sítio', <SitioDaFicha d={d} figura={figuraDoAchado} daCssl={daCssl} />, false])
@@ -1242,6 +1242,9 @@ function Ficha({
   const tipoDaFigura: ValorDoLivro[] = capitulos && soFigura && d.descricao ? [{ chave: 'tipo', texto: d.descricao, marca: siglaPrincipal, conteudo: semPonto(d.descricao) }] : []
   const tipo = linha([...doCampo(5), ...tipoDaFigura], 'objeto')
   if (tipo) linhas.push(['Tipo', tipo, !(capitulos && soFigura)])
+  // o material (05/12/2026): o campo 11 do livro e o da CSSL, tirado do objeto
+  const material = linha(doCampo(11), 'material')
+  if (material) linhas.push(['Material', material, true])
   if (!capitulos) linhas.push(...creditos)
   // a data: a do capítulo (a marca diz o livro; a dica, que veio do texto do capítulo) ou o campo 4, senão a das afirmações
   const doCapitulo = capitulos ? dataDoCapitulo(d) : null
@@ -1296,6 +1299,11 @@ function Ficha({
           : []
   const medidasNaFicha = linha(medidas, null)
   if (medidasNaFicha) linhas.push(['Medidas', medidasNaFicha, false])
+  // o peso e o estado de conservação (05/12/2026): os campos 9 e 10 do livro e os da CSSL, tirados do objeto
+  const peso = linha(doCampo(9), 'peso')
+  if (peso) linhas.push(['Peso', peso, false])
+  const conservacao = linha(doCampo(10), 'conservacao')
+  if (conservacao) linhas.push(['Estado de conservação', conservacao, false])
   // a inscrição e os nomes pessoais dela (camada dos nomes), sempre à vista
   linhas.push(...linhasDosNomes(daCssl).map(([r, v]): [string, ReactNode, boolean] => [r, v, false]))
   if (capitulos) linhas.push(...creditos)

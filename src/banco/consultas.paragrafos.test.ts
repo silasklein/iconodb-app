@@ -20,10 +20,10 @@ const manifesto = (schema: number) => ({ schema, gerado_em: '2026-11-18T00:00:00
 
 describe('o manifesto do schema 11', () => {
   it('é aceito (o 12 é o esperado desde a Tarefa 22 da Nunn: src/banco/consultas.capitulos.test.ts)', () => {
-    expect(SCHEMA_ESPERADO).toBe(12)
+    expect(SCHEMA_ESPERADO).toBe(13)
     expect(validarManifesto(manifesto(11)).schema).toBe(11)
     for (const v of [5, 6, 7, 8, 9, 10]) expect(SCHEMAS_ACEITOS).toContain(v)
-    expect(() => validarManifesto(manifesto(13))).toThrow(/outra versão/)
+    expect(() => validarManifesto(manifesto(14))).toThrow(/outra versão/)
   })
 })
 

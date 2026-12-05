@@ -114,7 +114,7 @@ export function OrdemDasImagens({ alvo, numero, imagens, escolhida, variante, ao
             const n = nome(ref)
             const pegado = ord.pegado === ref
             const classe = ['ordem-imagens-linha', pegado ? 'ordem-imagens-pegada' : '', ord.arrastando === ref ? 'ordem-imagens-arrastando' : ''].filter(Boolean).join(' ')
-            const credito = img.skc ? creditoDaImagem(img.skc) : [fonteDaImagem?.(img.itemId, img.id), img.credito].filter(Boolean).join(' · ')
+            const credito = img.skc ? creditoDaImagem(img.skc) : [fonteDaImagem?.(img.itemId, img.id), img.creditoPt ?? img.credito].filter(Boolean).join(' · ')
             return (
               <li key={ref} className={classe} data-ref={ref} data-posicao={`${i + 1}/${ord.ordem.length}`} onKeyDown={ord.aoTeclarNaLinha(ref)}>
                 <button

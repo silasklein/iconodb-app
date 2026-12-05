@@ -121,10 +121,10 @@ describe('lerManifesto', () => {
     expect(Object.keys(m.arquivos)).toEqual(expect.arrayContaining(NUCLEO))
   })
 
-  it('aceita os schemas 5 a 12 (Nunn, Tarefa 22): o 12 é o de agora; os outros abrem sem as colunas novas', async () => {
-    expect(SCHEMA_ESPERADO).toBe(12)
-    expect(SCHEMAS_ACEITOS).toEqual([5, 6, 7, 8, 9, 10, 11, 12])
-    for (const schema of [5, 6, 7, 8, 9, 10, 11, 12]) expect((await lerManifesto(comSchema(fonteDeTeste(), schema))).schema).toBe(schema)
+  it('aceita os schemas 5 a 13 (05/12/2026): o 13 é o de agora; os outros abrem sem as colunas novas', async () => {
+    expect(SCHEMA_ESPERADO).toBe(13)
+    expect(SCHEMAS_ACEITOS).toEqual([5, 6, 7, 8, 9, 10, 11, 12, 13])
+    for (const schema of [5, 6, 7, 8, 9, 10, 11, 12, 13]) expect((await lerManifesto(comSchema(fonteDeTeste(), schema))).schema).toBe(schema)
   })
 
   it('F11: o pacote do schema 6 de antes (tests/fixtures/pacote-6, o que está hoje no Dropbox) continua aceito', async () => {
@@ -139,7 +139,7 @@ describe('lerManifesto', () => {
     expect(Object.keys(m.arquivos)).toEqual(expect.arrayContaining(NUCLEO))
   })
 
-  it.each([4, 13, 5.5])('recusa o schema %s com a mensagem combinada', async (schema) => {
+  it.each([4, 14, 5.5])('recusa o schema %s com a mensagem combinada', async (schema) => {
     const fonte = comSchema(fonteDeTeste(), schema)
     await expect(lerManifesto(fonte)).rejects.toBeInstanceOf(ErroDeSchema)
     await expect(lerManifesto(fonte)).rejects.toThrow(
@@ -200,8 +200,8 @@ describe('pacote com defeito: conferido antes de baixar e da troca', () => {
 })
 
 describe('sincronizarPacote', () => {
-  it('um schema que o app não lê (13) é recusado e nada é baixado nem gravado', async () => {
-    const { fonte, baixados } = observar(comSchema(fonteDeTeste(), 13))
+  it('um schema que o app não lê (14) é recusado e nada é baixado nem gravado', async () => {
+    const { fonte, baixados } = observar(comSchema(fonteDeTeste(), 14))
     const { armazem, opcoes } = ambiente()
     await expect(sincronizarPacote(fonte, semProgresso, opcoes)).rejects.toBeInstanceOf(ErroDeSchema)
     expect(baixados).toEqual([])

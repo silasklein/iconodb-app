@@ -245,6 +245,7 @@ function imagemDe(l: L): Imagem {
     largura: n(l.width_px),
     altura: n(l.height_px),
     credito: s(l.credit),
+    creditoPt: s(l.credit_pt),
     rotacao: n(l.rotation),
   }
 }
@@ -1966,7 +1967,10 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     const lugar = await lugarDoAchado(s(achado.sigla)!, sitio.itemId, sitio.trechoId, s(achado.achado_locator))
     if (lugar) sitio.noCapitulo = lugar
   }
-  campos.sort((x, y) => porItem(x, y) || (n(x.category) ?? 0) - (n(y.category) ?? 0))
+  // a ordem do catálogo (05/12/2026): o material (11) depois da descrição (5); o peso (9) e o estado de conservação (10)
+  // logo depois das medidas (6)
+  const ordem = (c: number | null) => (c === 11 ? 5.5 : c === 9 ? 6.1 : c === 10 ? 6.2 : (c ?? 0))
+  campos.sort((x, y) => porItem(x, y) || ordem(n(x.category)) - ordem(n(y.category)))
   const catalogo: CampoDoCatalogo[] = campos.map((l) => ({
     itemId: s(l.item_id)!,
     categoria: n(l.category)!,

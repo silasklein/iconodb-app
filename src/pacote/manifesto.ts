@@ -31,9 +31,12 @@ import { arquivosDoBanco } from '../banco/arquivos'
  *   e agora tem linhas: `item.series` (G, R, S, T, K), `item_alias` (`Tf. P,F`, `Gl. N`, `AI/Nr. N`) e a remissão a outro
  *   livro (`passage_ref.target_volume` = a sigla dele, `target_passage` = o id inteiro do trecho). Num pacote 5–11 a coluna
  *   falta: o caminho é null (src/banco/consultas.ts, `TrechoDaFonte.caminho`).
+ * - 13: as categorias próprias da ficha (05/12/2026): `catalog_field.category` 9 (peso), 10 (estado de conservação) e 11
+ *   (material), e a legenda em português da imagem (`image.credit_pt`, só a KAM). Num pacote 5–12 nada disso existe: a ficha
+ *   fica como antes e a legenda, a impressa.
  */
-export const SCHEMA_ESPERADO = 12
-export const SCHEMAS_ACEITOS: readonly number[] = [5, 6, 7, 8, 9, 10, 11, 12]
+export const SCHEMA_ESPERADO = 13
+export const SCHEMAS_ACEITOS: readonly number[] = [5, 6, 7, 8, 9, 10, 11, 12, 13]
 export const CAMINHO_DO_MANIFESTO = 'nucleo/manifest.json'
 export const MSG_SCHEMA = 'Este pacote é de outra versão do banco; gere-o de novo com `app-export`.'
 

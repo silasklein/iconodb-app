@@ -53,7 +53,7 @@ export const normalizar = (t: string): string =>
 export const mesmoTexto = (a: string | null | undefined, b: string | null | undefined): boolean => !!a && !!b && normalizar(a) === normalizar(b)
 
 /** Os campos da CSSL que a ficha mostra. */
-export type CampoDaFicha = 'objeto' | 'contexto' | 'datacao' | 'acervo'
+export type CampoDaFicha = 'objeto' | 'material' | 'peso' | 'conservacao' | 'contexto' | 'datacao' | 'acervo'
 
 /** O texto do campo como a página o mostra: o português quando há e a página está em português; senão o original. */
 export function textoMostrado(r: RegistroCssl, campo: CampoDaFicha, idioma: Idioma): string | null {
