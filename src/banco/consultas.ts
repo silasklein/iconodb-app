@@ -160,6 +160,54 @@ export async function colunaDoCaminho(esq: string, alias = 'p'): Promise<string>
   return (await pedido) ? `${alias}.heading_path` : 'NULL'
 }
 
+let colunasGuardadas: { motor: number; porTabela: Map<string, Promise<Map<string, readonly string[]>>> } | null = null
+aoReabrir(() => {
+  colunasGuardadas = null
+})
+
+/**
+ * As colunas da tabela em cada esquema aberto (uma vez por pacote). Os livros de um pacote podem vir de schemas diferentes
+ * (05/12/2026: a KAM no 13, com `image.credit_pt`, ao lado do GGG e do IPIAO no 12), e um `SELECT *` unido por UNION ALL
+ * falha quando o número de colunas difere: a página de todo item ficava em «Não foi possível carregar agora».
+ */
+function colunasPorEsquema(tabela: string): Promise<Map<string, readonly string[]>> {
+  const motor = geracaoDoBanco()
+  if (colunasGuardadas?.motor !== motor) colunasGuardadas = { motor, porTabela: new Map() }
+  const cache = colunasGuardadas.porTabela
+  let pedido = cache.get(tabela)
+  if (!pedido) {
+    pedido = (async () => {
+      const mapa = new Map<string, readonly string[]>()
+      for (const pub of await publicacoesAbertas()) {
+        const ls = await executar<L>('SELECT name FROM pragma_table_info($tabela, $esq) ORDER BY cid', { $tabela: tabela, $esq: pub.esquema })
+        mapa.set(pub.esquema, ls.map((l) => s(l.name)!))
+      }
+      return mapa
+    })()
+    cache.set(tabela, pedido)
+    const este = pedido
+    pedido.catch(() => {
+      if (cache.get(tabela) === este) cache.delete(tabela)
+    })
+  }
+  return pedido
+}
+
+/**
+ * No lugar de `alias.*` num SELECT unido por publicação: todas as colunas que a tabela tem em algum esquema aberto, na mesma
+ * ordem em todos, e `NULL AS coluna` onde o esquema não a tem. Devolve a função que monta a lista para um esquema.
+ */
+export async function colunasUnidas(tabela: string): Promise<(esq: string, alias?: string) => string> {
+  const mapa = await colunasPorEsquema(tabela)
+  const todas: string[] = []
+  for (const cols of mapa.values()) for (const c of cols) if (!todas.includes(c)) todas.push(c)
+  return (esq, alias) => {
+    const tem = new Set(mapa.get(esq) ?? [])
+    const pre = alias ? `${alias}.` : ''
+    return todas.map((c) => (tem.has(c) ? `${pre}"${c}"` : `NULL AS "${c}"`)).join(', ') || '*'
+  }
+}
+
 /** Uma subconsulta por publicação aberta, unidas. `null` se o pacote não tem publicação. */
 function porPublicacao(pubs: readonly PublicacaoAberta[], montar: (esq: string, sigla: string) => string): string | null {
   if (pubs.length === 0) return null
@@ -1852,10 +1900,13 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const apelidos = await apelidosDosItens(idsDosItens)
 
   const sub = await temSubcolecoes()
+  const [colImg, colDat, colCampo, colComp, colRef] = await Promise.all(
+    ['image', 'dating', 'catalog_field', 'comparison', 'bib_ref'].map((t) => colunasUnidas(t)),
+  )
   const [imagens, datacoes, afirmacoes, campos, passagens, paralelosL, bib, gruposL] = await Promise.all([
-    linhasPorPublicacao((esq) => `SELECT * FROM ${esq}.image WHERE item_id IN ${EM_IDS}`, p),
+    linhasPorPublicacao((esq) => `SELECT ${colImg!(esq)} FROM ${esq}.image WHERE item_id IN ${EM_IDS}`, p),
     linhasPorPublicacao(
-      (esq) => `SELECT d.*, (SELECT json_group_array(json_array(c.cssl_code, c.relation, c.approximate))
+      (esq) => `SELECT ${colDat!(esq, 'd')}, (SELECT json_group_array(json_array(c.cssl_code, c.relation, c.approximate))
                   FROM (SELECT * FROM ${esq}.dating_cssl WHERE dating_id = d.id ORDER BY id) c) AS cssl
                 FROM ${esq}.dating d WHERE d.subject_type = 'item' AND d.subject_id IN ${EM_IDS}`,
       p,
@@ -1872,7 +1923,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
       p,
     ),
     linhasPorPublicacao(
-      (esq) => `SELECT cf.*, r.texto, r.termos FROM ${esq}.catalog_field cf
+      (esq) => `SELECT ${colCampo!(esq, 'cf')}, r.texto, r.termos FROM ${esq}.catalog_field cf
                 LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = cf.unit_id
                 WHERE cf.item_id IN ${EM_IDS} AND (cf.category BETWEEN 3 AND 8 OR cf.category = 0)`,
       p,
@@ -1885,9 +1936,9 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
                 WHERE pi.role = 'describes' AND pi.item_id IN ${EM_IDS}`,
       p,
     ),
-    linhasPorPublicacao((esq) => `SELECT * FROM ${esq}.comparison WHERE from_type = 'item' AND from_id IN ${EM_IDS}`, p),
+    linhasPorPublicacao((esq) => `SELECT ${colComp!(esq)} FROM ${esq}.comparison WHERE from_type = 'item' AND from_id IN ${EM_IDS}`, p),
     linhasPorPublicacao(
-      (esq) => `SELECT r.*, b.chicago, b.chicago_html FROM ${esq}.bib_ref r
+      (esq) => `SELECT ${colRef!(esq, 'r')}, b.chicago, b.chicago_html FROM ${esq}.bib_ref r
                 LEFT JOIN main.bib_entry b ON b.id = r.bib_entry_id WHERE r.item_id IN ${EM_IDS}`,
       p,
     ),
@@ -3033,7 +3084,8 @@ export async function quantasImagensDoObjeto(numero: string): Promise<number> {
 
 /** Uma imagem pelo id, com o número do objeto e quantas imagens o objeto tem (o visualizador). */
 export async function imagem(id: string): Promise<(Imagem & { numero: Numero; total: number }) | null> {
-  const [linha] = await linhasPorPublicacao((esq) => `SELECT * FROM ${esq}.image WHERE id = $id`, { $id: id })
+  const colImg = await colunasUnidas('image')
+  const [linha] = await linhasPorPublicacao((esq) => `SELECT ${colImg(esq)} FROM ${esq}.image WHERE id = $id`, { $id: id })
   if (!linha) return null
   const img = imagemDe(linha)
   const numero = (await numerosDosItens([img.itemId])).get(img.itemId)!
