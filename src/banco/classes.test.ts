@@ -1,7 +1,7 @@
 /** A classe do artefato (pedido do usuário de 04/12/2026). */
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from './cliente'
-import { classeDaCssl, classeDaSerie, classeDoCodigo, cumpre, rotuloDaClasse } from './classes'
+import { CLASSES, classeDaCssl, classeDaSerie, classeDoCodigo, classeDoTipoEmPortugues, cumpre, rotuloDaClasse } from './classes'
 import { classesDosObjetos, objetosDoPacotePorSitio } from './consultas'
 
 describe('as regras', () => {
@@ -58,5 +58,19 @@ describe('no pacote sintético', () => {
     const pares = await objetosDoPacotePorSitio()
     expect(pares.length).toBeGreaterThan(0)
     expect(new Set(pares.map((p) => `${p.sitio}|${p.numero}`)).size).toBe(pares.length)
+  })
+})
+
+describe('marfim (05/12/2026)', () => {
+  it('está na lista do filtro, antes de «Outros»', () => {
+    const codigos = CLASSES.map((c) => c.codigo)
+    expect(codigos).toContain('marfim')
+    expect(codigos.indexOf('marfim')).toBeLessThan(codigos.indexOf('outros'))
+    expect(rotuloDaClasse('marfim')).toBe('Marfim')
+  })
+  it('o tipo SKC «Placa de marfim» é marfim; o escaravelho de marfim continua selo', () => {
+    expect(classeDoTipoEmPortugues('Plaqueta entalhada de marfim')).toBe('estatueta')
+    expect(classeDoTipoEmPortugues('Incrustação de marfim')).toBe('marfim')
+    expect(classeDoTipoEmPortugues('Escaravelho de marfim')).toBe('selo-estampar')
   })
 })

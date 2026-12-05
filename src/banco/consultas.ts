@@ -2657,6 +2657,23 @@ async function lerClasses(): Promise<ReadonlyMap<string, ClasseComFonte>> {
     )
     for (const l of daCssl) guardar(s(l.numero), classeDaCssl(s(l.texto)), 'CSSL')
   }
+  // 4. o marfim (05/12/2026): o objeto de marfim que ficou sem classe ou só em «Outros», pelo material no campo 5 ou 11
+  const deMarfim = (
+    await Promise.all(
+      (await publicacoesAbertas()).map((p) =>
+        executar<L>(
+          `SELECT DISTINCT om.object_id AS numero, '${p.sigla}' AS sigla FROM ${p.esquema}.catalog_field cf JOIN main.object_member om ON om.item_id = cf.item_id
+            WHERE cf.category IN (5, 11) AND (cf.literal LIKE '%elfenbein%' OR cf.literal LIKE '%ivory%' OR cf.literal LIKE '%marfim%')`,
+        ).catch((): L[] => []),
+      ),
+    )
+  ).flat()
+  for (const l of deMarfim) {
+    const numero = s(l.numero)
+    if (!numero) continue
+    const atual = mapa.get(numero)
+    if (!atual || atual.classe === 'outros') mapa.set(numero, { classe: 'marfim', fonte: s(l.sigla) ?? '' })
+  }
   return mapa
 }
 

@@ -8,6 +8,9 @@
  * 2. a série do livro em capítulos (a Nunn): G = Selo (de estampar ou cilíndrico, pela parte do catálogo), T = Estatueta,
  *    S = Escultura, R = Relevo, K = Recipiente (o catálogo da cerâmica);
  * 3. a CSSL: a primeira expressão do campo «objeto» (Scarab, Cylinder seal, Seal impression…).
+ * 4. o marfim (pedido de 05/12/2026): o objeto de marfim sem classe própria (ou só «Outros») — placas, incrustações, caixas,
+ *    pentes, entalhes — pelo material no campo 5 ou 11 do livro («Elfenbein», «ivory»). O selo, a estatueta, o relevo ou o
+ *    recipiente de marfim ficam na classe deles.
  * Sem nenhuma: «Sem classe» (as figuras do GGG sem ligação, a parte do IPIAO não examinada, os objetos SKC).
  *
  * Só funções puras: as consultas estão em `consultas.ts` (`classesDosObjetos`).
@@ -29,6 +32,7 @@ export type Classe =
   | 'pingente'
   | 'joia'
   | 'altar'
+  | 'marfim'
   | 'outros'
   | 'sem'
 
@@ -49,6 +53,7 @@ export const CLASSES: readonly { codigo: Classe; rotulo: string; pai?: Classe }[
   { codigo: 'pingente', rotulo: 'Pingente' },
   { codigo: 'joia', rotulo: 'Joia' },
   { codigo: 'altar', rotulo: 'Altar e incensário' },
+  { codigo: 'marfim', rotulo: 'Marfim' },
   { codigo: 'outros', rotulo: 'Outros' },
   { codigo: 'sem', rotulo: 'Sem classe' },
 ]
@@ -161,5 +166,6 @@ export function classeDoTipoEmPortugues(tipo: string | null): Classe {
   if (/\b(pingente|amuleto)\b/.test(t)) return 'pingente'
   if (/\b(joia|anel|bracelete|colar)\b/.test(t)) return 'joia'
   if (/\b(altar|incensario)\b/.test(t)) return 'altar'
+  if (/\bmarfim\b/.test(t)) return 'marfim'
   return 'sem'
 }
