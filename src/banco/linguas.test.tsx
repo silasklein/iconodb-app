@@ -75,10 +75,10 @@ describe('as peças puras da língua do original', () => {
     expect(rotuloDoOriginal([], ['de', 'fr'])).toBe('Mostrar os originais (alemão e francês)')
   })
 
-  it('o título da seção do livro em capítulos: «Kap.» na Nunn, «Chap.» na MAQ, «Ch.» na KATZ', () => {
+  it('o título da seção do livro em capítulos: «Kap.» na Nunn (alemão), «Cap.» na MAQ e na KATZ', () => {
     expect(tituloDaSecao('K2.B.III.2', [])).toBe('Kap. 2 · B. III. 2')
-    expect(tituloDaSecao('K1.A', [], 'fr')).toBe('Chap. 1 · A')
-    expect(tituloDaSecao('K1', [], 'en')).toBe('Ch. 1')
+    expect(tituloDaSecao('K1.A', [], 'fr')).toBe('Cap. 1 · A')
+    expect(tituloDaSecao('K1', [], 'en')).toBe('Cap. 1')
   })
 
   it('o título da legenda sem o rótulo impresso: «Abb.» da Nunn, «Pl.» da MAQ e «Fig.» da KATZ', () => {
@@ -139,7 +139,7 @@ describe('o original em francês (o livro em capítulos, como a MAQ) e em inglê
   it('as consultas levam a língua: o passo da leitura e as leituras e a ficha do item', async () => {
     const passo = await passoDaLeitura('TESTEN', { trecho: 'PA-TESTEN-K2.B.III.2-txt-1' })
     expect(passo?.lingua).toBe('fr')
-    expect(passo?.titulo).toBe('Chap. 2 · B. III. 2')
+    expect(passo?.titulo).toBe('Cap. 2 · B. III. 2')
     const d = await item('PE00004')
     expect(d?.leituras.map((l) => l.lingua)).toEqual(d?.leituras.map(() => 'fr'))
     expect(d?.leituras.length).toBeGreaterThan(0)

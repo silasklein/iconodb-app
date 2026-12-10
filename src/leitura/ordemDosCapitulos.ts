@@ -61,10 +61,10 @@ export interface LivroParaOrdem {
 const SEP = ' › '
 
 /**
- * A abreviatura de «capítulo» como o livro a imprimiria, na língua do original (10/12/2026): «Kap.» na Nunn (decisão 110,
- * q8), «Chap.» na MAQ (francês), «Ch.» na KATZ (inglês). Outra língua: «Kap.», como antes.
+ * A abreviatura de «capítulo» (10/12/2026): «Kap.» na Nunn, como o livro imprime (decisão 110, q8); nos livros que não são
+ * alemães (a MAQ em francês, a KATZ em inglês), «Cap.», em português (decisão do usuário, 10/12/2026, ~23:50).
  */
-export const abreviaturaDoCapitulo = (lingua: string): string => ({ fr: 'Chap.', en: 'Ch.' })[lingua] ?? 'Kap.'
+export const abreviaturaDoCapitulo = (lingua: string): string => (lingua === 'de' ? 'Kap.' : 'Cap.')
 
 /**
  * O título do passo do livro em capítulos (decisão 110: q1 A, q8 «Kap.»): «Kap. 2 · B. III. 2» (o localizador `K2.B.III.2`),
