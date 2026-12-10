@@ -17,6 +17,7 @@ import sqlite3InitModule, { type BindingSpec, type Database, type SAHPoolUtil, t
 import type { Armazem } from '../pacote/armazem'
 import { caminhoDaMarcaNoPool, caminhoDoBlob, esquecerBancoPerdido, lerEstado, liberarBlob } from '../pacote/local'
 import type { Manifesto } from '../pacote/manifesto'
+import { normalizarLingua } from './linguas'
 import { arquivosDoBanco, LIVRO_EM_CAPITULOS, ordenarPorTipoDeLivro, type ArquivoDoBanco, type TipoDoLivro } from './arquivos'
 import { ErroBancoEmOutraJanela, ErroSemPacote, type EstadoBanco, type Instrucao, type Linha, type Motor, type Parametros, type PublicacaoAberta } from './protocolo'
 
@@ -99,6 +100,19 @@ const ESQUEMA_DO_USUARIO = `
  * trechos `§N`; o livro em capítulos, texto corrido de outro localizador (`LIVRO_EM_CAPITULOS`); o resto é catálogo (também um
  * pacote antigo sem as colunas ou tabelas).
  */
+/**
+ * A publicação com a língua do original (`publication.language`; src/banco/linguas.ts): a MAQ em francês, a KATZ em inglês.
+ * Sem a coluna, sem a linha ou sem valor, a publicação fica como estava (vale o padrão, o alemão).
+ */
+function comLingua(db: Database, p: PublicacaoAberta): PublicacaoAberta {
+  try {
+    const valor = db.selectValue(`SELECT language FROM ${p.esquema}.publication WHERE sigla = ?`, [p.sigla])
+    return typeof valor === 'string' && valor.trim() !== '' ? { ...p, lingua: normalizarLingua(valor) } : p
+  } catch {
+    return p
+  }
+}
+
 function tipoDoLivro(db: Database, { sigla, esquema }: PublicacaoAberta): TipoDoLivro {
   try {
     const comTraducao = db.selectValue(`SELECT count(*) FROM pragma_table_info('publication', '${esquema}') WHERE name = 'translation_of'`)
@@ -227,7 +241,8 @@ export class Banco implements Motor {
     this.db ??= await this.abrirEmMemoria(sqlite3, arquivos)
     if (!this.opcoes.escrita) this.db.exec('PRAGMA query_only = 1')
     const db = this.db
-    return { estado: 'aberto', publicacoes: ordenarPorTipoDeLivro(publicacoes, (p) => tipoDoLivro(db, p)), geradoEm: manifesto.gerado_em, modo }
+    const ordenadas = ordenarPorTipoDeLivro(publicacoes, (p) => tipoDoLivro(db, p)).map((p) => comLingua(db, p))
+    return { estado: 'aberto', publicacoes: ordenadas, geradoEm: manifesto.gerado_em, modo }
   }
 
   private obterPool(sqlite3: Sqlite3Static): Promise<PoolDoBanco | null> {

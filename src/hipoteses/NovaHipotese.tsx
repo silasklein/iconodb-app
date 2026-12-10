@@ -1,3 +1,4 @@
+import { linguaDoId } from '../banco/linguas'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { PontoRelativo } from '../imagem/desenhar'
 import { CascaDoPainel } from '../item/CascaDoPainel'
@@ -324,7 +325,7 @@ export function NovaHipotese({ variante, inicial, elementos, rotuloDaFonte, pode
             <figcaption>
               Trecho <span>{`· ${rotuloDaFonte(r.ancora)}, selecionado no texto`}</span>
             </figcaption>
-            <blockquote lang={r.ancora.lingua === 'de' ? 'de' : undefined}>{r.ancora.trecho}</blockquote>
+            <blockquote lang={r.ancora.lingua === 'de' ? linguaDoId(r.ancora.fonte) : undefined}>{r.ancora.trecho}</blockquote>
           </figure>
         )}
 

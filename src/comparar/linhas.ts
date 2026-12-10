@@ -11,8 +11,10 @@ export type SituacaoDaColuna = 'ok' | 'excluido' | 'ausente' | 'nao-encontrado' 
 
 export interface Celula {
   texto: string
-  /** `de`: o original alemão, de uma leitura ainda sem tradução. */
+  /** `de`: o original, de uma leitura ainda sem tradução (a chave de sempre, qualquer que seja a língua dele: `lingua`). */
   lang: 'pt' | 'de'
+  /** A língua do original quando `lang` é `de` e ela não é o alemão (o francês da MAQ, o inglês da KATZ; src/banco/linguas.ts). */
+  lingua?: string
 }
 
 export interface Coluna {

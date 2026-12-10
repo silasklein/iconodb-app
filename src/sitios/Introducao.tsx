@@ -4,6 +4,7 @@
  * «Introdução ao sítio» com o livro e a página, o texto em português e a chave «Mostrar o original» (alemão ou inglês). O
  * texto vem em parágrafos (linha em branco entre eles) e as tabelas de estratos em Markdown (`| … |`). Sem introdução, nada.
  */
+import { comArtigo } from '../banco/linguas'
 import { useState } from 'react'
 import { introducoesDosSitios, type IntroducaoDoSitio } from '../banco/consultas'
 import { useCarregar } from '../ui/useCarregar'
@@ -110,8 +111,6 @@ function Blocos({ texto, lang }: { texto: string; lang?: string }) {
   )
 }
 
-const NOME_DA_LINGUA = { de: 'o alemão', en: 'o inglês' } as const
-
 function Introducao({ intro, comNome }: { intro: IntroducaoDoSitio; comNome: boolean }) {
   const [original, setOriginal] = useState(false)
   const traduzida = intro.textoPt !== null
@@ -127,7 +126,7 @@ function Introducao({ intro, comNome }: { intro: IntroducaoDoSitio; comNome: boo
         <div className="sitio-anhang-acoes">
           <button type="button" role="switch" aria-checked={original} className="paragrafo-chave" onClick={() => setOriginal((o) => !o)}>
             <span className="paragrafo-chave-trilho" aria-hidden="true" />
-            Mostrar {NOME_DA_LINGUA[intro.lingua]}
+            Mostrar {comArtigo(intro.lingua)}
           </button>
         </div>
       )}

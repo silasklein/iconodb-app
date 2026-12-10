@@ -13,6 +13,7 @@ import { usePodePassarOMouse } from '../ui/usePodePassarOMouse'
 import { posicaoDaPrevia, type Retangulo } from './posicaoDaPrevia'
 import { partesDaFonte, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, type ResumoDaHipotese } from './rotulos'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type ItemDaAncora, type LinkNoTexto, type ParteDaAncora, type Peca } from './trechos'
+import { linguaDaObra, nomeDaLingua } from '../banco/linguas'
 import './Leitura.css'
 
 export type Idioma = 'pt' | 'de'
@@ -26,8 +27,10 @@ interface Props {
   publicacao: string
   /** Português; null quando ainda não há tradução. */
   texto: string | null
-  /** Alemão, como impresso. */
+  /** O original, como impresso (na língua da obra: o alemão, o francês da MAQ, o inglês da KATZ). */
   original: string
+  /** A língua do original (`passage.language`); sem ela, a da obra (`publicacao`; src/banco/linguas.ts). */
+  lingua?: string
   termos: readonly Termo[]
   ancoras: readonly Ancora[]
   /** Links achados no texto português (citação → obra, número → item), em UTF-16. */
@@ -57,8 +60,9 @@ interface Props {
  * abrem o painel (`?hipotese=<id>`, trocando a entrada do histórico), e citações e números
  * levam à obra e ao item. Em alemão (`idioma="de"`), só o original, sem marcas.
  */
-export function Leitura({ fonte, publicacao, texto, original, termos, ancoras, links = SEM_LINKS, idioma = 'pt', hipoteseAtiva = null, aoAbrirHipotese, trechoId, ancorasDoOriginal = SEM_ANCORAS, resumoDaHipotese }: Props) {
+export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTrecho, termos, ancoras, links = SEM_LINKS, idioma = 'pt', hipoteseAtiva = null, aoAbrirHipotese, trechoId, ancorasDoOriginal = SEM_ANCORAS, resumoDaHipotese }: Props) {
   const { sigla, resto } = partesDaFonte(fonte, publicacao)
+  const lingua = linguaDoTrecho ?? linguaDaObra(publicacao)
   const emPortugues = idioma === 'pt' && texto !== null
   const pecas = useMemo(() => (texto === null ? [] : montarTrechos(texto, { termos, ancoras, links })), [texto, termos, ancoras, links])
   // A forma em uso do usuário (Tarefa 11) aparece no lugar do termo só quando o trecho é o termo INTEIRO e está como o pacote
@@ -83,7 +87,7 @@ export function Leitura({ fonte, publicacao, texto, original, termos, ancoras, l
         {resto && <span className="leitura-numero">{resto}</span>}
       </div>
       <div className="leitura-corpo">
-        {idioma === 'pt' && texto === null && <p className="leitura-aviso">Sem tradução ainda; o original, em alemão.</p>}
+        {idioma === 'pt' && texto === null && <p className="leitura-aviso">Sem tradução ainda; o original, em {nomeDaLingua(lingua)}.</p>}
         {emPortugues ? (
           <p className="leitura-texto" lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
             {comInicios(pecas).map(([p, b], i) => (
@@ -92,7 +96,7 @@ export function Leitura({ fonte, publicacao, texto, original, termos, ancoras, l
           </p>
         ) : (
           // Sem âncoras, o original é um texto só: o próprio parágrafo diz que ele começa em 0 do texto guardado.
-          <p className="leitura-texto" lang="de" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal ? undefined : 0}>
+          <p className="leitura-texto" lang={lingua} data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal ? undefined : 0}>
             {pecasDoOriginal
               ? comInicios(pecasDoOriginal).map(([p, b], i) => <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />)
               : original}

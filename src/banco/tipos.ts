@@ -60,8 +60,10 @@ export interface Leitura {
   passagemId: string
   /** Texto português renderizado; null quando o trecho não tem tradução. */
   texto: string | null
-  /** O texto da fonte, como impresso (alemão). */
+  /** O texto da fonte, como impresso (na língua da obra, `lingua`). */
   original: string
+  /** A língua do original (`passage.language`, normalizada: «de», «fr», «en»; src/banco/linguas.ts); ausente: o alemão. */
+  lingua?: string
   termos: Termo[]
   ancoras: Ancora[]
   estado: EstadoDaTraducao | null
@@ -186,6 +188,8 @@ export interface CampoDoCatalogo {
   termos: Termo[]
   estado: EstadoDaTraducao | null
   desatualizada: boolean
+  /** A língua do literal (a `publication.language` da obra do item; src/banco/linguas.ts); ausente: o alemão. */
+  lingua?: string
 }
 
 export interface AlvoDaHipotese {
@@ -231,9 +235,12 @@ export interface Hipotese {
   publicacao: string | null
   locator: string | null
   passagemId: string | null
-  /** Recorte literal (alemão) que sustenta a hipótese. */
+  /** Recorte literal (na língua do livro) que sustenta a hipótese. */
   citacao: string | null
-  /** A língua da citação quando não é o alemão dos livros: a da descrição da CSSL (`de`, `en`, `fr`). Ausente: alemão. */
+  /**
+   * A língua da citação: a da descrição da CSSL (`de`, `en`, `fr`), ou, nos livros, a do trecho quando não é o alemão (a MAQ,
+   * `fr`; a KATZ, `en`; 10/12/2026). Ausente: alemão.
+   */
   linguaDaCitacao?: string | null
   citacaoInicio: number | null
   citacaoFim: number | null
@@ -443,8 +450,8 @@ export interface AbbildungDoGrupo {
   rotulo: string
   /** O título da legenda, sem o «Abb. 5:» (o português; sem ele, o alemão); null sem legenda. */
   titulo: string | null
-  /** 'de' quando o título é o alemão impresso. */
-  lang?: 'de'
+  /** A língua do original (`'de'`, `'fr'`…) quando o título é o impresso, sem tradução. */
+  lang?: string
 }
 
 export interface GrupoDetalhe extends Omit<Grupo, 'subcolecoes'> {
@@ -751,7 +758,7 @@ export interface LinhaDaLeitura {
   id: string
   /** «Descrição», «3 · Local e contexto do achado», …, «Mapa» (a legenda); null no texto corrido. */
   rotulo: string | null
-  /** O original (alemão). */
+  /** O original (na língua da obra: o alemão, o francês da MAQ, o inglês da KATZ). */
   texto: string
   /** O português renderizado (`unit_pt_render`); null sem tradução. */
   portugues: string | null
@@ -775,16 +782,17 @@ export interface LinhaDaLeitura {
   escala?: string | null
 }
 
-/** Um título na língua da página: o português, ou o alemão impresso (com `lang`). */
+/** Um título na língua da página: o português, ou o original impresso (com `lang`: a língua da obra, src/banco/linguas.ts). */
 export interface TituloNaLingua {
   texto: string
-  lang?: 'de'
+  lang?: string
 }
 
 /** Uma parte da trilha do passo (src/leitura/trilha.ts): o grupo (link), o título com a rota da 1ª seção dele, ou só o título. */
 export interface ParteDaTrilha {
   rotulo: string
-  lang?: 'de'
+  /** A língua do original, quando o rótulo é o título impresso sem tradução. */
+  lang?: string
   grupo?: string
   rota?: string
 }
@@ -800,6 +808,8 @@ export interface VizinhoDaLeitura {
 /** Um passo da leitura (rotas `/ler/:sigla/trecho/:id` e `/ler/:sigla/entrada/:chave`). */
 export interface PassoDetalhe {
   sigla: string
+  /** A língua do original da obra (`publication.language`: «de», «fr» na MAQ, «en» na KATZ; src/banco/linguas.ts). */
+  lingua: string
   volume: string
   /** «TESTE I». */
   obra: string

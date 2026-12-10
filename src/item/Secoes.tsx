@@ -15,6 +15,7 @@ import type { Idioma } from './Leitura'
 import { ajustarDica } from './posicaoDaDica'
 import { LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora } from './rotulos'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto } from './trechos'
+import { LINGUA_PADRAO } from '../banco/linguas'
 import './Secoes.css'
 
 interface PropsDaSecao {
@@ -377,7 +378,7 @@ export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[
             <dt>
               <span className="codigo">{c.categoria}</span> {ROTULO_DA_CATEGORIA[c.categoria] ?? 'Campo'}
             </dt>
-            <dd lang={pt ? 'pt-BR' : 'de'}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : c.literal}</dd>
+            <dd lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : c.literal}</dd>
           </Fragment>
         )
       })}

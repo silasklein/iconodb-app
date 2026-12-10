@@ -303,7 +303,7 @@ export function Glossario() {
       )}
 
       <div className="lista-ferramentas">
-        <CampoDeFiltro rotulo="Buscar no glossário" placeholder={computador ? 'português, alemão ou inglês…' : 'pt, alemão ou inglês…'} valor={texto} aoMudar={setTexto} />
+        <CampoDeFiltro rotulo="Buscar no glossário" placeholder={computador ? 'português, alemão, inglês ou francês…' : 'pt, alemão, inglês, francês…'} valor={texto} aoMudar={setTexto} />
         {computador && <BotaoDeFiltro revisar={revisar} aoAlternar={() => mudar({ revisar: revisar ? null : '1' })} />}
       </div>
 

@@ -15,6 +15,7 @@ import {
   type PublicacaoAberta,
   type Resposta,
 } from './protocolo'
+import { registrarLinguasDasObras } from './linguas'
 
 export { ErroSemPacote }
 export type { EstadoBanco, Instrucao, Linha, Motor, Parametro, Parametros, PublicacaoAberta } from './protocolo'
@@ -122,7 +123,11 @@ function guardar(promessa: Promise<EstadoBanco>): Promise<EstadoBanco> {
   }
   promessa.then((e) => {
     if (e.estado !== 'aberto') esquecer()
-    else if (aberto === promessa) abertoPronto = true
+    else if (aberto === promessa) {
+      // as línguas dos originais (src/banco/linguas.ts) antes de qualquer tela receber os dados
+      registrarLinguasDasObras(e.publicacoes)
+      abertoPronto = true
+    }
   }, esquecer)
   return promessa
 }

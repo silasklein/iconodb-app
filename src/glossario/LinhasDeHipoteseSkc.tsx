@@ -1,3 +1,4 @@
+import { linguaDoId } from '../banco/linguas'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import { ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL } from '../item/rotulos'
 import { useDonosDosTrechos } from '../hipoteses/garantirDonos'
@@ -26,7 +27,7 @@ export function LinhasDeHipoteseSkc({ hipoteses }: { hipoteses: readonly Hipotes
           <>
             <span className="codigo">{numero ?? 'SKC'}</span>
             <span className="hipotese-textos">
-              {h.ancora ? <span className="hipotese-citacao" lang={h.ancora.lingua === 'de' ? 'de' : undefined}>{`»${h.ancora.trecho}«`}</span> : <span className="hipotese-citacao">{sobre}</span>}
+              {h.ancora ? <span className="hipotese-citacao" lang={h.ancora.lingua === 'de' ? linguaDoId(h.ancora.fonte) : undefined}>{`»${h.ancora.trecho}«`}</span> : <span className="hipotese-citacao">{sobre}</span>}
               <span className="hipotese-meta">
                 {`${meta} · `}
                 <span className="marca-skc">SKC</span>

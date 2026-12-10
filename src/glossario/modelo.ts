@@ -261,6 +261,19 @@ export const temCamposCompletos = (c: CamposCompletos): boolean =>
     return Array.isArray(v) ? v.length > 0 : v !== null
   })
 
+/**
+ * As formas da coluna `glossary_entry.other_forms` do pacote (pacote 10: `[{"lingua", "forma"}]`, texto JSON), só as inteiras:
+ * o francês da MAQ («maquette», 10/12/2026) e as outras línguas. Coluna ausente (pacote 5–9), vazia ou ilegível: [].
+ */
+export function formasDeOutrasLinguas(coluna: unknown): string[] {
+  if (typeof coluna !== 'string' || coluna === '') return []
+  try {
+    return outrasInteiras(listaDeOutras(JSON.parse(coluna))).map((o) => o.forma)
+  } catch {
+    return []
+  }
+}
+
 /** As formas que a busca acha num verbete: alemão, inglês, hebraico, árabe, as outras línguas (inteiras) e as variantes. */
 export const formasDaBusca = (c: CamposCompletos): string[] =>
   [c.de, c.en, c.he, c.ar, ...outrasInteiras(c.outras).map((o) => o.forma), ...c.variantes].filter((x): x is string => x !== null)

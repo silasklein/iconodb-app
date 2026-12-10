@@ -5,6 +5,7 @@ import { decidirRolagem, lerPosicoes } from '../app/rolagem'
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { passoDaLeitura, rotaDaEntrada, rotaDoTrecho } from '../banco/leitura'
 import type { LinhaDaLeitura, PassoDetalhe, ReferenciaDoParagrafo, SecaoDetalhe, Termo, TituloNaLingua, TrechoDoParagrafo, VizinhoDaLeitura } from '../banco/tipos'
+import { comArtigo } from '../banco/linguas'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
@@ -21,8 +22,8 @@ import {
   AbasDasLinguas,
   FigurasCitadas,
   GradeDasLinguas,
-  LANG,
-  NOME,
+  langDaColuna,
+  nomeDaColuna,
   PeDosVizinhos,
   SetasDosVizinhos,
   Trilha,
@@ -317,10 +318,10 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
           p.figuras.length > 0 && <FigurasCitadas figuras={p.figuras} limite={limite} />
         )}
 
-        {!computador && <AbasDasLinguas linguas={['pt', 'de']} atual={atual} aoEscolher={setAba} id={idAba} />}
+        {!computador && <AbasDasLinguas linguas={['pt', 'de']} atual={atual} aoEscolher={setAba} id={idAba} original={p.lingua} />}
 
         <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de} enAberto={false} classe="ler-linguas" id={idAba} atual={atual}>
-          {computador && !abertas.de && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta(true)} />}
+          {computador && !abertas.de && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta(true)} original={p.lingua} />}
           {visiveis.map((l) =>
             p.secao ? (
               <ColunaDaSecao
@@ -385,22 +386,22 @@ function Coluna({ lingua, p, computador, linhas, aoFechar }: PropsDaColuna) {
   // no celular, a aba PT já diz a língua: sem o cabeçalho «Português · tradução automática» (o desenho aprovado, 01-texto)
   const comCabecalho = computador || lingua !== 'pt'
   return (
-    <section className={`paragrafo-coluna paragrafo-coluna-${lingua}`} aria-label={NOME[lingua]} lang={lingua === 'pt' ? undefined : LANG[lingua]} style={estilo}>
+    <section className={`paragrafo-coluna paragrafo-coluna-${lingua}`} aria-label={nomeDaColuna(lingua, p.lingua)} lang={lingua === 'pt' ? undefined : langDaColuna(lingua, p.lingua)} style={estilo}>
       {comCabecalho && (
         <div className="paragrafo-cab">
           <div className="paragrafo-cab-linha">
             <span className="paragrafo-cab-nome">
-              <b lang="pt-BR">{NOME[lingua]}</b>
+              <b lang="pt-BR">{nomeDaColuna(lingua, p.lingua)}</b>
               <small lang="pt-BR">{fonte}</small>
             </span>
-            {computador && aoFechar && <IconButton icon="fechar" label="Fechar o alemão" size={18} onClick={aoFechar} />}
+            {computador && aoFechar && <IconButton icon="fechar" label={`Fechar ${comArtigo(p.lingua)}`} size={18} onClick={aoFechar} />}
           </div>
         </div>
       )}
       {p.linhas.map((l) => (
         <Fragment key={l.id}>
           {l.cabecalhos && <CabecalhosDaLinha cabecalhos={l.cabecalhos} lingua={lingua} />}
-          <LinhaNaLingua l={l} lingua={lingua} referencias={p.referencias} sigla={p.sigla} volume={p.volume} alvo={temAlvoNoMeio(p) && l.id === p.alvo} />
+          <LinhaNaLingua l={l} lingua={lingua} original={p.lingua} referencias={p.referencias} sigla={p.sigla} volume={p.volume} alvo={temAlvoNoMeio(p) && l.id === p.alvo} />
           {l.mapa && (computador ? <div className="ler-mapa-vaga" aria-hidden="true" /> : <MapaDaLegenda entradas={l.mapa.entradas} computador={false} />)}
         </Fragment>
       ))}
@@ -435,6 +436,7 @@ const NENHUM: readonly never[] = []
 function LinhaNaLingua({
   l,
   lingua,
+  original,
   referencias,
   sigla,
   volume,
@@ -442,6 +444,8 @@ function LinhaNaLingua({
 }: {
   l: LinhaDaLeitura
   lingua: Lingua
+  /** A língua do original da obra (o `lang` do original no lugar da tradução que falta). */
+  original: string
   referencias: readonly ReferenciaDoParagrafo[]
   sigla: string
   volume: string
@@ -461,7 +465,7 @@ function LinhaNaLingua({
           {l.rotulo}
         </span>
       )}
-      <p className="paragrafo-trecho" lang={semTraducao ? 'de' : undefined}>
+      <p className="paragrafo-trecho" lang={semTraducao ? original : undefined}>
         {semTraducao && (
           <small className="paragrafo-sem-traducao" lang="pt-BR">
             sem tradução ainda; o original:{' '}
@@ -612,23 +616,24 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
       links={links}
       chamadaEmSup
       hipoteses={hipoteses}
+      original={p.lingua}
     />
   )
   return (
     <section
       className={`paragrafo-coluna paragrafo-coluna-${lingua} ler-secao`}
-      aria-label={NOME[lingua]}
-      lang={lingua === 'pt' ? undefined : LANG[lingua]}
+      aria-label={nomeDaColuna(lingua, p.lingua)}
+      lang={lingua === 'pt' ? undefined : langDaColuna(lingua, p.lingua)}
       style={estilo}
     >
       {comCabecalho && (
         <div className="paragrafo-cab">
           <div className="paragrafo-cab-linha">
             <span className="paragrafo-cab-nome">
-              <b lang="pt-BR">{NOME[lingua]}</b>
+              <b lang="pt-BR">{nomeDaColuna(lingua, p.lingua)}</b>
               <small lang="pt-BR">{fonte}</small>
             </span>
-            {computador && aoFechar && <IconButton icon="fechar" label="Fechar o alemão" size={18} onClick={aoFechar} />}
+            {computador && aoFechar && <IconButton icon="fechar" label={`Fechar ${comArtigo(p.lingua)}`} size={18} onClick={aoFechar} />}
           </div>
           {quantas > 0 && (
             <button type="button" role="switch" aria-checked={corrigido} className="paragrafo-chave" lang="pt-BR" onClick={() => aoMostrarCorrigido(!corrigido)}>

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { nomeDaLingua } from '../banco/linguas'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { bancoJaAberto } from '../banco/cliente'
@@ -548,7 +549,7 @@ function ParagrafosAchados({
                         <span className="busca-paragrafo-lingua codigo" aria-hidden="true">
                           {p.trecho.lingua.toUpperCase()}
                         </span>
-                        <span className="so-leitor">{p.trecho.lingua === 'en' ? 'em inglês: ' : 'em alemão: '}</span>
+                        <span className="so-leitor">{`em ${nomeDaLingua(p.trecho.lingua)}: `}</span>
                       </span>
                     )}
                     {p.trecho.recorte.map((r, i) => (r.forte ? <strong key={i}>{r.texto}</strong> : <span key={i}>{r.texto}</span>))}
@@ -709,6 +710,13 @@ function VerbeteEmDestaque({
             <dd className="busca-italico">{verbete.en}</dd>
           </>
         )}
+        {/* as outras línguas do verbete (`other_forms`): o francês da MAQ («maquette»), entre outras */}
+        {verbete.outras.map((o) => (
+          <Fragment key={`${o.lingua}|${o.forma}`}>
+            <dt>{o.lingua.charAt(0).toUpperCase() + o.lingua.slice(1)}</dt>
+            <dd className="busca-italico">{o.forma}</dd>
+          </Fragment>
+        ))}
         {verbete.pai && (
           <>
             <dt>Pai</dt>

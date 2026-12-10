@@ -11,6 +11,7 @@ import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
 import { periodoDoNumero, somar, type PorPeriodo } from '../sitios/periodos'
 import { classeDaCssl, classeDaSerie, classeDoCodigo, type Classe } from './classes'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type Parametro, type PublicacaoAberta } from './cliente'
+import { LINGUA_PADRAO, linguaDaObra, linguaDoId, normalizarLingua } from './linguas'
 import { chaveDaFonte, formatarReferencias, type ReferenciaDeFonte } from './referencias'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { tradicaoValida } from '../sitios/modelo'
@@ -432,8 +433,8 @@ export type IntroducaoDoSitio = {
   pagina: number | null
   /** O nome do sítio como o livro o imprime. */
   nome: string
-  /** A língua do original: `de` (CSAPI, CSAJ) ou `en` (CSSL VI). */
-  lingua: 'de' | 'en'
+  /** A língua do original: `de` (CSAPI, CSAJ), `en` (CSSL VI) ou outra que o registro diga (normalizada; src/banco/linguas.ts). */
+  lingua: string
   original: string
   textoPt: string | null
 }
@@ -459,7 +460,7 @@ export async function introducoesDosSitios(ids: readonly string[]): Promise<Intr
         livro: s(l.livro)!,
         pagina: n(l.pagina),
         nome: s(l.nome)!,
-        lingua: s(l.lingua) === 'en' ? 'en' : 'de',
+        lingua: normalizarLingua(l.lingua),
         original: s(l.original)!,
         textoPt: s(l.texto_pt),
       }
@@ -789,6 +790,7 @@ const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = fa
     h.quote, h.quote_start, h.quote_end, h.cited_from_item, h.verification, h.religiosity,
     e.label AS el_label, e.label_pt AS el_label_pt,
     ${daCssl ? `(SELECT r.iconografia_lingua FROM ${ESQUEMA_DA_CSSL}.cssl_registro r WHERE r.uuid = h.uuid)` : 'NULL'} AS lingua_citacao,
+    ${daCssl ? 'NULL' : `(SELECT pl.language FROM ${esq}.passage pl WHERE pl.id = h.passage_id)`} AS lingua_do_trecho,
     ${daCssl ? NUMERO_DA_HIPOTESE_DA_CSSL : 'om.object_id'} AS alvo_numero, ${daCssl ? ITEM_DA_HIPOTESE_DA_CSSL : ALVO_ITEM} AS alvo_item,
     a.unit_id, a.gl_id, a.pt_start, a.pt_end, a.metodo,
     (SELECT json_group_array(json_array(x.glossary_id, x.pt, x.de)) FROM (
@@ -804,6 +806,15 @@ const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = fa
   ${daCssl ? '' : `LEFT JOIN main.object_member om ON om.item_id = ${ALVO_ITEM}`}
   WHERE ${onde}`
 
+/**
+ * A língua da citação de uma hipótese dos livros (10/12/2026): a do trecho que a sustenta (`passage.language`), ou a da obra;
+ * só quando não é o alemão (a MAQ em francês, a KATZ em inglês), para as hipóteses dos livros alemães ficarem como antes.
+ */
+function linguaDaCitacaoDoLivro(l: L): { linguaDaCitacao?: string } {
+  const lingua = s(l.lingua_do_trecho) ? normalizarLingua(l.lingua_do_trecho) : linguaDaObra(s(l.publication))
+  return lingua !== LINGUA_PADRAO ? { linguaDaCitacao: lingua } : {}
+}
+
 function hipoteseDe(l: L): Hipotese {
   const alvoNumero = s(l.alvo_numero) ?? s(l.alvo_item)
   return {
@@ -815,7 +826,7 @@ function hipoteseDe(l: L): Hipotese {
     locator: s(l.locator),
     passagemId: s(l.passage_id),
     citacao: s(l.quote),
-    ...(s(l.lingua_citacao) ? { linguaDaCitacao: s(l.lingua_citacao) } : {}),
+    ...(s(l.lingua_citacao) ? { linguaDaCitacao: s(l.lingua_citacao) } : linguaDaCitacaoDoLivro(l)),
     citacaoInicio: n(l.quote_start),
     citacaoFim: n(l.quote_end),
     citadaDe: s(l.cited_from_item),
@@ -1478,7 +1489,9 @@ async function itensDoGrupo(id: string): Promise<string[]> {
 }
 
 /** O título da legenda sem o rótulo impresso: «Abb. 1: Molde de uma terracota» → «Molde de uma terracota». */
-export const tituloDaLegenda = (legenda: string): string => legenda.replace(/^\s*Abb\.\s*\d+[a-z]?\s*[:.–-]?\s*/, '').trim() || legenda.trim()
+export const tituloDaLegenda = (legenda: string): string =>
+  // «Abb. 1:» (a Nunn), «Pl. I —» (a MAQ), «Fig. 1.1.» (a KATZ)
+  legenda.replace(/^\s*(?:Abb\.\s*\d+[a-z]?|Pl\.\s*[IVXLCDM\d]+[a-z]?|Fig\.\s*\d+(?:\.\d+)*[a-z]?)\s*[:.–—-]?\s*/, '').trim() || legenda.trim()
 
 /**
  * As Abbildungen do grupo do livro em capítulos (Tarefa 25b da Nunn; decisão 106): à parte das peças, na ordem do grupo, cada uma
@@ -1498,6 +1511,7 @@ async function abbildungenDoGrupo(id: string, sigla: string): Promise<AbbildungD
      WHERE gi.group_id = $id AND i.kind = 'intro_figure'`,
     { $id: id },
   )
+  const apelidos = await apelidosDosItens(linhas.map((l) => s(l.id)!))
   return linhas
     .sort((x, y) => (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
     .map((l) => {
@@ -1505,9 +1519,10 @@ async function abbildungenDoGrupo(id: string, sigla: string): Promise<AbbildungD
       const titulo = pt ? tituloDaLegenda(pt) : de ? tituloDaLegenda(de) : null
       return {
         itemId: s(l.id)!,
-        rotulo: `${rotuloDoLivro(sigla)} Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}`,
+        // o rótulo impresso: o apelido do livro («Pl. I» na MAQ, «fig. 1.1» na KATZ), ou «Abb. N» (a Nunn)
+        rotulo: `${rotuloDoLivro(sigla)} ${apelidos.get(s(l.id)!)?.[0] ?? `Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}`}`,
         titulo,
-        ...(!pt && de ? { lang: 'de' as const } : {}),
+        ...(!pt && de ? { lang: linguaDaObra(sigla) } : {}),
       }
     })
 }
@@ -1929,7 +1944,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
       p,
     ),
     linhasPorPublicacao(
-      (esq) => `SELECT pi.item_id, p.id, p.publication, p.text, p.ordinal, p.translation_state, p.translation_stale,
+      (esq) => `SELECT pi.item_id, p.id, p.publication, p.text, p.language, p.ordinal, p.translation_state, p.translation_stale,
                   r.texto, r.termos
                 FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
                 LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id
@@ -1982,6 +1997,8 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
       passagemId: unidade,
       texto: s(l.texto),
       original: s(l.text) ?? '',
+      // a língua do trecho (`passage.language`); sem ela, a da obra (src/banco/linguas.ts)
+      lingua: s(l.language) ? normalizarLingua(l.language) : linguaDaObra(s(l.publication)),
       termos: termos(l.termos),
       ancoras,
       estado: s(l.translation_state) as Leitura['estado'],
@@ -2028,6 +2045,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     unidade: s(l.unit_id)!,
     literal: s(l.literal)!,
     texto: s(l.texto),
+    lingua: linguaDoId(s(l.item_id)),
     termos: termos(l.termos),
     estado: s(l.translation_state) as CampoDoCatalogo['estado'],
     desatualizada: b(l.translation_stale),

@@ -10,6 +10,7 @@
 import type { LinkNoTexto } from '../item/trechos'
 import type { Idioma } from '../item/Leitura'
 import type { ObraCitadaCssl, RegistroCssl, TextoPt } from './consultas'
+import { LINGUA_PADRAO, nomeDaLingua, normalizarLingua } from '../banco/linguas'
 
 /** As vistas da CSSL em português (o campo `vista` das imagens). */
 const NOME_DA_VISTA: Record<string, string> = {
@@ -67,18 +68,18 @@ export function textoMostrado(r: RegistroCssl, campo: CampoDaFicha, idioma: Idio
 export const linguaDoCampo = (r: RegistroCssl, campo: CampoDaFicha | 'iconografia'): string => (campo === 'iconografia' ? (r.lingua ?? 'de') : 'en')
 
 /**
- * As línguas dos originais na página (o botão «Mostrar o original…»): o alemão dos livros e as da CSSL que aparecem.
- * Devolve o rótulo do botão.
+ * As línguas dos originais na página (o botão «Mostrar o original…»): as dos livros do objeto (`linguasDosLivros`: a
+ * `passage.language` das leituras e a língua das obras dos itens; o francês da MAQ, o inglês da KATZ; sem nenhuma, o alemão)
+ * e as da CSSL que aparecem. Devolve o rótulo do botão.
  */
-export function rotuloDoOriginal(registros: readonly RegistroCssl[]): string {
-  const linguas = new Set<string>(['de'])
+export function rotuloDoOriginal(registros: readonly RegistroCssl[], linguasDosLivros: readonly string[] = []): string {
+  const linguas = new Set<string>(linguasDosLivros.length > 0 ? linguasDosLivros.map(normalizarLingua) : [LINGUA_PADRAO])
   for (const r of registros) {
-    if (r.iconografia) linguas.add(linguaDoCampo(r, 'iconografia'))
+    if (r.iconografia) linguas.add(normalizarLingua(linguaDoCampo(r, 'iconografia')))
     if (r.objeto || r.contexto || r.datacao || r.acervo) linguas.add('en')
   }
-  if (linguas.size === 1) return 'Mostrar o original alemão'
-  const nomes: Record<string, string> = { de: 'alemão', en: 'inglês', fr: 'francês' }
-  const lista = [...linguas].map((l) => nomes[l] ?? l)
+  const lista = [...linguas].map(nomeDaLingua)
+  if (lista.length === 1) return `Mostrar o original ${lista[0]}`
   return `Mostrar os originais (${lista.slice(0, -1).join(', ')} e ${lista.at(-1)})`
 }
 

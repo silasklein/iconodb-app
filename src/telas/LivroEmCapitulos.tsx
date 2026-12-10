@@ -7,6 +7,8 @@ import { Icon } from '../ui/Icon'
 import { numeroPtBr } from '../ui/numero'
 import { numeroComoImpresso, rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
 import { useCarregar } from '../ui/useCarregar'
+import { linguaDaObra, linguaDoId } from '../banco/linguas'
+import { abreviaturaDoCapitulo } from '../leitura/ordemDosCapitulos'
 import './LivroEmParagrafos.css'
 import './LivroEmCapitulos.css'
 
@@ -71,7 +73,7 @@ export const rotuloDoCapituloNoLivro = (sigla: string, numero: string | null) =>
 
 /** «Nunn · Kap. 3 · C. Catálogo» (o bloco) ou «Nunn · Kap. 3» (a seção): o rótulo de cima da subcoleção aberta. */
 export function rotuloDaSubcolecaoNoLivro(sigla: string, numeroDoCapitulo: string | null, r: ResumoNoCapitulo | undefined): string {
-  return [rotuloDoLivro(sigla), numeroDoCapitulo ? `Kap. ${numeroDoCapitulo.replace(/\.$/, '')}` : null, r?.cabecalho?.texto ?? null].filter(Boolean).join(' · ')
+  return [rotuloDoLivro(sigla), numeroDoCapitulo ? `${abreviaturaDoCapitulo(linguaDaObra(sigla))} ${numeroDoCapitulo.replace(/\.$/, '')}` : null, r?.cabecalho?.texto ?? null].filter(Boolean).join(' · ')
 }
 
 /** O resumo de cada grupo do livro (`resumoDosCapitulos`), quando chega; vazio enquanto carrega ou com erro. */
@@ -125,7 +127,8 @@ export function AbbildungenDoGrupo({ lista, estado, className }: { lista: readon
     <section className={['grupo-subcolecoes', 'abbildungen-do-grupo', className].filter(Boolean).join(' ')} aria-labelledby={id}>
       <div className="grupo-objetos-topo">
         <h2 id={id}>
-          <span lang="de">Abbildungen</span> <span className="codigo">{numeroPtBr(lista.length)}</span>
+          {/* «Abbildungen» é a palavra do livro alemão (a Nunn); a MAQ (francês) e a KATZ (inglês) têm pranchas e figuras: «Figuras» */}
+          {linguaDoId(lista[0]!.itemId) === 'de' ? <span lang="de">Abbildungen</span> : 'Figuras'} <span className="codigo">{numeroPtBr(lista.length)}</span>
         </h2>
       </div>
       <ul className="grupo-subcolecoes-lista">

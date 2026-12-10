@@ -8,6 +8,7 @@
  * e kind `running_text`, `period_overview` ou `caption`; as entradas, as do catálogo do volume.
  */
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
+import { linguaDaObra } from './linguas'
 import {
   apelidosDosItens,
   caminhoDoGrupo,
@@ -409,7 +410,7 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     trechos: trechosPorGrupo.get(s(l.id)!) ?? [],
     itens: itensPorGrupo.get(s(l.id)!) ?? [],
   }))
-  const passos = ordemDoLivroEmCapitulos({ volume, trechos, entradas, grupos })
+  const passos = ordemDoLivroEmCapitulos({ volume, trechos, entradas, grupos, lingua: linguaDaObra(sigla) })
   const gruposParaOrdem = new Map<string, GrupoParaOrdem>(
     gruposL.map((l) => {
       const paiId = s(l.parent_id)
@@ -700,6 +701,7 @@ export async function passoDaLeitura(sigla: string, alvo: { trecho: string } | {
   const extras = await extrasDoPasso(ordem, p, corpo, caminho.grupos)
   return {
     sigla,
+    lingua: linguaDaObra(sigla),
     volume: p.volume,
     obra,
     ano: ordem.volumes.find((v) => v.volume === p.volume)?.ano ?? null,
@@ -824,7 +826,7 @@ async function trilhaNaObra(
     const g = grupoDe(caminho.slice(0, j + 1))
     if (g) return { texto: g.rotulo }
     const traduzido = pt.get(de) ?? (j === 0 ? periodo : null)
-    return traduzido ? { texto: traduzido } : { texto: de, lang: 'de' }
+    return traduzido ? { texto: traduzido } : { texto: de, lang: linguaDaObra(sigla) }
   }
   // no livro em capítulos, o título sem grupo leva à 1ª seção dele
   const rota = (j: number): string | null => {
@@ -975,7 +977,7 @@ async function comCabecalhos(ordem: OrdemDaObra, linhas: LinhaDaLeitura[]): Prom
   if (novos.every((x) => x.length === 0)) return linhas
   const pt = await titulosEmPortugues(ordem.esquema, ordem.sigla, novos.flat())
   return linhas.map((l, k) =>
-    novos[k]!.length === 0 ? l : { ...l, cabecalhos: novos[k]!.map((de) => ({ de, pt: pt.has(de) ? { texto: pt.get(de)! } : { texto: de, lang: 'de' as const } })) },
+    novos[k]!.length === 0 ? l : { ...l, cabecalhos: novos[k]!.map((de) => ({ de, pt: pt.has(de) ? { texto: pt.get(de)! } : { texto: de, lang: linguaDaObra(ordem.sigla) } })) },
   )
 }
 
@@ -1198,7 +1200,7 @@ export async function resumoDosCapitulos(sigla: string): Promise<Map<string, Res
       secoes: new Set(filhos.filter((c) => c.length > 1).map((c) => c[1]!)).size,
       sitios: passos.filter((q) => q.tipo === 'texto' && q.rotulo === 'apendice').length,
       leitura: primeiro ? rotaDoPasso(sigla, primeiro) : null,
-      cabecalho: cabecalho ? (pt.has(cabecalho) ? { texto: pt.get(cabecalho)! } : { texto: cabecalho, lang: 'de' }) : null,
+      cabecalho: cabecalho ? (pt.has(cabecalho) ? { texto: pt.get(cabecalho)! } : { texto: cabecalho, lang: linguaDaObra(sigla) }) : null,
     })
   }
   return saida

@@ -1,7 +1,7 @@
-/** Um título do livro na língua escolhida: o português, ou o original alemão (com `lang`). */
+/** Um título do livro na língua escolhida: o português, ou o original (com `lang`, a língua da obra). */
 export interface TituloDoLivro {
   texto: string
-  lang?: 'de'
+  lang?: string
 }
 
 /** O que `tituloDoGrupo` lê de um grupo: `subcolecoes` é a contagem (`Grupo`) ou a lista (`GrupoDetalhe`). */
@@ -27,12 +27,13 @@ const comecaPeloNumero = (texto: string, numero: string) => new RegExp(`^${numer
  * «Sem número» vale para o português: em alemão o título é o que o livro imprime, e o de um grupo de cima (com ou sem
  * subcoleções) já começa por «N.»; nesse caso nada se acrescenta.
  */
-export function tituloDoGrupo(g: GrupoComTitulo, idioma: 'pt' | 'de' = 'pt'): TituloDoLivro {
+export function tituloDoGrupo(g: GrupoComTitulo, idioma: 'pt' | 'de' = 'pt', lingua: string = 'de'): TituloDoLivro {
   const titulo = idioma === 'de' ? g.tituloDe : g.titulo
   const quantas = typeof g.subcolecoes === 'number' ? g.subcolecoes : (g.subcolecoes?.length ?? 0)
   const numero = g.numero?.trim().replace(/\.$/, '')
   const texto = !g.paiId && quantas > 0 && numero && !comecaPeloNumero(titulo, numero) ? `${numero}. ${titulo}` : titulo
-  return idioma === 'de' ? { texto, lang: 'de' } : { texto }
+  // `idioma` 'de' é «o original» (a chave de sempre); `lingua`, a língua dele (o francês da MAQ, o inglês da KATZ)
+  return idioma === 'de' ? { texto, lang: lingua } : { texto }
 }
 
 /**

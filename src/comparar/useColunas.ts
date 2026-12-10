@@ -95,7 +95,8 @@ function colunaDoLivro(ref: string, d: ItemDetalhe, sitios: SitiosVivos, hip: Po
   const sitio = s.nome ? (s.marca ? `${s.nome} (${s.marca})` : s.nome) : ''
   const leituras: Record<string, Celula> = {}
   for (const l of d.leituras) {
-    const nova: Celula = l.texto !== null ? { texto: l.texto, lang: 'pt' } : { texto: l.original, lang: 'de' }
+    const nova: Celula =
+      l.texto !== null ? { texto: l.texto, lang: 'pt' } : { texto: l.original, lang: 'de', ...(l.lingua && l.lingua !== 'de' ? { lingua: l.lingua } : {}) }
     const ja = leituras[l.publicacao]
     leituras[l.publicacao] = ja && ja.lang === nova.lang ? { texto: `${ja.texto}\n\n${nova.texto}`, lang: ja.lang } : (ja ?? nova)
   }

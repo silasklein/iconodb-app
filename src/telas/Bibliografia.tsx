@@ -1,3 +1,4 @@
+import { comArtigo, linguaDaObra } from '../banco/linguas'
 import { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, Navigate, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router'
@@ -313,7 +314,7 @@ function EsteLivro({ livro, livros }: { livro: LivroNaBibliografia; livros: read
         <>
           <p className="este-livro-texto">
             A tradução inglesa de <Link to={`/obra/${encodeURIComponent(original.obraId)}`}>{original.curta}</Link> ({original.sigla}): o inglês aparece ao
-            lado do alemão em cada § do {original.sigla}.
+            lado d{comArtigo(linguaDaObra(original.sigla))} em cada § do {original.sigla}.
           </p>
           <p className="este-livro-numeros codigo">{plural(livro.paragrafos, '§', '§§')}</p>
           {original.primeiro !== null && (
@@ -329,8 +330,8 @@ function EsteLivro({ livro, livros }: { livro: LivroNaBibliografia; livros: read
         <>
           <p className="este-livro-texto">
             {traducao
-              ? 'Os §§, as notas e as figuras do livro, com o alemão, o português e o inglês lado a lado.'
-              : 'Os §§, as notas e as figuras do livro, com o alemão e o português lado a lado.'}
+              ? `Os §§, as notas e as figuras do livro, com ${comArtigo(linguaDaObra(livro.sigla))}, o português e o inglês lado a lado.`
+              : `Os §§, as notas e as figuras do livro, com ${comArtigo(linguaDaObra(livro.sigla))} e o português lado a lado.`}
           </p>
           <p className="este-livro-numeros codigo">
             {plural(livro.capitulos, 'capítulo', 'capítulos')} · {plural(livro.paragrafos, '§', '§§')} · {plural(livro.figuras, 'figura', 'figuras')}
@@ -349,7 +350,7 @@ function EsteLivro({ livro, livros }: { livro: LivroNaBibliografia; livros: read
           </div>
           {traducao && (
             <p className="este-livro-apoio">
-              Em inglês: <Link to={`/obra/${encodeURIComponent(traducao.obraId)}`}>{traducao.curta}</Link> ({traducao.sigla}), ao lado do alemão em cada §.
+              Em inglês: <Link to={`/obra/${encodeURIComponent(traducao.obraId)}`}>{traducao.curta}</Link> ({traducao.sigla}), ao lado d{comArtigo(linguaDaObra(livro.sigla))} em cada §.
             </p>
           )}
         </>

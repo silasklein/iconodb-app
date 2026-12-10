@@ -55,7 +55,7 @@ describe('Atalhos e convenções', () => {
     const teclas = [...glossario.querySelectorAll('kbd')].map((k) => k.textContent)
     expect(teclas).toEqual(['G', 'L'])
     expect(glossario).toHaveTextContent(/G\s*depois\s*L/)
-    const item = within(secao('Item')).getByText(/Alternar português e alemão/).closest('li')!
+    const item = within(secao('Item')).getByText(/Alternar português e o original/).closest('li')!
     expect([...item.querySelectorAll('kbd')].map((k) => k.textContent)).toEqual(['L'])
     // setas como símbolos, Esc como "Esc"
     const setas = [...secao('Item').querySelectorAll('kbd')].map((k) => k.textContent)

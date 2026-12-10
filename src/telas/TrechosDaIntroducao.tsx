@@ -1,7 +1,8 @@
+import { linguaDoId, nomeDaLingua } from '../banco/linguas'
 import type { TextoDaIntroducao } from '../banco/tipos'
 
-/** A língua do trecho: o português quando há tradução, senão o original alemão. */
-export const linguaDoTrecho = (t: TextoDaIntroducao) => (t.texto !== null ? 'pt-BR' : 'de')
+/** A língua do trecho: o português quando há tradução, senão a do original (a da obra do trecho: o alemão, o francês da MAQ…). */
+export const linguaDoTrecho = (t: TextoDaIntroducao) => (t.texto !== null ? 'pt-BR' : linguaDoId(t.id))
 
 /** Um trecho da introdução: a tradução, ou o original quando falta, com o `lang` certo. */
 export function TrechoDaIntroducao({ trecho, className }: { trecho: TextoDaIntroducao; className?: string }) {
@@ -18,11 +19,12 @@ export function TrechoDaIntroducao({ trecho, className }: { trecho: TextoDaIntro
  */
 export function TrechosDaIntroducao({ trechos }: { trechos: TextoDaIntroducao[] }) {
   const traduzidos = trechos.filter((t) => t.texto !== null).length
+  const lingua = nomeDaLingua(linguaDoId(trechos[0]?.id))
   return (
     <>
-      {traduzidos === 0 && <p className="introducao-aviso">Sem tradução ainda; o original, em alemão.</p>}
+      {traduzidos === 0 && <p className="introducao-aviso">Sem tradução ainda; o original, em {lingua}.</p>}
       {traduzidos > 0 && traduzidos < trechos.length && (
-        <p className="introducao-aviso">Parte da introdução ainda sem tradução: esses trechos vão no original, em alemão.</p>
+        <p className="introducao-aviso">Parte da introdução ainda sem tradução: esses trechos vão no original, em {lingua}.</p>
       )}
       {trechos.map((t) => (
         <TrechoDaIntroducao key={t.id} trecho={t} />

@@ -11,6 +11,7 @@ import type { GrupoNoCaminho, ObjetoResumo, ParteDaTrilha } from '../banco/tipos
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { useSitiosVivos } from '../sitios/doUsuario'
 import { Icon } from '../ui/Icon'
+import { LINGUA_PADRAO, nomeDaLinguaMaiusculo, normalizarLingua, siglaDaLingua } from '../banco/linguas'
 import './pecas.css'
 
 export type Lingua = 'de' | 'pt' | 'en'
@@ -18,6 +19,18 @@ export type Lingua = 'de' | 'pt' | 'en'
 export const NOME: Record<Lingua, string> = { de: 'Alemão', pt: 'Português', en: 'Inglês' }
 export const ABA: Record<Lingua, string> = { de: 'DE', pt: 'PT', en: 'EN' }
 export const LANG: Record<Lingua, string> = { de: 'de', pt: 'pt-BR', en: 'en' }
+
+/*
+ * A coluna `'de'` é a do ORIGINAL do livro (10/12/2026): no GGG, na Nunn e no IPIAO, o alemão; na MAQ, o francês; na KATZ, o
+ * inglês (src/banco/linguas.ts). `original` é o código da língua da obra; sem ele, o alemão, como antes. As colunas `'pt'` e
+ * `'en'` (a tradução inglesa do GGG, o GGIG) não mudam.
+ */
+/** O nome da coluna: «Alemão», «Francês», «Português»… */
+export const nomeDaColuna = (l: Lingua, original: string = LINGUA_PADRAO): string => (l === 'de' ? nomeDaLinguaMaiusculo(original) : NOME[l])
+/** A sigla da aba no celular: «DE», «FR», «PT»… */
+export const abaDaColuna = (l: Lingua, original: string = LINGUA_PADRAO): string => (l === 'de' ? siglaDaLingua(original) : ABA[l])
+/** O atributo `lang` da coluna: «de», «fr», «pt-BR»… */
+export const langDaColuna = (l: Lingua, original: string = LINGUA_PADRAO): string => (l === 'de' ? normalizarLingua(original) : LANG[l])
 
 /** O caminho em português: o livro e os grupos, cada grupo um link (` · ` depois do livro, ` › ` entre os grupos). */
 export function Caminho({ livro, grupos }: { livro: string; grupos: readonly GrupoNoCaminho[] }) {
@@ -151,19 +164,19 @@ export function FigurasCitadas({ figuras, titulo = 'Figuras citadas', limite }: 
  * O trilho fechado do alemão ou do inglês, no computador: abre a coluna. O nome acessível contém o texto à vista («Abrir o
  * Alemão · TESTEG 2021»; WCAG 2.5.3, revisão da Tarefa 25, 8): o «Abrir o» só para o leitor de tela.
  */
-export function Trilho({ lingua, fonte, linhas, aoAbrir }: { lingua: 'de' | 'en'; fonte: string; linhas: number; aoAbrir: () => void }) {
+export function Trilho({ lingua, fonte, linhas, aoAbrir, original }: { lingua: 'de' | 'en'; fonte: string; linhas: number; aoAbrir: () => void; original?: string }) {
   return (
     <button type="button" className={`paragrafo-trilho paragrafo-trilho-${lingua}`} style={{ gridRow: `1 / span ${linhas}` }} onClick={aoAbrir}>
       <Icon name="adicionar" size={18} />
       <span>
-        <span className="so-leitor">Abrir o</span> <b>{NOME[lingua]}</b> · {fonte}
+        <span className="so-leitor">Abrir o</span> <b>{nomeDaColuna(lingua, original)}</b> · {fonte}
       </span>
     </button>
   )
 }
 
 /** As abas das línguas no celular (`linguas` na ordem das abas); ← → andam entre elas, Home e End vão às pontas. `id`: o prefixo dos ids. */
-export function AbasDasLinguas({ linguas, atual, aoEscolher, id }: { linguas: readonly Lingua[]; atual: Lingua; aoEscolher: (l: Lingua) => void; id: string }) {
+export function AbasDasLinguas({ linguas, atual, aoEscolher, id, original }: { linguas: readonly Lingua[]; atual: Lingua; aoEscolher: (l: Lingua) => void; id: string; original?: string }) {
   return (
     <div className="paragrafo-abas">
       <div className="paragrafo-abas-lista" role="tablist" aria-label="Língua">
@@ -196,7 +209,7 @@ export function AbasDasLinguas({ linguas, atual, aoEscolher, id }: { linguas: re
               document.getElementById(`${id}-${proxima}`)?.focus()
             }}
           >
-            {ABA[l]}
+            {abaDaColuna(l, original)}
           </button>
         ))}
       </div>

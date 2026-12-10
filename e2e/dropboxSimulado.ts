@@ -51,7 +51,8 @@ import { join, normalize, sep } from 'node:path'
 import type { BrowserContext, Route } from '@playwright/test'
 import { enderecoPublicado } from '../src/app/endereco.ts'
 
-const RAIZ_DO_PACOTE = join(import.meta.dirname, '..', 'tests', 'fixtures', 'pacote')
+// ICONODB_PACOTE_E2E: outro pacote (um pacote real montado pelo processamento, para as capturas de e2e/capturas-idioma.spec.ts)
+const RAIZ_DO_PACOTE = process.env.ICONODB_PACOTE_E2E ?? join(import.meta.dirname, '..', 'tests', 'fixtures', 'pacote')
 const CODIGO = 'codigo-de-teste'
 /** O redirect que o build pede ao Dropbox: o endereço publicado (VITE_ENDERECO ou o padrão). */
 const REDIRECT = enderecoPublicado(process.env.VITE_ENDERECO)

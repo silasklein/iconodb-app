@@ -364,7 +364,7 @@ function ListaDoCapitulo({
   resumo,
 }: {
   titulo: string
-  lang?: 'de'
+  lang?: string
   pai: string
   subcolecoes: SubcolecaoResumo[]
   resumo: ReadonlyMap<string, ResumoNoCapitulo>

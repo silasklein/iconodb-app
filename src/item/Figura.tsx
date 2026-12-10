@@ -1,3 +1,4 @@
+import { linguaDaObra } from '../banco/linguas'
 import { Fragment, useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
@@ -141,7 +142,7 @@ export function DiscutidaEm({
             <LinkComOrigem to={caminhoDoParagrafo(c.sigla, c.numero)}>
               <span className="discutida-paragrafo">§ {c.numero}</span>
               <span className="discutida-texto">
-                <span className="discutida-frase" lang={c.lingua === 'pt' ? 'pt-BR' : 'de'}>
+                <span className="discutida-frase" lang={c.lingua === 'pt' ? 'pt-BR' : linguaDaObra(c.sigla)}>
                   <FraseComAFigura frase={c.frase} figura={figura} />
                 </span>
                 {c.caminho.length > 1 && !mesmo(c) && <span className="discutida-onde">{c.caminho.slice(1).join(' › ')}</span>}
@@ -199,7 +200,7 @@ export function DiscutidaEmSecoes({
             <LinkComOrigem to={c.rota}>
               <span className="discutida-paragrafo">{c.titulo}</span>
               <span className="discutida-texto">
-                <span className="discutida-frase" lang={c.lingua === 'pt' ? 'pt-BR' : 'de'}>
+                <span className="discutida-frase" lang={c.lingua === 'pt' ? 'pt-BR' : linguaDaObra(c.sigla)}>
                   <FraseComAPeca frase={c.frase} formas={formas} />
                 </span>
                 {c.trilha.length > 0 && <span className="discutida-onde">{c.trilha.join(' › ')}</span>}

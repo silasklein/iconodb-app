@@ -1,3 +1,4 @@
+import { linguaDoId } from '../banco/linguas'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Modalidade, Nivel } from '../banco/tipos'
@@ -88,7 +89,7 @@ export function ConteudoSkc({ h, regiaoAcesa, textos, rotulosDasFontes }: Props)
     linhas.push([
       'Trecho',
       <>
-        <span lang={h.ancora.lingua === 'de' ? 'de' : undefined}>{`»${h.ancora.trecho}«`}</span>
+        <span lang={h.ancora.lingua === 'de' ? linguaDoId(h.ancora.fonte) : undefined}>{`»${h.ancora.trecho}«`}</span>
         {fonte && <span className="painel-hipotese-apoio">{` · ${fonte}`}</span>}
       </>,
     ])

@@ -82,7 +82,7 @@ export const CATALOGO: readonly Declaracao[] = [
   { contexto: 'item', teclas: ['ArrowLeft'], descricao: 'Objeto anterior, no contexto de origem (o grupo ou a busca)' },
   { contexto: 'item', teclas: ['ArrowRight'], descricao: 'Objeto seguinte, no contexto de origem (o grupo ou a busca)' },
   { contexto: 'item', teclas: ['h'], descricao: 'Ver todas as hipóteses, por nível' },
-  { contexto: 'item', teclas: ['l'], descricao: 'Alternar português e alemão' },
+  { contexto: 'item', teclas: ['l'], descricao: 'Alternar português e o original (alemão, francês, inglês)' },
   { contexto: 'item', teclas: ['i'], descricao: 'Alternar o desenho invertido e o original' },
   { contexto: 'item', teclas: ['z'], descricao: 'Ampliar a imagem (abre o visualizador)' },
   { contexto: 'item', teclas: ['n'], descricao: 'Escrever uma nota neste objeto' },

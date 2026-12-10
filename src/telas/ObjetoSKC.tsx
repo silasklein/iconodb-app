@@ -827,6 +827,7 @@ export function LeiturasDosLivros({
             publicacao={l.publicacao}
             texto={l.texto}
             original={l.original}
+            lingua={l.lingua}
             termos={l.termos}
             idioma={idioma}
             ancoras={l.texto === null ? l.ancoras : [...l.ancoras, ...ancorasDasHipoteses(hipoteses, l.passagemId, 'pt', l.texto)].sort((a, b) => a.inicio - b.inicio)}

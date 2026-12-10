@@ -7,6 +7,7 @@
  * Este e o `consultas.ts` são os únicos lugares com SQL; as telas só chamam funções.
  */
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
+import { normalizarLingua } from '../banco/linguas'
 import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
 import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
@@ -30,7 +31,7 @@ import { nivelDaHipoteseDoLivro, type NiveisDaCamada } from '../hipoteses/niveis
 import { lerFicha, textoDaOrigem, tipoCurtoDe } from '../objetos-skc/modelo'
 import { lerNomes } from '../objetos-skc/inscricao'
 import { edicoesDosVerbetes, formasEmUso } from '../glossario/doUsuario'
-import { eVerbeteSkc, situacaoDoVerbete, type EdicaoDoVerbete, type StatusDoVerbete } from '../glossario/modelo'
+import { eVerbeteSkc, formasDeOutrasLinguas, situacaoDoVerbete, type EdicaoDoVerbete, type StatusDoVerbete } from '../glossario/modelo'
 import { numerosNoTexto } from '../objetos-skc/numeracao'
 import { nomeComMarcaDoSitio, nomeDeAgoraDoSitio, nomesQueAchamODestino, sitioDoObjetoDoPacote } from '../sitios/doUsuario'
 import type { Resolucao } from '../sitios/resolucao'
@@ -152,7 +153,8 @@ export interface ParagrafoAchado {
    * O trecho que a tela mostra (Tarefa 26): o primeiro que casou, na língua em que casou (o português, senão o original, ou o
    * inglês da tradução); `nota` é o número da nota quando é uma nota.
    */
-  trecho: { id: string; nota: number | null; texto: string; lingua: 'pt-BR' | 'de' | 'en'; recorte: Trecho[] }
+  /** `lingua`: 'pt-BR', ou a do original (`passage.language` normalizada: 'de', 'en', 'fr'…; src/banco/linguas.ts). */
+  trecho: { id: string; nota: number | null; texto: string; lingua: string; recorte: Trecho[] }
   /** O caminho do § em português, sem o livro («I. …», «1. …»). */
   trilha: string[]
 }
@@ -977,7 +979,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
 // ---------------------------------------------------------------------------
 
 /**
- * O verbete em destaque: o que tem um nome (pt, pt_text, de, en ou variante) igual à consulta
+ * O verbete em destaque: o que tem um nome (pt, pt_text, de, en, outra língua ou variante) igual à consulta
  * dobrada; se nenhum é igual e só um verbete casa, esse. Mais de um verbete casando sem nenhum
  * igual: sem destaque (a lista fica em "ver também").
  */
@@ -991,7 +993,8 @@ async function escolherDestaque(
   if (refs.length === 0) return null
   const dobrado = fold(digitado, tabela)
   const linhas = await executar<L>(
-    `SELECT id, pt, pt_text, de, en, variants, status FROM main.glossary_entry WHERE id IN ${EM_IDS}`,
+    // `*`: as outras línguas (`other_forms`, pacote 10: o francês da MAQ) também são nomes do verbete
+    `SELECT * FROM main.glossary_entry WHERE id IN ${EM_IDS}`,
     { $ids: lista(refs) },
   )
   const iguais = linhas.filter((l) => {
@@ -1002,7 +1005,9 @@ async function escolherDestaque(
       /* variantes ilegíveis: vale o resto */
     }
     // A forma em uso do usuário (Tarefa 11) também é um nome do verbete.
-    const nomes = [formas.get(s(l.id) ?? ''), l.pt, l.pt_text, l.de, l.en, ...(Array.isArray(variantes) ? variantes : [])].map(s).filter((x): x is string => !!x)
+    const nomes = [formas.get(s(l.id) ?? ''), l.pt, l.pt_text, l.de, l.en, ...formasDeOutrasLinguas(l.other_forms), ...(Array.isArray(variantes) ? variantes : [])]
+      .map(s)
+      .filter((x): x is string => !!x)
     return nomes.some((nome) => fold(nome, tabela) === dobrado)
   })
   if (iguais.length > 0) {
@@ -1046,7 +1051,8 @@ function trechoAchado(l: L, exigir: boolean, digitado: string, palavras: readonl
   const pt = s(l.texto)
   const original = s(l.text) ?? ''
   const nota = l.kind === 'footnote' ? (n(l.ordinal) ?? null) : null
-  const linguaDoOriginal = s(l.language) === 'en' ? 'en' : 'de'
+  // a língua do trecho (`passage.language`): o alemão, o inglês do GGIG e da KATZ, o francês da MAQ; sem ela, o alemão
+  const linguaDoOriginal = normalizarLingua(l.language)
   const com = (texto: string, lingua: ParagrafoAchado['trecho']['lingua']) => ({ id: s(l.id)!, nota, texto, lingua, recorte: recorteDoTrecho(texto, digitado, tabela) })
   if (pt && casa(palavras, pt, tabela)) return com(pt, 'pt-BR')
   if (casa(palavras, original, tabela)) return com(original, linguaDoOriginal)

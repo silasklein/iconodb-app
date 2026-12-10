@@ -13,6 +13,8 @@ export type Linha = Record<string, unknown>
 export interface PublicacaoAberta {
   sigla: string
   esquema: string
+  /** A língua do original (`publication.language`, normalizada: «de», «fr», «en»); ausente quando o pacote não diz. */
+  lingua?: string
 }
 
 export type EstadoBanco =

@@ -9,14 +9,15 @@ import { useCarregar } from '../ui/useCarregar'
 import { chaveDaObra, rotuloDaObra, tituloDoGrupo, type TituloDoLivro as Titulo } from '../telas/obras'
 import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
 import type { Idioma } from './Leitura'
+import { LINGUA_PADRAO, linguaDaObra } from '../banco/linguas'
 import './NoLivro.css'
 
 /**
  * O título da subcoleção no caminho: o número do sumário e o título («1.2–1.3 Figuras de prova e sinais de teste»; «1. Selos
  * de prova…» na seção do livro em parágrafos), pela regra do caminho da página do § (`rotuloDaSubcolecao`, Tarefa 6).
  */
-function tituloDaSubcolecao(s: NonNullable<LugarNoLivro['subcolecao']>, idioma: Idioma): Titulo {
-  return { texto: rotuloDaSubcolecao(s.numero, idioma === 'de' ? s.tituloDe : s.titulo), ...(idioma === 'de' ? { lang: 'de' as const } : {}) }
+function tituloDaSubcolecao(s: NonNullable<LugarNoLivro['subcolecao']>, idioma: Idioma, lingua: string = LINGUA_PADRAO): Titulo {
+  return { texto: rotuloDaSubcolecao(s.numero, idioma === 'de' ? s.tituloDe : s.titulo), ...(idioma === 'de' ? { lang: lingua } : {}) }
 }
 
 /**
@@ -47,8 +48,10 @@ export function NoLivro({ lugares, idioma, origens }: { lugares: readonly LugarN
         No livro
       </h2>
       {lugares.map((l) => {
-        const grupo = tituloDoGrupo(l.grupo, idioma)
-        const sub = l.subcolecao ? { id: l.subcolecao.id, ...tituloDaSubcolecao(l.subcolecao, idioma) } : null
+        // o original na língua da obra (o francês da MAQ, o inglês da KATZ; src/banco/linguas.ts)
+        const lingua = linguaDaObra(l.publicacao)
+        const grupo = tituloDoGrupo(l.grupo, idioma, lingua)
+        const sub = l.subcolecao ? { id: l.subcolecao.id, ...tituloDaSubcolecao(l.subcolecao, idioma, lingua) } : null
         // Um período vazio ('' no pacote) conta como sem período: o nome do livro vira o link, sem repetir.
         const periodo = l.periodo?.trim() || null
         if (l.emCapitulos) return <LugarNoLivroEmCapitulos key={`${l.grupo.id}|${l.subcolecao?.id ?? ''}`} lugar={l} origem={origens?.get(l.itemId) ?? null} />

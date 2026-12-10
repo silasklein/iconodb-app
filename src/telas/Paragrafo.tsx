@@ -18,7 +18,8 @@ import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
 import { comModificador } from '../ui/useVoltar'
-import { AbasDasLinguas, Caminho, FigurasCitadas, GradeDasLinguas, LANG, NOME, PeDosVizinhos, SetasDosVizinhos, Trilho, type Lingua } from '../paragrafo/pecas'
+import { AbasDasLinguas, Caminho, FigurasCitadas, GradeDasLinguas, langDaColuna, nomeDaColuna, PeDosVizinhos, SetasDosVizinhos, Trilho, type Lingua } from '../paragrafo/pecas'
+import { comArtigo, linguaDaObra } from '../banco/linguas'
 import {
   chamadasDeNota,
   descricaoDaRegra,
@@ -200,10 +201,10 @@ function PaginaDoParagrafo({ p }: { p: ParagrafoDetalhe }) {
 
         {p.figuras.length > 0 && <FigurasCitadas figuras={p.figuras} />}
 
-        {!computador && <AbasDasLinguas linguas={(['pt', 'de', 'en'] as const).filter((l) => linguas.includes(l))} atual={atual} aoEscolher={setAba} id={idAba} />}
+        {!computador && <AbasDasLinguas linguas={(['pt', 'de', 'en'] as const).filter((l) => linguas.includes(l))} atual={atual} aoEscolher={setAba} id={idAba} original={linguaDaObra(p.sigla)} />}
 
         <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de} enAberto={abertas.en && linguas.includes('en')} id={idAba} atual={visiveis[0] ?? atual}>
-          {computador && !abertas.de && <Trilho lingua="de" fonte={`${p.sigla}${p.ano ? ` ${p.ano}` : ''}`} linhas={linhas} aoAbrir={() => mudarAberta('de', true)} />}
+          {computador && !abertas.de && <Trilho lingua="de" fonte={`${p.sigla}${p.ano ? ` ${p.ano}` : ''}`} linhas={linhas} aoAbrir={() => mudarAberta('de', true)} original={linguaDaObra(p.sigla)} />}
           {colunas}
           {computador && linguas.includes('en') && !abertas.en && p.traducao && (
             <Trilho lingua="en" fonte={`${p.traducao.sigla}${p.traducao.ano ? ` ${p.traducao.ano}` : ''}`} linhas={linhas} aoAbrir={() => mudarAberta('en', true)} />
@@ -301,24 +302,26 @@ function Coluna({ lingua, p, computador, linhas, corrigido, aoMostrarCorrigido, 
   const notas = useMemo(() => (lingua === 'en' ? [] : p.notas.map((n) => n.ordinal)), [lingua, p.notas])
   const saltos = useMemo(() => saltosDasNotas(p.trechos, lingua, notas, idNotas), [p.trechos, lingua, notas, idNotas])
   const quantas = [...p.trechos, ...p.notas].reduce((n, t) => n + correcoesDe(t, lingua).length, 0)
+  // a língua do original do livro (o alemão do GGG; src/banco/linguas.ts)
+  const original = linguaDaObra(p.sigla)
   const fonte =
     lingua === 'de'
       ? [`${p.sigla}${p.ano ? ` ${p.ano}` : ''}${paginas(p) ? `, ${paginas(p)}` : ''}`, 'lido e corrigido'].join(' · ')
       : lingua === 'en' && p.traducao
         ? [`${p.traducao.sigla}${p.traducao.ano ? ` ${p.traducao.ano}` : ''} § ${p.numero}${paginasDoIngles(p) ? `, ${paginasDoIngles(p)}` : ''}`, 'lido e corrigido'].join(' · ')
         : p.trechos.some((t) => t.estado === 'machine')
-          ? 'tradução automática do alemão corrigido'
-          : 'tradução do alemão corrigido'
+          ? `tradução automática d${comArtigo(original)} corrigido`
+          : `tradução d${comArtigo(original)} corrigido`
   const estilo: CSSProperties | undefined = computador ? { gridRow: `1 / span ${linhas}` } : undefined
   return (
-    <section className={`paragrafo-coluna paragrafo-coluna-${lingua}`} aria-label={NOME[lingua]} lang={lingua === 'pt' ? undefined : LANG[lingua]} style={estilo}>
+    <section className={`paragrafo-coluna paragrafo-coluna-${lingua}`} aria-label={nomeDaColuna(lingua, original)} lang={lingua === 'pt' ? undefined : langDaColuna(lingua, original)} style={estilo}>
       <div className="paragrafo-cab">
         <div className="paragrafo-cab-linha">
           <span className="paragrafo-cab-nome">
-            <b>{NOME[lingua]}</b>
+            <b>{nomeDaColuna(lingua, original)}</b>
             <small lang="pt-BR">{fonte}</small>
           </span>
-          {computador && aoFechar && <IconButton icon="fechar" label={lingua === 'de' ? 'Fechar o alemão' : 'Fechar o inglês'} size={18} onClick={aoFechar} />}
+          {computador && aoFechar && <IconButton icon="fechar" label={lingua === 'de' ? `Fechar ${comArtigo(original)}` : 'Fechar o inglês'} size={18} onClick={aoFechar} />}
         </div>
         {quantas > 0 && (
           <button type="button" role="switch" aria-checked={corrigido} className="paragrafo-chave" lang="pt-BR" onClick={() => aoMostrarCorrigido(!corrigido)}>
@@ -451,6 +454,8 @@ interface PropsDoTexto {
   antes?: ReactNode
   /** A língua do parágrafo, quando não é a da página (a bibliografia impressa do sítio do Anhang, no português). */
   lang?: string
+  /** A língua do original da obra (o `lang` do original no lugar da tradução que falta; src/banco/linguas.ts). Padrão: o alemão. */
+  original?: string
   /**
    * As citações das hipóteses (q8): as do trecho (`ancoras` pelo `t.id`) ficam marcadas como na leitura do IPIAO. Só no
    * texto do livro (o alemão); null ou sem âncora no trecho, o texto fica como antes.
@@ -459,7 +464,7 @@ interface PropsDoTexto {
 }
 
 /** Um trecho (ou uma nota) numa língua, com os termos (no português), os links das figuras e, ligadas, as correções. */
-export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota = false, notas = NENHUM, saltos, links, chamadaEmSup = false, antes, lang, hipoteses = null }: PropsDoTexto) {
+export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota = false, notas = NENHUM, saltos, links, chamadaEmSup = false, antes, lang, hipoteses = null, original = 'de' }: PropsDoTexto) {
   const Tag = nota ? 'span' : 'p'
   const semTraducao = lingua === 'pt' && t.portugues === null
   const texto = lingua === 'de' || semTraducao ? t.texto : lingua === 'pt' ? t.portugues! : t.ingles
@@ -490,7 +495,7 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   if (texto === null)
     return <Tag className={`${classe} paragrafo-falta`}>{nota ? 'Sem inglês para esta nota.' : 'Sem inglês para este trecho.'}</Tag>
   return (
-    <Tag className={citacoes.length > 0 ? `${classe} com-hipoteses` : classe} lang={semTraducao ? 'de' : lang}>
+    <Tag className={citacoes.length > 0 ? `${classe} com-hipoteses` : classe} lang={semTraducao ? original : lang}>
       {semTraducao && <small className="paragrafo-sem-traducao" lang="pt-BR">sem tradução ainda; o original: </small>}
       {antes}
       {pecas.map((peca, i) => (

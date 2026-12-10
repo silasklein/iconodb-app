@@ -6,6 +6,7 @@
  * links ao objeto, em negrito como impressas (`linksDaSecao`). Um sítio com dois trechos no Anhang (um nome repetido no Anhang,
  * três vezes no livro real) tem uma seção para cada, com o cabeçalho impresso que os distingue. Sem trecho, nada aparece.
  */
+import { comArtigo, linguaDaObra } from '../banco/linguas'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { apendiceDosSitios } from '../banco/leitura'
 import type { SecaoDetalhe } from '../banco/tipos'
@@ -45,6 +46,8 @@ function SecaoDoSitio({ secao, comCabecalho }: { secao: SecaoDetalhe; comCabecal
   const traduzido = secao.trechos.some((t) => t.portugues !== null)
   const [alemao, setAlemao] = useState(false)
   const lingua: Lingua = traduzido && !alemao ? 'pt' : 'de'
+  // `'de'` é a chave do original; a língua dele é a do livro (o alemão da Nunn; src/banco/linguas.ts)
+  const original = linguaDaObra(secao.sigla)
   const raiz = useRef<HTMLDivElement>(null)
   const cartao = useCartaoDoLido(raiz)
   const idNotas = useId()
@@ -78,11 +81,11 @@ function SecaoDoSitio({ secao, comCabecalho }: { secao: SecaoDetalhe; comCabecal
         {traduzido && (
           <button type="button" role="switch" aria-checked={alemao} className="paragrafo-chave" onClick={() => setAlemao((a) => !a)}>
             <span className="paragrafo-chave-trilho" aria-hidden="true" />
-            Mostrar o alemão
+            Mostrar {comArtigo(original)}
           </button>
         )}
       </div>
-      <div className="sitio-anhang-texto" ref={raiz} lang={lingua === 'de' ? 'de' : undefined}>
+      <div className="sitio-anhang-texto" ref={raiz} lang={lingua === 'de' ? original : undefined}>
         {!traduzido && (
           <p className="sitio-anhang-aviso" lang="pt-BR">
             <small className="paragrafo-sem-traducao">sem tradução ainda; o original:</small>
@@ -91,7 +94,7 @@ function SecaoDoSitio({ secao, comCabecalho }: { secao: SecaoDetalhe; comCabecal
         {linhas.map(({ linha, trecho }) => {
           if (linha.tipo === 'cabecalho')
             return comCabecalho ? (
-              <p key={trecho.id} className="sitio-anhang-cabecalho" lang="de">
+              <p key={trecho.id} className="sitio-anhang-cabecalho" lang={original}>
                 {linha.texto}
               </p>
             ) : null
@@ -106,11 +109,12 @@ function SecaoDoSitio({ secao, comCabecalho }: { secao: SecaoDetalhe; comCabecal
                 corrigido={false}
                 cartao={cartao}
                 classe="sitio-anhang-bib"
-                lang="de"
+                lang={original}
                 notas={notas}
                 saltos={saltos}
                 links={semLinks}
                 chamadaEmSup
+                original={original}
               />
             )
           return (
@@ -126,9 +130,10 @@ function SecaoDoSitio({ secao, comCabecalho }: { secao: SecaoDetalhe; comCabecal
               saltos={saltos}
               links={links}
               chamadaEmSup
+              original={original}
               antes={
                 linha.etiqueta ? (
-                  <span className="ler-etiqueta" lang={lingua === 'pt' ? undefined : 'de'}>
+                  <span className="ler-etiqueta" lang={lingua === 'pt' ? undefined : original}>
                     {linha.etiqueta}
                   </span>
                 ) : undefined

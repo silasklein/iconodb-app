@@ -78,6 +78,7 @@ import { useResolucaoDoObjeto } from '../objetos-skc/resolucao'
 import { textoDosNumerosNasFontes } from '../objetos-skc/numerosNasFontes'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../ui/tituloDoGrupo'
 import { caminhoNoGrupo } from './obras'
+import { LINGUA_PADRAO, linguaDaObra } from '../banco/linguas'
 import '../imagens-usuario/MarcaSkc.css'
 import './Item.css'
 
@@ -347,6 +348,9 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   // A figura sozinha sem hipótese nenhuma (Tarefa 24, revisão): as hipóteses do GGG vêm num pacote depois (decisão 89), e
   // a seção vazia não aparece, nem o ícone e a tecla H dela. Shift+H continua a registrar uma hipótese SKC, e aí ela aparece.
   const semHipoteses = !!abb || (soFigura && contarHipoteses(d, skcPorNivel) === 0 && d.outrasHipoteses.length === 0)
+  // as línguas dos originais dos livros do objeto (o botão «Mostrar o original…»; src/banco/linguas.ts): a das leituras e a das
+  // obras dos itens (o francês da MAQ, o inglês da KATZ)
+  const linguasDosLivros = useMemo(() => [...new Set([...d.leituras.map((l) => l.lingua ?? LINGUA_PADRAO), ...d.itens.map((i) => linguaDaObra(i.publicacao))])], [d])
   const ancorasSkc = useMemo(
     () => d.leituras.map((l) => ({ pt: l.texto === null ? [] : ancorasDasHipoteses(hipotesesSkc, l.passagemId, 'pt', l.texto), de: ancorasDasHipoteses(hipotesesSkc, l.passagemId, 'de', l.original) })),
     [d, hipotesesSkc],
@@ -638,7 +642,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           onClick={alternarPorNivel}
         />
       )}
-      <IconButton icon="traducao" label={rotuloDoOriginal(daCssl)} shortcut="L" pressionado={idioma === 'de'} onClick={alternarIdioma} />
+      <IconButton icon="traducao" label={rotuloDoOriginal(daCssl, linguasDosLivros)} shortcut="L" pressionado={idioma === 'de'} onClick={alternarIdioma} />
       {computador ? (
         <IconButton icon="escrever" label="Escrever nota" shortcut="N" onClick={pedirNota} />
       ) : (
@@ -790,6 +794,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
             publicacao={l.publicacao}
             texto={l.texto}
             original={l.original}
+            lingua={l.lingua}
             termos={l.termos}
             links={linksPorLeitura[i]}
             idioma={idioma}
@@ -1036,7 +1041,7 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
       <div className="item-cabeca" data-testid="item-cabeca">
         <p className="item-rotulo">
           <span className="item-origem" data-testid="numeros-nas-fontes">
-            <span lang="de">Abbildung</span> da {nomeDoLivro(abb.publicacao)}
+            {linguaDaObra(abb.publicacao) === 'de' ? <span lang="de">Abbildung</span> : 'Figura'} da {nomeDoLivro(abb.publicacao)}
           </span>
         </p>
         <h1>{abb.referencia.rotulo ?? abb.origem}</h1>
@@ -1225,8 +1230,8 @@ function Ficha({
           chave: c.unidade,
           texto,
           marca: marcaDoItem(c.itemId),
-          conteudo: <span lang={pt ? 'pt-BR' : 'de'}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(c.literal)}</span>,
-          fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : 'de' },
+          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(c.literal)}</span>,
+          fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO) },
         }
       })
   const linha = (doLivro: ValorDoLivro[], campo: CampoDaFicha | null): ReactNode | null =>
@@ -1273,8 +1278,8 @@ function Ficha({
           chave: c.unidade,
           texto: sem.texto,
           marca: marcaDoItem(c.itemId),
-          conteudo: <span lang={pt ? 'pt-BR' : 'de'}>{termos.length ? <TextoComTermos texto={sem.texto} termos={termos} /> : semPonto(sem.texto)}</span>,
-          fonte: { texto: sem.texto, termos, lang: pt ? 'pt-BR' : 'de' },
+          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{termos.length ? <TextoComTermos texto={sem.texto} termos={termos} /> : semPonto(sem.texto)}</span>,
+          fonte: { texto: sem.texto, termos, lang: pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO) },
         },
       ]
     })

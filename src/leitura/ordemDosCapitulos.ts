@@ -54,16 +54,24 @@ export interface LivroParaOrdem {
   /** As peças que são entradas (as de catálogo e as figuras com descrição de catálogo). */
   entradas: EntradaDoCapitulo[]
   grupos: GrupoDoCapitulo[]
+  /** A língua do original (`publication.language`; src/banco/linguas.ts): a abreviatura de «capítulo». Ausente: o alemão. */
+  lingua?: string
 }
 
 const SEP = ' › '
+
+/**
+ * A abreviatura de «capítulo» como o livro a imprimiria, na língua do original (10/12/2026): «Kap.» na Nunn (decisão 110,
+ * q8), «Chap.» na MAQ (francês), «Ch.» na KATZ (inglês). Outra língua: «Kap.», como antes.
+ */
+export const abreviaturaDoCapitulo = (lingua: string): string => ({ fr: 'Chap.', en: 'Ch.' })[lingua] ?? 'Kap.'
 
 /**
  * O título do passo do livro em capítulos (decisão 110: q1 A, q8 «Kap.»): «Kap. 2 · B. III. 2» (o localizador `K2.B.III.2`),
  * «Kap. 2» (o texto do capítulo antes da 1ª seção), «Kap. 4 · Typ 16a», «Anhang · Tell X» (o sítio, último título do caminho),
  * «Einleitung · A» (o capítulo sem número: o 1º título do caminho).
  */
-export function tituloDaSecao(localizador: string, caminho: readonly string[]): string {
+export function tituloDaSecao(localizador: string, caminho: readonly string[], lingua: string = 'de'): string {
   const [cabeca, ...resto] = localizador.split('.')
   const partes = resto.map((p) => (/^Typ\d/.test(p) ? `Typ ${p.slice(3)}` : p)).join('. ')
   if (cabeca === 'ANH') {
@@ -71,7 +79,7 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[]): 
     return sitio ? `${caminho[0] ?? 'Anhang'} · ${sitio}` : (caminho[0] ?? 'Anhang')
   }
   const m = /^K(\d+)$/.exec(cabeca ?? '')
-  const capitulo = m ? `Kap. ${m[1]}` : (caminho[0] ?? cabeca ?? localizador)
+  const capitulo = m ? `${abreviaturaDoCapitulo(lingua)} ${m[1]}` : (caminho[0] ?? cabeca ?? localizador)
   return partes ? `${capitulo} · ${partes}` : capitulo
 }
 
@@ -214,7 +222,7 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
       rotulo: s.localizador.split('.')[0] === 'ANH' ? 'apendice' : 'secao',
       posicao: { n: irmas.indexOf(s) + 1, total: irmas.length },
       localizador: s.localizador,
-      titulo: tituloDaSecao(s.localizador, s.caminho),
+      titulo: tituloDaSecao(s.localizador, s.caminho, livro.lingua),
       caminho: s.caminho,
       ultimaPagina: s.ultima,
     }

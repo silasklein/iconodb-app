@@ -1,3 +1,4 @@
+import { nomeDaLingua } from '../banco/linguas'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
@@ -557,10 +558,10 @@ function CelulaDaLinha({ linha, celula, linhaDaGrade, aberta, aoAlternar }: { li
       <dd>
         {celula ? (
           <>
-            <p id={idTexto} className={`comparar-texto${longo && !aberta ? ' comparar-texto-recolhido' : ''}`} lang={celula.lang === 'de' ? 'de' : undefined}>
+            <p id={idTexto} className={`comparar-texto${longo && !aberta ? ' comparar-texto-recolhido' : ''}`} lang={celula.lang === 'de' ? (celula.lingua ?? 'de') : undefined}>
               {celula.texto}
             </p>
-            {celula.lang === 'de' && <span className="comparar-nota">original em alemão, ainda sem tradução</span>}
+            {celula.lang === 'de' && <span className="comparar-nota">original em {nomeDaLingua(celula.lingua ?? 'de')}, ainda sem tradução</span>}
             {longo && (
               <button type="button" className="comparar-link" aria-expanded={aberta} aria-controls={idTexto} onClick={aoAlternar}>
                 {aberta ? 'Recolher' : 'Ler tudo'}

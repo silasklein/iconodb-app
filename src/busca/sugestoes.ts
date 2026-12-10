@@ -19,7 +19,7 @@ import { eObraSkc, lerObra } from '../bibliografia/modelo'
 import { lerColecao } from '../colecoes/modelo'
 import { semMembrosExcluidos } from '../colecoes/visiveis'
 import { formasEmUso } from '../glossario/doUsuario'
-import { eVerbeteSkc, lerVerbeteSkc, ROTULO_DO_STATUS } from '../glossario/modelo'
+import { eVerbeteSkc, formasDeOutrasLinguas, lerVerbeteSkc, ROTULO_DO_STATUS } from '../glossario/modelo'
 import { numeracaoDe, numeroDoObjeto, objetosComNumero } from '../objetos-skc/atual'
 import { pareceComecoDeNumero, textoDoNrSkc } from '../objetos-skc/numeracao'
 import { lerFicha, textoDaOrigem, tipoCurtoDe } from '../objetos-skc/modelo'
@@ -171,10 +171,11 @@ async function verbetesEObras(c: Contexto, consulta: string): Promise<{ verbetes
   const doVerbete = linhas.filter((l) => l.tipo === 'verbete')
   const daObra = linhas.filter((l) => l.tipo === 'obra')
 
-  // Outras formas do verbete (alemão, inglês, variantes) para quando o que casou não está no rótulo.
+  // Outras formas do verbete (alemão, inglês, outras línguas, variantes) para quando o que casou não está no rótulo.
   const nomes = new Map<string, string[]>()
   if (doVerbete.length > 0) {
-    const g = await executar<L>(`SELECT id, de, en, variants FROM main.glossary_entry WHERE id IN ${EM_IDS}`, { $ids: lista(doVerbete.map((l) => s(l.ref)!)) })
+    // `*`: as outras línguas (`other_forms`, pacote 10) quando o pacote tem a coluna
+    const g = await executar<L>(`SELECT * FROM main.glossary_entry WHERE id IN ${EM_IDS}`, { $ids: lista(doVerbete.map((l) => s(l.ref)!)) })
     for (const l of g) {
       let variantes: unknown = []
       try {
@@ -182,7 +183,7 @@ async function verbetesEObras(c: Contexto, consulta: string): Promise<{ verbetes
       } catch {
         /* variantes ilegíveis: valem as outras formas */
       }
-      nomes.set(s(l.id)!, [s(l.de), s(l.en), ...(Array.isArray(variantes) ? variantes.map(s) : [])].filter((x): x is string => !!x))
+      nomes.set(s(l.id)!, [s(l.de), s(l.en), ...formasDeOutrasLinguas(l.other_forms), ...(Array.isArray(variantes) ? variantes.map(s) : [])].filter((x): x is string => !!x))
     }
   }
   const verbetes = doVerbete.map((l) => {
