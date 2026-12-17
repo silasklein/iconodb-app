@@ -5,12 +5,12 @@
   "type": "module",
   "description": "IconoDB: app pessoal para consultar a base iconográfica e guardar a sua própria camada (notas, coleções, objetos, sítios, hipóteses e fotos), que sincroniza com o Dropbox.",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node scripts/sqlite-anexos.mjs && vite",
+    "build": "node scripts/sqlite-anexos.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "node scripts/sqlite-anexos.mjs && vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
-    "e2e": "playwright test",
+    "e2e": "node scripts/sqlite-anexos.mjs && playwright test",
     "icones": "node scripts/gerar-icones.ts"
   },
   "engines": {
