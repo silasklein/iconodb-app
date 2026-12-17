@@ -3,7 +3,7 @@
  * inventadas. Tudo inventado (repositório público).
  */
 import { describe, expect, it } from 'vitest'
-import { ordemDoLivroEmCapitulos, type EntradaDoCapitulo, type GrupoDoCapitulo, type TrechoDoCapitulo } from './ordemDosCapitulos'
+import { ordemDoLivroEmCapitulos, tituloDaSecao, type EntradaDoCapitulo, type GrupoDoCapitulo, type TrechoDoCapitulo } from './ordemDosCapitulos'
 
 const t = (id: string, kind: TrechoDoCapitulo['kind'], locator: string, pagina: number, caminho: string[]): TrechoDoCapitulo => ({ id, kind, locator, pagina, caminho })
 const g = (id: string, ordinal: number, trechos: string[], itens: string[] = [], paiId: string | null = null): GrupoDoCapitulo => ({ id, paiId, ordinal, trechos, itens })
@@ -61,5 +61,25 @@ describe('ordemDoLivroEmCapitulos', () => {
       ['K1', 'S2', { n: 1, total: 2 }],
       ['K2', 'S2', { n: 2, total: 2 }],
     ])
+  })
+
+  it('o livro de vários volumes (o YAV): cada passo leva o volume do capítulo dele; o localizador com o volume na frente', () => {
+    const passos = ordemDoLivroEmCapitulos({
+      volume: 'I',
+      trechos: [t('a1', 'running_text', 'I-K1.2', 3, ['CHAPTER 1: A', '1.2. X']), t('b1', 'running_text', 'II-K1', 1, ['CHAPTER 1: B'])],
+      entradas: [{ ...e('CS47', 47, 1), serie: 'CS' }],
+      grupos: [
+        { ...g('GI', 1, []), volume: 'I' },
+        { ...g('GI-1', 1, ['a1'], [], 'GI') },
+        { ...g('GII', 1, ['b1'], ['CS47']), volume: 'II' },
+      ],
+    })
+    expect(passos.map((p) => [p.tipo === 'texto' ? p.localizador : p.chave, p.volume])).toEqual([
+      ['I-K1.2', 'I'],
+      ['II-K1', 'II'],
+      ['CS47', 'II'],
+    ])
+    expect(tituloDaSecao('II-K4.3.3', ['CHAPTER 4: A CLAY SHRINE MODEL'], 'en')).toBe('Cap. 4 · 3. 3')
+    expect(tituloDaSecao('I-CAT1.1A', ['CATALOGUE 1: THE CULT STANDS', 'TYPE 1A'], 'en')).toBe('CATALOGUE 1: THE CULT STANDS · 1A')
   })
 })

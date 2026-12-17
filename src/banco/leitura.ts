@@ -377,7 +377,7 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
          WHERE pi.item_id = i.id AND pi.role = 'describes' AND p.kind = 'catalog_description'))`,
       { $sigla: sigla },
     ),
-    executar<L>(`SELECT id, parent_id, ordinal, intro_passage_id FROM ${esq}.author_group WHERE publication = $sigla`, { $sigla: sigla }),
+    executar<L>(`SELECT id, parent_id, ordinal, intro_passage_id, volume FROM ${esq}.author_group WHERE publication = $sigla`, { $sigla: sigla }),
     executar<L>(`SELECT group_id, passage_id FROM ${esq}.author_group_passage ORDER BY group_id, ordinal, passage_id`),
     executar<L>(`SELECT group_id, item_id FROM ${esq}.author_group_item ORDER BY group_id, ordinal, item_id`),
   ])
@@ -409,6 +409,7 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     ordinal: n(l.ordinal) ?? 0,
     trechos: trechosPorGrupo.get(s(l.id)!) ?? [],
     itens: itensPorGrupo.get(s(l.id)!) ?? [],
+    volume: s(l.volume) ?? '',
   }))
   const passos = ordemDoLivroEmCapitulos({ volume, trechos, entradas, grupos, lingua: linguaDaObra(sigla) })
   const gruposParaOrdem = new Map<string, GrupoParaOrdem>(

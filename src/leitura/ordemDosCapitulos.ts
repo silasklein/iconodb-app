@@ -46,6 +46,11 @@ export interface GrupoDoCapitulo {
   trechos: string[]
   /** Os itens do grupo (`author_group_item`), em ordem. */
   itens: string[]
+  /**
+   * O volume do grupo (`author_group.volume`): no livro em capítulos de vários volumes (o YAV, Yavneh I e II, 17/12/2026),
+   * cada capítulo é de um volume, e os passos dele levam esse volume. Ausente ou '': o do livro.
+   */
+  volume?: string
 }
 
 export interface LivroParaOrdem {
@@ -72,7 +77,9 @@ export const abreviaturaDoCapitulo = (lingua: string): string => (lingua === 'de
  * «Einleitung · A» (o capítulo sem número: o 1º título do caminho).
  */
 export function tituloDaSecao(localizador: string, caminho: readonly string[], lingua: string = 'de'): string {
-  const [cabeca, ...resto] = localizador.split('.')
+  const [comVolume, ...resto] = localizador.split('.')
+  // o livro de vários volumes leva o volume na frente do capítulo («II-K4.3» = vol. II, cap. 4, seção 3; o YAV)
+  const cabeca = (comVolume ?? '').replace(/^[IVXLC]+-/, '')
   const partes = resto.map((p) => (/^Typ\d/.test(p) ? `Typ ${p.slice(3)}` : p)).join('. ')
   if (cabeca === 'ANH') {
     const sitio = caminho.length > 1 ? caminho[caminho.length - 1] : null
@@ -107,6 +114,13 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
   const tops = livro.grupos.filter((g) => g.paiId === null).sort((a, b) => a.ordinal - b.ordinal)
   const filhos = (id: string) => livro.grupos.filter((g) => g.paiId === id).sort((a, b) => a.ordinal - b.ordinal)
   const nosSubgrupos = new Set(livro.grupos.filter((g) => g.paiId !== null).flatMap((g) => g.itens))
+  // o volume do passo: o do grupo de cima do grupo dele (o capítulo); sem ele, o do livro
+  const porId = new Map(livro.grupos.map((g) => [g.id, g]))
+  const volumeDo = (grupo: string): string => {
+    const g = porId.get(grupo)
+    const cima = g?.paiId ? porId.get(g.paiId) : g
+    return cima?.volume || g?.volume || livro.volume
+  }
 
   const secoes = new Map<string, SecaoAberta>()
   const vistos = new Set<string>()
@@ -198,7 +212,7 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
       return {
         tipo: 'entrada',
         chave: chaveDaEntradaComSerie(x.e.serie, x.e.numero, x.e.sufixo),
-        volume: livro.volume,
+        volume: volumeDo(x.grupo),
         itemId: x.e.itemId,
         numero: x.e.numero,
         sufixo: x.e.sufixo,
@@ -214,12 +228,12 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
     return {
       tipo: 'texto',
       chave: s.corridos[0]!,
-      volume: livro.volume,
+      volume: volumeDo(s.grupo),
       pagina: s.pagina,
       trechos: [...s.corridos, ...s.notas, ...s.legendas],
       bloco: indiceDoConjunto.get(paiDe(s))!,
       grupo: s.grupo || null,
-      rotulo: s.localizador.split('.')[0] === 'ANH' ? 'apendice' : 'secao',
+      rotulo: s.localizador.split('.')[0]!.replace(/^[IVXLC]+-/, '') === 'ANH' ? 'apendice' : 'secao',
       posicao: { n: irmas.indexOf(s) + 1, total: irmas.length },
       localizador: s.localizador,
       titulo: tituloDaSecao(s.localizador, s.caminho, livro.lingua),
