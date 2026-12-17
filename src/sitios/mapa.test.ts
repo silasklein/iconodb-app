@@ -278,12 +278,19 @@ describe('a visão: ajuste, zoom, arrastar', () => {
 
 describe('a barra de escala', () => {
   it('escolhe um valor redondo e uma largura entre 60 e 130 px', () => {
-    for (const k of [0.4, 1, 2.05, 5]) {
+    for (const k of [0.4, 1, 2.05, 5, 20, 48]) {
       const { km, largura } = escalaDaBarra(k, 31)
-      expect([1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]).toContain(km)
+      expect([0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]).toContain(km)
       expect(largura).toBeGreaterThanOrEqual(30)
       expect(largura).toBeLessThanOrEqual(135)
     }
+  })
+
+  it('no zoom máximo, dois sítios a 1 km um do outro ficam a mais de 40 px', () => {
+    const { kMax } = limitesDaVisao({ w: 1200, h: 800 })
+    const a = projetar(31.5, 34.7)
+    const b = projetar(31.5 + 1 / 111.195, 34.7)
+    expect(Math.abs(a.y - b.y) * kMax).toBeGreaterThan(40)
   })
 
   it('no zoom do design (2,05) a barra de 50 km tem cerca de 92 px', () => {

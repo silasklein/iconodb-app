@@ -199,13 +199,14 @@ export interface Caixa {
   y1: number
 }
 
-const K_MAXIMO = 6
+/** 4 800 px por grau (~43 px/km na latitude dos sítios): separa à vista sítios a 1 km um do outro (pedido de 17/12/2026; antes 6). */
+const K_MAXIMO = 48
 /** Um ponto só (ou pontos muito juntos) não é enquadrado além disto. */
 const K_DO_AJUSTE = 3
 
 /**
  * Os limites do zoom: o mínimo «cobre» o palco (o mapa o preenche nos dois eixos, então nunca aparece a borda reta da terra no
- * meio do branco); o máximo são 600 px por grau.
+ * meio do branco); o máximo são 4 800 px por grau (o mapa base tem precisão de ~550 m: a costa fica em polígonos largos, os pontos não).
  */
 export function limitesDaVisao(e: Estagio): { kMin: number; kMax: number } {
   return { kMin: Math.max(e.w / LARGURA_DA_EXTENSAO, e.h / ALTURA_DA_EXTENSAO), kMax: K_MAXIMO }
@@ -266,7 +267,7 @@ export function retanguloVisivel(v: Visao, e: Estagio): Caixa {
 // Escala e rótulos
 // ---------------------------------------------------------------------------------------------------------------------
 
-const KM_REDONDOS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
+const KM_REDONDOS = [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
 
 /** A barra de escala: o maior valor redondo (km) cuja barra, na latitude dada, cabe em 130 px. */
 export function escalaDaBarra(k: number, lat: number): { km: number; largura: number } {

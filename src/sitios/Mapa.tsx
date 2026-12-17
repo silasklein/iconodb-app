@@ -765,7 +765,7 @@ export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDe
         <div className={`mapa-escala${!computador && comLimites ? ' mapa-escala-acima' : ''}${!computador && pontoSelecionado ? ' mapa-escala-oculta' : ''}`}>
           <span className="mapa-escala-linha">
             <span className="mapa-escala-barra" aria-hidden="true" style={{ width: escala.largura }} />
-            <span aria-label="Escala">{escala.km} km</span>
+            <span aria-label="Escala">{escala.km < 1 ? `${Math.round(escala.km * 1000)} m` : `${escala.km} km`}</span>
           </span>
           {computador && <span>Mapa offline · Natural Earth, domínio público</span>}
         </div>
