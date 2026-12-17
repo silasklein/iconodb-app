@@ -5,6 +5,8 @@
  * escolhida pela pessoa continuam valendo por cima desta.
  *
  * «Maior resolução» = mais pixels no original (largura × altura). Empate: fica o que já vinha antes.
+ * Só concorrem as primeiras imagens de cada livro (a vista principal que o livro dá à peça): sem isso, num objeto como o
+ * MAQ 217 o perfil das cerâmicas do depósito (o maior desenho da fig. 217) virava a capa da maquete.
  */
 import type { Imagem } from '../banco/tipos'
 
@@ -14,8 +16,11 @@ export function desenhoMaiorPrimeiro<T extends Pecas>(imagens: readonly T[]): T[
   if (new Set(imagens.map((i) => i.itemId)).size < 2) return [...imagens]
   let melhor = -1
   let area = 0
+  const vistos = new Set<string>()
   imagens.forEach((img, i) => {
-    if (img.display_mode !== 'traco') return
+    const primeira = !vistos.has(img.itemId)
+    vistos.add(img.itemId)
+    if (!primeira || img.display_mode !== 'traco') return
     const a = (img.largura ?? 0) * (img.altura ?? 0)
     if (melhor < 0 || a > area) {
       melhor = i
