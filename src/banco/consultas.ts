@@ -14,6 +14,7 @@ import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type Parametro
 import { LINGUA_PADRAO, linguaDaObra, linguaDoId, normalizarLingua } from './linguas'
 import { chaveDaFonte, formatarReferencias, type ReferenciaDeFonte } from './referencias'
 import { rotuloDoLivro } from '../leitura/rotulos'
+import { desenhoMaiorPrimeiro } from '../item/desenhoMaior'
 import { tradicaoValida } from '../sitios/modelo'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../ui/tituloDoGrupo'
 import type { GrafiaDoPacote, ParSugerido } from '../sitios/resolucao'
@@ -2176,7 +2177,8 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     sitio,
     medidas,
     acervo: s(primeira('holding')?.value),
-    imagens: imagens.map(imagemDe),
+    // Objeto de vários livros: o desenho de traço de maior resolução é a primeira imagem (pedido do usuário, 17/12/2026).
+    imagens: desenhoMaiorPrimeiro(imagens.map(imagemDe)),
     leituras,
     catalogo,
     hipotesesPorNivel: porNivel(proprias),

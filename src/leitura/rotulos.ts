@@ -17,9 +17,10 @@ export const ROTULO_DO_TIPO: Record<TipoDeTexto | 'entrada' | 'nota', string> = 
 
 /**
  * O nome do livro onde uma pessoa o lê (Tarefa 23 da Nunn): os títulos, a trilha e as linhas da fonte da leitura. A Nunn é
- * «Nunn», como nas telas aprovadas, não a sigla `NUNN`; os outros livros são a sigla (no pacote sintético, o `TESTEN` faz as
+ * «Nunn», como nas telas aprovadas, não a sigla `NUNN`; o MAQ II (Muller 2016) é «MAQ II», com espaço (pedido do usuário,
+ * 17/12/2026), não a sigla `MAQII`; os outros livros são a sigla (no pacote sintético, o `TESTEN` faz as
  * vezes da Nunn e fica `TESTEN`).
  */
-const NOME_DO_LIVRO: Record<string, string> = { NUNN: 'Nunn' }
+const NOME_DO_LIVRO: Record<string, string> = { NUNN: 'Nunn', MAQII: 'MAQ II' }
 
 export const rotuloDoLivro = (sigla: string): string => NOME_DO_LIVRO[sigla] ?? sigla
