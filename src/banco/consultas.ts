@@ -579,6 +579,55 @@ async function gruposDaCssl(): Promise<Grupo[]> {
   }))
 }
 
+/** Os grupos da CSSL, uma leitura por pacote aberto (a leitura um a um pede os vizinhos a cada peça). */
+let csslGuardada: { geracao: number; pedido: Promise<Grupo[]> } | null = null
+aoReabrir(() => {
+  csslGuardada = null
+})
+function gruposDaCsslGuardados(): Promise<Grupo[]> {
+  if (csslGuardada?.geracao === geracaoDoBanco()) return csslGuardada.pedido
+  const entrada = { geracao: geracaoDoBanco(), pedido: gruposDaCssl() }
+  csslGuardada = entrada
+  entrada.pedido.catch(() => {
+    if (csslGuardada === entrada) csslGuardada = null
+  })
+  return entrada.pedido
+}
+
+/** Uma peça no começo ou no fim do sítio vizinho da CSSL, para a leitura seguir de um sítio ao outro. */
+export interface PecaDoSitioVizinho {
+  grupoId: string
+  titulo: string
+  numero: Numero
+}
+
+/**
+ * A leitura da CSSL uma peça por vez, como um livro em capítulos consecutivos (pedido do usuário, 18/12/2026): o sítio
+ * anterior (a última peça dele) e o seguinte (a primeira), na ordem das Coleções. null fora da CSSL.
+ */
+export async function sitiosVizinhosDaCssl(grupoId: string): Promise<{ anterior: PecaDoSitioVizinho | null; proximo: PecaDoSitioVizinho | null } | null> {
+  if (!grupoId.startsWith(PREFIXO_DO_GRUPO_DA_CSSL)) return null
+  const todos = await gruposDaCsslGuardados()
+  const i = todos.findIndex((g) => g.id === grupoId)
+  if (i < 0) return null
+  const ponta = async (g: Grupo | undefined, fim: boolean): Promise<PecaDoSitioVizinho | null> => {
+    if (!g) return null
+    const lista = await numerosEmOrdem(await itensDoGrupoDaCssl(g.id))
+    const numero = fim ? lista.at(-1) : lista[0]
+    return numero ? { grupoId: g.id, titulo: g.titulo, numero } : null
+  }
+  const [anterior, proximo] = await Promise.all([ponta(todos[i - 1], true), ponta(todos[i + 1], false)])
+  return { anterior, proximo }
+}
+
+/** A primeira peça da CSSL (o primeiro sítio), para «Ler o catálogo». null sem a CSSL. */
+export async function primeiraPecaDaCssl(): Promise<PecaDoSitioVizinho | null> {
+  const [g] = await gruposDaCsslGuardados()
+  if (!g) return null
+  const [numero] = await numerosEmOrdem(await itensDoGrupoDaCssl(g.id))
+  return numero ? { grupoId: g.id, titulo: g.titulo, numero } : null
+}
+
 /** A ordem dos sítios: sem «Tell», «Tel», «Tall», «Khirbet»… e sem o artigo «el-»/«al-»/«ʿ» do começo («Tell el-ʿAjjul» → «Ajjul»). */
 export function chaveDoSitio(nome: string): string {
   return nome
@@ -1483,7 +1532,7 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
         x.ordinal - y.ordinal,
     )
   // a CSSL (as peças só dela), por sítio, depois dos livros
-  const daCssl = publicacao === undefined || publicacao === 'CSSL' ? await gruposDaCssl() : []
+  const daCssl = publicacao === undefined || publicacao === 'CSSL' ? await gruposDaCsslGuardados() : []
   return [...doPacote, ...daCssl]
 }
 

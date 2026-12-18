@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { grupos, livrosEmCapitulos, type Grupo } from '../banco/consultas'
+import { grupos, livrosEmCapitulos, primeiraPecaDaCssl, type Grupo } from '../banco/consultas'
 import { obrasDeLeitura } from '../banco/leitura'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
 import { BotaoDaLeitura } from '../leitura/LerNoLivro'
+import { estadoDoGrupo } from '../app/origem'
 import { PainelSkc } from '../colecoes/PainelSkc'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Miniatura } from '../ui/Miniatura'
@@ -91,6 +92,8 @@ export function Colecoes() {
 
         {aba === null ? (
           carga.fase !== 'erro' && !esperandoObra && <PainelSkc />
+        ) : aba.chave === 'CSSL' ? (
+          <SitiosDaCssl obra={aba} computador={computador} />
         ) : emCapitulos ? (
           <CapitulosDoLivroEmCapitulos obra={aba} computador={computador} />
         ) : aba.grupos.some((g) => g.paragrafos !== null) ? (
@@ -99,7 +102,7 @@ export function Colecoes() {
           <section className="colecoes-corpo" aria-label={`Grupos de ${aba.rotulo}`}>
             {computador ? (
               <div className="colecoes-resumo">
-                <span>{aba.rotulo} · {aba.chave === 'CSSL' ? 'Por sítio' : 'Grupos da autora'}</span>
+                <span>{aba.rotulo} · Grupos da autora</span>
                 {/* «Ler o livro» à direita das contagens, no mesmo lugar em todas as obras */}
                 <span className="colecoes-resumo-direita">
                   <span className="codigo">
@@ -163,6 +166,64 @@ function LeituraDaObra({ obra }: { obra: Obra }) {
     <div className="leitura-botoes colecoes-leitura">
       <BotaoDaLeitura para={carga.dados.primeiro} rotulo="Ler o livro" />
     </div>
+  )
+}
+
+/**
+ * A aba da CSSL (pedido do usuário, 18/12/2026): os sítios como os capítulos dos outros livros, consecutivos e lado a lado, na
+ * ordem do corpus; «Ler o livro» abre a primeira peça, e as setas da peça seguem uma a uma, de um sítio ao seguinte.
+ */
+function SitiosDaCssl({ obra, computador }: { obra: Obra; computador: boolean }) {
+  const primeira = useCarregar(primeiraPecaDaCssl)
+  const objetos = obra.grupos.reduce((t, g) => t + g.objetos, 0)
+  const ler =
+    primeira.fase === 'ok' && primeira.dados ? (
+      <div className="leitura-botoes colecoes-leitura">
+        <BotaoDaLeitura
+          para={`/item/${encodeURIComponent(primeira.dados.numero)}`}
+          rotulo="Ler o livro"
+          rotuloAcessivel="Ler o livro: uma peça por vez, de sítio em sítio"
+          estado={estadoDoGrupo(primeira.dados.grupoId, primeira.dados.titulo, `/grupo/${encodeURIComponent(primeira.dados.grupoId)}`)}
+        />
+      </div>
+    ) : null
+  return (
+    <section className="colecoes-corpo" aria-label={`Sítios de ${obra.rotulo}`}>
+      {computador ? (
+        <div className="colecoes-resumo">
+          <span>{obra.rotulo} · sítios, como capítulos, na ordem do corpus</span>
+          <span className="colecoes-resumo-direita">
+            <span className="codigo">
+              {plural(obra.grupos.length, 'sítio', 'sítios')} · {plural(objetos, 'objeto', 'objetos')}
+            </span>
+            {ler}
+          </span>
+        </div>
+      ) : (
+        ler
+      )}
+      <div className="colecoes-capitulos">
+        {obra.grupos.map((g) => (
+          <Link key={g.id} className="colecoes-grupo colecoes-capitulo" to={`/grupo/${encodeURIComponent(g.id)}`}>
+            {computador && (
+              <span className="colecoes-miniatura">
+                {g.capa ? (
+                  <Miniatura caminho={g.capa.miniatura} alt="" />
+                ) : (
+                  <span className="colecoes-sem-figura" aria-hidden="true">
+                    §
+                  </span>
+                )}
+              </span>
+            )}
+            <span className="colecoes-grupo-texto">
+              <span className="colecoes-grupo-nome">{tituloDoGrupo(g).texto}</span>
+              <span className="colecoes-grupo-n">{plural(g.objetos, 'objeto', 'objetos')}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
   )
 }
 
