@@ -9,6 +9,8 @@ import type { Evento } from '../usuario/eventos'
 import { estadoAtual } from '../usuario/estado'
 import { eIdDeVerbete, mesclasDoGlossario } from './mesclas'
 import { camposParaGravar, eVerbeteSkc, normalizarForma, RE_VERBETE_DO_PACOTE, type CamposCompletos } from './modelo'
+import type { RelacaoComPai } from '../banco/tipos'
+import { campoDaCorrespondencia, ondeGravarORelacionado, type DecisaoDeRelacionado, type EsquemaExterno, type TipoDeCorrespondencia } from './tesauroDoUsuario'
 
 /**
  * Grava a forma em uso. `original` é a forma a que "voltar à proposta" volta (a `forma` criada de um verbete do usuário,
@@ -90,3 +92,19 @@ export async function mesclarVerbetes(fica: string, entra: string): Promise<Even
 
 /** Desfaz a mescla de `entra`: `mescladoEm = null` (ele volta ao glossário, com o que é dele). */
 export const desfazerMesclaDoVerbete = (entra: string): Promise<Evento> => registrar('verbete', entra, 'alterar', { mescladoEm: null })
+
+/** A faceta escolhida pela pessoa (`faceta`; null volta à do pacote). Facetas do glossário, 18/12/2026. */
+export const definirFaceta = (id: string, codigo: string | null): Promise<Evento> => registrar('verbete', id, 'alterar', { faceta: codigo })
+
+/** O tipo da relação com o termo mais amplo (`relacaoComPai`; null volta ao do pacote). */
+export const definirRelacaoComPai = (id: string, relacao: RelacaoComPai | null): Promise<Evento> => registrar('verbete', id, 'alterar', { relacaoComPai: relacao })
+
+/** Liga, recusa ou esquece (null) um termo relacionado; o par fica no registro do menor id (`ondeGravarORelacionado`). */
+export function decidirRelacionado(a: string, b: string, decisao: DecisaoDeRelacionado | null): Promise<Evento> {
+  const { reg, campo } = ondeGravarORelacionado(a, b)
+  return registrar('verbete', reg, 'alterar', { [campo]: decisao })
+}
+
+/** O tipo da correspondência de uma notação da Iconclass ou de um código da SSSL do verbete (null: não dito). */
+export const definirCorrespondencia = (id: string, esquema: EsquemaExterno, codigo: string, tipo: TipoDeCorrespondencia | null): Promise<Evento> =>
+  registrar('verbete', id, 'alterar', { [campoDaCorrespondencia(esquema, codigo)]: tipo })

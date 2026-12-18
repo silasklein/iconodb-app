@@ -4,7 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { facetasDoGlossario, verbetes, type VerbeteDaLista } from '../banco/consultas'
 import { tabelaDoPacote, type FoldTabela } from '../busca/fold'
 import { useMesclasDoGlossario, type MesclasDoGlossario } from '../glossario/mesclas'
-import { useDuplicadosDoGlossario, useFormasEmUso, useObjetosPorVerbeteSkc, useEdicoesDosVerbetes, useVerbeteSkc, useVerbetesSkc } from '../glossario/doUsuario'
+import { useDuplicadosDoGlossario, useFormasEmUso, useObjetosPorVerbeteSkc, useEdicoesDosVerbetes, useTesauroDoUsuario, useVerbeteSkc, useVerbetesSkc } from '../glossario/doUsuario'
 import { formasDaBusca, ROTULO_DO_STATUS, situacaoDoVerbete } from '../glossario/modelo'
 import { restaurarVerbete } from '../glossario/operacoes'
 import { GlossarioPorFacetas, GlossarioPorHierarquia } from '../glossario/ArvoreDoGlossario'
@@ -185,6 +185,8 @@ export function Glossario() {
   const edicoes = useEdicoesDosVerbetes()
   const duplicados = useDuplicadosDoGlossario()
   const mesclas = useMesclasDoGlossario()
+  // O que a pessoa decidiu no tesauro (faceta, tipo da relação) vale sobre o pacote na árvore.
+  const tesauro = useTesauroDoUsuario()
   // Quem acabou de excluir um verbete do usuário chega aqui com o aviso e o "Restaurar" (revisão 1, M4); some ao restaurar.
   const excluidoAgora = (state as { verbeteExcluido?: { id: string; nome: string } } | null)?.verbeteExcluido ?? null
   const aindaExcluido = useVerbeteSkc(excluidoAgora?.id ?? '')?.excluido === true
@@ -265,9 +267,16 @@ export function Glossario() {
   const nos = useMemo(
     (): NoDaLista[] =>
       emArvore
-        ? dosFiltros.map((e) => ({ id: e.item.id, rotulo: e.item.pt ?? e.item.de ?? e.item.id, objetos: e.item.objetos, faceta: e.item.faceta, pai: e.item.pai, relacao: e.item.relacao }))
+        ? dosFiltros.map((e) => ({
+            id: e.item.id,
+            rotulo: e.item.pt ?? e.item.de ?? e.item.id,
+            objetos: e.item.objetos,
+            faceta: tesauro.facetas.get(e.item.id) ?? e.item.faceta,
+            pai: e.item.pai,
+            relacao: tesauro.relacoes.get(e.item.id) ?? e.item.relacao,
+          }))
         : [],
-    [emArvore, dosFiltros],
+    [emArvore, dosFiltros, tesauro],
   )
   const escolhido = useMemo(() => {
     const v = id ? dados?.entradas.find((e) => e.item.id === id)?.item : undefined

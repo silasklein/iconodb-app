@@ -769,3 +769,129 @@
 .verbete-tesauro-busca {
   margin-top: 14px;
 }
+/* A edição do lugar no tesauro (facetas do glossário, 18/12/2026) */
+.verbete-tesauro-acoes {
+  display: flex;
+  margin-bottom: 14px;
+}
+.verbete-tesauro-edicao {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 640px;
+}
+.verbete-tesauro-grupo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.verbete-tesauro-grupo > legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.verbete-ligados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.verbete-ligados li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 12px;
+  border: 1px solid var(--texto);
+  border-radius: 18px;
+  font-size: 14px;
+}
+.verbete-ligados a {
+  color: var(--texto);
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+}
+.verbete-ligado-tirar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  cursor: pointer;
+}
+.verbete-sugestoes-titulo {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.verbete-sugestoes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.verbete-sugestoes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-top: 1px solid var(--filete);
+  font-size: 14px;
+}
+.verbete-sugestao-nome {
+  flex: 1 1 200px;
+}
+.verbete-botao-ligar,
+.verbete-botao-recusar {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--texto);
+  border-radius: 6px;
+  font: 500 13px var(--fonte-texto);
+  cursor: pointer;
+}
+.verbete-botao-ligar {
+  background: var(--texto);
+  color: var(--fundo);
+}
+.verbete-botao-recusar {
+  border-color: var(--controle);
+  background: var(--fundo);
+  color: var(--texto);
+}
+.verbete-recusados {
+  margin-top: 10px;
+}
+.verbete-correspondencia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.verbete-correspondencia label {
+  flex: 1 1 260px;
+}
+.verbete-tesauro-edicao select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--controle);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--texto);
+  background: var(--fundo);
+}
+.verbete-tesauro-grupo > .verbete-especificos-todos,
+.verbete-recusados > .verbete-especificos-todos {
+  align-self: flex-start;
+  min-height: 36px;
+  font-size: 14px;
+  text-align: left;
+}

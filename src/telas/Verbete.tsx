@@ -168,7 +168,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
         codigo={v.id}
         acoes={acoes}
         tituloRef={nomeRef}
-        trilha={<TrilhaNoTesauro lugar={lugar} />}
+        trilha={<TrilhaNoTesauro id={v.id} lugar={lugar} />}
       />
       <AvisoDeCopia aviso={aviso} />
 
