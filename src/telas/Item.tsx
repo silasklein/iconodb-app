@@ -5,7 +5,7 @@ import { useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { useAtalhos } from '../app/useAtalhos'
-import { elementosDoObjeto, fontesDosObjetos, item, regioes as regioesDaImagem, vizinhos } from '../banco/consultas'
+import { elementosDoObjeto, fontesDosObjetos, item, PREFIXO_DO_GRUPO_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
 import type { ContextoDeNavegacao, Hipotese, ItemDetalhe, ReferenciaBibliografica, Regiao } from '../banco/tipos'
 import { NIVEIS } from '../banco/tipos'
 import { comImagemAberta, lerImagemAberta, semImagemAberta, type EstadoDoVisualizador } from '../imagem/estado'
@@ -179,6 +179,9 @@ interface Posicao {
   texto: string | null
   anterior: string | null
   proximo: string | null
+  /** Na CSSL lida como livro: no começo ou no fim do sítio, a seta leva ao sítio vizinho, com o contexto dele. */
+  anteriorEstado?: unknown
+  proximoEstado?: unknown
 }
 
 /** R17: a partir desta largura a hipótese abre no painel lateral (terceira coluna); abaixo, na folha de baixo. */
@@ -246,6 +249,14 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const chaveDoContexto = !contexto ? '' : contexto.tipo === 'grupo' ? `g:${contexto.id}` : `l:${contexto.ids.length}:${contexto.ids[0]}:${contexto.ids.at(-1)}`
   const viz = useCarregar(() => (contexto ? vizinhos(d.numero, contexto) : Promise.resolve(null)), `${d.numero}|${chaveDoContexto}`)
   const v = viz.fase === 'ok' ? viz.dados : null
+  // A CSSL como livro em capítulos consecutivos (pedido do usuário, 18/12/2026): do fim de um sítio ao começo do seguinte.
+  const sitioDaCssl = contexto?.tipo === 'grupo' && contexto.id.startsWith(PREFIXO_DO_GRUPO_DA_CSSL) ? contexto.id : null
+  const vizCssl = useCarregar(() => (sitioDaCssl ? sitiosVizinhosDaCssl(sitioDaCssl) : Promise.resolve(null)), sitioDaCssl ?? '')
+  const sitios = vizCssl.fase === 'ok' ? vizCssl.dados : null
+  const doSitio = (x: { grupoId: string; titulo: string } | null | undefined) =>
+    x ? comVoltar(estadoDoGrupo(x.grupoId, x.titulo, `/grupo/${encodeURIComponent(x.grupoId)}`), lerVoltar(location.state)) : undefined
+  const passaAoAnterior = v !== null && !v.anterior && sitios?.anterior ? sitios.anterior : null
+  const passaAoProximo = v !== null && !v.proximo && sitios?.proximo ? sitios.proximo : null
   const posicao: Posicao | null = adiante && {
     rotulo: adiante.origem.rotulo,
     caminho: adiante.origem.caminho,
@@ -253,8 +264,10 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
     colecao: 'colecao' in adiante.origem && adiante.origem.colecao === true,
     subcolecao: 'subcolecao' in adiante.origem && adiante.origem.subcolecao === true,
     texto: !v ? null : 'inicio' in adiante ? `${adiante.inicio + v.posicao} / ${adiante.total}` : `${v.posicao} / ${v.total}`,
-    anterior: v?.anterior ?? null,
-    proximo: v?.proximo ?? null,
+    anterior: v?.anterior ?? passaAoAnterior?.numero ?? null,
+    proximo: v?.proximo ?? passaAoProximo?.numero ?? null,
+    ...(passaAoAnterior ? { anteriorEstado: doSitio(passaAoAnterior) } : {}),
+    ...(passaAoProximo ? { proximoEstado: doSitio(passaAoProximo) } : {}),
   }
   // A origem leve (decisão 85): de um verbete, sítio, obra, da Busca, das notas… O «‹ origem» e o Voltar do topo do celular
   // voltam a ela; o anterior/próximo a levam adiante. Sem ela, o Voltar fica o do grupo (ou «Voltar às coleções»).
@@ -427,8 +440,8 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const irPara = useCallback(
     // R20: anterior e próximo trocam a entrada do histórico (replace), com o mesmo estado (janela da busca ou
     // grupo): o Voltar e o botão do navegador voltam ao grupo ou à busca, não ao objeto vizinho.
-    (outro: string | null) => {
-      if (outro) void navegar(`/item/${encodeURIComponent(outro)}`, { replace: true, state: estadoAdiante })
+    (outro: string | null, estado?: unknown) => {
+      if (outro) void navegar(`/item/${encodeURIComponent(outro)}`, { replace: true, state: estado ?? estadoAdiante })
     },
     [navegar, estadoAdiante],
   )
@@ -556,8 +569,8 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   // modais e do "g" + letra. ← e → sem objeto para onde ir não tomam a tecla.
   useAtalhos(
     {
-      ArrowLeft: () => (posicao?.anterior ? irPara(posicao.anterior) : false),
-      ArrowRight: () => (posicao?.proximo ? irPara(posicao.proximo) : false),
+      ArrowLeft: () => (posicao?.anterior ? irPara(posicao.anterior, posicao.anteriorEstado) : false),
+      ArrowRight: () => (posicao?.proximo ? irPara(posicao.proximo, posicao.proximoEstado) : false),
       h: () => (semHipoteses ? false : alternarPorNivel()),
       l: alternarIdioma,
       n: pedirNota,
@@ -1391,8 +1404,8 @@ function NavDePosicao({ posicao, estado }: { posicao: Posicao; estado: unknown }
         )}
       </span>
       <span className="item-posicao-setas">
-        <LinkIcone icon="anterior" destino={posicao.anterior} rotulo="Anterior" atalho="ArrowLeft" dica="←" estado={estado} inicio />
-        <LinkIcone icon="proximo" destino={posicao.proximo} rotulo="Próximo" atalho="ArrowRight" dica="→" estado={estado} />
+        <LinkIcone icon="anterior" destino={posicao.anterior} rotulo="Anterior" atalho="ArrowLeft" dica="←" estado={posicao.anteriorEstado ?? estado} inicio />
+        <LinkIcone icon="proximo" destino={posicao.proximo} rotulo="Próximo" atalho="ArrowRight" dica="→" estado={posicao.proximoEstado ?? estado} />
       </span>
     </nav>
   )

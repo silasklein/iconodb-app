@@ -31,9 +31,9 @@ interface Props {
  * O botão leva a origem (decisão 85) quando está dentro de uma tela de origem (`OrigemDosLinks`: o objeto); fora dela (Coleções,
  * Grupo, Subcoleção) vai sem, e a leitura volta ao grupo do passo.
  */
-export function BotaoDaLeitura({ para, rotulo, cheio = false, rotuloAcessivel }: Props) {
+export function BotaoDaLeitura({ para, rotulo, cheio = false, rotuloAcessivel, estado }: Props & { estado?: unknown }) {
   return (
-    <LinkComOrigem className={cheio ? 'ler-no-livro ler-no-livro-cheio' : 'ler-no-livro'} to={para} aria-label={rotuloAcessivel}>
+    <LinkComOrigem className={cheio ? 'ler-no-livro ler-no-livro-cheio' : 'ler-no-livro'} to={para} aria-label={rotuloAcessivel} state={estado}>
       <Icon name="glossario" size={18} />
       <span>{rotulo}</span>
     </LinkComOrigem>
