@@ -1,4 +1,4 @@
-import { test as base, expect, type BrowserContext } from '@playwright/test'
+import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { ligarDropboxSimulado, type DropboxSimulado } from './dropboxSimulado'
 
 /** Prefixo com que a página relata uma violação da Content-Security-Policy no console. */
@@ -49,3 +49,9 @@ export const test = base.extend<{ dropbox: DropboxSimulado; csp: string[] }>({
 })
 
 export { expect }
+
+/** Sanfonas (18/12/2026): abre uma seção ou um grupo de filtros pelo começo do nome do botão; não faz nada se já estiver aberta. */
+export async function abrirSanfona(escopo: Page | Locator, nome: string | RegExp): Promise<void> {
+  const botao = escopo.getByRole('button', { name: typeof nome === 'string' ? new RegExp('^' + nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : nome }).first()
+  if ((await botao.getAttribute('aria-expanded')) === 'false') await botao.click()
+}

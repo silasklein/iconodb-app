@@ -179,15 +179,19 @@
 .busca-italico {
   font-style: italic;
 }
-.busca-ver-tambem {
+/* «Mais específicos» e «Ver também» (sanfonas, 18/12/2026): duas linhas que abrem e fecham sob o verbete. */
+.busca-termos-em-volta {
   margin: 12px 0 0;
-  font-size: 14px;
-  line-height: 1.6;
+  border-bottom: 1px solid var(--filete);
   color: var(--corpo-consulta);
 }
-.busca-ver-tambem a {
+.busca-termos-em-volta a {
   text-decoration-color: var(--controle);
   text-underline-offset: 3px;
+}
+.busca-verbete-especificos {
+  color: var(--texto);
+  font-weight: 500;
 }
 
 /* Filtros ativos como etiquetas removíveis */
@@ -606,22 +610,6 @@ a.busca-usuario-rotulo {
 .busca-verbete-linguas {
   margin: 4px 0 0;
   font-size: 14px;
-  color: var(--secundario);
-}
-.busca-ver-tambem-recolhido {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-}
-.busca-ver-tambem-recolhido .busca-link {
-  flex: none;
-}
-.busca-ver-tambem-resumo {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--secundario);
 }
 .busca-no-texto {

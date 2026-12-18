@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, test, abrirSanfona } from './fixtures'
 
 /**
  * Mesclar verbetes do glossário no navegador de verdade (04/12/2026), nos dois tamanhos: a caixa «Mesclar com outro
@@ -42,6 +42,7 @@ test('mesclar «estrela de prova» em «figura denteada», ver a lista e desfaze
   await expect(page.locator('[data-verbete="GL-900008"]')).toHaveCount(0)
 
   await page.goto('#/verbete/GL-900002')
+  await abrirSanfona(page, 'Dados do verbete')
   await page.getByRole('button', { name: 'Desfazer a mescla de estrela de prova' }).click()
   await page.getByRole('group', { name: 'Desfazer a mescla de estrela de prova?' }).getByRole('button', { name: 'Desfazer' }).click()
   await expect(page.getByText('«estrela de prova» voltou ao glossário.')).toBeVisible()

@@ -360,7 +360,9 @@ describe('buscar() junta o pacote e a camada do usuário', () => {
     ])
     const nova = await m.consulta.buscar('leão da prova', { ...opcoes, escopo: 'termo' })
     expect(nova.verbeteDestaque).toMatchObject({ id: 'GL-900001', pt: 'leão da prova' })
-    expect(numeros(nova)).toEqual(['CA00001', 'CA00002', 'CA00003'])
+    // + o BA00001 do «filhote de leão-de-teste», o termo abaixo que não casa com a forma nova (busca hierárquica, 18/12/2026)
+    expect(numeros(nova)).toEqual(['BA00001', 'CA00001', 'CA00002', 'CA00003'])
+    expect(nova.termosMaisEspecificos?.map((t) => t.rotulo)).toEqual(['filhote de leão-de-teste'])
     // o verbete do livro não aparece "na sua camada": é o verbete do livro, achado por outra forma
     expect(nova.usuario).toEqual([])
     const antiga = await m.consulta.buscar('leão-de-teste', { ...opcoes, escopo: 'termo' })

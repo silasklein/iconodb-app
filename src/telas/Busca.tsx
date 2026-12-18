@@ -25,6 +25,7 @@ import { MAXIMO_DA_LISTA, estadoDoResultado, type EstadoVindoDaBusca, lerParamet
 import { useEstado } from '../usuario/estado'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
+import { LinhaSanfona } from '../ui/Sanfona'
 import { IconButton } from '../ui/IconButton'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
@@ -346,9 +347,17 @@ export function Busca() {
             {resultado && (
               <>
                 {resultado.verbeteDestaque && (
-                  <VerbeteEmDestaque verbete={resultado.verbeteDestaque} computador={computador} noTermo={resultado.contagens.termo} peloVerbete={resultado.termoPeloDestaque ?? null} />
+                  <VerbeteEmDestaque
+                    verbete={resultado.verbeteDestaque}
+                    computador={computador}
+                    noTermo={resultado.contagens.termo}
+                    peloVerbete={resultado.termoPeloDestaque ?? null}
+                    pelosEspecificos={resultado.termoPelosEspecificos ?? 0}
+                  />
                 )}
-                {resultado.verbetesRelacionados.length > 0 && <VerTambem verbetes={resultado.verbetesRelacionados} recolhivel={!computador} />}
+                {((resultado.termosMaisEspecificos?.length ?? 0) > 0 || resultado.verbetesRelacionados.length > 0) && (
+                  <TermosEmVolta especificos={resultado.termosMaisEspecificos ?? []} relacionados={resultado.verbetesRelacionados} computador={computador} />
+                )}
 
                 {filtrosAtivos}
 
@@ -445,47 +454,65 @@ export function Busca() {
   )
 }
 
-/**
- * «Ver também»: os outros verbetes que casam. No celular (B-2, 04/12/2026), recolhido numa linha («Ver também (12)» e os
- * primeiros nomes), para a grade vir logo; o botão abre a lista inteira.
- */
-function VerTambem({ verbetes, recolhivel }: { verbetes: { id: string; rotulo: string }[]; recolhivel: boolean }) {
-  const [aberto, setAberto] = useState(false)
-  const id = useId()
-  const lista = (
-    <span id={id}>
+/** Os nomes de uma lista de verbetes, cada um com o link à página dele. */
+function ListaDeVerbetes({ verbetes }: { verbetes: { id: string; rotulo: string }[] }) {
+  return (
+    <>
       {verbetes.map((v, i) => (
         <span key={v.id}>
           {i > 0 && ', '}
           <Link to={`/verbete/${encodeURIComponent(v.id)}`}>{v.rotulo}</Link>
         </span>
       ))}
-    </span>
+    </>
   )
-  if (!recolhivel)
-    return (
-      <p className="busca-ver-tambem">
-        <span>Ver também: </span>
-        {lista}
-      </p>
-    )
+}
+
+/** Quantos termos mais específicos a linha mostra antes de «e mais N». */
+const ESPECIFICOS_VISIVEIS = 12
+const resumoDe = (verbetes: { rotulo: string }[]) =>
+  verbetes
+    .slice(0, 3)
+    .map((v) => v.rotulo)
+    .join(', ') + (verbetes.length > 3 ? ', …' : '')
+
+/**
+ * Os termos em volta do achado, em duas linhas que abrem e fecham (sanfonas, 18/12/2026): «Mais específicos» (os termos abaixo
+ * dos achados na hierarquia do glossário que não casam com a consulta; busca hierárquica) e «Ver também» (os outros verbetes que
+ * casam). Fechada, a linha mostra o começo da lista. No computador, «Mais específicos» começa aberta; no celular, as duas fechadas.
+ */
+function TermosEmVolta({
+  especificos,
+  relacionados,
+  computador,
+}: {
+  especificos: { id: string; rotulo: string; objetos: number }[]
+  relacionados: { id: string; rotulo: string }[]
+  computador: boolean
+}) {
+  const [todos, setTodos] = useState(false)
+  const visiveis = todos ? especificos : especificos.slice(0, ESPECIFICOS_VISIVEIS)
   return (
-    <p className={`busca-ver-tambem${aberto ? '' : ' busca-ver-tambem-recolhido'}`}>
-      <button type="button" className="busca-link" aria-expanded={aberto} aria-controls={aberto ? id : undefined} onClick={() => setAberto((a) => !a)}>
-        Ver também ({verbetes.length})
-      </button>{' '}
-      {aberto ? (
-        lista
-      ) : (
-        <span className="busca-ver-tambem-resumo" aria-hidden="true">
-          {verbetes
-            .slice(0, 3)
-            .map((v) => v.rotulo)
-            .join(', ')}
-          {verbetes.length > 3 ? ', …' : ''}
-        </span>
+    <div className="busca-termos-em-volta">
+      {especificos.length > 0 && (
+        <LinhaSanfona id="busca:mais-especificos" titulo={`Mais específicos (${especificos.length.toLocaleString('pt-BR')})`} padrao={computador} resumo={resumoDe(especificos)}>
+          <ListaDeVerbetes verbetes={visiveis} />
+          {especificos.length > visiveis.length && (
+            <>
+              {' '}
+              <button type="button" className="busca-link" onClick={() => setTodos(true)}>
+                e mais {(especificos.length - visiveis.length).toLocaleString('pt-BR')}
+              </button>
+            </>
+          )}
+        </LinhaSanfona>
       )}
-    </p>
+      {relacionados.length > 0 && (
+        <LinhaSanfona id="busca:ver-tambem" titulo={`Ver também (${relacionados.length.toLocaleString('pt-BR')})`} padrao={false} resumo={resumoDe(relacionados)}>
+          <ListaDeVerbetes verbetes={relacionados} />
+        </LinhaSanfona>
+      )}
+    </div>
   )
 }
 
@@ -638,17 +665,20 @@ function VerbeteEmDestaque({
   computador,
   noTermo = null,
   peloVerbete = null,
+  pelosEspecificos = 0,
 }: {
   verbete: Verbete
   computador: boolean
   /** Quantos objetos a aba «Termo» tem e quantos deles são do verbete (B-1): o cartão explica a diferença. */
   noTermo?: number | null
   peloVerbete?: number | null
+  /** Quantos só vêm dos termos mais específicos (busca hierárquica, 18/12/2026). */
+  pelosEspecificos?: number
 }) {
   const n = (x: number) => x.toLocaleString('pt-BR')
   // Uma contagem só para o verbete em toda parte (B-1, 04/12/2026): «27 objetos pelo verbete», e o que a aba Termo tem a mais
   // («104 pelos termos ligados»: os outros verbetes achados e os nomes), para a soma ser a da aba.
-  const aMais = noTermo !== null && peloVerbete !== null ? Math.max(0, noTermo - peloVerbete) : 0
+  const aMais = noTermo !== null && peloVerbete !== null ? Math.max(0, noTermo - peloVerbete - pelosEspecificos) : 0
   const nome = verbete.pt ?? verbete.de ?? verbete.id
   const np = verbete.nomePessoal
   const rotulo = ['Verbete', np ? 'nome pessoal' : TIPO_DO_VERBETE[verbete.tipo], verbete.status === 'proposed' ? 'a revisar' : null].filter(Boolean).join(' · ')
@@ -677,6 +707,14 @@ function VerbeteEmDestaque({
       <p className="busca-verbete-resumo">
         {n(verbete.objetos.length)} {verbete.objetos.length === 1 ? 'objeto' : 'objetos'} pelo verbete
         {aMais > 0 && ` · ${n(aMais)} pelos termos ligados`}
+        {pelosEspecificos > 0 && (
+          <>
+            {' · '}
+            <span className="busca-verbete-especificos">
+              {n(pelosEspecificos)} pelos {computador ? 'termos mais específicos' : 'mais específicos'}
+            </span>
+          </>
+        )}
         {np && np.elementos.map((e) => ` · ${e.forma}${e.divindade ? `, ${e.divindade.pt}` : ''}`).join('')}
         {np?.foraDaCssl && <> · fora da CSSL: {comMarcasDasBases(np.foraDaCssl)}</>}
       </p>

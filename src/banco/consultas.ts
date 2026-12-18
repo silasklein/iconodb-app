@@ -3860,3 +3860,95 @@ export async function trilhasDosParagrafos(pedidos: readonly { sigla: string; nu
   }
   return saida
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A hierarquia do glossário (busca hierárquica, 18/12/2026)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Cada verbete abaixo de `ids` na hierarquia do glossário (o `parent_id` do pacote), em qualquer profundidade, com a raiz (o
+ * de `ids` de que desce) e o rótulo. O UNION (e não UNION ALL) para num ciclo: cada par (raiz, verbete) entra uma vez.
+ */
+export async function abaixoNaHierarquia(ids: readonly string[]): Promise<{ raiz: string; id: string; rotulo: string }[]> {
+  if (ids.length === 0) return []
+  const linhas = await executar<L>(
+    `WITH RECURSIVE arv(raiz, id) AS (
+       SELECT parent_id, id FROM main.glossary_entry WHERE parent_id IN (SELECT value FROM json_each($ids))
+       UNION SELECT a.raiz, g.id FROM main.glossary_entry g JOIN arv a ON g.parent_id = a.id)
+     SELECT a.raiz, a.id, coalesce(g.pt, g.de, g.id) AS rotulo FROM arv a JOIN main.glossary_entry g ON g.id = a.id`,
+    { $ids: JSON.stringify(ids) },
+  )
+  return linhas.map((l) => ({ raiz: s(l.raiz)!, id: s(l.id)!, rotulo: s(l.rotulo)! }))
+}
+
+/**
+ * Os objetos de cada verbete de `ids` pelas hipóteses (dos livros e da CSSL): verbete → números de objeto (o próprio item,
+ * se ainda não tem número). Para contar e ordenar os termos mais específicos; a busca acha os objetos por `itensDosTermos`.
+ */
+export async function objetosDosTermos(ids: readonly string[]): Promise<Map<string, Set<string>>> {
+  const mapa = new Map<string, Set<string>>()
+  if (ids.length === 0) return mapa
+  const p = { $ids: JSON.stringify(ids) }
+  const dosLivros = await linhasPorPublicacao(
+    (esq) => `SELECT ht.glossary_id AS gl,
+        CASE WHEN h.target_type = 'item' THEN h.target_id WHEN h.target_type = 'element' AND e.target_type = 'item' THEN e.target_id END AS item_id
+      FROM ${esq}.hypothesis_term ht JOIN ${esq}.hypothesis h ON h.id = ht.hypothesis_id
+      LEFT JOIN ${esq}.element e ON h.target_type = 'element' AND e.id = h.target_id
+      WHERE ht.glossary_id IN (SELECT value FROM json_each($ids))`,
+    p,
+  )
+  const daCssl = (await temHipotesesDaCssl())
+    ? await executar<L>(
+        `SELECT ht.glossary_id AS gl, l.item_id FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id
+           JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid WHERE ht.glossary_id IN (SELECT value FROM json_each($ids))`,
+        p,
+      )
+    : []
+  const linhas = [...dosLivros, ...daCssl].filter((l) => s(l.item_id))
+  const itens = [...new Set(linhas.map((l) => s(l.item_id)!))]
+  const objeto = new Map<string, string>()
+  if (itens.length > 0) {
+    for (const l of await executar<L>(`SELECT item_id, object_id FROM main.object_member WHERE item_id IN (SELECT value FROM json_each($ids))`, { $ids: JSON.stringify(itens) }))
+      objeto.set(s(l.item_id)!, s(l.object_id)!)
+    const soDaCssl = itens.filter((i) => i.startsWith('CSSL-') && !objeto.has(i))
+    if (soDaCssl.length > 0 && (await tabelaDosObjetos()) !== 'main.object')
+      for (const l of await executar<L>(`SELECT item_id, objeto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id IN (SELECT value FROM json_each($ids)) AND objeto IS NOT NULL`, {
+        $ids: JSON.stringify(soDaCssl),
+      }))
+        objeto.set(s(l.item_id)!, s(l.objeto)!)
+  }
+  for (const l of linhas) {
+    const gl = s(l.gl)!
+    const it = s(l.item_id)!
+    let c = mapa.get(gl)
+    if (!c) mapa.set(gl, (c = new Set()))
+    c.add(objeto.get(it) ?? it)
+  }
+  return mapa
+}
+
+export interface TermoMaisEspecifico {
+  id: string
+  rotulo: string
+  /** Os objetos do termo com os dos termos abaixo dele. */
+  objetos: number
+  /** Quantos termos há abaixo dele. */
+  abaixo: number
+}
+
+/** Os termos logo abaixo de um verbete (os filhos), cada um com os objetos dele e dos de baixo, do que tem mais objetos ao que tem menos. */
+export async function termosMaisEspecificos(glId: string): Promise<TermoMaisEspecifico[]> {
+  const filhos = (await abaixoNaHierarquia([glId])).filter((x) => x.raiz === glId)
+  const diretos = (await executar<L>(`SELECT id FROM main.glossary_entry WHERE parent_id = $id`, { $id: glId })).map((l) => s(l.id)!)
+  if (diretos.length === 0) return []
+  const debaixo = await abaixoNaHierarquia(diretos)
+  const objetos = await objetosDosTermos(filhos.map((x) => x.id))
+  const rotulo = new Map(filhos.map((x) => [x.id, x.rotulo] as const))
+  return diretos
+    .map((id) => {
+      const arvore = [id, ...debaixo.filter((x) => x.raiz === id).map((x) => x.id)]
+      const todos = new Set(arvore.flatMap((x) => [...(objetos.get(x) ?? [])]))
+      return { id, rotulo: rotulo.get(id) ?? id, objetos: todos.size, abaixo: arvore.length - 1 }
+    })
+    .sort((a, b) => b.objetos - a.objetos || a.rotulo.localeCompare(b.rotulo, 'pt'))
+}

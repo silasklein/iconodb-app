@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
-import { verbete, type Verbete as VerbeteCompleto } from '../banco/consultas'
+import { termosMaisEspecificos, verbete, type TermoMaisEspecifico, type Verbete as VerbeteCompleto } from '../banco/consultas'
 import { AvisoDeDuplicado } from '../glossario/AvisoDeDuplicado'
 import { useDuplicadosDoGlossario, useEdicaoDoVerbete, useEdicaoPublicada, useFormasEmUso, useHipotesesDoVerbete, useNomeVivo } from '../glossario/doUsuario'
 import { situacaoDoVerbete } from '../glossario/modelo'
@@ -26,6 +26,7 @@ import { useCarregar } from '../ui/useCarregar'
 import { AvisoDeCopia, useCopiar } from '../ui/useCopiar'
 import { CabecalhoDoDetalhe, ErroNoDetalhe, Linha, MolduraDoDetalhe, NaoEncontrado, SecaoDeObjetos } from './detalhe'
 import { Contagem } from '../ui/Contagem'
+import { SecaoSanfona } from '../ui/Sanfona'
 import { VeioDeVoce } from './VeioDeVoce'
 import './Lista.css'
 import '../cssl/NomesNaFicha.css'
@@ -212,7 +213,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
           </button>
         </div>
       )}
-      <section className="detalhe-bloco" aria-label="Dados do verbete">
+      <SecaoSanfona id="verbete:dados" rotulo="Dados do verbete" titulo="Dados do verbete" padrao={computador} forcarAberta={editando}>
         {editando && publicada ? (
           <EditarCamposDoVerbete key={publicada.alvo} id={publicada.alvo} campos={campos} criaRegistro={publicada.criaRegistro} excluirDoPai={[id, ...publicada.origens]} />
         ) : (
@@ -268,17 +269,21 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
             </Linha>
           </dl>
         )}
-      </section>
+      </SecaoSanfona>
 
-      <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={[...objetosDaPagina, ...skcDoNome]} computador={computador} />
+      <MaisEspecificos id={v.id} nome={nome} />
+
+      <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={[...objetosDaPagina, ...skcDoNome]} computador={computador} sanfona={{ id: 'verbete:objetos', padrao: true }} />
 
       <NomesComElemento id={v.id} doPacote={v.nomesComElemento} />
 
-      <section className="detalhe-secao" aria-label="Hipóteses com este termo">
-        <div className="detalhe-secao-topo">
-          <h2>Hipóteses</h2>
-          <Contagem n={hipotesesDoLivro.length + hipotesesSkc.length} um="hipótese" varios="hipóteses" className="codigo" />
-        </div>
+      <SecaoSanfona
+        id="verbete:hipoteses"
+        rotulo="Hipóteses com este termo"
+        titulo="Hipóteses"
+        padrao
+        contagem={<Contagem n={hipotesesDoLivro.length + hipotesesSkc.length} um="hipótese" varios="hipóteses" className="codigo" />}
+      >
         {hipotesesDoLivro.length + hipotesesSkc.length === 0 && <p className="detalhe-vazio">Nenhuma hipótese com este termo.</p>}
         {hipotesesDoLivro.map((h) => {
           // O locator já traz a obra ("TESTE I, Nr. 1", mostrado "TESTE I: 1"; decisão 39). Um que não se lê fica como veio
@@ -310,7 +315,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
           )
         })}
         <LinhasDeHipoteseSkc hipoteses={hipotesesSkc} />
-      </section>
+      </SecaoSanfona>
 
       {/* key: no computador a tela fica montada entre um verbete e outro; o estado do bloco é de cada entrada (NB-1). O nome é o
           dos livros (o do pacote), nunca a forma corrigida nem o id: é o que fica guardado para «Excluídos» (m-1) */}
@@ -318,6 +323,41 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
 
       <NotasDoAlvo tipo="verbete" ref_={v.id} variante="secao" outros={absorvidos} />
     </MolduraDoDetalhe>
+  )
+}
+
+/** Quantos termos mais específicos a seção mostra antes de «Mostrar os N». */
+const ESPECIFICOS_NA_PAGINA = 10
+
+/**
+ * «Mais específicos» (busca hierárquica, 18/12/2026): os termos logo abaixo deste na hierarquia do glossário, cada um com os
+ * objetos dele e dos de baixo, e o atalho para a busca que já os inclui. Sem termos abaixo, a seção não aparece.
+ */
+function MaisEspecificos({ id, nome }: { id: string; nome: string }) {
+  const carga = useCarregar(() => termosMaisEspecificos(id), id)
+  const [todos, setTodos] = useState(false)
+  const termos: TermoMaisEspecifico[] = carga.fase === 'ok' ? carga.dados : []
+  if (termos.length === 0) return null
+  const visiveis = todos ? termos : termos.slice(0, ESPECIFICOS_NA_PAGINA)
+  return (
+    <SecaoSanfona id="verbete:mais-especificos" rotulo="Termos mais específicos" titulo="Mais específicos" padrao contagem={<Contagem n={termos.length} um="termo" varios="termos" className="codigo" />}>
+      <p className="verbete-especificos">
+        {visiveis.map((t, i) => (
+          <span key={t.id}>
+            {i > 0 && ' · '}
+            <Link to={`/verbete/${encodeURIComponent(t.id)}`}>{t.rotulo}</Link> <span className="codigo verbete-especificos-n">{t.objetos.toLocaleString('pt-BR')}</span>
+          </span>
+        ))}
+      </p>
+      <div className="detalhe-fila verbete-especificos-acoes">
+        {termos.length > visiveis.length && (
+          <button type="button" className="verbete-especificos-todos" onClick={() => setTodos(true)}>
+            Mostrar os {termos.length.toLocaleString('pt-BR')}
+          </button>
+        )}
+        <Link to={caminhoDaBusca(nome, { escopo: 'termo' })}>Buscar «{nome}» com os mais específicos</Link>
+      </div>
+    </SecaoSanfona>
   )
 }
 

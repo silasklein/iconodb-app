@@ -1,16 +1,62 @@
 .faceta {
-  margin: 0 0 18px;
-  padding: 8px 0 0;
+  margin: 0;
+  padding: 0;
   border: 0;
   border-top: 1px solid var(--filete);
   min-width: 0;
 }
+.faceta:last-child {
+  border-bottom: 1px solid var(--filete);
+}
 .faceta legend {
   float: left;
   width: 100%;
-  padding: 0 0 4px;
+  padding: 0;
+}
+/* O cabeçalho do grupo é o botão que abre e fecha (sanfona, 18/12/2026). */
+.faceta-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 13px;
   font-weight: 600;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.faceta-topo:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}
+.faceta-titulo {
+  flex: none;
+}
+.faceta-resumo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--secundario);
+}
+.faceta-topo svg {
+  margin-left: auto;
+}
+.faceta-resumo + svg {
+  margin-left: 0;
+}
+.faceta-corpo {
+  clear: both;
+  padding-bottom: 8px;
 }
 .faceta-opcao {
   clear: both;

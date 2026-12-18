@@ -12,7 +12,7 @@ import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta }
 import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
 import { CLASSES, classeDoTipoEmPortugues, classeValida, rotuloDaClasse, type Classe } from '../banco/classes'
-import { classesDosObjetos, itensDosNomes, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { abaixoNaHierarquia, classesDosObjetos, itensDosNomes, objetosDosTermos, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import { comAsClassesDaCamada, type ClassesDaCamada } from '../item/classe'
@@ -77,12 +77,13 @@ export const ROTULO_DO_ESCOPO: Record<Escopo, string> = {
 }
 
 // «Classe» (04/12/2026, B-3) no lugar do «Tipo» de texto livre: o vocabulário do pacote juntado em classes (src/banco/classes.ts)
-export const CHAVES_DE_FILTRO = ['publicacao', 'periodo', 'sitio', 'classe', 'papel', 'elemento', 'nivel', 'modalidade', 'certeza'] as const
+export const CHAVES_DE_FILTRO = ['termo', 'publicacao', 'periodo', 'sitio', 'classe', 'papel', 'elemento', 'nivel', 'modalidade', 'certeza'] as const
 export type ChaveDeFiltro = (typeof CHAVES_DE_FILTRO)[number]
 /** Dentro de uma chave os valores são alternativas (OU); entre chaves, todas valem (E). */
 export type Filtros = Partial<Record<ChaveDeFiltro, readonly string[]>>
 
 export const ROTULO_DA_CHAVE: Record<ChaveDeFiltro, string> = {
+  termo: 'Termo',
   publicacao: 'Publicação',
   periodo: 'Período',
   sitio: 'Sítio',
@@ -179,8 +180,18 @@ export interface ResultadoDaBusca {
    * verbete · M pelos termos ligados», e a soma é a aba. Ausente sem destaque.
    */
   termoPeloDestaque?: number
+  /**
+   * Dos objetos da aba «Termo» (com os filtros), quantos só vêm dos termos mais específicos (busca hierárquica, 18/12/2026): o
+   * cartão diz «N pelo verbete · M pelos termos ligados · K pelos termos mais específicos». Ausente sem destaque.
+   */
+  termoPelosEspecificos?: number
   /** Outros verbetes que casam ("ver também"), sem o destaque. */
   verbetesRelacionados: { id: string; rotulo: string }[]
+  /**
+   * Os termos abaixo dos verbetes achados na hierarquia do glossário que não casam com a consulta (busca hierárquica,
+   * 18/12/2026): «Mais específicos». Do que traz mais objetos ao que traz menos.
+   */
+  termosMaisEspecificos?: { id: string; rotulo: string; objetos: number }[]
   /** Os primeiros `limite` objetos do escopo, já filtrados, por número. */
   objetos: ObjetoResumo[]
   /** Os números de todos os objetos do escopo, filtrados, na mesma ordem (para vizinhos(), "lista"). */
@@ -635,6 +646,20 @@ interface Candidato {
   elementos: Map<string, string>
   /** A classe do artefato (04/12/2026): «sem» para o objeto sem classe (e o SKC). */
   classe: Classe
+  /**
+   * Por que o objeto está na aba «Termo» (busca hierárquica, 18/12/2026): o verbete em destaque, os termos ligados (os outros
+   * verbetes que casam) ou só os termos mais específicos. Um valor por objeto; vazio fora da aba.
+   */
+  termo?: OrigemNoTermo
+}
+
+/** A origem de um objeto na aba «Termo» (o filtro «Termo»). */
+export type OrigemNoTermo = 'verbete' | 'ligados' | 'especificos'
+const ORDEM_DAS_ORIGENS: readonly OrigemNoTermo[] = ['verbete', 'ligados', 'especificos']
+export const ROTULO_DA_ORIGEM: Record<OrigemNoTermo, string> = {
+  verbete: 'o próprio verbete',
+  ligados: 'termos ligados',
+  especificos: 'termos mais específicos',
 }
 const ORDEM_DAS_CLASSES: readonly string[] = CLASSES.map((c) => c.codigo)
 
@@ -652,6 +677,8 @@ const ORDEM_DOS_PAPEIS = Object.keys(ROTULO_DO_PAPEL)
 /** O(s) valor(es) de um candidato para cada chave de filtro. */
 function valoresDe(c: Candidato, chave: ChaveDeFiltro): string[] {
   switch (chave) {
+    case 'termo':
+      return c.termo ? [c.termo] : []
     case 'publicacao':
       return [...c.publicacoes.keys()]
     case 'periodo':
@@ -925,12 +952,14 @@ const comparar = (a: string, b: string) => a.localeCompare(b, 'pt', { numeric: t
 /** O rótulo de uma publicação no filtro «Publicação»: o nome do livro (`rotuloDoLivro`: a Nunn é «Nunn»; Tarefa 25a). */
 export const rotuloDaPublicacaoNaFaceta = (sigla: string, rotulo?: string): string => rotuloDoLivro(rotulo ?? sigla)
 
-function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
-  return CHAVES_DE_FILTRO.map((chave) => {
+function facetas(escopo: readonly Candidato[], filtros: Filtros, comTermo = true): Faceta[] {
+  return CHAVES_DE_FILTRO.filter((chave) => comTermo || chave !== 'termo').map((chave) => {
     const contagem = new Map<string, { rotulo: string; n: number }>()
     const rotuloDe = (valor: string, c?: Candidato): string => {
       if (valor === SEM_VALOR) return 'Sem sítio'
       switch (chave) {
+        case 'termo':
+          return ROTULO_DA_ORIGEM[valor as OrigemNoTermo] ?? valor
         case 'publicacao':
           return rotuloDaPublicacaoNaFaceta(valor, c?.publicacoes.get(valor))
         case 'periodo':
@@ -964,7 +993,8 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros): Faceta[] {
 
     const opcoes = [...contagem].map(([valor, { rotulo, n: quantos }]): OpcaoDeFaceta => ({ valor, rotulo, n: quantos, ativa: ativos.includes(valor) }))
     const fim = (o: OpcaoDeFaceta) => (o.valor === SEM_VALOR ? 1 : 0)
-    if (chave === 'periodo') opcoes.sort((a, b) => fim(a) - fim(b) || ORDEM_DOS_PERIODOS.indexOf(a.valor) - ORDEM_DOS_PERIODOS.indexOf(b.valor))
+    if (chave === 'termo') opcoes.sort((a, b) => ORDEM_DAS_ORIGENS.indexOf(a.valor as OrigemNoTermo) - ORDEM_DAS_ORIGENS.indexOf(b.valor as OrigemNoTermo))
+    else if (chave === 'periodo') opcoes.sort((a, b) => fim(a) - fim(b) || ORDEM_DOS_PERIODOS.indexOf(a.valor) - ORDEM_DOS_PERIODOS.indexOf(b.valor))
     else if (chave === 'nivel') opcoes.sort((a, b) => ['pre_iconographic', 'iconographic', 'iconological'].indexOf(a.valor) - ['pre_iconographic', 'iconographic', 'iconological'].indexOf(b.valor))
     else if (chave === 'classe') opcoes.sort((a, b) => ORDEM_DAS_CLASSES.indexOf(a.valor) - ORDEM_DAS_CLASSES.indexOf(b.valor))
     else if (chave === 'papel') opcoes.sort((a, b) => ORDEM_DOS_PAPEIS.indexOf(a.valor) - ORDEM_DOS_PAPEIS.indexOf(b.valor))
@@ -1031,6 +1061,7 @@ function vazio(curta = false): ResultadoDaBusca {
     vazia: true,
     curta,
     verbetesRelacionados: [],
+    termosMaisEspecificos: [],
     objetos: [],
     numeros: [],
     total: 0,
@@ -1239,11 +1270,25 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
   const comOsMesclados = (refs: readonly string[]) =>
     mesclas.mapa.size === 0 ? [...refs] : [...new Set(refs.flatMap((r) => [mesclas.destino(r), ...mesclas.absorvidos(mesclas.destino(r))]))]
 
+  // A busca hierárquica (18/12/2026): os termos abaixo dos verbetes achados, em qualquer profundidade, que não casam com a
+  // consulta («Mais específicos»). Cada um vale pelo que ficou de uma mescla; um que já casou fica só nos achados.
+  const refsDoTexto = comOsMesclados(verbetes.map((d) => d.ref))
+  const abaixo = exatos ? [] : await abaixoNaHierarquia(refsDoTexto)
+  const rotuloAbaixo = new Map<string, string>()
+  for (const x of abaixo) {
+    const id = mesclas.destino(x.id)
+    if (!refsDoTexto.includes(id) && !eVerbeteSkc(id) && !rotuloAbaixo.has(id)) rotuloAbaixo.set(id, x.rotulo)
+  }
+  const especificos = [...rotuloAbaixo.keys()]
+  const comEspecificos = opcoes.escopo === 'tudo' || opcoes.escopo === 'termo'
+
   // Cada fonte vira um conjunto de números de objeto.
   const nenhum = Promise.resolve<string[]>([])
-  const [itensDeTexto, itensDeTermos, itensDeObras, itensDeSitios, itensDeGrupos, citados] = await Promise.all([
+  const [itensDeTexto, itensDeTermos, itensDeEspecificos, objetosDosEspecificos, itensDeObras, itensDeSitios, itensDeGrupos, citados] = await Promise.all([
     numerosDosItens(doTipo('item').map((d) => d.ref)),
-    itensDosTermos(pubs, comOsMesclados(verbetes.map((d) => d.ref))).then(numerosDosItens),
+    itensDosTermos(pubs, refsDoTexto).then(numerosDosItens),
+    itensDosTermos(pubs, comOsMesclados(especificos)).then(numerosDosItens),
+    comEspecificos ? objetosDosTermos(especificos) : Promise.resolve(new Map<string, Set<string>>()),
     itensDasObras(pubs, doTipo('obra').map((d) => d.ref)).then(numerosDosItens),
     exatos ? nenhum : itensDosSitios(pubs, palavras, tabela, sitiosDaBusca).then(numerosDosItens),
     exatos ? nenhum : itensDosGrupos(pubs, palavras, tabela).then(numerosDosItens),
@@ -1256,11 +1301,11 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
   const doTexto = new Set([...itensDeTexto, ...doTipo('trecho', 'catalogo').flatMap((d) => (d.objeto ? [d.objeto] : []))])
   const porEscopo: Record<Escopo, Set<string>> = {
     texto: new Set(),
-    termo: new Set(itensDeTermos),
+    termo: new Set([...itensDeTermos, ...itensDeEspecificos]),
     local: new Set(itensDeSitios),
     bibliografia: new Set(itensDeObras),
     colecao: new Set(itensDeGrupos),
-    tudo: new Set([...doTexto, ...itensDeTermos, ...itensDeObras, ...itensDeSitios, ...itensDeGrupos, ...citados]),
+    tudo: new Set([...doTexto, ...itensDeTermos, ...itensDeEspecificos, ...itensDeObras, ...itensDeSitios, ...itensDeGrupos, ...citados]),
   }
 
   // Os sítios achados pela camada do usuário (Tarefa 12) e os objetos do livro deles.
@@ -1295,6 +1340,43 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     if (!c) continue
     if (typeof h.campos.nivel === 'string') c.niveis.add(h.campos.nivel)
     if (typeof h.campos.modalidade === 'string') c.modalidades.add(h.campos.modalidade)
+  }
+  let verbeteDestaque: Verbete | undefined
+  let relacionados = verbetes
+  // (antes das contagens: o filtro «Termo» separa os objetos do destaque dos outros)
+  if (comEspecificos || (opcoes.filtros.termo?.length ?? 0) > 0) {
+    const glId = await escolherDestaque(
+      verbetes.map((d) => d.ref),
+      digitado,
+      tabela,
+      formas,
+      edicoesDosVerbetes(estadoDoUsuario),
+    )
+    const destaque = glId ? mesclas.destino(glId) : null
+    const doPacote = destaque && !eVerbeteSkc(destaque) ? ((await verbete(destaque)) ?? undefined) : undefined
+    // Os objetos dos verbetes dos livros mesclados no destaque (04/12/2026) também são dele.
+    const dosMesclados = doPacote ? (await Promise.all(mesclas.absorvidos(doPacote.id).filter((x) => !eVerbeteSkc(x)).map((x) => verbete(x)))).flatMap((v) => v?.objetos ?? []) : []
+    const objetosDoDestaque = doPacote ? [...new Map([...doPacote.objetos, ...dosMesclados].map((o) => [o.numero, o] as const)).values()].sort((a, b) => comparar(a.numero, b.numero)) : []
+    // O que o usuário fez no verbete (forma em uso e estado, Tarefa 11) vale sobre o do pacote.
+    verbeteDestaque = doPacote && { ...doPacote, objetos: objetosDoDestaque, pt: formas.get(doPacote.id) ?? doPacote.pt, status: situacaoDoVerbete(edicoesDosVerbetes(estadoDoUsuario).get(doPacote.id) ?? null, doPacote.pt ?? doPacote.de ?? doPacote.id, doPacote.status).status }
+    // «Ver também»: cada mesclado vale pelo que ficou, uma vez, com o nome dele.
+    const doPacoteNomes = mesclas.mapa.size > 0 ? await formasDoPacote().catch(() => null) : null
+    const vistos = new Set<string>(destaque ? [destaque] : [])
+    relacionados = verbetes.flatMap((d) => {
+      const r = mesclas.destino(d.ref)
+      if (vistos.has(r)) return []
+      vistos.add(r)
+      return [r === d.ref ? d : { ...d, ref: r, rotulo: nomeVivo(r, d.rotulo, formas, doPacoteNomes) }]
+    })
+  } else {
+    relacionados = []
+  }
+  // A origem de cada objeto na aba «Termo» (o filtro «Termo»): o destaque, os termos ligados ou só os mais específicos.
+  const doDestaqueNoTermo = new Set(verbeteDestaque?.objetos.map((o) => o.numero) ?? [])
+  const peloTexto = new Set(itensDeTermos)
+  for (const nr of porEscopo.termo) {
+    const c = todos.get(nr)
+    if (c) c.termo = doDestaqueNoTermo.has(nr) ? 'verbete' : peloTexto.has(nr) ? 'ligados' : 'especificos'
   }
   const doEscopo = (escopo: Escopo) => [...porEscopo[escopo]].flatMap((nr) => todos.get(nr) ?? [])
   // Os §§ achados (Tarefa 26): a aba «Texto» conta os §§, em toda aba; a lista vem no «Tudo» (o bloco «Nos §§») e no «Texto».
@@ -1336,39 +1418,16 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
   const filtrados = noEscopo.filter((c) => passa(c, opcoes.filtros))
   const numeros = filtrados.map((c) => c.numero).sort(comparar)
 
-  let verbeteDestaque: Verbete | undefined
-  let relacionados = verbetes
-  if (opcoes.escopo === 'tudo' || opcoes.escopo === 'termo') {
-    const glId = await escolherDestaque(
-      verbetes.map((d) => d.ref),
-      digitado,
-      tabela,
-      formas,
-      edicoesDosVerbetes(estadoDoUsuario),
-    )
-    const destaque = glId ? mesclas.destino(glId) : null
-    const doPacote = destaque && !eVerbeteSkc(destaque) ? ((await verbete(destaque)) ?? undefined) : undefined
-    // Os objetos dos verbetes dos livros mesclados no destaque (04/12/2026) também são dele.
-    const dosMesclados = doPacote ? (await Promise.all(mesclas.absorvidos(doPacote.id).filter((x) => !eVerbeteSkc(x)).map((x) => verbete(x)))).flatMap((v) => v?.objetos ?? []) : []
-    const objetosDoDestaque = doPacote ? [...new Map([...doPacote.objetos, ...dosMesclados].map((o) => [o.numero, o] as const)).values()].sort((a, b) => comparar(a.numero, b.numero)) : []
-    // O que o usuário fez no verbete (forma em uso e estado, Tarefa 11) vale sobre o do pacote.
-    verbeteDestaque = doPacote && { ...doPacote, objetos: objetosDoDestaque, pt: formas.get(doPacote.id) ?? doPacote.pt, status: situacaoDoVerbete(edicoesDosVerbetes(estadoDoUsuario).get(doPacote.id) ?? null, doPacote.pt ?? doPacote.de ?? doPacote.id, doPacote.status).status }
-    // «Ver também»: cada mesclado vale pelo que ficou, uma vez, com o nome dele.
-    const doPacoteNomes = mesclas.mapa.size > 0 ? await formasDoPacote().catch(() => null) : null
-    const vistos = new Set<string>(destaque ? [destaque] : [])
-    relacionados = verbetes.flatMap((d) => {
-      const r = mesclas.destino(d.ref)
-      if (vistos.has(r)) return []
-      vistos.add(r)
-      return [r === d.ref ? d : { ...d, ref: r, rotulo: nomeVivo(r, d.rotulo, formas, doPacoteNomes) }]
-    })
-  } else {
-    relacionados = []
-  }
 
   const paragrafos = opcoes.escopo === 'tudo' || opcoes.escopo === 'texto' ? todosOsParagrafos : []
   const doDestaque = verbeteDestaque ? new Set(verbeteDestaque.objetos.map((o) => o.numero)) : null
   const termoPeloDestaque = doDestaque ? doEscopo('termo').filter((c) => doDestaque.has(c.numero) && passa(c, opcoes.filtros)).length : undefined
+  const termoPelosEspecificos = doDestaque ? doEscopo('termo').filter((c) => c.termo === 'especificos' && passa(c, opcoes.filtros)).length : undefined
+  const termosMaisEspecificos = comEspecificos
+    ? especificos
+        .map((id) => ({ id, rotulo: formas.get(id) ?? rotuloAbaixo.get(id) ?? id, objetos: objetosDosEspecificos.get(id)?.size ?? 0 }))
+        .sort((a, b) => b.objetos - a.objetos || comparar(a.rotulo, b.rotulo))
+    : []
 
   const porNumero = new Map(filtrados.map((c) => [c.numero, c.resumo]))
   return {
@@ -1376,13 +1435,15 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     curta: false,
     verbeteDestaque,
     ...(termoPeloDestaque !== undefined ? { termoPeloDestaque } : {}),
+    ...(termoPelosEspecificos !== undefined ? { termoPelosEspecificos } : {}),
     verbetesRelacionados: relacionados.slice(0, 12).map((d) => ({ id: d.ref, rotulo: formas.get(d.ref) ?? d.rotulo })),
+    termosMaisEspecificos,
     objetos: numeros.slice(0, opcoes.limite ?? LIMITE_PADRAO).map((nr) => porNumero.get(nr)!),
     numeros,
     total: numeros.length,
     totalSemFiltros: noEscopo.length,
     contagens,
-    facetas: facetas(noEscopo, opcoes.filtros),
+    facetas: facetas(noEscopo, opcoes.filtros, comEspecificos),
     usuario,
     contagensDoUsuario,
     paragrafos,

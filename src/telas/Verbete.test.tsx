@@ -10,6 +10,13 @@ import { instalarMatchMedia } from '../test/larguraDeTela'
 async function abrirEdicao() {
   const b = screen.queryByRole('button', { name: 'Editar' })
   if (b) await userEvent.click(b)
+  await abrirDados()
+}
+
+/** No celular, «Dados do verbete» começa fechada (sanfonas, 18/12/2026): abre (no-op quando já aberta). */
+async function abrirDados() {
+  const d = screen.queryByRole('button', { name: 'Dados do verbete' })
+  if (d && d.getAttribute('aria-expanded') === 'false') await userEvent.click(d)
 }
 
 

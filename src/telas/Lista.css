@@ -693,3 +693,39 @@
 .verbete-acoes .verbete-mesclar {
   margin: 0;
 }
+
+/* «Mais específicos» no verbete (busca hierárquica, 18/12/2026). */
+.verbete-especificos {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.verbete-especificos a {
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+}
+.verbete-especificos-n {
+  font-size: 12px;
+  color: var(--secundario);
+}
+.verbete-especificos-acoes {
+  gap: 20px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.verbete-especificos-todos {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--texto);
+  text-decoration: underline;
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.verbete-especificos-todos:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, test, abrirSanfona } from './fixtures'
 
 /**
  * Etapa 4, Tarefa 26: o livro em parágrafos (o `TESTEG`, modelo do GGG, e o `TESTEGEN`, modelo do GGIG) nas Coleções, na Busca,
@@ -98,6 +98,7 @@ test('Busca: o bloco «Nos §§» no «Tudo», a aba «Texto» e o § aberto com
   if (!celular(page)) {
     await page.goto('#/busca?q=Testkredit')
     const filtros = page.getByRole('complementary', { name: 'Filtros' })
+    await abrirSanfona(filtros, 'Certeza do sítio')
     await expect(filtros.getByRole('checkbox', { name: /do texto/ })).toBeVisible()
   }
 })

@@ -15,6 +15,13 @@ import { duplicadosNoGlossario } from './doUsuario'
 async function abrirEdicao() {
   const b = screen.queryByRole('button', { name: 'Editar' })
   if (b) await userEvent.click(b)
+  await abrirDados()
+}
+
+/** No celular, «Dados do verbete» começa fechada (sanfonas, 18/12/2026): abre (no-op quando já aberta ou sem a seção). */
+async function abrirDados() {
+  const d = screen.queryByRole('button', { name: 'Dados do verbete' })
+  if (d && d.getAttribute('aria-expanded') === 'false') await userEvent.click(d)
 }
 
 
@@ -92,7 +99,7 @@ describe('a página do verbete', () => {
     expect(objetos.textContent).toContain('CA00001')
     expect(objetos.textContent).toContain('CA00003')
     const hipoteses = screen.getByRole('region', { name: 'Hipóteses com este termo' })
-    expect(hipoteses.querySelector('.detalhe-secao-topo')).toHaveTextContent('3 hipóteses')
+    expect(hipoteses.querySelector('.sanfona-secao-topo')).toHaveTextContent('3 hipóteses')
     // «Outras grafias»: só as que a página ainda não mostra (G-2, 04/12/2026)
     expect(screen.getByText('Outras grafias').closest('div')).toHaveTextContent('Probestern')
 
@@ -160,7 +167,7 @@ describe('um verbete seu', () => {
     const linhaDaMescla = (await screen.findByText('Mesclado aqui')).closest('div')!
     expect(linhaDaMescla).toHaveTextContent('estrelinha-de-teste(seu)')
     const hipoteses = screen.getByRole('region', { name: 'Hipóteses com este termo' })
-    expect(hipoteses.querySelector('.detalhe-secao-topo')).toHaveTextContent('3 hipóteses')
+    expect(hipoteses.querySelector('.sanfona-secao-topo')).toHaveTextContent('3 hipóteses')
     await registrar('verbete', 'GL-aaaaaaaa-9', 'alterar', { mescladoEm: null })
     await registrar('hipotese', 'HY-aaaaaaaa-9', 'excluir')
     await registrar('verbete', 'GL-aaaaaaaa-9', 'excluir')

@@ -8,6 +8,7 @@ import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { Contagem } from '../ui/Contagem'
+import { SecaoSanfona } from '../ui/Sanfona'
 import './Lista.css'
 
 /** Uma linha de "rótulo: valor" (dl). Sem valor, não aparece. `lang="de"` desenha em itálico. */
@@ -36,6 +37,7 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
   contagem,
   acao,
   vazio = 'Nenhum objeto.',
+  sanfona,
 }: {
   rotulo: string
   titulo: string
@@ -52,7 +54,27 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
   apoio?: ReactNode
   /** Embaixo de cada cartão, fora do link dele (a marca «do texto» com o link ao §). */
   rodape?: (o: T) => ReactNode
+  /** A seção abre e fecha (sanfona, 18/12/2026): a chave da escolha guardada e o padrão. */
+  sanfona?: { id: string; padrao: boolean }
 }) {
+  const grade =
+    objetos.length === 0 ? (
+      <p className="detalhe-vazio">{vazio}</p>
+    ) : (
+      <div className="detalhe-grade">
+        {objetos.map((o) => (
+          <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} em={em?.(o) ?? undefined} rodape={rodape?.(o) ?? undefined} />
+        ))}
+      </div>
+    )
+  if (sanfona)
+    return (
+      <SecaoSanfona id={sanfona.id} padrao={sanfona.padrao} rotulo={rotulo} titulo={titulo} contagem={contagem ?? <Contagem n={objetos.length} um="objeto" varios="objetos" className="codigo" />}>
+        {acao}
+        {apoio && <p className="detalhe-secao-apoio">{apoio}</p>}
+        {grade}
+      </SecaoSanfona>
+    )
   return (
     <section className="detalhe-secao" aria-label={rotulo}>
       <div className="detalhe-secao-topo">

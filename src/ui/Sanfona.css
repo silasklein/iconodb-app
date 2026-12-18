@@ -1,0 +1,76 @@
+/* As sanfonas (18/12/2026): o cabeçalho inteiro é o botão, com a seta à direita (seção e grupo) ou à esquerda (linha). */
+.sanfona-botao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--alvo-toque);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.sanfona-botao:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}
+.sanfona-seta {
+  flex: none;
+}
+/* Seção (verbete): o estilo do «OBJETOS 158» de sempre, agora botão. */
+.sanfona-secao-topo {
+  margin: 0;
+  border-top: 2px solid var(--texto);
+}
+.sanfona-secao-topo .sanfona-botao {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sanfona-secao-topo .sanfona-contagem {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--secundario);
+}
+.sanfona-secao-topo .sanfona-titulo {
+  flex: 1;
+}
+.sanfona-secao-corpo {
+  padding: 4px 0 8px;
+}
+/* Linha (o «Mais específicos» e o «Ver também» da busca): a seta à esquerda e, fechada, o começo da lista em cinza. */
+.sanfona-linha {
+  border-top: 1px solid var(--filete);
+}
+.sanfona-linha .sanfona-botao {
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sanfona-linha-resumo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  color: var(--secundario);
+}
+.sanfona-linha-corpo {
+  padding: 0 0 10px 24px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+@media (max-width: 767.98px) {
+  .sanfona-linha .sanfona-botao,
+  .sanfona-linha-corpo {
+    font-size: 15px;
+  }
+}

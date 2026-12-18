@@ -54,6 +54,12 @@ afterEach(() => instalarMatchMedia(375))
 
 const campos = (id: string): CamposCompletos => lerVerbeteSkc(estadoAtual().registro('verbete', id)!).campos
 const gravado = (id: string) => estadoAtual().registro('verbete', id)!.campos
+/** No celular, «Dados do verbete» começa fechada (sanfonas, 18/12/2026): abre (no-op quando já aberta ou sem a seção). */
+async function abrirDados() {
+  const d = screen.queryByRole('button', { name: 'Dados do verbete' })
+  if (d && d.getAttribute('aria-expanded') === 'false') await userEvent.click(d)
+}
+
 const dd = (rotulo: string) => screen.getByText(rotulo, { selector: 'dt' }).nextElementSibling as HTMLElement
 
 describe('a página do verbete do usuário mostra os campos como a do verbete dos livros', () => {
@@ -291,6 +297,7 @@ describe('o verbete dos livros mostra as outras línguas (other_forms)', () => {
   it('cada língua com a forma, na ordem do pacote', async () => {
     renderizarRota('/verbete/GL-900010')
     await screen.findByRole('heading', { level: 1, name: 'amuleto de prova' })
+    await abrirDados()
     const outras = dd('Outras línguas')
     expect(within(outras).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['grego φυλακτήριον δοκιμῆς', 'latim amuletum probationis'])
   })

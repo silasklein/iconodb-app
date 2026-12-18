@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { apertarAteAparecer } from './teclas'
-import { expect, test } from './fixtures'
+import { expect, test, abrirSanfona } from './fixtures'
 
 /**
  * Parte 2C, bloco 3, Tarefa 12 no navegador de verdade, nos dois tamanhos, sobre o pacote sintético (TESTE): um termo novo
@@ -119,6 +119,7 @@ test('o verbete do usuário completo: editar na hora, rtl no campo e na página,
   // 5. O verbete dos livros mostra as outras línguas (other_forms).
   await page.goto('#/verbete/GL-900010')
   await expect(page.getByRole('heading', { level: nivel, name: 'amuleto de prova' })).toBeVisible()
+  await abrirSanfona(page, 'Dados do verbete')
   const outras = page.locator('dt', { hasText: 'Outras línguas' }).locator('xpath=following-sibling::dd[1]')
   await expect(outras.getByRole('listitem')).toHaveText(['grego φυλακτήριον δοκιμῆς', 'latim amuletum probationis'])
   await semRolagemHorizontal(page, 'o verbete dos livros com outras línguas')

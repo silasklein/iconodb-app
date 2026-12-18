@@ -196,6 +196,9 @@ describe('tela Busca: resultados', () => {
     const abrir = await screen.findByRole('button', { name: /^Filtrar resultados/ })
     await userEvent.click(abrir)
     const folha = screen.getByRole('dialog', { name: 'Filtros' })
+    // os grupos de filtros abrem e fecham (sanfonas, 18/12/2026): «Nível» começa fechado
+    expect(within(folha).queryByRole('checkbox', { name: /iconográfico/ })).toBeNull()
+    await userEvent.click(within(folha).getByRole('button', { name: 'Nível' }))
     await userEvent.click(within(folha).getByRole('checkbox', { name: /iconográfico/ }))
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith('leao', expect.objectContaining({ filtros: { nivel: ['iconographic'] } })))
     await userEvent.click(within(folha).getByRole('button', { name: 'Fechar os filtros' }))
@@ -208,10 +211,37 @@ describe('tela Busca: resultados', () => {
     abrirComRota('/busca?q=leao')
     const facetas = await screen.findByRole('complementary', { name: 'Filtros' })
     expect(within(facetas).getByRole('group', { name: 'Nível' })).toBeInTheDocument()
+    await userEvent.click(within(facetas).getByRole('button', { name: 'Nível' }))
     expect(within(facetas).getByRole('checkbox', { name: /iconológico/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Filtrar resultados/ })).not.toBeInTheDocument()
     await userEvent.click(within(facetas).getByRole('checkbox', { name: /iconográfico/ }))
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith('leao', expect.objectContaining({ filtros: { nivel: ['iconographic'] } })))
+    instalarMatchMedia(375)
+  })
+
+  it('sanfonas (18/12/2026): «Mais específicos» e «Ver também» abrem e fecham; no computador, «Mais específicos» começa aberta e a escolha fica lembrada', async () => {
+    instalarMatchMedia(1280)
+    mock.mockResolvedValue(
+      resultado({
+        termosMaisEspecificos: [{ id: 'GL-900010', rotulo: 'amuleto de prova', objetos: 1 }],
+        verbetesRelacionados: [{ id: 'GL-900007', rotulo: 'filhote de leão-de-teste' }],
+      }),
+    )
+    const { unmount } = abrirComRota('/busca?q=leao')
+    const mais = await screen.findByRole('button', { name: /^Mais específicos \(1\)/ })
+    expect(mais).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'amuleto de prova' })).toHaveAttribute('href', '/verbete/GL-900010')
+    const ver = screen.getByRole('button', { name: /^Ver também \(1\)/ })
+    expect(ver).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'filhote de leão-de-teste' })).toBeNull()
+    await userEvent.click(ver)
+    expect(screen.getByRole('link', { name: 'filhote de leão-de-teste' })).toBeInTheDocument()
+    await userEvent.click(mais)
+    expect(screen.queryByRole('link', { name: 'amuleto de prova' })).toBeNull()
+    unmount()
+    abrirComRota('/busca?q=leao')
+    expect(await screen.findByRole('button', { name: /^Mais específicos \(1\)/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /^Ver também \(1\)/ })).toHaveAttribute('aria-expanded', 'true')
     instalarMatchMedia(375)
   })
 
@@ -243,6 +273,7 @@ describe('tela Busca: resultados', () => {
     abrirComBarra('/busca?q=leao')
     const facetas = await screen.findByRole('complementary', { name: 'Filtros' })
     expect(screen.getAllByRole('combobox', { name: 'Buscar' })).toHaveLength(1) // só o da barra
+    await userEvent.click(within(facetas).getByRole('button', { name: 'Nível' }))
     await userEvent.type(screen.getByRole('combobox', { name: 'Buscar' }), 's')
     await userEvent.click(within(facetas).getByRole('checkbox', { name: /iconográfico/ }))
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith('leaos', expect.objectContaining({ filtros: { nivel: ['iconographic'] } })))
