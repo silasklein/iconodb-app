@@ -79,18 +79,24 @@ describe('Início', () => {
     for (const [nome, href] of esperado) expect(within(nav).getByRole('link', { name: nome })).toHaveAttribute('href', href)
   })
 
-  it('a imagem decorativa é a capa do primeiro grupo do pacote', async () => {
-    abrir()
-    const primeiro = (await grupos())[0]!
-    expect(primeiro.capa).not.toBeNull()
-    const imagem = await waitFor(() => {
-      const el = document.querySelector('.inicio-capa img')
-      expect(el).not.toBeNull()
-      return el!
-    })
-    expect(imagem).toHaveAttribute('src', `blob:${primeiro.capa!.miniatura}`)
-    expect(imagem).toHaveAttribute('alt', '')
-    expect(urlImagem).toHaveBeenCalledWith(primeiro.capa!.miniatura)
+  it('a imagem decorativa é a capa de um grupo do pacote, sorteada', async () => {
+    const sorteio = vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    try {
+      abrir()
+      const capas = (await grupos()).flatMap((g) => (g.capa ? [g.capa] : []))
+      expect(capas.length).toBeGreaterThan(0)
+      const ultima = capas[capas.length - 1]!
+      const imagem = await waitFor(() => {
+        const el = document.querySelector('.inicio-capa img')
+        expect(el).not.toBeNull()
+        return el!
+      })
+      expect(imagem).toHaveAttribute('src', `blob:${ultima.miniatura}`)
+      expect(imagem).toHaveAttribute('alt', '')
+      expect(urlImagem).toHaveBeenCalledWith(ultima.miniatura)
+    } finally {
+      sorteio.mockRestore()
+    }
   })
 
   it('sem a imagem no aparelho e sem internet, não desenha nada no lugar (nem imagem quebrada)', async () => {

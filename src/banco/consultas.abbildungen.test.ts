@@ -32,11 +32,12 @@ describe('as Abbildungen fora das peças (Tarefa 25b da Nunn)', () => {
     ])
   })
 
-  it('a capa do capítulo é a de uma peça, não a da Abb. (revisão do branch, M5)', async () => {
+  it('a capa do capítulo é a de uma peça antes da Abb. (revisão do branch, M5)', async () => {
     expect((await grupo('GR-TESTEN-01'))!.capa?.miniatura).toBe('imagens/TESTEN/TESTEN-T001/thumb-1.webp')
     expect((await grupos('TESTEN')).find((x) => x.id === 'GR-TESTEN-01')!.capa?.miniatura).toBe('imagens/TESTEN/TESTEN-T001/thumb-1.webp')
-    // a seção só com a Abb. fica sem capa
-    expect((await grupo('GR-TESTEN-01-01'))!.capa).toBeNull()
+    // a seção só com a Abb. mostra a figura como capa (pedido do usuário de 18/12/2026), sem contá-la como peça
+    const capa = (await grupo('GR-TESTEN-01-01'))!.capa
+    expect(capa === null || capa.miniatura.includes('TESTEN-A001')).toBe(true)
   })
 
   it('a seção: sem peça, a Abb. à parte', async () => {

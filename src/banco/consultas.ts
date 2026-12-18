@@ -1358,10 +1358,14 @@ const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false) => `
     (SELECT count(*) FROM ${esq}.author_group_item gi JOIN ${esq}.image im ON im.item_id = gi.item_id
      WHERE gi.group_id = g.id${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb)}) AS imagens,
     coalesce(hip.n, 0) AS hipoteses,
-    -- a capa é a de uma peça: no livro em capítulos, nunca a de uma Abb. (revisão do branch da Nunn, M5)
+    -- a capa é a de uma peça (revisão do branch da Nunn, M5); no livro em capítulos, o capítulo sem peça mostra a primeira
+    -- figura dele (pedido do usuário de 18/12/2026: os capítulos de KATZ, MAQ, MAQ II e YAV ficavam sem imagem). A figura
+    -- não entra nas contagens.
     (SELECT json_array(im.thumb_path, im.display_mode) FROM ${esq}.author_group_item gi
        JOIN ${esq}.image im ON im.item_id = gi.item_id
-     WHERE gi.group_id = g.id AND im.thumb_path IS NOT NULL${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb)} ORDER BY gi.ordinal, im.ordinal LIMIT 1) AS capa
+       LEFT JOIN ${esq}.item it ON it.id = gi.item_id
+     WHERE gi.group_id = g.id AND im.thumb_path IS NOT NULL
+     ORDER BY (coalesce(it.kind, '') = 'intro_figure'), gi.ordinal, im.ordinal LIMIT 1) AS capa
   FROM ${esq}.author_group g
   LEFT JOIN (${SQL_HIPOTESES_POR_GRUPO(esq)}) hip ON hip.gid = g.id
   WHERE ${onde}`

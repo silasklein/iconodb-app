@@ -29,7 +29,7 @@ const ENTRADAS: { rotulo: string; para: string }[] = [
 /**
  * O Início (Main.dc.html no celular, PC-Inicio.dc.html no computador). Um só componente:
  * no celular o topo (logo, lupa, menu) é da tela; no computador é a barra superior.
- * A imagem decorativa é a capa do primeiro grupo do pacote (dado do pacote, nunca do código).
+ * A imagem decorativa é a capa de um grupo do pacote, sorteada a cada abertura (dado do pacote, nunca do código).
  */
 export function Inicio() {
   const computador = useBreakpoint() === 'computador'
@@ -47,7 +47,9 @@ export function Inicio() {
 
   const carga = useCarregar(async () => {
     const [c, g] = await Promise.all([contagens(), grupos()])
-    return { contagens: c, capa: g[0]?.capa ?? null }
+    // uma capa diferente a cada abertura: sorteada entre as capas dos grupos (pedido do usuário de 18/12/2026)
+    const capas = g.flatMap((x) => (x.capa ? [x.capa] : []))
+    return { contagens: c, capa: capas.length > 0 ? capas[Math.floor(Math.random() * capas.length)]! : null }
   })
   const dados = carga.fase === 'ok' ? carga.dados : null
   const valor = (n: number | undefined) => (n === undefined ? '—' : numeroPtBr(n))
