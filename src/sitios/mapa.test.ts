@@ -519,3 +519,17 @@ describe('os nomes das regiões não se cobrem nem cobrem os pontos (m12)', () =
     })
   })
 })
+
+describe('ponto aproximado (18/12/2026)', () => {
+  it('o ponto é aproximado só quando todos os sítios dele são', () => {
+    const base = { objetos: 1, regiao: 'levante', doUsuario: false }
+    const [a] = agruparPontos([{ ...base, id: 'X-1', nome: 'A', lat: 35.5, lon: 35.7, aproximada: true }])
+    expect(a!.aproximada).toBe(true)
+    expect(a!.aria).toMatch(/localização aproximada$/)
+    const [b] = agruparPontos([
+      { ...base, id: 'X-1', nome: 'A', lat: 35.5, lon: 35.7, aproximada: true },
+      { ...base, id: 'Y-2', nome: 'B', lat: 35.5, lon: 35.7 },
+    ])
+    expect(b!.aproximada).toBe(false)
+  })
+})

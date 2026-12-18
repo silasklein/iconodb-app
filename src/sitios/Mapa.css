@@ -158,6 +158,11 @@
 }
 /* O alvo de toque de 44 px NÃO é um ::before do botão: os alvos de pontos vizinhos se sobreporiam e o clique iria ao ponto errado.
    Quem escolhe o ponto é o palco, ao soltar o dedo ou o mouse: o ponto mais perto dentro de 22 px (10 px com o mouse). */
+/* A coordenada aproximada (a cidade ou aldeia vizinha, não o sítio): vazado e tracejado, para não parecer exata (18/12/2026). */
+.mapa-ponto[data-aproximada] {
+  background: #ffffff;
+  border: 1.5px dashed #111111;
+}
 .mapa-ponto:focus-visible {
   outline: 2px solid #111111;
   outline-offset: 3px;

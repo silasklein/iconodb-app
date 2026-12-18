@@ -109,6 +109,8 @@ export function juntar(
       lat: l.coordenada?.lat ?? null,
       lon: l.coordenada?.lon ?? null,
       objetos: l.objetos,
+      // aproximada só enquanto o ponto é o do livro (a pessoa não escreveu outro, nem veio o de um destino de mescla)
+      aproximada: !!s.aproximada && !l.daPessoa && l.coordenada?.lat === s.lat && l.coordenada?.lon === s.lon,
       doUsuario: false,
       coordenadaDoUsuario: l.daPessoa,
       regiaoGeo: regiaoDe(l.coordenada?.lat, l.coordenada?.lon),

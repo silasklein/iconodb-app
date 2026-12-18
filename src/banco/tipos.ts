@@ -567,6 +567,11 @@ export interface SitioResumo {
   /** A região: o verbete-pai (`glossary_entry.parent_id`) do verbete que dá nome ao sítio; null quando não há (R18). */
   regiao: { id: string; nome: string } | null
   objetos: number
+  /**
+   * A coordenada é a da cidade ou aldeia vizinha, não a do sítio (as pesquisadas em 18/12/2026; a nota da coordenada começa
+   * com «aproximada:»). O mapa mostra o ponto vazado e tracejado.
+   */
+  aproximada?: boolean
 }
 
 export interface Sitio extends Omit<SitioResumo, 'objetos'> {

@@ -301,6 +301,7 @@ export function Sitios() {
               ...(periodosAtivos.size > 0 || classesAtivas.size > 0 ? { nosPeriodos: nosFiltros(e.item) } : {}),
               regiao: e.item.regiaoGeo,
               doUsuario: e.item.doUsuario,
+              aproximada: !!e.item.aproximada,
             }),
           ),
       ),

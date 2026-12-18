@@ -134,6 +134,8 @@ export interface SitioNoMapa {
   /** O id da região geográfica (regioes.ts). */
   regiao: string
   doUsuario: boolean
+  /** A coordenada é aproximada (a cidade ou aldeia vizinha): ponto vazado e tracejado. */
+  aproximada?: boolean
 }
 
 /**
@@ -149,6 +151,8 @@ export interface PontoDoMapa {
   nome: string
   /** O nome acessível do ponto: os sítios e a contagem. */
   aria: string
+  /** Todos os sítios do ponto têm coordenada aproximada. */
+  aproximada: boolean
 }
 
 const formatoDaLista = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' })
@@ -168,8 +172,10 @@ export function agruparPontos(sitios: readonly SitioNoMapa[]): PontoDoMapa[] {
   return [...porChave].map(([chave, grupo]) => {
     const objetos = grupo.reduce((soma, s) => soma + s.objetos, 0)
     const nome = formatoDaLista.format(grupo.map((s) => s.nome))
-    const aria = grupo.length === 1 ? `${nome}, ${plural(objetos, 'objeto', 'objetos')}` : `${nome}, ${plural(grupo.length, 'sítio', 'sítios')}, ${plural(objetos, 'objeto', 'objetos')}`
-    return { chave, lat: grupo[0]!.lat, lon: grupo[0]!.lon, sitios: grupo, objetos, nome, aria }
+    const aproximada = grupo.every((s) => !!s.aproximada)
+    const aria0 = grupo.length === 1 ? `${nome}, ${plural(objetos, 'objeto', 'objetos')}` : `${nome}, ${plural(grupo.length, 'sítio', 'sítios')}, ${plural(objetos, 'objeto', 'objetos')}`
+    const aria = aproximada ? `${aria0}, localização aproximada` : aria0
+    return { chave, lat: grupo[0]!.lat, lon: grupo[0]!.lon, sitios: grupo, objetos, nome, aria, aproximada }
   })
 }
 

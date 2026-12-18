@@ -675,6 +675,8 @@ export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDe
                     type="button"
                     className="mapa-ponto"
                     aria-label={p.aria}
+                    data-aproximada={p.aproximada ? '' : undefined}
+                    title={p.aproximada ? 'Localização aproximada (cidade ou aldeia vizinha)' : undefined}
                     aria-pressed={marcado}
                     tabIndex={p.chave === chaveDoTab ? 0 : -1}
                     data-ponto={p.chave}

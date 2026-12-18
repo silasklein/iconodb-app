@@ -90,7 +90,7 @@ export function MapaDaLegenda({ entradas, computador, estilo }: Props) {
       agruparPontos(
         (sitiosDoMapa ?? [])
           .filter((s) => s.lat !== null && s.lon !== null)
-          .map((s): SitioNoMapa => ({ id: s.id, nome: s.nome, lat: s.lat!, lon: s.lon!, objetos: s.objetos, regiao: s.regiaoGeo, doUsuario: s.doUsuario })),
+          .map((s): SitioNoMapa => ({ id: s.id, nome: s.nome, lat: s.lat!, lon: s.lon!, objetos: s.objetos, regiao: s.regiaoGeo, doUsuario: s.doUsuario, aproximada: !!s.aproximada })),
       ),
     [sitiosDoMapa],
   )

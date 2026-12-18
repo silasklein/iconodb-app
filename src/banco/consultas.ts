@@ -2726,6 +2726,7 @@ function sitioResumoDe(l: L): SitioResumo {
     lon: n(l.lon),
     regiao: s(l.regiao_id) ? { id: s(l.regiao_id)!, nome: s(l.regiao_nome) ?? s(l.regiao_id)! } : null,
     objetos: n(l.objetos) ?? 0,
+    aproximada: /^aproximada:/.test(s(l.coord_note) ?? ''),
   }
 }
 
