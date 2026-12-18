@@ -4005,7 +4005,7 @@ export async function lugarNoTesauro(glId: string): Promise<LugarNoTesauro> {
     { $id: glId },
   )
   const ancestrais = acima.map((l) => ({ id: s(l.id)!, rotulo: s(l.rotulo)! }))
-  if (!comFacetas) return { faceta: null, origem: null, relacao: null, ancestrais, interpretacoes: [], sugeridos: [] }
+  if (!comFacetas) return { faceta: null, origem: null, relacao: null, ancestrais, interpretacoes: [], sugeridos: [], ligadosNoPacote: [] }
   const [eu] = await executar<L>(
     `SELECT g.facet, g.facet_source, g.broader_type, f.label, f.parent, fp.label AS label_de_cima
        FROM main.glossary_entry g LEFT JOIN main.glossary_facet f ON f.code = g.facet LEFT JOIN main.glossary_facet fp ON fp.code = f.parent
@@ -4020,7 +4020,7 @@ export async function lugarNoTesauro(glId: string): Promise<LugarNoTesauro> {
   const temRelacionados = n((await executar<L>("SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = 'glossary_related'"))[0]?.n) === 1
   const rel = temRelacionados
     ? await executar<L>(
-        `SELECT CASE WHEN r.a = $id THEN r.b ELSE r.a END AS id, coalesce(g.pt, g.de, g.id) AS rotulo, r.objetos
+        `SELECT CASE WHEN r.a = $id THEN r.b ELSE r.a END AS id, coalesce(g.pt, g.de, g.id) AS rotulo, r.objetos, r.origem
            FROM main.glossary_related r JOIN main.glossary_entry g ON g.id = CASE WHEN r.a = $id THEN r.b ELSE r.a END
           WHERE r.a = $id OR r.b = $id ORDER BY r.objetos DESC, rotulo`,
         { $id: glId },
@@ -4036,6 +4036,7 @@ export async function lugarNoTesauro(glId: string): Promise<LugarNoTesauro> {
     relacao: s(eu?.broader_type) as RelacaoComPai | null,
     ancestrais,
     interpretacoes,
-    sugeridos: rel.map((l) => ({ id: s(l.id)!, rotulo: s(l.rotulo)!, objetos: n(l.objetos) ?? 0 })),
+    sugeridos: rel.filter((l) => s(l.origem) !== 'usuario').map((l) => ({ id: s(l.id)!, rotulo: s(l.rotulo)!, objetos: n(l.objetos) ?? 0 })),
+    ligadosNoPacote: rel.filter((l) => s(l.origem) === 'usuario').map((l) => ({ id: s(l.id)!, rotulo: s(l.rotulo)!, objetos: n(l.objetos) ?? 0 })),
   }
 }
