@@ -66,6 +66,11 @@ import {
   type VerbeteDaLista,
   type VerbeteResumo,
   type Vizinhos,
+  type FacetaDoGlossario,
+  type LugarNoTesauro,
+  type OrigemDaFaceta,
+  type RelacaoComPai,
+  type TermoComObjetos,
 } from './tipos'
 
 export * from './tipos'
@@ -2279,6 +2284,9 @@ export async function verbetes(): Promise<VerbeteDaLista[]> {
       ...verbeteResumoDe(l),
       en: s(l.en),
       objetos: comCssl.get(s(l.id)!) ?? n(l.objetos) ?? 0,
+      faceta: s(l.facet),
+      pai: s(l.parent_id),
+      relacao: s(l.broader_type) as RelacaoComPai | null,
       formas: [s(l.ar), s(l.he), ...outrasFormas(l.other_forms).map((o) => o.forma), ...json<unknown[]>(l.variants, []).filter((x): x is string => typeof x === 'string')].filter((x): x is string => !!x),
     }))
     .sort((x, y) => (x.pt ?? x.de ?? '').localeCompare(y.pt ?? y.de ?? '', 'pt'))
@@ -3939,7 +3947,8 @@ export interface TermoMaisEspecifico {
 /** Os termos logo abaixo de um verbete (os filhos), cada um com os objetos dele e dos de baixo, do que tem mais objetos ao que tem menos. */
 export async function termosMaisEspecificos(glId: string): Promise<TermoMaisEspecifico[]> {
   const filhos = (await abaixoNaHierarquia([glId])).filter((x) => x.raiz === glId)
-  const diretos = (await executar<L>(`SELECT id FROM main.glossary_entry WHERE parent_id = $id`, { $id: glId })).map((l) => s(l.id)!)
+  const semInterpretacoes = (await temFacetas()) ? ` AND coalesce(broader_type, '') <> 'interpreta'` : ''
+  const diretos = (await executar<L>(`SELECT id FROM main.glossary_entry WHERE parent_id = $id${semInterpretacoes}`, { $id: glId })).map((l) => s(l.id)!)
   if (diretos.length === 0) return []
   const debaixo = await abaixoNaHierarquia(diretos)
   const objetos = await objetosDosTermos(filhos.map((x) => x.id))
@@ -3951,4 +3960,82 @@ export async function termosMaisEspecificos(glId: string): Promise<TermoMaisEspe
       return { id, rotulo: rotulo.get(id) ?? id, objetos: todos.size, abaixo: arvore.length - 1 }
     })
     .sort((a, b) => b.objetos - a.objetos || a.rotulo.localeCompare(b.rotulo, 'pt'))
+}
+
+let facetasGuardadas: { motor: number; pedido: Promise<boolean> } | null = null
+aoReabrir(() => {
+  facetasGuardadas = null
+})
+
+/** O pacote tem as facetas do glossário (`glossary_facet` e as colunas `facet`, `facet_source`, `broader_type`; 18/12/2026)? */
+export function temFacetas(): Promise<boolean> {
+  const motor = geracaoDoBanco()
+  if (facetasGuardadas?.motor !== motor) {
+    const pedido = executar<L>(
+      `SELECT (SELECT count(*) FROM main.sqlite_master WHERE type = 'table' AND name = 'glossary_facet')
+            + (SELECT count(*) FROM pragma_table_info('glossary_entry', 'main') WHERE name IN ('facet', 'facet_source', 'broader_type')) AS n`,
+    ).then(([l]) => n(l?.n) === 4)
+    facetasGuardadas = { motor, pedido }
+    pedido.catch(() => {
+      if (facetasGuardadas?.pedido === pedido) facetasGuardadas = null
+    })
+  }
+  return facetasGuardadas.pedido
+}
+
+/** As facetas e subfacetas do glossário, na ordem do pacote; nenhuma num pacote sem facetas. */
+export async function facetasDoGlossario(): Promise<FacetaDoGlossario[]> {
+  if (!(await temFacetas())) return []
+  const ls = await executar<L>('SELECT code, label, parent, ordinal FROM main.glossary_facet ORDER BY ordinal')
+  return ls.map((l) => ({ codigo: s(l.code)!, rotulo: s(l.label)!, pai: s(l.parent), ordem: n(l.ordinal) ?? 0 }))
+}
+
+/**
+ * O lugar de um verbete do pacote no tesauro (facetas do glossário, 18/12/2026): a faceta (e a de cima), de onde ela veio, o
+ * tipo da relação com o termo mais amplo, os termos acima (para a trilha), as interpretações abaixo e os relacionados
+ * sugeridos pelos objetos em comum. Num pacote sem facetas: só os termos acima.
+ */
+export async function lugarNoTesauro(glId: string): Promise<LugarNoTesauro> {
+  const comFacetas = await temFacetas()
+  const acima = await executar<L>(
+    `WITH RECURSIVE sobe(id, nivel) AS (
+       SELECT parent_id, 1 FROM main.glossary_entry WHERE id = $id AND parent_id IS NOT NULL
+       UNION SELECT g.parent_id, s.nivel + 1 FROM main.glossary_entry g JOIN sobe s ON g.id = s.id WHERE g.parent_id IS NOT NULL AND s.nivel < 12)
+     SELECT s.id, coalesce(g.pt, g.de, g.id) AS rotulo FROM sobe s JOIN main.glossary_entry g ON g.id = s.id ORDER BY s.nivel DESC`,
+    { $id: glId },
+  )
+  const ancestrais = acima.map((l) => ({ id: s(l.id)!, rotulo: s(l.rotulo)! }))
+  if (!comFacetas) return { faceta: null, origem: null, relacao: null, ancestrais, interpretacoes: [], sugeridos: [] }
+  const [eu] = await executar<L>(
+    `SELECT g.facet, g.facet_source, g.broader_type, f.label, f.parent, fp.label AS label_de_cima
+       FROM main.glossary_entry g LEFT JOIN main.glossary_facet f ON f.code = g.facet LEFT JOIN main.glossary_facet fp ON fp.code = f.parent
+      WHERE g.id = $id`,
+    { $id: glId },
+  )
+  const codigo = s(eu?.facet)
+  const faceta = codigo
+    ? { codigo, rotulo: s(eu?.label) ?? codigo, acima: s(eu?.parent) ? { codigo: s(eu?.parent)!, rotulo: s(eu?.label_de_cima) ?? s(eu?.parent)! } : null }
+    : null
+  const filhos = await executar<L>(`SELECT id, coalesce(pt, de, id) AS rotulo FROM main.glossary_entry WHERE parent_id = $id AND broader_type = 'interpreta'`, { $id: glId })
+  const temRelacionados = n((await executar<L>("SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = 'glossary_related'"))[0]?.n) === 1
+  const rel = temRelacionados
+    ? await executar<L>(
+        `SELECT CASE WHEN r.a = $id THEN r.b ELSE r.a END AS id, coalesce(g.pt, g.de, g.id) AS rotulo, r.objetos
+           FROM main.glossary_related r JOIN main.glossary_entry g ON g.id = CASE WHEN r.a = $id THEN r.b ELSE r.a END
+          WHERE r.a = $id OR r.b = $id ORDER BY r.objetos DESC, rotulo`,
+        { $id: glId },
+      )
+    : []
+  const objetos = await objetosDosTermos(filhos.map((l) => s(l.id)!))
+  const interpretacoes: TermoComObjetos[] = filhos
+    .map((l) => ({ id: s(l.id)!, rotulo: s(l.rotulo)!, objetos: objetos.get(s(l.id)!)?.size ?? 0 }))
+    .sort((a, b) => b.objetos - a.objetos || a.rotulo.localeCompare(b.rotulo, 'pt'))
+  return {
+    faceta,
+    origem: s(eu?.facet_source) as OrigemDaFaceta | null,
+    relacao: s(eu?.broader_type) as RelacaoComPai | null,
+    ancestrais,
+    interpretacoes,
+    sugeridos: rel.map((l) => ({ id: s(l.id)!, rotulo: s(l.rotulo)!, objetos: n(l.objetos) ?? 0 })),
+  }
 }

@@ -495,6 +495,11 @@ export interface VerbeteResumo {
 /** Um verbete na lista do Glossário: o resumo, o inglês (a busca da lista) e quantos objetos ele tem. */
 export interface VerbeteDaLista extends VerbeteResumo {
   en: string | null
+  /** A faceta (o código de `glossary_facet`; facetas do glossário, 18/12/2026); nula sem faceta ou num pacote sem facetas. */
+  faceta?: string | null
+  /** O termo mais amplo (o pai) e o tipo da relação com ele (`broader_type`). */
+  pai?: string | null
+  relacao?: RelacaoComPai | null
   /** O que o filtro da lista acha além do `pt`, `de` e `en`: árabe, hebraico, as outras línguas e as variantes (fix round 1 da Tarefa 12). */
   formas: string[]
   /** Objetos com hipótese no termo, mais os achados no sítio cujo nome é este verbete (o mesmo de `Verbete.objetos`). */
@@ -965,4 +970,44 @@ export interface SecaoQueCita {
   trilha: string[]
   /** A rota da leitura, rolada até o trecho. */
   rota: string
+}
+
+/**
+ * O tipo da relação de um verbete com o termo mais amplo (facetas do glossário, 18/12/2026; ISO 25964): «é um tipo de»
+ * (genérica), «é um exemplo de» (instância: um nome sob um conceito) ou «interpreta» (uma interpretação sob o motivo que ela
+ * interpreta; fica em «Interpretações», fora da árvore do motivo).
+ */
+export type RelacaoComPai = 'generica' | 'instancia' | 'interpreta'
+
+/** Uma faceta ou subfaceta do glossário (`glossary_facet`). */
+export interface FacetaDoGlossario {
+  codigo: string
+  rotulo: string
+  /** A faceta de cima, numa subfaceta. */
+  pai: string | null
+  ordem: number
+}
+
+/** De onde veio a faceta de um verbete (`facet_source`). */
+export type OrigemDaFaceta = 'sssl' | 'iconclass' | 'herdada' | 'nivel' | 'nome_pessoal'
+
+/** Um termo ligado a outro, com quantos objetos (os dele e os dos de baixo, ou os em comum, nos relacionados). */
+export interface TermoComObjetos {
+  id: string
+  rotulo: string
+  objetos: number
+}
+
+/** O lugar do verbete no tesauro (facetas do glossário, 18/12/2026). */
+export interface LugarNoTesauro {
+  /** A faceta e, se for subfaceta, a de cima; nula sem faceta ou num pacote sem facetas. */
+  faceta: { codigo: string; rotulo: string; acima: { codigo: string; rotulo: string } | null } | null
+  origem: OrigemDaFaceta | null
+  relacao: RelacaoComPai | null
+  /** Do termo mais alto ao mais amplo deste (o pai), para a trilha. */
+  ancestrais: { id: string; rotulo: string }[]
+  /** Os termos abaixo pela relação «interpreta». */
+  interpretacoes: TermoComObjetos[]
+  /** Os relacionados sugeridos pelos objetos em comum (`glossary_related`): `objetos` é quantos em comum. */
+  sugeridos: TermoComObjetos[]
 }

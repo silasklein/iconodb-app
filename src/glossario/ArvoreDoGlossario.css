@@ -1,0 +1,166 @@
+/*
+ * O Glossário por facetas e por hierarquia (facetas do glossário, 18/12/2026): o seletor A–Z | Facetas | Hierarquia, as
+ * facetas em sanfona e a árvore dos termos. As cores e as medidas são as da lista em ordem alfabética.
+ */
+.glossario-vista {
+  display: flex;
+  gap: 2px;
+  margin-top: 14px;
+  padding: 2px;
+  border: 1px solid var(--texto);
+  border-radius: 6px;
+}
+.glossario-vista button {
+  flex: 1 1 0;
+  min-height: 36px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: 500 13px var(--fonte-texto);
+  color: var(--texto);
+  cursor: pointer;
+}
+.glossario-vista button[aria-pressed='true'] {
+  background: var(--texto);
+  color: var(--fundo);
+}
+.glossario-vista button:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}
+.glossario-vista-aviso {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--secundario);
+}
+
+.arvore-glossario {
+  margin-top: 16px;
+}
+.arvore-cabeca {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 2px solid var(--texto);
+  padding: 8px 0 4px;
+}
+.arvore-cabeca h2 {
+  margin: 0;
+  font-family: var(--fonte-texto);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.arvore-cabeca span {
+  font-size: 12px;
+  color: var(--secundario);
+}
+
+.arvore-grupo-topo {
+  margin: 0;
+  font: inherit;
+}
+.arvore-grupo-botao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--filete);
+  background: none;
+  font: 400 15px var(--fonte-texto);
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.arvore-grupo[data-nivel='1'] > .arvore-grupo-topo .arvore-grupo-botao {
+  padding-left: 22px;
+}
+.arvore-grupo-botao[aria-expanded='true'] {
+  font-weight: 600;
+}
+.arvore-grupo[data-nivel='1'] > .arvore-grupo-topo .arvore-grupo-botao[aria-expanded='true'] {
+  font-weight: 500;
+}
+.arvore-grupo-botao[data-apagado] {
+  color: var(--secundario);
+}
+.arvore-grupo-rotulo {
+  flex: 1;
+}
+.arvore-n {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--secundario);
+}
+
+.arvore-nivel {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arvore-grupo > div > .arvore-nivel,
+.arvore-glossario > .arvore-nivel {
+  border-top: 1px solid var(--filete);
+  padding: 4px 0 10px;
+}
+.arvore-linha {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 15px;
+}
+.arvore-linha[data-atual] {
+  background: var(--superficie);
+  box-shadow: inset 2px 0 0 var(--texto);
+}
+.arvore-seta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  cursor: pointer;
+}
+.arvore-termo {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 8px 7px 0;
+  color: var(--texto);
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.arvore-linha .arvore-n {
+  padding-right: 8px;
+}
+.arvore-mais {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  text-decoration: underline;
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.arvore-vazia {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--secundario);
+}
+@media (pointer: fine) {
+  .arvore-grupo-botao {
+    min-height: var(--alvo-mouse);
+  }
+}

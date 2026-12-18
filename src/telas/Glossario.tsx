@@ -1,12 +1,14 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
-import { verbetes, type VerbeteDaLista } from '../banco/consultas'
+import { facetasDoGlossario, verbetes, type VerbeteDaLista } from '../banco/consultas'
 import { tabelaDoPacote, type FoldTabela } from '../busca/fold'
 import { useMesclasDoGlossario, type MesclasDoGlossario } from '../glossario/mesclas'
-import { useDuplicadosDoGlossario, useFormasEmUso, useObjetosPorVerbeteSkc, useEdicoesDosVerbetes, useVerbeteSkc, useVerbetesSkc } from '../glossario/doUsuario'
+import { useDuplicadosDoGlossario, useFormasEmUso, useObjetosPorVerbeteSkc, useEdicoesDosVerbetes, useTesauroDoUsuario, useVerbeteSkc, useVerbetesSkc } from '../glossario/doUsuario'
 import { formasDaBusca, ROTULO_DO_STATUS, situacaoDoVerbete } from '../glossario/modelo'
 import { restaurarVerbete } from '../glossario/operacoes'
+import { GlossarioPorFacetas, GlossarioPorHierarquia } from '../glossario/ArvoreDoGlossario'
+import type { NoDaLista } from '../glossario/facetas'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Contagem } from '../ui/Contagem'
 import { CampoDeFiltro } from '../ui/CampoDeFiltro'
@@ -30,6 +32,17 @@ const TIPOS = [
   { valor: 'nomes', rotulo: 'Nomes', tipo: 'name' },
   { valor: 'tecnicos', rotulo: 'Técnicos', tipo: 'technical' },
 ] as const
+
+/**
+ * As vistas da lista (facetas do glossário, 18/12/2026): em ordem alfabética, por facetas (o tipo de coisa que o termo nomeia)
+ * ou pela hierarquia (termo mais amplo e mais específicos). O valor de ?ver= (A–Z não aparece no endereço).
+ */
+const VISTAS = [
+  { valor: 'az', rotulo: 'A–Z' },
+  { valor: 'facetas', rotulo: 'Facetas' },
+  { valor: 'hierarquia', rotulo: 'Hierarquia' },
+] as const
+type Vista = (typeof VISTAS)[number]['valor']
 
 const plural = (n: number, um: string, varios: string) => `${numeroPtBr(n)} ${n === 1 ? um : varios}`
 
@@ -157,6 +170,11 @@ export function Glossario() {
   const [params, setParams] = useSearchParams()
   const tipo = TIPOS.find((t) => t.valor === params.get('tipo')) ?? null
   const revisar = params.get('revisar') === '1'
+  const cargaDasFacetas = useCarregar(facetasDoGlossario)
+  const facetas = cargaDasFacetas.fase === 'ok' ? cargaDasFacetas.dados : []
+  const pedida = (params.get('ver') ?? 'az') as Vista
+  // «Facetas» só num pacote que as tem; num pacote de antes, a vista pedida vira a ordem alfabética.
+  const vista: Vista = pedida === 'hierarquia' || (pedida === 'facetas' && facetas.length > 0) ? pedida : 'az'
   const [texto, setTexto] = useFiltroNaUrl()
   const consulta = useDeferredValue(texto)
   const carga = useCarregar(carregar)
@@ -167,6 +185,8 @@ export function Glossario() {
   const edicoes = useEdicoesDosVerbetes()
   const duplicados = useDuplicadosDoGlossario()
   const mesclas = useMesclasDoGlossario()
+  // O que a pessoa decidiu no tesauro (faceta, tipo da relação) vale sobre o pacote na árvore.
+  const tesauro = useTesauroDoUsuario()
   // Quem acabou de excluir um verbete do usuário chega aqui com o aviso e o "Restaurar" (revisão 1, M4); some ao restaurar.
   const excluidoAgora = (state as { verbeteExcluido?: { id: string; nome: string } } | null)?.verbeteExcluido ?? null
   const aindaExcluido = useVerbeteSkc(excluidoAgora?.id ?? '')?.excluido === true
@@ -190,9 +210,10 @@ export function Glossario() {
     const p = new URLSearchParams()
     if (tipo) p.set('tipo', tipo.valor)
     if (revisar) p.set('revisar', '1')
+    if (vista !== 'az') p.set('ver', vista)
     const s = p.toString()
     return s ? `?${s}` : ''
-  }, [tipo, revisar])
+  }, [tipo, revisar, vista])
 
   const doPacote = carga.fase === 'ok' ? carga.dados : null
   const dados = useMemo(() => {
@@ -236,12 +257,27 @@ export function Glossario() {
     const entradas = mesclas.mapa.size === 0 ? juntas : comAsMesclas(juntas, mesclas, doPacote.tabela)
     return { ...doPacote, entradas, aprovados: entradas.filter((e) => e.item.status === 'approved').length }
   }, [doPacote, doUsuario, objetosDoUsuario, formas, edicoes, mesclas])
-  const visiveis = useMemo(() => {
+  const dosFiltros = useMemo(() => {
     if (!dados) return []
-    const dosFiltros =
-      tipo || revisar ? dados.entradas.filter((e) => (!tipo || e.item.tipo === tipo.tipo) && (!revisar || e.item.status === 'proposed')) : dados.entradas
-    return filtrar(dosFiltros, consulta, dados.tabela)
-  }, [dados, tipo, revisar, consulta])
+    return tipo || revisar ? dados.entradas.filter((e) => (!tipo || e.item.tipo === tipo.tipo) && (!revisar || e.item.status === 'proposed')) : dados.entradas
+  }, [dados, tipo, revisar])
+  const visiveis = useMemo(() => (dados ? filtrar(dosFiltros, consulta, dados.tabela) : []), [dados, dosFiltros, consulta])
+  // A árvore (Facetas, Hierarquia) vale sem texto no filtro; com texto, a lista volta à ordem alfabética.
+  const emArvore = vista !== 'az' && !consulta.trim()
+  const nos = useMemo(
+    (): NoDaLista[] =>
+      emArvore
+        ? dosFiltros.map((e) => ({
+            id: e.item.id,
+            rotulo: e.item.pt ?? e.item.de ?? e.item.id,
+            objetos: e.item.objetos,
+            faceta: tesauro.facetas.get(e.item.id) ?? e.item.faceta,
+            pai: e.item.pai,
+            relacao: tesauro.relacoes.get(e.item.id) ?? e.item.relacao,
+          }))
+        : [],
+    [emArvore, dosFiltros, tesauro],
+  )
   const escolhido = useMemo(() => {
     const v = id ? dados?.entradas.find((e) => e.item.id === id)?.item : undefined
     return v ? (v.pt ?? v.de ?? v.id) : undefined
@@ -308,7 +344,7 @@ export function Glossario() {
       </div>
 
       <nav aria-label="Tipos" className="lista-abas">
-        <Link className="hit" replace to={{ pathname, search: revisar ? '?revisar=1' : '' }} aria-current={tipo === null ? 'page' : undefined}>
+        <Link className="hit" replace to={{ pathname, search: [revisar ? 'revisar=1' : '', vista !== 'az' ? `ver=${vista}` : ''].filter(Boolean).join('&').replace(/^(?=.)/, '?') }} aria-current={tipo === null ? 'page' : undefined}>
           Todos
         </Link>
         {TIPOS.map((t) => (
@@ -316,13 +352,22 @@ export function Glossario() {
             key={t.valor}
             className="hit"
             replace
-            to={{ pathname, search: `?tipo=${encodeURIComponent(t.valor)}${revisar ? '&revisar=1' : ''}` }}
+            to={{ pathname, search: `?tipo=${encodeURIComponent(t.valor)}${revisar ? '&revisar=1' : ''}${vista !== 'az' ? `&ver=${vista}` : ''}` }}
             aria-current={tipo === t ? 'page' : undefined}
           >
             {t.rotulo}
           </Link>
         ))}
       </nav>
+
+      <div role="group" aria-label="Ver o glossário por" className="glossario-vista">
+        {VISTAS.filter((v) => v.valor !== 'facetas' || facetas.length > 0).map((v) => (
+          <button key={v.valor} type="button" aria-pressed={vista === v.valor} onClick={() => mudar({ ver: v.valor === 'az' ? null : v.valor })}>
+            {v.rotulo}
+          </button>
+        ))}
+      </div>
+      {vista !== 'az' && !emArvore && <p className="glossario-vista-aviso">Com texto no filtro, a lista fica em ordem alfabética.</p>}
 
       {revisar && (
         <div className="lista-filtros">
@@ -340,7 +385,9 @@ export function Glossario() {
 
       {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
       {dados && visiveis.length === 0 && <p className="lista-vazia">Nenhum verbete encontrado.</p>}
-      {dados && visiveis.length > 0 && (
+      {dados && emArvore && visiveis.length > 0 && vista === 'facetas' && <GlossarioPorFacetas nos={nos} facetas={facetas} atual={id} busca={busca} />}
+      {dados && emArvore && visiveis.length > 0 && vista === 'hierarquia' && <GlossarioPorHierarquia nos={nos} atual={id} busca={busca} />}
+      {dados && !emArvore && visiveis.length > 0 && (
         <div className="lista-letras">
           {letras.map((g, i) => (
             <section key={g.chave} aria-label={`Verbetes com ${g.chave}`}>

@@ -14,6 +14,7 @@ import { refsDeObjetosExcluidos } from '../colecoes/visiveis'
 import { useLido } from '../usuario/useLido'
 import { nomeVivo, useFormasDoPacote } from './formasDoPacote'
 import { useMesclasDoGlossario } from './mesclas'
+import { tesauroDoUsuario, type TesauroDoUsuario } from './tesauroDoUsuario'
 import { CAMPOS_COMPLETOS, chaveDaForma, eVerbeteSkc, lerCamposCompletos, lerEdicaoDoVerbete, lerVerbeteSkc, type CamposCompletos, type EdicaoDoVerbete, type VerbeteSkc } from './modelo'
 
 const porCriacao = (a: VerbeteSkc, b: VerbeteSkc) => (a.criadoEm < b.criadoEm ? -1 : a.criadoEm > b.criadoEm ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -168,6 +169,9 @@ export function useDuplicadosDoGlossario(): ReadonlyMap<string, readonly Parecid
 
 /** As formas em uso (`formasEmUso`); refaz só quando um verbete muda. */
 export const useFormasEmUso = (): ReadonlyMap<string, string> => useLido(['verbete'], 'formas', formasEmUso)
+
+/** O que a pessoa decidiu sobre o lugar dos verbetes no tesauro (facetas do glossário, 18/12/2026; `tesauroDoUsuario`). */
+export const useTesauroDoUsuario = (): TesauroDoUsuario => useLido(['verbete'], 'tesauro', tesauroDoUsuario)
 
 /** As edições dos verbetes do pacote (`edicoesDosVerbetes`). */
 export const useEdicoesDosVerbetes = (): ReadonlyMap<string, EdicaoDoVerbete> => useLido(['verbete'], 'edicoes', edicoesDosVerbetes)
