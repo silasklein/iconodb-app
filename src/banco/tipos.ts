@@ -989,7 +989,7 @@ export interface FacetaDoGlossario {
 }
 
 /** De onde veio a faceta de um verbete (`facet_source`). */
-export type OrigemDaFaceta = 'sssl' | 'iconclass' | 'herdada' | 'nivel' | 'nome_pessoal'
+export type OrigemDaFaceta = 'sssl' | 'iconclass' | 'herdada' | 'nivel' | 'nome_pessoal' | 'decisao' | 'usuario'
 
 /** Um termo ligado a outro, com quantos objetos (os dele e os dos de baixo, ou os em comum, nos relacionados). */
 export interface TermoComObjetos {
@@ -1010,4 +1010,6 @@ export interface LugarNoTesauro {
   interpretacoes: TermoComObjetos[]
   /** Os relacionados sugeridos pelos objetos em comum (`glossary_related`): `objetos` é quantos em comum. */
   sugeridos: TermoComObjetos[]
+  /** Os relacionados que a pessoa ligou e que o `user-import` já levou ao pacote (`glossary_related.origem = 'usuario'`). */
+  ligadosNoPacote: TermoComObjetos[]
 }

@@ -47,6 +47,14 @@ describe('facetas no pacote sintético', () => {
     expect((await lugarNoTesauro('GL-900010')).sugeridos.map((t) => t.id)).toEqual(['GL-900001'])
     expect((await termosMaisEspecificos('GL-900001')).map((t) => t.id)).toEqual(['GL-900007'])
   })
+
+  it('um relacionado que o user-import levou ao pacote vem como ligado, não como sugestão', async () => {
+    await executar("INSERT INTO main.glossary_related (a, b, objetos, origem) VALUES ('GL-900002', 'GL-900010', 0, 'usuario')")
+    const l = await lugarNoTesauro('GL-900010')
+    expect(l.ligadosNoPacote).toEqual([{ id: 'GL-900002', rotulo: expect.any(String), objetos: 0 }])
+    expect(l.sugeridos.map((t) => t.id)).toEqual(['GL-900001'])
+    await executar("DELETE FROM main.glossary_related WHERE origem = 'usuario'")
+  })
 })
 
 describe('um pacote de antes, sem facetas (tests/fixtures/pacote-9)', () => {
@@ -62,7 +70,7 @@ describe('um pacote de antes, sem facetas (tests/fixtures/pacote-9)', () => {
     expect(lista.length).toBeGreaterThan(0)
     expect(lista.every((v) => v.faceta === null && v.relacao === null)).toBe(true)
     const lugar = await lugarNoTesauro('GL-900007')
-    expect(lugar).toMatchObject({ faceta: null, origem: null, relacao: null, interpretacoes: [], sugeridos: [] })
+    expect(lugar).toMatchObject({ faceta: null, origem: null, relacao: null, interpretacoes: [], sugeridos: [], ligadosNoPacote: [] })
     expect(lugar.ancestrais.map((a) => a.id)).toEqual(['GL-900001'])
   })
 })

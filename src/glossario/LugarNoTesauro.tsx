@@ -21,6 +21,8 @@ const DE_ONDE: Record<OrigemDaFaceta, string> = {
   iconclass: 'pela Iconclass',
   nivel: 'pelo nível iconológico das hipóteses',
   nome_pessoal: 'nome pessoal',
+  decisao: 'pela revisão em lotes',
+  usuario: 'escolhida por você',
 }
 
 /** Quantos termos cada linha mostra antes de «Mostrar os N». */
@@ -106,7 +108,12 @@ export function SecaoLugarNoTesauro({ id, nome, lugar, pai, paiDoPacote, iconcla
   const especificos = carga.fase === 'ok' ? carga.dados : []
   const interpretacoes = lugar?.interpretacoes ?? []
   const decisoes: ReadonlyMap<string, DecisaoDeRelacionado> = tesauro.relacionados.get(id) ?? new Map()
-  const ligados = [...decisoes].filter(([, d]) => d === 'ligado').map(([outro]) => ({ id: outro, rotulo: nomeDe(outro, outro) }))
+  const noPacote = new Set((lugar?.ligadosNoPacote ?? []).map((t) => t.id))
+  const ligados = [
+    ...[...decisoes].filter(([, d]) => d === 'ligado').map(([outro]) => ({ id: outro, rotulo: nomeDe(outro, outro), noPacote: noPacote.has(outro) })),
+    // os ligados que já foram para o pacote (`user-import`) e que esta camada não decide de novo
+    ...(lugar?.ligadosNoPacote ?? []).filter((t) => !decisoes.has(t.id)).map((t) => ({ id: t.id, rotulo: nomeDe(t.id, t.rotulo), noPacote: true })),
+  ]
   const recusados = [...decisoes].filter(([, d]) => d === 'recusado').map(([outro]) => ({ id: outro, rotulo: nomeDe(outro, outro) }))
   const sugeridos = (lugar?.sugeridos ?? []).filter((t) => !decisoes.has(t.id))
   const { faceta, suaEscolha } = facetaQueVale(lugar, tesauro.facetas.get(id), facetas)
@@ -150,7 +157,7 @@ export function SecaoLugarNoTesauro({ id, nome, lugar, pai, paiDoPacote, iconcla
                   </>
                 )}
                 <Link to={GLOSSARIO_POR_FACETAS}>{faceta.rotulo}</Link>
-                <span className="verbete-nota"> · {suaEscolha ? 'escolhida por você' : lugar?.origem ? DE_ONDE[lugar.origem] : 'do pacote'}</span>
+                <span className="verbete-nota"> · {suaEscolha ? 'escolhida por você' : lugar?.origem ? (DE_ONDE[lugar.origem] ?? 'do pacote') : 'do pacote'}</span>
               </>
             )}
           </Linha>
@@ -272,7 +279,8 @@ interface PropsDaEdicao {
   temPai: boolean
   relacaoDoPacote: RelacaoComPai | null
   relacaoEscolhida: RelacaoComPai | null
-  ligados: { id: string; rotulo: string }[]
+  /** `noPacote`: ligado no pacote (pelo `user-import`); desligar grava «recusado», senão o pacote o ligaria de novo. */
+  ligados: { id: string; rotulo: string; noPacote?: boolean }[]
   recusados: { id: string; rotulo: string }[]
   sugeridos: TermoComObjetos[]
   iconclass: { notacao: string; rotulo: string | null }[]
@@ -329,7 +337,7 @@ function EdicaoDoLugar(p: PropsDaEdicao) {
             {p.ligados.map((t) => (
               <li key={t.id}>
                 <Link to={`/verbete/${encodeURIComponent(t.id)}`}>{t.rotulo}</Link>
-                <button type="button" className="verbete-ligado-tirar" aria-label={`Desligar ${t.rotulo}`} onClick={() => gravar(decidirRelacionado(p.id, t.id, null))}>
+                <button type="button" className="verbete-ligado-tirar" aria-label={`Desligar ${t.rotulo}`} onClick={() => gravar(decidirRelacionado(p.id, t.id, t.noPacote ? 'recusado' : null))}>
                   <Icon name="fechar" size={16} />
                 </button>
               </li>
