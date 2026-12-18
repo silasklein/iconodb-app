@@ -17,7 +17,7 @@ export interface NoDaLista {
 }
 
 export interface Arvore {
-  /** As raízes, da que tem mais objetos à que tem menos (depois, pelo nome). */
+  /** As raízes, em ordem alfabética (pedido do usuário, 18/12/2026). */
   raizes: string[]
   /** Os filhos de cada nó, na mesma ordem. */
   filhos: ReadonlyMap<string, readonly string[]>
@@ -35,13 +35,17 @@ export interface GrupoDeFaceta {
   subfacetas: { codigo: string; rotulo: string; arvore: Arvore }[]
 }
 
-const porObjetos =
+/** A ordem alfabética do português (sem distinguir maiúsculas nem acentos; os números em ordem numérica). */
+const COLACAO = new Intl.Collator('pt', { sensitivity: 'base', numeric: true })
+export const alfabetica = (a: string, b: string): number => COLACAO.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0)
+
+const porNome =
   (no: ReadonlyMap<string, NoDaLista>) =>
-  (a: string, b: string): number => {
-    const x = no.get(a)!
-    const y = no.get(b)!
-    return y.objetos - x.objetos || x.rotulo.localeCompare(y.rotulo, 'pt')
-  }
+  (a: string, b: string): number =>
+    alfabetica(no.get(a)!.rotulo, no.get(b)!.rotulo) || (a < b ? -1 : a > b ? 1 : 0)
+
+/** No primeiro nível, «Interpretações» vai para o fim (e, fora da lista, «Sem faceta» depois dela). */
+const NO_FIM = new Set(['interpretacoes'])
 
 /**
  * A árvore dos `nos` pela relação com o pai: um nó é raiz quando não tem pai, quando o pai não está entre os `nos` ou quando a
@@ -80,7 +84,7 @@ export function arvoreDe(nos: readonly NoDaLista[]): Arvore {
       }
       visitar(x.id)
     }
-  const ordem = porObjetos(no)
+  const ordem = porNome(no)
   raizes.sort(ordem)
   for (const lista of filhos.values()) lista.sort(ordem)
   return { raizes, filhos, termos: nos.length }
@@ -98,10 +102,12 @@ export function gruposPorFaceta(nos: readonly NoDaLista[], facetas: readonly Fac
       else porCodigo.set(x.faceta, [x])
     } else sem.push(x)
   }
+  const porRotulo = (a: FacetaDoGlossario, b: FacetaDoGlossario) => alfabetica(a.rotulo, b.rotulo)
   const grupos = facetas
     .filter((f) => f.pai === null)
+    .sort((a, b) => Number(NO_FIM.has(a.codigo)) - Number(NO_FIM.has(b.codigo)) || porRotulo(a, b))
     .map((f): GrupoDeFaceta => {
-      const subfacetas = facetas.filter((sf) => sf.pai === f.codigo).map((sf) => ({ codigo: sf.codigo, rotulo: sf.rotulo, arvore: arvoreDe(porCodigo.get(sf.codigo) ?? []) }))
+      const subfacetas = facetas.filter((sf) => sf.pai === f.codigo).sort(porRotulo).map((sf) => ({ codigo: sf.codigo, rotulo: sf.rotulo, arvore: arvoreDe(porCodigo.get(sf.codigo) ?? []) }))
       const arvore = arvoreDe(porCodigo.get(f.codigo) ?? [])
       return { codigo: f.codigo, rotulo: f.rotulo, termos: arvore.termos + subfacetas.reduce((n, sf) => n + sf.arvore.termos, 0), arvore, subfacetas }
     })
