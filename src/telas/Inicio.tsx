@@ -47,8 +47,9 @@ export function Inicio() {
 
   const carga = useCarregar(async () => {
     const [c, g] = await Promise.all([contagens(), grupos()])
-    // uma capa diferente a cada abertura: sorteada entre as capas dos grupos (pedido do usuário de 18/12/2026)
-    const capas = g.flatMap((x) => (x.capa ? [x.capa] : []))
+    // uma capa diferente a cada abertura: sorteada entre as capas dos grupos (pedido do usuário de 18/12/2026), só desenhos
+    // de traço de peças — nem foto, nem tabela, mapa ou planta do livro (pedido do usuário de 18/12/2026, 12:28)
+    const capas = g.flatMap((x) => (x.capa && x.capa.peca && x.capa.display_mode === 'traco' ? [x.capa] : []))
     return { contagens: c, capa: capas.length > 0 ? capas[Math.floor(Math.random() * capas.length)]! : null }
   })
   const dados = carga.fase === 'ok' ? carga.dados : null

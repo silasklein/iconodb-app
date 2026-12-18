@@ -566,7 +566,7 @@ async function gruposDaCssl(): Promise<Grupo[]> {
     objetos: x.objetos.size,
     imagens: x.imagens,
     hipoteses: 0,
-    capa: x.capa ? { miniatura: s(x.capa.l.thumb_path)!, display_mode: s(x.capa.l.display_mode) as ModoDeExibicao | null } : null,
+    capa: x.capa ? { miniatura: s(x.capa.l.thumb_path)!, display_mode: s(x.capa.l.display_mode) as ModoDeExibicao | null, peca: true } : null,
     paiId: null,
     numero: null,
     subcolecoes: 0,
@@ -1361,7 +1361,7 @@ const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false) => `
     -- a capa é a de uma peça (revisão do branch da Nunn, M5); no livro em capítulos, o capítulo sem peça mostra a primeira
     -- figura dele (pedido do usuário de 18/12/2026: os capítulos de KATZ, MAQ, MAQ II e YAV ficavam sem imagem). A figura
     -- não entra nas contagens.
-    (SELECT json_array(im.thumb_path, im.display_mode) FROM ${esq}.author_group_item gi
+    (SELECT json_array(im.thumb_path, im.display_mode, coalesce(it.kind, '') <> 'intro_figure') FROM ${esq}.author_group_item gi
        JOIN ${esq}.image im ON im.item_id = gi.item_id
        LEFT JOIN ${esq}.item it ON it.id = gi.item_id
      WHERE gi.group_id = g.id AND im.thumb_path IS NOT NULL
@@ -1382,7 +1382,7 @@ const SQL_HIPOTESES_POR_GRUPO = (esq: string) => `
   GROUP BY gi.group_id`
 
 function grupoDe(l: L): Grupo {
-  const capa = json<[string, string | null] | null>(l.capa, null)
+  const capa = json<[string, string | null, number?] | null>(l.capa, null)
   return {
     id: s(l.id)!,
     publicacao: s(l.publication)!,
@@ -1396,7 +1396,7 @@ function grupoDe(l: L): Grupo {
     objetos: n(l.objetos) ?? 0,
     imagens: n(l.imagens) ?? 0,
     hipoteses: n(l.hipoteses) ?? 0,
-    capa: capa ? { miniatura: capa[0], display_mode: capa[1] as ModoDeExibicao | null } : null,
+    capa: capa ? { miniatura: capa[0], display_mode: capa[1] as ModoDeExibicao | null, peca: capa[2] !== 0 } : null,
     paiId: s(l.parent_id),
     numero: s(l.numero),
     subcolecoes: n(l.subcolecoes) ?? 0,

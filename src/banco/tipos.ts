@@ -405,7 +405,8 @@ export interface Grupo {
   objetos: number
   imagens: number
   hipoteses: number
-  capa: { miniatura: string; display_mode: ModoDeExibicao | null } | null
+  /** `peca`: a imagem é de uma peça (não uma figura do livro: mapa, planta, tabela). */
+  capa: { miniatura: string; display_mode: ModoDeExibicao | null; peca: boolean } | null
   /** O grupo de cima de uma subcoleção (schema 9); null num grupo de cima. */
   paiId: string | null
   /**

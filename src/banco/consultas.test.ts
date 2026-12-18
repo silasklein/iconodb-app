@@ -305,7 +305,7 @@ describe('consultas sobre o pacote sintético', () => {
       objetos: 3,
       imagens: 4,
       hipoteses: 7,
-      capa: { miniatura: 'imagens/TESTE/TESTE-0001/thumb-1.webp', display_mode: 'traco' },
+      capa: { miniatura: 'imagens/TESTE/TESTE-0001/thumb-1.webp', display_mode: 'traco', peca: true },
     })
     expect(await grupos('OUTRA')).toEqual([])
   })

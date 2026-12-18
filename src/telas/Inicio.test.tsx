@@ -79,11 +79,11 @@ describe('Início', () => {
     for (const [nome, href] of esperado) expect(within(nav).getByRole('link', { name: nome })).toHaveAttribute('href', href)
   })
 
-  it('a imagem decorativa é a capa de um grupo do pacote, sorteada', async () => {
+  it('a imagem decorativa é a capa de um grupo do pacote, sorteada entre os desenhos de traço de peças', async () => {
     const sorteio = vi.spyOn(Math, 'random').mockReturnValue(0.999)
     try {
       abrir()
-      const capas = (await grupos()).flatMap((g) => (g.capa ? [g.capa] : []))
+      const capas = (await grupos()).flatMap((g) => (g.capa && g.capa.peca && g.capa.display_mode === 'traco' ? [g.capa] : []))
       expect(capas.length).toBeGreaterThan(0)
       const ultima = capas[capas.length - 1]!
       const imagem = await waitFor(() => {

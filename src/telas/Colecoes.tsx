@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { grupos, livrosEmCapitulos, type Grupo } from '../banco/consultas'
-import { obrasDeLeitura, tituloDaPosicao } from '../banco/leitura'
+import { obrasDeLeitura } from '../banco/leitura'
+import { caminhoDoParagrafo } from '../banco/paragrafos'
 import { BotaoDaLeitura } from '../leitura/LerNoLivro'
-import { lerPosicao } from '../leitura/preferencias'
 import { PainelSkc } from '../colecoes/PainelSkc'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Miniatura } from '../ui/Miniatura'
@@ -100,7 +100,7 @@ export function Colecoes() {
             {computador ? (
               <div className="colecoes-resumo">
                 <span>{aba.rotulo} · {aba.chave === 'CSSL' ? 'Por sítio' : 'Grupos da autora'}</span>
-                {/* «Ler o livro» e «Continuar» à direita das contagens, como no desenho 3 (Tarefa 5 da leitura) */}
+                {/* «Ler o livro» à direita das contagens, no mesmo lugar em todas as obras */}
                 <span className="colecoes-resumo-direita">
                   <span className="codigo">
                     {plural(aba.grupos.length, 'grupo', 'grupos')} · {plural(aba.grupos.reduce((s, g) => s + g.objetos, 0), 'objeto', 'objetos')}
@@ -145,9 +145,10 @@ export function Colecoes() {
 }
 
 /**
- * «Ler o livro» e «Continuar» na aba de um volume de obra de catálogo (Tarefa 5 da leitura, desenho 3; q4): o primeiro abre
- * o 1º passo do volume; o segundo, a posição guardada neste aparelho (`lerPosicao`), só quando o pacote tem o passo dela, com
- * o título do passo («Continuar: TESTE I, p. 11»). Fora das obras de leitura, nada.
+ * «Ler o livro» na aba de cada obra de leitura, sempre no mesmo lugar (à direita das contagens; no celular, acima da
+ * lista): abre o 1º passo do volume. Sem «Continuar» na primeira tela da obra (pedido do usuário de 18/12/2026, 12:39: a
+ * posição guardada é por obra e aparecia na aba de outro volume, ex. «IPIAO II: 346» no IPIAO IV). Fora das obras de
+ * leitura, nada.
  */
 function LeituraDaObra({ obra }: { obra: Obra }) {
   const [g] = obra.grupos
@@ -155,21 +156,12 @@ function LeituraDaObra({ obra }: { obra: Obra }) {
   const volume = g?.volume ?? ''
   const carga = useCarregar(async () => {
     const doVolume = (await obrasDeLeitura()).find((o) => o.sigla === sigla)?.volumes.find((v) => v.volume === volume)
-    if (!doVolume) return null
-    const posicao = lerPosicao(sigla)
-    const titulo = posicao ? await tituloDaPosicao(sigla, posicao) : null
-    return { primeiro: doVolume.primeiro, continuar: posicao && titulo ? { rota: posicao, titulo } : null }
+    return doVolume ? { primeiro: doVolume.primeiro } : null
   }, `${sigla}|${volume}`)
   if (carga.fase !== 'ok' || carga.dados === null) return null
-  const { primeiro, continuar } = carga.dados
   return (
     <div className="leitura-botoes colecoes-leitura">
-      <BotaoDaLeitura para={primeiro} rotulo="Ler o livro" />
-      {continuar && (
-        <Link className="colecoes-continuar" to={continuar.rota}>
-          Continuar: <span className="colecoes-continuar-passo">{continuar.titulo}</span>
-        </Link>
-      )}
+      <BotaoDaLeitura para={carga.dados.primeiro} rotulo="Ler o livro" />
     </div>
   )
 }
@@ -180,16 +172,28 @@ function LeituraDaObra({ obra }: { obra: Obra }) {
  */
 function CapitulosDoLivro({ obra, computador }: { obra: Obra; computador: boolean }) {
   const figuras = obra.grupos.reduce((s, g) => s + g.objetos, 0)
+  // «Ler o livro» no mesmo lugar das outras obras: abre o primeiro § do livro (pedido do usuário de 18/12/2026, 12:39)
+  const primeiro = obra.grupos.reduce<number | null>((m, g) => (g.paragrafos && (m === null || g.paragrafos.primeiro < m) ? g.paragrafos.primeiro : m), null)
+  const ler = primeiro === null ? null : (
+    <div className="leitura-botoes colecoes-leitura">
+      <BotaoDaLeitura para={caminhoDoParagrafo(obra.grupos[0]!.publicacao, primeiro)} rotulo="Ler o livro" />
+    </div>
+  )
   const paragrafos = obra.grupos.reduce((s, g) => s + (g.paragrafos?.total ?? 0), 0)
   return (
     <section className="colecoes-corpo" aria-label={`Capítulos de ${obra.rotulo}`}>
-      {computador && (
+      {computador ? (
         <div className="colecoes-resumo">
           <span>{obra.rotulo} · capítulos do livro, com as seções dentro</span>
-          <span className="codigo">
-            {plural(obra.grupos.length, 'capítulo', 'capítulos')} · {textoDeFiguras(figuras)} · {textoDeParagrafos(paragrafos)}
+          <span className="colecoes-resumo-direita">
+            <span className="codigo">
+              {plural(obra.grupos.length, 'capítulo', 'capítulos')} · {textoDeFiguras(figuras)} · {textoDeParagrafos(paragrafos)}
+            </span>
+            {ler}
           </span>
         </div>
+      ) : (
+        ler
       )}
       <div className="colecoes-capitulos">
         {obra.grupos.map((g) => (
