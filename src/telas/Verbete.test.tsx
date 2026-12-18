@@ -38,6 +38,9 @@ function comAreaDeTransferencia() {
   return writeText
 }
 
+/** O valor de uma linha da lista de definições, pelo rótulo. */
+const dt = (escopo: HTMLElement, rotulo: string) => within(escopo).getByText(rotulo, { selector: 'dt' }).nextElementSibling as HTMLElement
+
 describe('revisão 4: o locator que não se lê fica como veio, sem a publicação colada com vírgula', () => {
   beforeAll(async () => {
     usarMotor(await bancoDeTeste({ escrita: true }))
@@ -119,7 +122,13 @@ describe('Verbete (celular)', () => {
     renderizarRota('/verbete/GL-900007')
     expect(await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })).toBeInTheDocument()
     await abrirEdicao()
-    expect(screen.getByRole('link', { name: 'leão-de-teste' })).toHaveAttribute('href', '/verbete/GL-900001')
+    // facetas do glossário (18/12/2026): o pai é o «Mais amplo» do «Lugar no tesauro», com o tipo da relação, e está na trilha
+    const lugar = screen.getByRole('region', { name: 'Lugar no tesauro' })
+    expect(within(lugar).getByRole('link', { name: 'leão-de-teste' })).toHaveAttribute('href', '/verbete/GL-900001')
+    expect(dt(lugar, 'Mais amplo')).toHaveTextContent('leão-de-teste · é um tipo de')
+    expect(dt(lugar, 'Faceta')).toHaveTextContent('Posturas, gestos e ações · pelo termo mais amplo')
+    const trilha = screen.getByRole('navigation', { name: 'Trilha no tesauro' })
+    expect(within(trilha).getAllByRole('link').map((l) => l.textContent)).toEqual(['Posturas, gestos e ações', 'leão-de-teste'])
     expect(screen.getByText('Conceito · a revisar')).toBeInTheDocument()
   })
 
@@ -137,10 +146,13 @@ describe('Verbete (celular)', () => {
     await screen.findByRole('heading', { level: 1, name: 'leão-de-teste' })
     await abrirEdicao()
     const dados = screen.getByRole('region', { name: 'Dados do verbete' })
-    expect(within(dados).getByText('99A1')).toHaveClass('codigo')
-    expect(within(dados).getByText(/leão-de-teste \(inventado\)/)).toBeInTheDocument()
-    expect(within(dados).getByText('9.1')).toHaveClass('codigo')
-    expect(within(dados).getByText(/Invented test animal/)).toBeInTheDocument()
+    // a Iconclass e a SSSL ficam no «Lugar no tesauro» (correspondências; facetas do glossário, 18/12/2026)
+    const lugar = screen.getByRole('region', { name: 'Lugar no tesauro' })
+    expect(within(lugar).getByText('99A1')).toHaveClass('codigo')
+    expect(within(lugar).getByText(/leão-de-teste \(inventado\)/)).toBeInTheDocument()
+    expect(within(lugar).getByText('9.1')).toHaveClass('codigo')
+    expect(within(lugar).getByText(/Invented test animal/)).toBeInTheDocument()
+    expect(dt(lugar, 'Faceta')).toHaveTextContent('Posturas, gestos e ações · pela SSSL')
     expect(within(dados).getByText('Leão inventado para os testes do aplicativo.')).toBeInTheDocument()
     // «Outras grafias» sem o que a página já mostra (G-2, 04/12/2026): «Testlöwe» é o alemão, na linha de cima
     expect(within(dados).getByText('Outras grafias').nextElementSibling).toHaveTextContent(/^Testlöwen$/)

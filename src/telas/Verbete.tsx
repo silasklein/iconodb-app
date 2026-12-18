@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
-import { termosMaisEspecificos, verbete, type TermoMaisEspecifico, type Verbete as VerbeteCompleto } from '../banco/consultas'
+import { lugarNoTesauro, verbete, type Verbete as VerbeteCompleto } from '../banco/consultas'
+import { SecaoLugarNoTesauro, TrilhaNoTesauro } from '../glossario/LugarNoTesauro'
 import { AvisoDeDuplicado } from '../glossario/AvisoDeDuplicado'
 import { useDuplicadosDoGlossario, useEdicaoDoVerbete, useEdicaoPublicada, useFormasEmUso, useHipotesesDoVerbete, useNomeVivo } from '../glossario/doUsuario'
 import { situacaoDoVerbete } from '../glossario/modelo'
@@ -93,6 +94,9 @@ function camposDoPacote(v: VerbeteCompleto): CamposCompletos {
 
 function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
   const carga = useCarregar(() => verbete(id), id, { manter: !pagina })
+  // O lugar no tesauro (facetas do glossário, 18/12/2026): a trilha acima do nome e a seção «Lugar no tesauro».
+  const cargaDoLugar = useCarregar(() => lugarNoTesauro(id), id, { manter: !pagina })
+  const lugar = cargaDoLugar.fase === 'ok' ? cargaDoLugar.dados : null
   // Etapa 4 (revisão do branch, I2): o número de um verbete fundido a outro no processamento leva ao que ficou
   const redirecionamentos = useRedirecionamentos()
   const { search, state } = useLocation()
@@ -164,6 +168,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
         codigo={v.id}
         acoes={acoes}
         tituloRef={nomeRef}
+        trilha={<TrilhaNoTesauro lugar={lugar} />}
       />
       <AvisoDeCopia aviso={aviso} />
 
@@ -213,6 +218,16 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
           </button>
         </div>
       )}
+      <SecaoLugarNoTesauro
+        id={v.id}
+        nome={nome}
+        lugar={lugar}
+        pai={campos.pai ? { id: campos.pai, rotulo: nomeDe(campos.pai, campos.pai === v.pai?.id ? (v.pai.pt ?? campos.pai) : campos.pai) } : null}
+        paiDoPacote={!!campos.pai && campos.pai === v.pai?.id}
+        iconclass={campos.iconclass.map((n) => ({ notacao: n, rotulo: rotuloDaIconclass.get(n) ?? null }))}
+        sssl={campos.sssl.map((c) => ({ codigo: c, rotulo: rotuloDoSssl.get(c) ?? null }))}
+      />
+
       <SecaoSanfona id="verbete:dados" rotulo="Dados do verbete" titulo="Dados do verbete" padrao={computador} forcarAberta={editando}>
         {editando && publicada ? (
           <EditarCamposDoVerbete key={publicada.alvo} id={publicada.alvo} campos={campos} criaRegistro={publicada.criaRegistro} excluirDoPai={[id, ...publicada.origens]} />
@@ -234,29 +249,6 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
             <Linha rotulo="Outras línguas" vazio={outras.length === 0}>
               <ListaDeOutras outras={outras} />
             </Linha>
-            <Linha rotulo="Pai" vazio={!campos.pai}>
-              {campos.pai && <Link to={`/verbete/${encodeURIComponent(campos.pai)}`}>{nomeDe(campos.pai, campos.pai === v.pai?.id ? (v.pai.pt ?? campos.pai) : campos.pai)}</Link>}
-            </Linha>
-            <Linha rotulo="Iconclass" vazio={campos.iconclass.length === 0}>
-              <ul>
-                {campos.iconclass.map((n) => (
-                  <li key={n}>
-                    <span className="codigo">{n}</span>
-                    {rotuloDaIconclass.get(n) && ` · ${rotuloDaIconclass.get(n)}`}
-                  </li>
-                ))}
-              </ul>
-            </Linha>
-            <Linha rotulo="SSSL" vazio={campos.sssl.length === 0}>
-              <ul>
-                {campos.sssl.map((c) => (
-                  <li key={c}>
-                    <span className="codigo">{c}</span>
-                    {rotuloDoSssl.get(c) && ` · ${rotuloDoSssl.get(c)}`}
-                  </li>
-                ))}
-              </ul>
-            </Linha>
             <Linha rotulo="Definição" vazio={!v.definicao}>
               {v.definicao}
             </Linha>
@@ -270,8 +262,6 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
           </dl>
         )}
       </SecaoSanfona>
-
-      <MaisEspecificos id={v.id} nome={nome} />
 
       <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={[...objetosDaPagina, ...skcDoNome]} computador={computador} sanfona={{ id: 'verbete:objetos', padrao: true }} />
 
@@ -323,41 +313,6 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
 
       <NotasDoAlvo tipo="verbete" ref_={v.id} variante="secao" outros={absorvidos} />
     </MolduraDoDetalhe>
-  )
-}
-
-/** Quantos termos mais específicos a seção mostra antes de «Mostrar os N». */
-const ESPECIFICOS_NA_PAGINA = 10
-
-/**
- * «Mais específicos» (busca hierárquica, 18/12/2026): os termos logo abaixo deste na hierarquia do glossário, cada um com os
- * objetos dele e dos de baixo, e o atalho para a busca que já os inclui. Sem termos abaixo, a seção não aparece.
- */
-function MaisEspecificos({ id, nome }: { id: string; nome: string }) {
-  const carga = useCarregar(() => termosMaisEspecificos(id), id)
-  const [todos, setTodos] = useState(false)
-  const termos: TermoMaisEspecifico[] = carga.fase === 'ok' ? carga.dados : []
-  if (termos.length === 0) return null
-  const visiveis = todos ? termos : termos.slice(0, ESPECIFICOS_NA_PAGINA)
-  return (
-    <SecaoSanfona id="verbete:mais-especificos" rotulo="Termos mais específicos" titulo="Mais específicos" padrao contagem={<Contagem n={termos.length} um="termo" varios="termos" className="codigo" />}>
-      <p className="verbete-especificos">
-        {visiveis.map((t, i) => (
-          <span key={t.id}>
-            {i > 0 && ' · '}
-            <Link to={`/verbete/${encodeURIComponent(t.id)}`}>{t.rotulo}</Link> <span className="codigo verbete-especificos-n">{t.objetos.toLocaleString('pt-BR')}</span>
-          </span>
-        ))}
-      </p>
-      <div className="detalhe-fila verbete-especificos-acoes">
-        {termos.length > visiveis.length && (
-          <button type="button" className="verbete-especificos-todos" onClick={() => setTodos(true)}>
-            Mostrar os {termos.length.toLocaleString('pt-BR')}
-          </button>
-        )}
-        <Link to={caminhoDaBusca(nome, { escopo: 'termo' })}>Buscar «{nome}» com os mais específicos</Link>
-      </div>
-    </SecaoSanfona>
   )
 }
 

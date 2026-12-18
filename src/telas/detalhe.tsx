@@ -155,14 +155,17 @@ interface Cabecalho {
   tituloRef?: Ref<HTMLHeadingElement>
   /** Entre a etiqueta e o título (o caminho de uma parte até o todo, na página do sítio). */
   antesDoTitulo?: ReactNode
+  /** Acima da etiqueta (a trilha do verbete no tesauro: faceta › termos mais amplos ›). */
+  trilha?: ReactNode
 }
 
 /** O cabeçalho do detalhe: etiqueta, título (h1 na página do celular, h2 no painel), código e, no computador, as ações. */
-export function CabecalhoDoDetalhe({ pagina, etiqueta, titulo, codigo, acoes, tituloRef, antesDoTitulo }: Cabecalho) {
+export function CabecalhoDoDetalhe({ pagina, etiqueta, titulo, codigo, acoes, tituloRef, antesDoTitulo, trilha }: Cabecalho) {
   const Titulo = pagina ? 'h1' : 'h2'
   return (
     <header className="detalhe-cabecalho">
       <div className="detalhe-titulos">
+        {trilha}
         <span className="detalhe-etiqueta">{etiqueta}</span>
         {antesDoTitulo}
         <Titulo className="detalhe-titulo" ref={tituloRef}>
