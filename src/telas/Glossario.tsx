@@ -272,7 +272,7 @@ export function Glossario() {
             rotulo: e.item.pt ?? e.item.de ?? e.item.id,
             objetos: e.item.objetos,
             faceta: tesauro.facetas.get(e.item.id) ?? e.item.faceta,
-            pai: e.item.pai,
+            pai: tesauro.pais.get(e.item.id) ?? e.item.pai,
             relacao: tesauro.relacoes.get(e.item.id) ?? e.item.relacao,
           }))
         : [],

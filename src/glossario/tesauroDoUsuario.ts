@@ -15,6 +15,9 @@
  * - `correspondencia:<esquema>:<codigo>` (esquema `iconclass` | `sssl`; o código como está no verbete): o tipo da
  *   correspondência, "exata" | "proxima" | "mais_ampla" | "mais_especifica" | "relacionada" (skos:exactMatch, closeMatch,
  *   broadMatch, narrowMatch, relatedMatch); `null` = não dito.
+ * - `termoMaisAmplo` (19/12/2026): o id do verbete que a pessoa pôs como termo mais amplo (skos:broader), em qualquer verbete,
+ *   também nos dos livros; `null` = o do pacote. Vale sobre o pai do pacote na árvore, na trilha e no «Lugar no tesauro».
+ *   O próprio id não vale.
  * Leitura: valor fora da lista = não escrito.
  */
 import type { RelacaoComPai } from '../banco/tipos'
@@ -53,9 +56,11 @@ export interface TesauroDoUsuario {
   relacionados: ReadonlyMap<string, ReadonlyMap<string, DecisaoDeRelacionado>>
   /** Por verbete, `esquema:codigo` → tipo. */
   correspondencias: ReadonlyMap<string, ReadonlyMap<string, TipoDeCorrespondencia>>
+  /** O termo mais amplo escolhido (`termoMaisAmplo`), por verbete. */
+  pais: ReadonlyMap<string, string>
 }
 
-export const TESAURO_VAZIO: TesauroDoUsuario = { facetas: new Map(), relacoes: new Map(), relacionados: new Map(), correspondencias: new Map() }
+export const TESAURO_VAZIO: TesauroDoUsuario = { facetas: new Map(), relacoes: new Map(), relacionados: new Map(), correspondencias: new Map(), pais: new Map() }
 
 /** Lê o que a pessoa decidiu, de todos os registros `verbete` (os excluídos ficam de fora). */
 export function lerTesauro(registros: Iterable<Registro>): TesauroDoUsuario {
@@ -63,6 +68,7 @@ export function lerTesauro(registros: Iterable<Registro>): TesauroDoUsuario {
   const relacoes = new Map<string, RelacaoComPai>()
   const relacionados = new Map<string, Map<string, DecisaoDeRelacionado>>()
   const correspondencias = new Map<string, Map<string, TipoDeCorrespondencia>>()
+  const pais = new Map<string, string>()
   const par = (a: string, b: string, d: DecisaoDeRelacionado) => {
     for (const [x, y] of [
       [a, b],
@@ -77,6 +83,7 @@ export function lerTesauro(registros: Iterable<Registro>): TesauroDoUsuario {
     if (r.excluido) continue
     const c = r.campos
     if (typeof c.faceta === 'string' && c.faceta.trim()) facetas.set(r.id, c.faceta.trim())
+    if (typeof c.termoMaisAmplo === 'string' && c.termoMaisAmplo.trim() && c.termoMaisAmplo.trim() !== r.id) pais.set(r.id, c.termoMaisAmplo.trim())
     if (typeof c.relacaoComPai === 'string' && (RELACOES as readonly string[]).includes(c.relacaoComPai)) relacoes.set(r.id, c.relacaoComPai as RelacaoComPai)
     for (const [campo, valor] of Object.entries(c)) {
       if (campo.startsWith(PREFIXO_DO_RELACIONADO)) {
@@ -92,7 +99,7 @@ export function lerTesauro(registros: Iterable<Registro>): TesauroDoUsuario {
       }
     }
   }
-  return { facetas, relacoes, relacionados, correspondencias }
+  return { facetas, relacoes, relacionados, correspondencias, pais }
 }
 
 export const tesauroDoUsuario = (estado: Estado): TesauroDoUsuario => lerTesauro(estado.registros.get('verbete')?.values() ?? [])
