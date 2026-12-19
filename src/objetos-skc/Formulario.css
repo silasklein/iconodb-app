@@ -388,6 +388,7 @@
 /* a inscrição e os nomes de um objeto SKC (04/12/2026): a transliteração em itálico, o hebraico da direita para a esquerda */
 .form-translit,
 .form-campo input.form-translit {
+  font-family: var(--fonte-translit);
   font-style: italic;
 }
 .form-hebraico,

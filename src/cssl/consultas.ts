@@ -129,6 +129,8 @@ export interface LeituraDaInscricao {
   /** A transliteração (SBL), exibida em itálico. */
   leitura: string
   he: string | null
+  /** Os sinais hieroglíficos (Unicode), só quando a CSSL dá os números de Gardiner (coluna `hieroglifos`, 19/12/2026). */
+  hieroglifos?: string | null
   traducao: string | null
   autor: string | null
   ref: string | null
@@ -397,6 +399,7 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
       estado: s(l.estado) ?? '',
       leitura: s(l.leitura) ?? '',
       he: s(l.leitura_he),
+      hieroglifos: s(l.hieroglifos),
       traducao: s(l.traducao_pt),
       autor: s(l.autor),
       ref: s(l.ref),

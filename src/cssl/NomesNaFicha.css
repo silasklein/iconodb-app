@@ -15,7 +15,17 @@
   font-size: 1.05em;
 }
 .nome-translit {
+  font-family: var(--fonte-translit);
   font-style: italic;
+}
+/* os sinais hieroglíficos, quando a CSSL dá os números de Gardiner (19/12/2026): da esquerda para a direita, grandes o
+   bastante para se ver o sinal */
+.nome-hieroglifos {
+  display: block;
+  font-family: var(--fonte-hieroglifos);
+  font-size: 1.75em;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
 }
 .nome-traducao {
   color: inherit;

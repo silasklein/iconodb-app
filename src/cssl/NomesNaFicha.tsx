@@ -57,6 +57,11 @@ function Inscricao({ i }: { i: InscricaoCssl }) {
   const outras = i.leituras.filter((l) => (l.fonte === 'CSSL' || l.fonte === 'SKC') && l.estado !== 'principal')
   return (
     <span className="nome-inscricao">
+      {principal?.hieroglifos && (
+        <span className="nome-hieroglifos" lang="egy-Egyp" aria-label={`Hieróglifos: ${principal.leitura}`}>
+          {principal.hieroglifos}
+        </span>
+      )}
       {principal && (
         <span className="nome-leitura">
           {principal.he && <Hebraico texto={principal.he} />} <Translit texto={principal.leitura} />{' '}
