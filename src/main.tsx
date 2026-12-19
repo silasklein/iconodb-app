@@ -4,6 +4,11 @@ import '@fontsource/geist-sans/500.css'
 import '@fontsource/geist-sans/600.css'
 import '@fontsource/geist-mono/400.css'
 import '@fontsource/geist-mono/500.css'
+// a transliteração (semítica e egiptológica: ꜣ ꜥ ḥ ḫ ẖ ḏ ṯ ʾ ʿ) em Noto Sans, que tem todas essas letras (19/12/2026); os
+// hieróglifos em Noto Sans Egyptian Hieroglyphs. As duas são OFL, e só o recorte usado numa página é baixado.
+import '@fontsource/noto-sans/400.css'
+import '@fontsource/noto-sans/400-italic.css'
+import '@fontsource/noto-sans-egyptian-hieroglyphs/egyptian-hieroglyphs-400.css'
 import './ui/hebraico.css'
 import './ui/tokens.css'
 
