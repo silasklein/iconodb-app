@@ -29,7 +29,7 @@ const ENTRADAS: { rotulo: string; para: string }[] = [
 /**
  * O Início (Main.dc.html no celular, PC-Inicio.dc.html no computador). Um só componente:
  * no celular o topo (logo, lupa, menu) é da tela; no computador é a barra superior.
- * A imagem decorativa é a capa de um grupo do pacote, sorteada a cada abertura (dado do pacote, nunca do código).
+ * A imagem é a capa de um grupo do pacote, sorteada a cada abertura (dado do pacote, nunca do código); um clique nela abre a peça.
  */
 export function Inicio() {
   const computador = useBreakpoint() === 'computador'
@@ -57,9 +57,16 @@ export function Inicio() {
 
   return (
     <div className="inicio">
-      <div className="inicio-capa" aria-hidden="true">
-        <ImagemDeCapa caminho={dados?.capa?.miniatura ?? null} />
-      </div>
+      {dados?.capa?.item ? (
+        // a capa leva à peça que ela mostra (pedido do usuário de 19/12/2026)
+        <Link className="inicio-capa inicio-capa-link" to={`/item/${encodeURIComponent(dados.capa.item)}`} aria-label="Abrir a peça da imagem">
+          <ImagemDeCapa caminho={dados.capa.miniatura} />
+        </Link>
+      ) : (
+        <div className="inicio-capa" aria-hidden="true">
+          <ImagemDeCapa caminho={dados?.capa?.miniatura ?? null} />
+        </div>
+      )}
 
       {!computador && (
         <header className="inicio-topo">

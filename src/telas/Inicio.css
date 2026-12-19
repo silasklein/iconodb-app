@@ -21,6 +21,13 @@
   height: 220px;
   overflow: hidden;
 }
+.inicio-capa-link {
+  cursor: pointer;
+}
+.inicio-capa-link:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 4px;
+}
 .inicio-capa .imagem-capa {
   width: 300px;
   height: 220px;
