@@ -546,7 +546,7 @@ async function gruposDaCssl(): Promise<Grupo[]> {
   ])
   const imagensDe = new Map<string, L[]>()
   for (const i of imagens) imagensDe.set(s(i.uuid)!, [...(imagensDe.get(s(i.uuid)!) ?? []), i])
-  const porSitio = new Map<string, { nome: string; objetos: Set<string>; imagens: number; capa: { chave: string; l: L } | null }>()
+  const porSitio = new Map<string, { nome: string; objetos: Set<string>; imagens: number; capa: { chave: string; l: L; objeto: string } | null }>()
   for (const r of registros) {
     const id = s(r.sitio_uuid)!
     const x = porSitio.get(id) ?? { nome: s(r.sitio)!, objetos: new Set<string>(), imagens: 0, capa: null }
@@ -554,7 +554,7 @@ async function gruposDaCssl(): Promise<Grupo[]> {
     const doRegistro = (imagensDe.get(s(r.uuid)!) ?? []).sort((a, b) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0))
     x.imagens += doRegistro.length
     const chave = s(r.identificador)!
-    if (doRegistro.length > 0 && (!x.capa || chave.localeCompare(x.capa.chave) < 0)) x.capa = { chave, l: doRegistro[0]! }
+    if (doRegistro.length > 0 && (!x.capa || chave.localeCompare(x.capa.chave) < 0)) x.capa = { chave, l: doRegistro[0]!, objeto: s(r.objeto)! }
     porSitio.set(id, x)
   }
   const ordenado = [...porSitio].sort(([, a], [, b]) => chaveDoSitio(a.nome).localeCompare(chaveDoSitio(b.nome), 'pt'))
@@ -571,7 +571,7 @@ async function gruposDaCssl(): Promise<Grupo[]> {
     objetos: x.objetos.size,
     imagens: x.imagens,
     hipoteses: 0,
-    capa: x.capa ? { miniatura: s(x.capa.l.thumb_path)!, display_mode: s(x.capa.l.display_mode) as ModoDeExibicao | null, peca: true } : null,
+    capa: x.capa ? { miniatura: s(x.capa.l.thumb_path)!, display_mode: s(x.capa.l.display_mode) as ModoDeExibicao | null, peca: true, item: x.capa.objeto } : null,
     paiId: null,
     numero: null,
     subcolecoes: 0,

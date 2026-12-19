@@ -83,7 +83,10 @@ describe('Início', () => {
     const sorteio = vi.spyOn(Math, 'random').mockReturnValue(0.999)
     try {
       abrir()
-      const capas = (await grupos()).flatMap((g) => (g.capa && g.capa.peca && g.capa.display_mode === 'traco' ? [g.capa] : []))
+      const todas = (await grupos()).flatMap((g) => (g.capa && g.capa.peca && g.capa.display_mode === 'traco' ? [g.capa] : []))
+      // toda capa de peça sabe a peça, também a dos sítios da CSSL (19/12/2026: a capa da CSSL não levava a lugar nenhum)
+      expect(todas.every((c) => !!c.item)).toBe(true)
+      const capas = todas.filter((c) => c.item)
       expect(capas.length).toBeGreaterThan(0)
       const ultima = capas[capas.length - 1]!
       const imagem = await waitFor(() => {
