@@ -10,6 +10,8 @@ import './ArvoreDoGlossario.css'
 /** Quantas raízes e quantos filhos de cada nó aparecem antes de «e mais N». */
 const RAIZES_A_VISTA = 20
 const FILHOS_A_VISTA = 10
+/** A coluna da seta (16 px do ícone + 10 px de espaço, como nas subfacetas): o nome do termo começa na mesma coluna do nome da subfaceta. */
+const LARGURA_DA_SETA = 26
 
 interface Comum {
   /** Os verbetes do nó, pelo id. */
@@ -43,7 +45,15 @@ export function GlossarioPorFacetas({ nos, facetas, atual, busca }: { nos: reado
               <ArvoreDeTermos arvore={sf.arvore} nivel={1} {...comum} />
             </GrupoSanfona>
           ))}
-          {g.arvore.termos > 0 && <ArvoreDeTermos arvore={g.arvore} nivel={g.subfacetas.length > 0 ? 1 : 0} {...comum} />}
+          {/* os termos da faceta sem subfaceta: numa sanfona própria quando a faceta tem subfacetas, para não parecerem da última */}
+          {g.arvore.termos > 0 &&
+            (g.subfacetas.some((sf) => sf.arvore.termos > 0) ? (
+              <GrupoSanfona id={`glossario:faceta:${g.codigo}:outros`} rotulo={`outros termos de ${g.rotulo}`} termos={g.arvore.termos} nivel={1}>
+                <ArvoreDeTermos arvore={g.arvore} nivel={1} {...comum} />
+              </GrupoSanfona>
+            ) : (
+              <ArvoreDeTermos arvore={g.arvore} nivel={0} {...comum} />
+            ))}
         </GrupoSanfona>
       ))}
       {semFaceta.termos > 0 && (
@@ -161,7 +171,7 @@ function Nivel({ ids, limite, profundidade, arvore, abertos, alternar, no, atual
       })}
       {ids.length > visiveis.length && (
         <li>
-          <button type="button" className="arvore-mais" style={{ marginLeft: `${profundidade * 22 + 28}px` }} onClick={() => setTodos(true)}>
+          <button type="button" className="arvore-mais" style={{ marginLeft: `${profundidade * 22 + LARGURA_DA_SETA}px` }} onClick={() => setTodos(true)}>
             e mais {numeroPtBr(ids.length - visiveis.length)}
             {mais ? ` ${mais}` : ''}
           </button>

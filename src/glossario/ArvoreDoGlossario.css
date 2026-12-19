@@ -120,8 +120,9 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  justify-content: center;
-  width: 28px;
+  /* encostada à esquerda, na mesma coluna da seta das subfacetas; o nome começa onde começa o nome da subfaceta */
+  justify-content: flex-start;
+  width: 26px;
   height: 36px;
   padding: 0;
   border: 0;
