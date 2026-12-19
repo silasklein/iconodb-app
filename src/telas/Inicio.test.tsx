@@ -94,6 +94,9 @@ describe('Início', () => {
       expect(imagem).toHaveAttribute('src', `blob:${ultima.miniatura}`)
       expect(imagem).toHaveAttribute('alt', '')
       expect(urlImagem).toHaveBeenCalledWith(ultima.miniatura)
+      // um clique na capa abre a peça que ela mostra (pedido do usuário de 19/12/2026)
+      expect(ultima.item).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'Abrir a peça da imagem' })).toHaveAttribute('href', `/item/${encodeURIComponent(ultima.item!)}`)
     } finally {
       sorteio.mockRestore()
     }
