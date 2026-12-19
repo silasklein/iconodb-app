@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { RAIZ_DO_PACOTE_9 } from '../../tests/suporte/fonteDeTeste'
 import { executar, usarMotor } from './cliente'
-import { facetasDoGlossario, lugarNoTesauro, temFacetas, termosMaisEspecificos, verbetes } from './consultas'
+import { abaixoNaHierarquia, facetasDoGlossario, lugarNoTesauro, temFacetas, termosMaisEspecificos, verbetes } from './consultas'
 
 describe('facetas no pacote sintético', () => {
   beforeAll(async () => {
@@ -46,6 +46,19 @@ describe('facetas no pacote sintético', () => {
     expect(leao.sugeridos).toEqual([{ id: 'GL-900010', rotulo: 'amuleto de prova', objetos: 7 }])
     expect((await lugarNoTesauro('GL-900010')).sugeridos.map((t) => t.id)).toEqual(['GL-900001'])
     expect((await termosMaisEspecificos('GL-900001')).map((t) => t.id)).toEqual(['GL-900007'])
+  })
+
+  it('o termo mais amplo escolhido no app vale sobre o do pacote (19/12/2026)', async () => {
+    // «amuleto de prova» posto sob «leão-de-teste»; o filhote tirado de lá e posto sob o amuleto
+    const pais = new Map([
+      ['GL-900010', 'GL-900001'],
+      ['GL-900007', 'GL-900010'],
+    ])
+    expect((await termosMaisEspecificos('GL-900001', pais)).map((t) => t.id)).toEqual(['GL-900010'])
+    expect((await termosMaisEspecificos('GL-900010', pais)).map((t) => t.id)).toEqual(['GL-900007'])
+    expect((await abaixoNaHierarquia(['GL-900001'], pais)).map((x) => x.id).sort()).toEqual(['GL-900007', 'GL-900008', 'GL-900010'])
+    // um ciclo escolhido não trava a consulta
+    expect((await abaixoNaHierarquia(['GL-900001'], new Map([['GL-900001', 'GL-900007']]))).map((x) => x.id).sort()).toContain('GL-900007')
   })
 
   it('um relacionado que o user-import levou ao pacote vem como ligado, não como sugestão', async () => {

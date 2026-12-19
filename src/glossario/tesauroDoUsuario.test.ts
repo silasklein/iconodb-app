@@ -30,4 +30,15 @@ describe('o que a pessoa decide no tesauro', () => {
     expect(t.relacoes.has('GL-000200')).toBe(false)
     expect(t.facetas.has('GL-abcdefgh-1')).toBe(false)
   })
+
+  it('o termo mais amplo escolhido (19/12/2026): vale em qualquer verbete; nulo, vazio e o próprio id não valem', () => {
+    const t = lerTesauro([
+      reg('GL-001461', { termoMaisAmplo: 'GL-000100' }),
+      reg('GL-000200', { termoMaisAmplo: null }),
+      reg('GL-000300', { termoMaisAmplo: 'GL-000300' }),
+      reg('GL-000400', { termoMaisAmplo: '  ' }),
+      reg('GL-000500', { termoMaisAmplo: 'GL-000100' }, true),
+    ])
+    expect([...t.pais]).toEqual([['GL-001461', 'GL-000100']])
+  })
 })

@@ -96,6 +96,9 @@ export const desfazerMesclaDoVerbete = (entra: string): Promise<Evento> => regis
 /** A faceta escolhida pela pessoa (`faceta`; null volta à do pacote). Facetas do glossário, 18/12/2026. */
 export const definirFaceta = (id: string, codigo: string | null): Promise<Evento> => registrar('verbete', id, 'alterar', { faceta: codigo })
 
+/** O termo mais amplo escolhido para o verbete (`termoMaisAmplo`; null volta ao do pacote). */
+export const definirTermoMaisAmplo = (id: string, pai: string | null): Promise<Evento> => registrar('verbete', id, 'alterar', { termoMaisAmplo: pai })
+
 /** O tipo da relação com o termo mais amplo (`relacaoComPai`; null volta ao do pacote). */
 export const definirRelacaoComPai = (id: string, relacao: RelacaoComPai | null): Promise<Evento> => registrar('verbete', id, 'alterar', { relacaoComPai: relacao })
 

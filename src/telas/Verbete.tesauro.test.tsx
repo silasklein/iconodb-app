@@ -53,6 +53,42 @@ describe('editar o lugar no tesauro', () => {
     await waitFor(() => expect(valor('Faceta')).toHaveTextContent('Posturas, gestos e ações · pelo termo mais amplo'))
   })
 
+  it('o termo mais amplo escolhido (19/12/2026) vale na seção, na trilha e na árvore; um ciclo é recusado; «Voltar ao dos livros»', async () => {
+    let tela = renderizarRota('/verbete/GL-900007')
+    await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })
+    await waitFor(() => expect(valor('Mais amplo')).toHaveTextContent('leão-de-teste'))
+    await editar()
+    const campo = within(lugar()).getByRole('combobox', { name: 'Termo mais amplo' })
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'amuleto')
+    await userEvent.click(await screen.findByRole('option', { name: /amuleto de prova/ }))
+    expect(await within(lugar()).findByText(/Escolhido por você\. Nos livros: leão-de-teste\./)).toBeInTheDocument()
+    await concluir()
+    await waitFor(() => expect(valor('Mais amplo')).toHaveTextContent('amuleto de prova · escolhido por você'))
+    const trilha = screen.getByRole('navigation', { name: 'Trilha no tesauro' })
+    expect(within(trilha).getAllByRole('link').map((l) => l.textContent)).toContain('amuleto de prova')
+
+    // o leão não pode ficar sob o filhote: o filhote está abaixo dele
+    tela.unmount()
+    tela = renderizarRota('/verbete/GL-900001')
+    await screen.findByRole('heading', { level: 1, name: 'leão-de-teste' })
+    await editar()
+    const doLeao = within(lugar()).getByRole('combobox', { name: 'Termo mais amplo' })
+    await userEvent.type(doLeao, 'filhote')
+    await userEvent.click(await screen.findByRole('option', { name: /filhote de leão-de-teste/ }))
+    expect(await within(lugar()).findByRole('alert')).toHaveTextContent('está abaixo deste termo')
+    await concluir()
+
+    tela.unmount()
+    renderizarRota('/verbete/GL-900007')
+    await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })
+    await editar()
+    await userEvent.click(within(lugar()).getByRole('button', { name: 'Voltar ao dos livros (leão-de-teste)' }))
+    await concluir()
+    await waitFor(() => expect(valor('Mais amplo')).not.toHaveTextContent('escolhido por você'))
+    expect(valor('Mais amplo')).toHaveTextContent('leão-de-teste')
+  })
+
   it('o tipo da relação com o termo mais amplo', async () => {
     renderizarRota('/verbete/GL-900007')
     await screen.findByRole('heading', { level: 1, name: 'filhote de leão-de-teste' })

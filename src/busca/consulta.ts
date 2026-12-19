@@ -12,6 +12,7 @@ import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta }
 import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
 import { CLASSES, classeDoTipoEmPortugues, classeValida, rotuloDaClasse, type Classe } from '../banco/classes'
+import { tesauroDoUsuario } from '../glossario/tesauroDoUsuario'
 import { abaixoNaHierarquia, classesDosObjetos, itensDosNomes, objetosDosTermos, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
@@ -1273,7 +1274,7 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
   // A busca hierárquica (18/12/2026): os termos abaixo dos verbetes achados, em qualquer profundidade, que não casam com a
   // consulta («Mais específicos»). Cada um vale pelo que ficou de uma mescla; um que já casou fica só nos achados.
   const refsDoTexto = comOsMesclados(verbetes.map((d) => d.ref))
-  const abaixo = exatos ? [] : await abaixoNaHierarquia(refsDoTexto)
+  const abaixo = exatos ? [] : await abaixoNaHierarquia(refsDoTexto, tesauroDoUsuario(estadoDoUsuario).pais)
   const rotuloAbaixo = new Map<string, string>()
   for (const x of abaixo) {
     const id = mesclas.destino(x.id)

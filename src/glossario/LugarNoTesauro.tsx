@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { facetasDoGlossario, termosMaisEspecificos, type LugarNoTesauro as Lugar, type TermoComObjetos } from '../banco/consultas'
+import { facetasDoGlossario, lugarNoTesauro, termosMaisEspecificos, type LugarNoTesauro as Lugar, type TermoComObjetos } from '../banco/consultas'
 import type { FacetaDoGlossario, OrigemDaFaceta, RelacaoComPai } from '../banco/tipos'
 import { caminhoDaBusca } from '../busca/url'
 import { CampoDeEscolha, type OpcaoDeEscolha } from '../objetos-skc/CampoDeEscolha'
@@ -11,7 +11,7 @@ import { useCarregar } from '../ui/useCarregar'
 import { useFormasEmUso, useNomeVivo, useTesauroDoUsuario, useVerbetesSkc } from './doUsuario'
 import { FRASE_DA_RELACAO } from './facetas'
 import { nomeDoPacote, useFormasDoPacote } from './formasDoPacote'
-import { decidirRelacionado, definirCorrespondencia, definirFaceta, definirRelacaoComPai } from './operacoes'
+import { decidirRelacionado, definirCorrespondencia, definirFaceta, definirRelacaoComPai, definirTermoMaisAmplo } from './operacoes'
 import { RELACOES, ROTULO_DA_CORRESPONDENCIA, TIPOS_DE_CORRESPONDENCIA, type DecisaoDeRelacionado, type EsquemaExterno, type TipoDeCorrespondencia } from './tesauroDoUsuario'
 import '../objetos-skc/Formulario.css'
 
@@ -52,6 +52,20 @@ const rotuloCompleto = (f: FacetaDoGlossario, facetas: readonly FacetaDoGlossari
 }
 
 /**
+ * Os termos acima do verbete, do mais alto ao pai: os do pacote, ou, quando a pessoa escolheu outro termo mais amplo
+ * (`termoMaisAmplo`), os acima dele e ele. Um termo escolhido que traria o próprio verbete de volta não sobe mais.
+ */
+function useAncestraisQueValem(id: string, lugar: Lugar | null): { id: string; rotulo: string }[] {
+  const tesauro = useTesauroDoUsuario()
+  const nomeDe = useNomeVivo()
+  const escolhido = tesauro.pais.get(id)
+  const carga = useCarregar(() => (escolhido ? lugarNoTesauro(escolhido) : Promise.resolve(null)), `${id}>${escolhido ?? ''}`)
+  if (!escolhido) return lugar?.ancestrais ?? []
+  const acima = carga.fase === 'ok' && carga.dados ? carga.dados.ancestrais.filter((a) => a.id !== id) : []
+  return [...acima, { id: escolhido, rotulo: nomeDe(escolhido, escolhido) }]
+}
+
+/**
  * A trilha acima do nome do verbete (facetas do glossário, 18/12/2026): a faceta, a subfaceta e os termos mais amplos, do mais
  * alto ao pai. Nada num verbete sem faceta e sem termo acima. A faceta escolhida pela pessoa vale sobre a do pacote.
  */
@@ -60,11 +74,12 @@ export function TrilhaNoTesauro({ id, lugar }: { id: string; lugar: Lugar | null
   const cargaDasFacetas = useCarregar(facetasDoGlossario)
   const facetas = cargaDasFacetas.fase === 'ok' ? cargaDasFacetas.dados : []
   const { faceta } = facetaQueVale(lugar, tesauro.facetas.get(id), facetas)
-  if (!lugar || (!faceta && lugar.ancestrais.length === 0)) return null
+  const ancestrais = useAncestraisQueValem(id, lugar)
+  if (!lugar || (!faceta && ancestrais.length === 0)) return null
   const passos = [
     ...(faceta?.acima ? [{ chave: faceta.acima.codigo, rotulo: faceta.acima.rotulo, para: GLOSSARIO_POR_FACETAS }] : []),
     ...(faceta ? [{ chave: faceta.codigo, rotulo: faceta.rotulo, para: GLOSSARIO_POR_FACETAS }] : []),
-    ...lugar.ancestrais.map((a) => ({ chave: a.id, rotulo: a.rotulo, para: `/verbete/${encodeURIComponent(a.id)}` })),
+    ...ancestrais.map((a) => ({ chave: a.id, rotulo: a.rotulo, para: `/verbete/${encodeURIComponent(a.id)}` })),
   ]
   return (
     <nav className="verbete-trilha" aria-label="Trilha no tesauro">
@@ -97,12 +112,17 @@ interface Props {
  * com o tipo. «Editar o lugar no tesauro» muda a faceta, a relação, os relacionados e os tipos das correspondências, na camada
  * do usuário (`tesauroDoUsuario`): cada mudança grava na hora, e voltar ao do pacote é sempre possível.
  */
-export function SecaoLugarNoTesauro({ id, nome, lugar, pai, paiDoPacote, iconclass, sssl }: Props) {
-  const carga = useCarregar(() => termosMaisEspecificos(id), id)
+export function SecaoLugarNoTesauro({ id, nome, lugar, pai: paiDoLivro, paiDoPacote: doPacote, iconclass, sssl }: Props) {
+  const paisDoUsuario = useTesauroDoUsuario().pais
+  const chaveDosPais = [...paisDoUsuario].map(([a, b]) => `${a}>${b}`).join(',')
+  const carga = useCarregar(() => termosMaisEspecificos(id, paisDoUsuario), `${id}|${chaveDosPais}`)
   const cargaDasFacetas = useCarregar(facetasDoGlossario)
   const facetas = cargaDasFacetas.fase === 'ok' ? cargaDasFacetas.dados : []
   const tesauro = useTesauroDoUsuario()
   const nomeDe = useNomeVivo()
+  const paiEscolhido = tesauro.pais.get(id) ?? null
+  const pai = paiEscolhido ? { id: paiEscolhido, rotulo: nomeDe(paiEscolhido, paiEscolhido) } : paiDoLivro
+  const paiDoPacote = !paiEscolhido && doPacote
   const [editandoEm, setEditandoEm] = useState<string | null>(null)
   const editando = editandoEm === id
   const especificos = carga.fase === 'ok' ? carga.dados : []
@@ -136,6 +156,8 @@ export function SecaoLugarNoTesauro({ id, nome, lugar, pai, paiDoPacote, iconcla
           facetaDoPacote={lugar?.faceta ?? null}
           facetaEscolhida={suaEscolha ? (faceta?.codigo ?? null) : null}
           temPai={!!pai}
+          paiDoLivro={paiDoLivro}
+          paiEscolhido={pai && paiEscolhido ? pai : null}
           relacaoDoPacote={paiDoPacote ? (lugar?.relacao ?? null) : null}
           relacaoEscolhida={relacaoEscolhida}
           ligados={ligados}
@@ -166,6 +188,7 @@ export function SecaoLugarNoTesauro({ id, nome, lugar, pai, paiDoPacote, iconcla
               <>
                 <Link to={`/verbete/${encodeURIComponent(pai.id)}`}>{pai.rotulo}</Link>
                 {relacao && <span className="verbete-nota"> · {FRASE_DA_RELACAO[relacao]}</span>}
+                {paiEscolhido && <span className="verbete-nota"> · escolhido por você</span>}
               </>
             )}
           </Linha>
@@ -277,6 +300,10 @@ interface PropsDaEdicao {
   facetaDoPacote: FacetaMostrada | null
   facetaEscolhida: string | null
   temPai: boolean
+  /** O termo mais amplo dos livros (o do pacote, ou o que a camada escreveu no verbete seu). */
+  paiDoLivro: { id: string; rotulo: string } | null
+  /** O termo mais amplo que a pessoa escolheu aqui (`termoMaisAmplo`), ou null. */
+  paiEscolhido: { id: string; rotulo: string } | null
   relacaoDoPacote: RelacaoComPai | null
   relacaoEscolhida: RelacaoComPai | null
   /** `noPacote`: ligado no pacote (pelo `user-import`); desligar grava «recusado», senão o pacote o ligaria de novo. */
@@ -317,6 +344,7 @@ function EdicaoDoLugar(p: PropsDaEdicao) {
           ))}
         </select>
       </div>
+      <CampoDoTermoMaisAmplo id={p.id} doLivro={p.paiDoLivro} escolhido={p.paiEscolhido} gravar={gravar} />
       {p.temPai && (
         <div className="form-campo">
           <label htmlFor={`${base}-relacao`}>Relação com o termo mais amplo</label>
@@ -421,6 +449,63 @@ function EdicaoDoLugar(p: PropsDaEdicao) {
       {falhou && (
         <p role="alert" className="form-erro">
           Não foi possível gravar; tente de novo.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * «Termo mais amplo» (19/12/2026): qualquer verbete, dos livros ou seu, escolhido da lista (a partir de 2 letras), grava
+ * na hora. «Voltar ao dos livros» apaga a escolha. Um termo que está abaixo deste (escolhê-lo faria um ciclo) é recusado.
+ */
+function CampoDoTermoMaisAmplo({ id, doLivro, escolhido, gravar }: { id: string; doLivro: { id: string; rotulo: string } | null; escolhido: { id: string; rotulo: string } | null; gravar: (feito: Promise<unknown>) => void }) {
+  const pacote = useFormasDoPacote()
+  const formas = useFormasEmUso()
+  const doUsuario = useVerbetesSkc()
+  const [texto, setTexto] = useState<string | null>(null)
+  const [ciclo, setCiclo] = useState<string | null>(null)
+  const atual = escolhido ?? doLivro
+  const opcoes = useMemo<OpcaoDeEscolha[]>(() => {
+    const saida: OpcaoDeEscolha[] = []
+    for (const v of doUsuario) if (v.id !== id) saida.push({ id: v.id, rotulo: v.emUso, apoio: v.id, skc: true })
+    for (const [gid, f] of pacote ?? []) {
+      if (gid === id) continue
+      const nome = formas.get(gid) ?? nomeDoPacote(f)
+      if (nome) saida.push({ id: gid, rotulo: nome, apoio: gid })
+    }
+    return saida
+  }, [doUsuario, pacote, formas, id])
+  const escolher = async (o: OpcaoDeEscolha) => {
+    setTexto(null)
+    setCiclo(null)
+    if (o.id === doLivro?.id && !escolhido) return
+    const acima = await lugarNoTesauro(o.id).catch(() => null)
+    if (acima?.ancestrais.some((a) => a.id === id)) {
+      setCiclo(o.rotulo)
+      return
+    }
+    gravar(definirTermoMaisAmplo(id, o.id === doLivro?.id ? null : o.id))
+  }
+  return (
+    <div className="verbete-termo-amplo">
+      <CampoDeEscolha
+        rotulo="Termo mais amplo"
+        valor={texto ?? atual?.rotulo ?? ''}
+        aoMudarTexto={setTexto}
+        opcoes={opcoes}
+        aoEscolher={(o) => void escolher(o)}
+        aoDesfocar={() => setTexto(null)}
+        ajuda={escolhido ? `Escolhido por você. Nos livros: ${doLivro?.rotulo ?? 'nenhum'}.` : `Dos livros${doLivro ? '' : ': nenhum'}. Escreva e escolha na lista para mudar.`}
+      />
+      {escolhido && (
+        <button type="button" className="verbete-especificos-todos" onClick={() => gravar(definirTermoMaisAmplo(id, null))}>
+          Voltar ao dos livros{doLivro ? ` (${doLivro.rotulo})` : ''}
+        </button>
+      )}
+      {ciclo && (
+        <p role="alert" className="form-erro">
+          «{ciclo}» está abaixo deste termo; escolher faria um ciclo.
         </p>
       )}
     </div>

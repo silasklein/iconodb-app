@@ -3922,18 +3922,27 @@ export async function trilhasDosParagrafos(pedidos: readonly { sigla: string; nu
 // A hierarquia do glossário (busca hierárquica, 18/12/2026)
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** O pai que vale de cada verbete (`ef`): o do pacote, ou o termo mais amplo escolhido pela pessoa (`pais`). */
+const EF = (pais?: ReadonlyMap<string, string>) =>
+  pais && pais.size > 0
+    ? `ef(id, parent_id) AS (SELECT g.id, coalesce(j.value, g.parent_id) FROM main.glossary_entry g LEFT JOIN json_each($pais) j ON j.key = g.id)`
+    : `ef(id, parent_id) AS (SELECT id, parent_id FROM main.glossary_entry)`
+const paramDosPais = (pais?: ReadonlyMap<string, string>): Record<string, string> => (pais && pais.size > 0 ? { $pais: JSON.stringify(Object.fromEntries(pais)) } : {})
+
 /**
  * Cada verbete abaixo de `ids` na hierarquia do glossário (o `parent_id` do pacote), em qualquer profundidade, com a raiz (o
  * de `ids` de que desce) e o rótulo. O UNION (e não UNION ALL) para num ciclo: cada par (raiz, verbete) entra uma vez.
  */
-export async function abaixoNaHierarquia(ids: readonly string[]): Promise<{ raiz: string; id: string; rotulo: string }[]> {
+export async function abaixoNaHierarquia(ids: readonly string[], pais?: ReadonlyMap<string, string>): Promise<{ raiz: string; id: string; rotulo: string }[]> {
   if (ids.length === 0) return []
+  // `pais`: o termo mais amplo que a pessoa escolheu no app (`termoMaisAmplo`, 19/12/2026) vale sobre o do pacote
   const linhas = await executar<L>(
-    `WITH RECURSIVE arv(raiz, id) AS (
-       SELECT parent_id, id FROM main.glossary_entry WHERE parent_id IN (SELECT value FROM json_each($ids))
-       UNION SELECT a.raiz, g.id FROM main.glossary_entry g JOIN arv a ON g.parent_id = a.id)
+    `WITH RECURSIVE ${EF(pais)},
+     arv(raiz, id) AS (
+       SELECT parent_id, id FROM ef WHERE parent_id IN (SELECT value FROM json_each($ids))
+       UNION SELECT a.raiz, e.id FROM ef e JOIN arv a ON e.parent_id = a.id)
      SELECT a.raiz, a.id, coalesce(g.pt, g.de, g.id) AS rotulo FROM arv a JOIN main.glossary_entry g ON g.id = a.id`,
-    { $ids: JSON.stringify(ids) },
+    { $ids: JSON.stringify(ids), ...paramDosPais(pais) },
   )
   return linhas.map((l) => ({ raiz: s(l.raiz)!, id: s(l.id)!, rotulo: s(l.rotulo)! }))
 }
@@ -3994,12 +4003,17 @@ export interface TermoMaisEspecifico {
 }
 
 /** Os termos logo abaixo de um verbete (os filhos), cada um com os objetos dele e dos de baixo, do que tem mais objetos ao que tem menos. */
-export async function termosMaisEspecificos(glId: string): Promise<TermoMaisEspecifico[]> {
-  const filhos = (await abaixoNaHierarquia([glId])).filter((x) => x.raiz === glId)
-  const semInterpretacoes = (await temFacetas()) ? ` AND coalesce(broader_type, '') <> 'interpreta'` : ''
-  const diretos = (await executar<L>(`SELECT id FROM main.glossary_entry WHERE parent_id = $id${semInterpretacoes}`, { $id: glId })).map((l) => s(l.id)!)
+export async function termosMaisEspecificos(glId: string, pais?: ReadonlyMap<string, string>): Promise<TermoMaisEspecifico[]> {
+  const filhos = (await abaixoNaHierarquia([glId], pais)).filter((x) => x.raiz === glId)
+  const semInterpretacoes = (await temFacetas()) ? ` AND coalesce(g.broader_type, '') <> 'interpreta'` : ''
+  const diretos = (
+    await executar<L>(`WITH ${EF(pais)} SELECT e.id FROM ef e JOIN main.glossary_entry g ON g.id = e.id WHERE e.parent_id = $id${semInterpretacoes}`, {
+      $id: glId,
+      ...paramDosPais(pais),
+    })
+  ).map((l) => s(l.id)!)
   if (diretos.length === 0) return []
-  const debaixo = await abaixoNaHierarquia(diretos)
+  const debaixo = await abaixoNaHierarquia(diretos, pais)
   const objetos = await objetosDosTermos(filhos.map((x) => x.id))
   const rotulo = new Map(filhos.map((x) => [x.id, x.rotulo] as const))
   return diretos
