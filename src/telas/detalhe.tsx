@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode, Ref } from 'react'
+import { useId, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { ObjetoResumo } from '../banco/tipos'
 import { OrigemDosLinks, useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
@@ -8,7 +8,10 @@ import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { Contagem } from '../ui/Contagem'
+import { Icon } from '../ui/Icon'
 import { SecaoSanfona } from '../ui/Sanfona'
+import { useSanfona } from '../ui/sanfonas'
+import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import './Lista.css'
 
 /** Uma linha de "rótulo: valor" (dl). Sem valor, não aparece. `lang="de"` desenha em itálico. */
@@ -38,6 +41,7 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
   acao,
   vazio = 'Nenhum objeto.',
   sanfona,
+  depois,
 }: {
   rotulo: string
   titulo: string
@@ -56,6 +60,8 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
   rodape?: (o: T) => ReactNode
   /** A seção abre e fecha (sanfona, 18/12/2026): a chave da escolha guardada e o padrão. */
   sanfona?: { id: string; padrao: boolean }
+  /** Embaixo da grade, na mesma seção (os questionados pela fonte, no verbete). */
+  depois?: ReactNode
 }) {
   const grade =
     objetos.length === 0 ? (
@@ -63,7 +69,7 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
     ) : (
       <div className="detalhe-grade">
         {objetos.map((o) => (
-          <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} em={em?.(o) ?? undefined} rodape={rodape?.(o) ?? undefined} />
+          <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} em={em?.(o) ?? undefined} rodape={rodape?.(o) ?? undefined} certeza={o.certezaDoTermo} />
         ))}
       </div>
     )
@@ -73,6 +79,7 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
         {acao}
         {apoio && <p className="detalhe-secao-apoio">{apoio}</p>}
         {grade}
+        {depois}
       </SecaoSanfona>
     )
   return (
@@ -92,6 +99,35 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
           ))}
         </div>
       )}
+    </section>
+  )
+}
+
+/**
+ * As peças que a fonte só liga ao termo para questionar (22/12/2026): numa linha própria embaixo dos objetos do verbete, fora da
+ * contagem deles, que abre e fecha.
+ */
+export function ObjetosQuestionados({ objetos, computador }: { objetos: ObjetoResumo[]; computador: boolean }) {
+  const [aberta, alternar] = useSanfona('verbete:questionados', true)
+  const corpo = useId()
+  if (objetos.length === 0) return null
+  return (
+    <section className="objetos-questionados" aria-label="Objetos em que a fonte questiona este termo">
+      <h3>
+        <button type="button" aria-expanded={aberta} aria-controls={corpo} onClick={alternar}>
+          <SinalDeCerteza certeza="questioned" comTexto={false} />
+          <span>Questionados pela fonte</span>
+          <span className="codigo">{objetos.length}</span>
+          <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />
+        </button>
+      </h3>
+      <div id={corpo} hidden={!aberta}>
+        <div className="detalhe-grade">
+          {objetos.map((o) => (
+            <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} />
+          ))}
+        </div>
+      </div>
     </section>
   )
 }

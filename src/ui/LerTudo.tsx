@@ -1,0 +1,53 @@
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Icon } from './Icon'
+import './LerTudo.css'
+
+/**
+ * Um texto comprido começa cortado, com «Ler tudo» embaixo (22/12/2026). `altura`: quantos pixels ficam à vista; o corte só
+ * vale quando sobra bem mais que isso (um corte de duas linhas não ajuda ninguém). O texto inteiro está sempre na página: a
+ * busca do navegador e o leitor de tela o leem cortado ou não. Um foco dentro do que está cortado (um link, uma âncora) abre.
+ */
+export function LerTudo({ altura, ativo = true, aberto: forcado = false, children }: { altura: number; ativo?: boolean; aberto?: boolean; children: ReactNode }) {
+  const corpo = useRef<HTMLDivElement>(null)
+  const [aberto, setAberto] = useState(false)
+  const [comprido, setComprido] = useState(false)
+  const id = useId()
+  useLayoutEffect(() => {
+    const el = corpo.current
+    if (!el || !ativo) return
+    const medir = () => setComprido(el.scrollHeight > altura * 1.35)
+    medir()
+    if (typeof ResizeObserver === 'undefined') return
+    // o miolo, não a caixa: a caixa cortada tem sempre a mesma altura
+    const olho = new ResizeObserver(medir)
+    olho.observe(el.firstElementChild ?? el)
+    return () => olho.disconnect()
+  }, [altura, ativo])
+  const cortado = ativo && comprido && !aberto && !forcado
+  return (
+    <>
+      <div
+        ref={corpo}
+        id={id}
+        className={cortado ? 'ler-tudo-cortado' : undefined}
+        style={cortado ? { maxHeight: altura } : undefined}
+        onFocus={
+          cortado
+            ? (e) => {
+                const caixa = corpo.current
+                if (caixa && e.target.getBoundingClientRect().bottom > caixa.getBoundingClientRect().bottom) setAberto(true)
+              }
+            : undefined
+        }
+      >
+        <div>{children}</div>
+      </div>
+      {cortado && (
+        <button type="button" className="ler-tudo-botao" aria-expanded={false} aria-controls={id} onClick={() => setAberto(true)}>
+          Ler tudo
+          <Icon name="expandir" size={16} />
+        </button>
+      )}
+    </>
+  )
+}

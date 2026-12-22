@@ -1,0 +1,15 @@
+/* O sinal da certeza (22/12/2026): a cor vem do contexto. */
+.sinal-de-certeza {
+  display: inline-flex;
+  flex-shrink: 0;
+  line-height: 0;
+}
+.sinal-de-certeza svg {
+  display: block;
+  flex-shrink: 0;
+}
+/* Um motivo com o sinal antes (o subtítulo da peça e o cartão). */
+.motivo > .sinal-de-certeza {
+  margin-right: 0.35em;
+  vertical-align: -0.2em;
+}

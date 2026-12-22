@@ -67,7 +67,7 @@ describe('a leitura da Nunn e os títulos das partes do IPIAO (Tarefa 23 da Nunn
       expect(within(setas).getByRole('link', { name: 'Seguinte: B. III. 3' })).toBeInTheDocument()
       expect(screen.getByTestId('ler-meta')).toHaveTextContent(/^pp\. 47–48 · seção 2 de 3 de «III\. Figuras-modelo sentadas» · ler do começo$/)
       const pe = screen.getByRole('navigation', { name: 'Passo anterior e seguinte' })
-      expect(within(pe).getByText('‹ B. III. 1')).toBeInTheDocument()
+      expect(within(pe).getByText('← B. III. 1')).toBeInTheDocument()
       // as figuras citadas: só as que a seção cita (as menções do livro)
       expect(within(screen.getByRole('region', { name: 'Figuras citadas' })).getAllByRole('link')).toHaveLength(3)
     })

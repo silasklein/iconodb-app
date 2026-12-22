@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { AUTOR, ITEM, pacoteComHipotesesDaCssl } from '../../tests/suporte/csslComHipoteses'
 import { abrirBanco, usarMotor } from './cliente'
-import { contagens, hipotese, item, verbete, verbetes } from './consultas'
+import { contagens, hipotese, item, resumosDosItens, textoDaHipotese, verbete, verbetes } from './consultas'
 
 describe('as hipóteses da CSSL', () => {
   let pacote: { raiz: string; limpar: () => void }
@@ -63,8 +63,28 @@ describe('as hipóteses da CSSL', () => {
     expect((await verbete('GL-900001'))!.objetos.map((o) => o.numero)).toEqual(expect.arrayContaining(['PE00005', 'F200002', 'SD00001']))
   })
 
+  it('o motivo no cartão vem com a certeza da fonte (22/12/2026)', async () => {
+    const [r] = await resumosDosItens([ITEM], 'dada')
+    expect(r!.motivos).toEqual([{ texto: 'leão-de-teste', certeza: 'probable' }])
+  })
+
+  it('no verbete, a peça vale pela hipótese mais certa: SD00001 tem uma provável e uma afirmada', async () => {
+    const v = (await verbete('GL-900001'))!
+    expect(v.objetos.find((o) => o.numero === 'SD00001')!.certezaDoTermo).toBeUndefined()
+    // CA00002: só a provável do livro (HY-900003)
+    expect(v.objetos.find((o) => o.numero === 'CA00002')!.certezaDoTermo).toBe('probable')
+  })
+
+  it('o texto que sustenta a hipótese: a descrição do registro (CSSL) ou o trecho do livro', async () => {
+    expect(await textoDaHipotese((await hipotese('HY-990002'))!)).toEqual({ original: 'Standing god, probably Horus, before him a lion.', lingua: 'en', pt: null, termos: [] })
+    const doLivro = (await textoDaHipotese((await hipotese('HY-900003'))!))!
+    expect(doLivro.lingua).toBe('de')
+    expect(doLivro.pt).toBeTruthy()
+    expect(await textoDaHipotese({ id: 'HY-000000', passagemId: null, publicacao: 'TESTE' })).toBeNull()
+  })
+
   it('a lista do Glossário conta os objetos do verbete como a página dele, com os da CSSL (B-1, 04/12/2026)', async () => {
     const naLista = (await verbetes()).find((v) => v.id === 'GL-900001')!
-    expect(naLista.objetos).toBe((await verbete('GL-900001'))!.objetos.length)
+    expect(naLista.objetos).toBe((await verbete('GL-900001'))!.objetos.filter((o) => o.certezaDoTermo !== 'questioned').length)
   })
 })

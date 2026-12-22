@@ -44,7 +44,7 @@ describe.each([
   })
 
   it('a peça só da CSSL: o tipo com o motivo, o sítio e «CSSL» (O-6, B-4)', () => {
-    mostrar({ numero: 'SD00001', itemId: 'CSSL-u', origem: 'CSSL Tell Novo 7', tipo: 'Escaraboide', motivo: 'leão de teste', sitio: 'Tell Novo', miniatura: null, display_mode: null }, grande)
+    mostrar({ numero: 'SD00001', itemId: 'CSSL-u', origem: 'CSSL Tell Novo 7', tipo: 'Escaraboide', motivos: [{ texto: 'leão de teste', certeza: 'asserted' }], sitio: 'Tell Novo', miniatura: null, display_mode: null }, grande)
     const cartao = screen.getByRole('link')
     expect(cartao.querySelector('.cartao-tipo')).toHaveTextContent(/^Escaraboide · leão de teste$/)
     expect(cartao.querySelector('.cartao-sitio')).toHaveTextContent(grande ? /^Tell Novo · CSSL Tell Novo 7$/ : /^Tell Novo · CSSL$/)

@@ -48,7 +48,7 @@ describe('a lista do Glossário', () => {
     renderizarRota('/glossario')
     await waitFor(() => expect(linha('GL-900002')).not.toBeNull())
     expect(linha('GL-900008')).toBeNull()
-    expect(linha('GL-900002')!).toHaveTextContent(/3 objetos$/)
+    expect(linha('GL-900002')!).toHaveTextContent(/2 objetos$/)
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar no glossário' }), 'Probestern')
     await waitFor(() => expect(linha('GL-900001')).toBeNull())
     expect(linha('GL-900002')).not.toBeNull()
@@ -60,7 +60,7 @@ describe('a lista do Glossário', () => {
     await desfazer()
     renderizarRota('/glossario')
     await waitFor(() => expect(linha('GL-900008')).not.toBeNull())
-    expect(linha('GL-900002')!).toHaveTextContent(/2 objetos$/)
+    expect(linha('GL-900002')!).toHaveTextContent(/1 objeto$/)
   })
 })
 
@@ -117,7 +117,7 @@ describe('a página do verbete', () => {
 describe('«Mesclar com outro verbete…»', () => {
   afterEach(desfazer)
 
-  it('a) com qual, b) qual fica (sugerido o de mais objetos), c) Mesclar grava e leva ao que ficou', async () => {
+  it('a) com qual, b) qual fica (sugerido), c) Mesclar grava e leva ao que ficou', async () => {
     renderizarRota('/verbete/GL-900008')
     await screen.findByRole('heading', { level: 1, name: 'estrela de prova' })
     await abrirEdicao()
@@ -128,7 +128,8 @@ describe('«Mesclar com outro verbete…»', () => {
     await userEvent.click(await screen.findByRole('option', { name: /^figura denteada/ }))
     const caixa = await screen.findByRole('group', { name: 'Mesclar estrela de prova e figura denteada' })
     expect(within(caixa).getByRole('button', { name: 'Cancelar' })).toHaveFocus()
-    expect(within(caixa).getByText('Sugestão: o de mais objetos fica.')).toBeInTheDocument()
+    // um objeto cada um: a peça em que a fonte questiona «figura denteada» não conta (22/12/2026)
+    expect(within(caixa).getByText('Sugestão: o de número menor fica.')).toBeInTheDocument()
     expect(within(caixa).getByRole('radio', { name: /figura denteada/ })).toBeChecked()
     expect(caixa).toHaveTextContent('figura denteada fica. estrela de prova sai do glossário')
     // nada gravado antes de «Mesclar»

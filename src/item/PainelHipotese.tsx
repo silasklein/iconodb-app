@@ -1,11 +1,12 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { formatarLocalizador } from '../banco/referencias'
-import { hipotese } from '../banco/consultas'
-import type { Hipotese } from '../banco/tipos'
+import { hipotese, textoDaHipotese } from '../banco/consultas'
+import type { Hipotese, Modalidade, Nivel } from '../banco/tipos'
+import { nomeDaLingua } from '../banco/linguas'
 import { caminhoDaBusca } from '../busca/url'
 import { useFormasEmUso, useNomeVivo } from '../glossario/doUsuario'
-import { ConteudoSkc, etiquetaDaHipoteseSkc, nomeDaHipoteseSkc, useHipoteseSkc, type TextosDasLeituras } from '../hipoteses/ConteudoSkc'
+import { ConteudoSkc, nomeDaHipoteseSkc, useHipoteseSkc, type TextosDasLeituras } from '../hipoteses/ConteudoSkc'
 import { eHipoteseSkc } from '../hipoteses/modelo'
 import { comNivelRevisto, useNiveisDaCamada } from '../hipoteses/niveis'
 import { NivelDaHipotese } from '../hipoteses/NivelDaHipotese'
@@ -13,8 +14,11 @@ import { PosicaoNaHipotese } from '../hipoteses/PosicaoNaHipotese'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { MarcadorDeNivel } from '../ui/MarcadorDeNivel'
 import { IconButton } from '../ui/IconButton'
+import { LerTudo } from '../ui/LerTudo'
+import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import { useCarregar } from '../ui/useCarregar'
 import { CascaDoPainel } from './CascaDoPainel'
+import { fraseDaHipotese } from './fraseDaFonte'
 import {
   autores,
   nomeDaHipotese,
@@ -24,6 +28,7 @@ import {
   ROTULO_DO_NIVEL,
   temAncora,
 } from './rotulos'
+import { TextoComTermos } from './Secoes'
 import type { VerbeteDoTrecho } from './trechos'
 import './PainelHipotese.css'
 
@@ -87,8 +92,6 @@ export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = n
   const doPacote = !skc && carga.fase === 'ok' ? carga.dados : null
   const h = useMemo(() => doPacote && comNivelRevisto(niveis, doPacote), [niveis, doPacote])
   const nome = skc ? (hSkc ? nomeDaHipoteseSkc(hSkc, nomeDe) : null) : h ? nomeDaHipotese(h, formas) : null
-  const etiqueta = skc ? (hSkc ? etiquetaDaHipoteseSkc(hSkc) : '') : h ? `${ROTULO_DO_NIVEL[h.nivel]} · ${ROTULO_DA_MODALIDADE[h.modalidade]}` : ''
-
   // O nível de agora: o de uma hipótese SKC muda na hora quando a pessoa o edita; sem nível, nenhum marcador.
   const nivelAtual = skc ? (hSkc?.nivel ?? null) : (h?.nivel ?? null)
 
@@ -113,8 +116,7 @@ export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = n
     >
       <div className="painel-hipotese-topo">
         <span className="painel-hipotese-etiqueta">
-          <MarcadorDeNivel nivel={nivelAtual} tamanho="painel" comTexto={false} />
-          {etiqueta}
+          {(skc ? hSkc : h) && <EtiquetaDoPainel nivel={nivelAtual} certeza={skc ? (hSkc?.modalidade ?? null) : (h?.modalidade ?? null)} skc={skc} />}
         </span>
         <IconButton icon="fechar" label="Fechar o painel" shortcut="Escape" shortcutLabel="Esc" onClick={aoFechar} />
       </div>
@@ -161,6 +163,66 @@ export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = n
         </p>
       )}
     </CascaDoPainel>
+  )
+}
+
+/** O cabeçalho (22/12/2026): os quadrados e o nome do nível, o sinal e a palavra da certeza, e a marca SKC. */
+function EtiquetaDoPainel({ nivel, certeza, skc }: { nivel: Nivel | null; certeza: Modalidade | null; skc: boolean }) {
+  return (
+    <>
+      <span className="painel-hipotese-etiqueta-parte">
+        <MarcadorDeNivel nivel={nivel} tamanho="painel" comTexto={false} />
+        {nivel ? ROTULO_DO_NIVEL[nivel] : 'Sem nível'}
+      </span>
+      {certeza && (
+        <>
+          {' '}
+          <span className="painel-hipotese-etiqueta-parte painel-hipotese-certeza">
+            <SinalDeCerteza certeza={certeza} comTexto={false} />
+            {ROTULO_DA_MODALIDADE[certeza]}
+          </span>
+        </>
+      )}
+      {skc && (
+        <>
+          {' '}
+          <span className="marca-skc">SKC</span>
+        </>
+      )}
+    </>
+  )
+}
+
+/**
+ * «O que a fonte diz» (22/12/2026): numa hipótese com dúvida, a frase inteira da fonte, em português (ou a do original, quando não
+ * dá para saber qual é a frase da tradução): é nela que se lê por que a fonte duvida.
+ */
+function OQueAFonteDiz({ h }: { h: Hipotese }) {
+  const carga = useCarregar(() => textoDaHipotese(h), h.id)
+  const frase = useMemo(() => {
+    if (carga.fase !== 'ok' || !carga.dados) return null
+    const a = h.ancora
+    return fraseDaHipotese(carga.dados, {
+      citacaoInicio: h.citacaoInicio,
+      citacaoFim: h.citacaoFim,
+      ancora: a && a.metodo === 'termo' && a.unidade === h.passagemId && a.inicio !== null && a.fim !== null ? { inicio: a.inicio, fim: a.fim } : null,
+    })
+  }, [carga, h])
+  const destaque = useMemo(() => new Set(h.termos.map((t) => t.glId)), [h])
+  if (!frase) return null
+  const pt = frase.lingua === 'pt-BR'
+  return (
+    <section className="painel-hipotese-frase" aria-label="O que a fonte diz">
+      <h3>
+        O que a fonte diz
+        {!pt && <span> · em {nomeDaLingua(frase.lingua)}</span>}
+      </h3>
+      <LerTudo altura={190}>
+        <p lang={frase.lingua}>
+          <TextoComTermos texto={frase.texto} termos={frase.termos} destaque={destaque} />
+        </p>
+      </LerTudo>
+    </section>
   )
 }
 
@@ -212,6 +274,7 @@ function Conteudo({
           )}
         </span>
       </div>
+      {h.modalidade !== 'asserted' && <OQueAFonteDiz h={h} />}
       <dl className="painel-hipotese-dados">
         {linhas.map(([rotulo, valor]) => (
           <div key={rotulo}>

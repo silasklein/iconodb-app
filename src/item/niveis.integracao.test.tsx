@@ -108,7 +108,7 @@ describe('o Item com os níveis em destaque', () => {
     expect(secao.querySelector(`[data-hipotese-linha="${apagada}"]`)).toBeNull()
     expect(secao.querySelectorAll('[data-hipotese-linha]')).toHaveLength(4)
     // Uma legenda só, e o marcador de cada linha é o do bloco dela.
-    expect(within(secao).getAllByRole('group', { name: 'Legenda dos níveis' })).toHaveLength(1)
+    expect(within(secao).getAllByRole('group', { name: 'Legenda dos níveis e dos sinais' })).toHaveLength(1)
     expect(cheios(secao.querySelector(`[data-hipotese-linha="${ideia}"]`))).toBe(3)
     expect(cheios(secao.querySelector('[data-hipotese-linha="HY-900002"]'))).toBe(1)
   })
@@ -143,7 +143,7 @@ describe.each([
     const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
     const etiqueta = painel.querySelector('.painel-hipotese-etiqueta')
     expect(cheios(etiqueta)).toBe(2)
-    expect(etiqueta).toHaveTextContent(/^Iconográfico · /)
+    expect(etiqueta).toHaveTextContent(/^Iconográfico \S/)
     expect((etiqueta as HTMLElement).textContent).not.toMatch(/nível/i)
   })
 
@@ -166,7 +166,7 @@ describe.each([
     await userEvent.click(within(painel).getByRole('button', { name: 'Editar a hipótese' }))
     await userEvent.click(within(painel).getByRole('radio', { name: 'iconológico' }))
     await waitFor(() => expect(cheios(etiqueta())).toBe(3))
-    expect(etiqueta()).toHaveTextContent(/^Iconológico · /)
+    expect(etiqueta()).toHaveTextContent(/^Iconológico \S/)
     expect(etiqueta()).not.toHaveTextContent('Iconográfico')
     // A linha atrás do painel mudou de bloco e de marcador; as contagens acompanham.
     await waitFor(() => expect(cheios(secao.querySelector(seletor))).toBe(3))

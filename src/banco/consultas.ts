@@ -18,6 +18,7 @@ import { desenhoMaiorPrimeiro } from '../item/desenhoMaior'
 import { tradicaoValida } from '../sitios/modelo'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../ui/tituloDoGrupo'
 import type { GrafiaDoPacote, ParSugerido } from '../sitios/resolucao'
+import { maisCerta, motivosPrincipais } from './certeza'
 import { correcoesEmUtf16, dividirEmFrases, fraseDoTrechoQueCita, numeroDoParagrafo } from './paragrafos'
 import {
   NIVEIS,
@@ -41,6 +42,7 @@ import {
   type Leitura,
   type LivroNaBibliografia,
   type Medida,
+  type Modalidade,
   type NoLivro,
   type ModoDeExibicao,
   type Numero,
@@ -492,20 +494,29 @@ async function itensDosSitiosDaCssl(ids: readonly string[]): Promise<Map<string,
   return saida
 }
 
-/** O motivo da peça só da CSSL (O-6, B-4; 04/12/2026): o termo da 1ª hipótese iconográfica do registro, em português. */
-const SQL_MOTIVO_DA_CSSL = `(SELECT coalesce(ge.pt, ge.de) FROM ${ESQUEMA_DA_CSSL}.hypothesis h
+/**
+ * As hipóteses iconográficas do registro, na ordem do texto, de onde sai o motivo da peça só da CSSL (O-6, B-4; 04/12/2026): o
+ * termo em português e a certeza de cada uma. Quem escolhe é `motivosPrincipais` (22/12/2026): nunca uma questionada.
+ */
+const SQL_MOTIVOS_DA_CSSL = `(SELECT json_group_array(json_array(coalesce(ge.pt, ge.de), h.modality) ORDER BY coalesce(h.quote_start, 1e9), h.id, ht.ordinal)
+     FROM ${ESQUEMA_DA_CSSL}.hypothesis h
      JOIN ${ESQUEMA_DA_CSSL}.hypothesis_term ht ON ht.hypothesis_id = h.id JOIN main.glossary_entry ge ON ge.id = ht.glossary_id
-    WHERE h.uuid = r.uuid AND h.level = 'iconographic' ORDER BY h.id LIMIT 1)`
+    WHERE h.uuid = r.uuid AND h.level = 'iconographic' AND h.modality <> 'questioned')`
 
 const SQL_RESUMO_DA_CSSL = (onde: string, comSitios: boolean, comMotivo = false) => `
   SELECT g.item_id AS item_id, g.objeto AS numero, r.identificador AS identificador, r.sitio AS sitio, r.objeto AS objeto,
          ${comSitios ? `(SELECT st.numero FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st WHERE st.uuid = r.sitio_uuid)` : 'NULL'} AS sitio_numero,
-         ${comMotivo ? SQL_MOTIVO_DA_CSSL : 'NULL'} AS motivo,
+         ${comMotivo ? SQL_MOTIVOS_DA_CSSL : 'NULL'} AS motivos,
          (SELECT texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = r.uuid AND t.campo = 'objeto') AS objeto_pt,
          (SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS miniatura,
          (SELECT display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS modo
     FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
    WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL AND ${onde}`
+
+const motivosDaCssl = (l: L): Pick<ObjetoResumo, 'motivos'> => {
+  const motivos = motivosPrincipais(json<[string | null, Modalidade | null][]>(l.motivos, []).map(([texto, certeza]) => ({ texto, certeza })))
+  return motivos.length > 0 ? { motivos } : {}
+}
 
 const resumoDaCssl = (l: L): ObjetoResumo => ({
   numero: s(l.numero)!,
@@ -516,7 +527,7 @@ const resumoDaCssl = (l: L): ObjetoResumo => ({
   // O sítio do cadastro (auditoria de UI de 04/12/2026, N-1): `CSSL-<n>`, que as telas resolvem como os do livro (o nome de agora
   // e o destino da mescla do pacote, `cssl_sitio.alvo`). Sem a tabela de sítios (pacote antigo), sem id.
   sitioId: n(l.sitio_numero) !== null ? `${PREFIXO_DO_SITIO_DA_CSSL}${n(l.sitio_numero)}` : null,
-  ...(s(l.motivo) ? { motivo: s(l.motivo)! } : {}),
+  ...motivosDaCssl(l),
   miniatura: s(l.miniatura),
   display_mode: s(l.modo) as ModoDeExibicao | null,
 })
@@ -944,6 +955,30 @@ export function porNivel(hs: readonly Hipotese[]): HipotesesPorNivel {
 
 export async function hipotese(id: string): Promise<Hipotese | null> {
   return (await hipotesesOnde('h.id = $id', { $id: id }, { cssl: true }))[0] ?? null
+}
+
+/**
+ * O texto que sustenta a hipótese, no original e em português («O que a fonte diz», 22/12/2026): o trecho do livro
+ * (`passage`) ou a descrição do registro da CSSL. null sem ele.
+ */
+export async function textoDaHipotese(h: Pick<Hipotese, 'id' | 'passagemId' | 'publicacao'>): Promise<{ original: string; lingua: string; pt: string | null; termos: Termo[] } | null> {
+  const [l] = h.passagemId
+    ? await linhasPorPublicacao(
+        (esq) => `SELECT p.publication, p.text AS original, p.language AS lingua, r.texto, r.termos FROM ${esq}.passage p
+                  LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id WHERE p.id = $id`,
+        { $id: h.passagemId },
+      )
+    : h.publicacao === 'CSSL' && (await temHipotesesDaCssl())
+      ? await executar<L>(
+          `SELECT 'CSSL' AS publication, r.iconografia AS original, r.iconografia_lingua AS lingua, t.texto, t.termos
+             FROM ${ESQUEMA_DA_CSSL}.hypothesis h JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = h.uuid
+             LEFT JOIN ${ESQUEMA_DA_CSSL}.cssl_texto_pt t ON t.uuid = r.uuid AND t.campo = 'iconografia' WHERE h.id = $id`,
+          { $id: h.id },
+        )
+      : []
+  const original = l && s(l.original)
+  if (!original) return null
+  return { original, lingua: s(l.lingua) ? normalizarLingua(l.lingua) : linguaDaObra(s(l.publication)), pt: s(l.texto), termos: termos(l.termos) }
 }
 
 // ---------------------------------------------------------------------------
@@ -2285,7 +2320,8 @@ async function objetosDosVerbetesPelaCssl(pares: string | null): Promise<Map<str
   const daCssl = await executar<L>(
     `SELECT DISTINCT ht.glossary_id AS gl, l.objeto AS numero FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht
        JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id
-       JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid AND l.objeto IS NOT NULL`,
+       JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid AND l.objeto IS NOT NULL
+      WHERE h.modality <> 'questioned'`,
   ).catch((): L[] => [])
   const porVerbete = new Map<string, Set<string>>()
   for (const l of daCssl) {
@@ -2306,7 +2342,8 @@ async function objetosDosVerbetesPelaCssl(pares: string | null): Promise<Map<str
 
 /**
  * Todos os verbetes, em ordem alfabética da forma em português, cada um com o inglês e a
- * contagem de objetos (a mesma de `verbete(id).objetos`: hipótese no termo, ou achado no sítio de mesmo nome).
+ * contagem de objetos (a mesma da página do verbete: hipótese no termo, ou achado no sítio de mesmo nome; a peça que só tem
+ * hipóteses questionadas pela fonte fica de fora, como lá: 22/12/2026).
  */
 export async function verbetes(): Promise<VerbeteDaLista[]> {
   const pares = porPublicacao(
@@ -2314,6 +2351,7 @@ export async function verbetes(): Promise<VerbeteDaLista[]> {
     (esq) => `SELECT ht.glossary_id AS gl, ${ALVO_ITEM} AS item_id
               FROM ${esq}.hypothesis_term ht JOIN ${esq}.hypothesis h ON h.id = ht.hypothesis_id
               LEFT JOIN ${esq}.element e ON h.target_type = 'element' AND e.id = h.target_id
+              WHERE h.modality <> 'questioned'
               UNION ALL
               SELECT st.name_entry_id, a.subject_id FROM ${esq}.assertion a JOIN ${esq}.site st ON st.id = a.site_id
               WHERE a.subject_type = 'item' AND a.field = 'findspot' AND st.name_entry_id IS NOT NULL`,
@@ -2454,7 +2492,7 @@ export async function verbete(glId: string): Promise<Verbete | null> {
   // os itens de todas as ligações dos registros da CSSL com o verbete (um registro pode ligar-se a dois objetos)
   const daCssl = (await temHipotesesDaCssl())
     ? await executar<L>(
-        `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id
+        `SELECT DISTINCT l.item_id, h.modality FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id
            JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid WHERE ht.glossary_id = $id`,
         { $id: glId },
       )
@@ -2479,6 +2517,13 @@ export async function verbete(glId: string): Promise<Verbete | null> {
   const itens = [...hipoteses.map((h) => h.alvo.itemId), ...noSitio.map((x) => s(x.item_id)), ...daCssl.map((x) => s(x.item_id)), ...doNome].filter(
     (x): x is string => x !== null,
   )
+  // a certeza com que cada peça está no verbete (22/12/2026): a da hipótese mais certa; o achado no sítio e o nome na
+  // inscrição são dados da peça, sem dúvida de interpretação
+  const certezas = await certezaPorObjeto([
+    ...hipoteses.map((h) => [h.alvo.itemId, h.modalidade] as const),
+    ...daCssl.map((x) => [s(x.item_id), s(x.modality) as Modalidade] as const),
+    ...[...noSitio.map((x) => s(x.item_id)), ...doNome].map((i) => [i, 'asserted'] as const),
+  ])
   return {
     ...nomes,
     ...verbeteResumoDe(l),
@@ -2496,8 +2541,23 @@ export async function verbete(glId: string): Promise<Verbete | null> {
     iconclass: json<[string, string | null, string | null, string | null][]>(l.iconclass_json, []).map(([notacao, pt, de, en]) => ({ notacao, pt, de, en })),
     sssl: json<[string, string | null][]>(l.sssl_json, []).map(([codigo, rotulo]) => ({ codigo, rotulo })),
     hipoteses,
-    objetos: await resumosDosItens(itens, 'fonte'),
+    objetos: (await resumosDosItens(itens, 'fonte')).map((o) => {
+      const c = certezas.get(o.numero)
+      return c && c !== 'asserted' ? { ...o, certezaDoTermo: c } : o
+    }),
   }
+}
+
+/** Por objeto (o número), a certeza da hipótese mais certa entre as dos itens dele. */
+async function certezaPorObjeto(pares: readonly (readonly [string | null, Modalidade])[]): Promise<Map<string, Modalidade>> {
+  const numeros = await numerosDosItens([...new Set(pares.map(([i]) => i).filter((i): i is string => i !== null))])
+  const saida = new Map<string, Modalidade>()
+  for (const [item, certeza] of pares) {
+    if (item === null) continue
+    const numero = numeros.get(item) ?? item
+    saida.set(numero, maisCerta(saida.get(numero), certeza))
+  }
+  return saida
 }
 
 /** As formas em outras línguas (`other_forms`, pacote 10: `[{"lingua", "forma"}]`); só as bem formadas; [] sem a coluna. */

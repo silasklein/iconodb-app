@@ -158,9 +158,9 @@ describe('a página de leitura (desenhos 1 e 2)', () => {
       const pe = screen.getByRole('navigation', { name: 'Passo anterior e seguinte' })
       const [antes, depois] = within(pe).getAllByRole('link')
       expect(antes).toHaveAttribute('href', rotaDoTrecho('TESTE', 'PA-TESTE-I.S.10-ovw-2'))
-      expect(antes).toHaveTextContent(/^‹ p\. 10Figuras de prova e sinais de teste/)
+      expect(antes).toHaveTextContent(/^← p\. 10Figuras de prova e sinais de teste/)
       expect(depois).toHaveAttribute('href', rotaDaEntrada('TESTE', '2'))
-      expect(depois).toHaveTextContent(/^TESTE I: 2 ›Entrada do catálogo · No verso está o sinal/)
+      expect(depois).toHaveTextContent(/^TESTE I: 2 →Entrada do catálogo · No verso está o sinal/)
     })
 
     it('‹ › anda trocando a entrada do histórico e levando a origem', async () => {

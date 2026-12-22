@@ -2,7 +2,7 @@
  * Segunda passada da CSSL (Tarefa 6): as hipóteses da CSSL na página do objeto, em «Hipóteses por nível», com a fonte
  * «CSSL <identificador>», como as dos livros; a acessibilidade é a da seção (os grupos por nível e os botões nomeados).
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
@@ -52,6 +52,25 @@ it('a peça só da CSSL lista as hipóteses dela por nível; o painel mostra a c
   const citacao = within(painel).getByText('»probably Horus«')
   expect(citacao).toHaveAttribute('lang', 'en')
   expect(within(painel).getByText(/CSSL Tell Novo 7/)).toBeInTheDocument()
+})
+
+it('com dúvida (22/12/2026): o sinal no subtítulo e no cabeçalho do painel, e a frase inteira da fonte; afirmada, nem um nem outro', async () => {
+  abrir('/item/SD00001')
+  const subtitulo = await screen.findByTestId('item-motivo')
+  expect(subtitulo).toHaveTextContent(/^provável leão-de-teste$/)
+  expect(subtitulo.querySelector('[data-certeza="probable"]')).not.toBeNull()
+  const secao = await secaoDeHipoteses()
+  await userEvent.click(secao.querySelector<HTMLElement>('[data-hipotese-linha="HY-990002"]')!)
+  const painel = await screen.findByRole('dialog')
+  expect(painel.querySelector('.painel-hipotese-etiqueta')).toHaveTextContent('Iconográfico provável')
+  expect(painel.querySelector('.painel-hipotese-etiqueta [data-certeza="probable"]')).not.toBeNull()
+  // sem tradução, a frase é a do original, com a língua dita
+  const frase = await within(painel).findByRole('region', { name: 'O que a fonte diz' })
+  expect(within(frase).getByRole('heading')).toHaveTextContent('O que a fonte diz · em inglês')
+  expect(within(frase).getByText('Standing god, probably Horus, before him a lion.')).toHaveAttribute('lang', 'en')
+  await userEvent.click(secao.querySelector<HTMLElement>('[data-hipotese-linha="HY-990003"]')!)
+  await waitFor(() => expect(screen.getByRole('dialog').querySelector('.painel-hipotese-etiqueta')).toHaveTextContent('Pré-iconográfico afirmada'))
+  expect(screen.queryByRole('region', { name: 'O que a fonte diz' })).toBeNull()
 })
 
 it('o objeto ligado mostra a hipótese da CSSL junto às do livro, com a origem CSSL', async () => {

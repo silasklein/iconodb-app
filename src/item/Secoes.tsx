@@ -5,7 +5,8 @@ import { formatarLocalizador } from '../banco/referencias'
 import { NIVEIS } from '../banco/tipos'
 import { Icon } from '../ui/Icon'
 import { MarcadorDeNivel, TEXTO_DO_NIVEL } from '../ui/MarcadorDeNivel'
-import { useBreakpoint } from '../ui/useBreakpoint'
+import { useSanfona } from '../ui/sanfonas'
+import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import { useFormasEmUso, useNomeVivo } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
@@ -94,9 +95,26 @@ export function irmasDaHipotese(item: Pick<ItemDetalhe, 'hipotesesPorNivel'>, id
   return []
 }
 
-/** Quantas linhas (do livro, já juntas as iguais, e SKC) há por nível: a contagem da seção. */
-export const contarHipoteses = (item: Pick<ItemDetalhe, 'hipotesesPorNivel'>, skc: PorNivel = SEM_SKC) =>
-  NIVEIS.reduce((n, nv) => n + agruparHipoteses(item.hipotesesPorNivel[nv]).length + skc[nv].length, 0) + skc.semNivel.length
+type HipotesesDoObjeto = Pick<ItemDetalhe, 'hipotesesPorNivel'>
+/**
+ * As questionadas pela fonte (22/12/2026) ficam fora dos níveis e das contagens, num grupo próprio no fim: a fonte cita a
+ * leitura para dizer que ela não se sustenta.
+ */
+const questionada = (h: { modalidade: Hipotese['modalidade'] | HipoteseSkc['modalidade'] }) => h.modalidade === 'questioned'
+
+/** Quantas linhas (do livro, já juntas as iguais, e SKC) há em cada nível, sem as questionadas pela fonte. */
+export const contarPorNivel = (item: HipotesesDoObjeto | null | undefined, skc: PorNivel = SEM_SKC): Record<Nivel | 'semNivel', number> => {
+  const no = (n: Nivel) => (item ? agruparHipoteses(item.hipotesesPorNivel[n].filter((h) => !questionada(h))).length : 0) + skc[n].filter((h) => !questionada(h)).length
+  return { pre_iconographic: no('pre_iconographic'), iconographic: no('iconographic'), iconological: no('iconological'), semNivel: skc.semNivel.filter((h) => !questionada(h)).length }
+}
+
+const haQuestionadas = (item: HipotesesDoObjeto, skc: PorNivel) => [...NIVEIS.flatMap((n) => [...item.hipotesesPorNivel[n], ...skc[n]]), ...skc.semNivel].some(questionada)
+
+/** A contagem da seção: as linhas dos níveis; null (nenhum número, a seção continua) quando só há questionadas. */
+export const contarHipoteses = (item: HipotesesDoObjeto, skc: PorNivel = SEM_SKC): number | null => {
+  const n = Object.values(contarPorNivel(item, skc)).reduce((a, b) => a + b, 0)
+  return n === 0 && haQuestionadas(item, skc) ? null : n
+}
 
 /**
  * Uma parte de "Hipóteses por nível": o nível (com marcador e linha explicativa), ou um grupo sem nível. A coluna do
@@ -124,48 +142,57 @@ function BlocoDoNivel({ titulo, nivel, quantas, children }: { titulo: string; ni
   )
 }
 
+/** Os sinais da legenda, na ordem da certeza. */
+const SINAIS = ['probable', 'possible', 'questioned'] as const
+
 /**
- * A legenda dos marcadores, uma vez por seção, depois de «Registrar hipótese» (decisão 52). No computador, a do desenho: uma
- * linha por nível, o nome e a explicação, e a regra dos quadrados. No celular, uma linha só («■□□ vê · ■■□ significa · ■■■ cultura»);
- * os nomes completos ficam para o leitor de tela.
+ * A legenda, uma vez por seção, depois de «Registrar hipótese» (decisão 52): os níveis numa linha («■□□ vê · ■■□ significa · ■■■
+ * cultura») e, embaixo, os sinais da dúvida (22/12/2026), igual no celular e no computador. O nome inteiro de cada nível está no
+ * título do bloco dele; aqui, só o leitor de tela o ouve.
  */
 function LegendaDosNiveis() {
-  const compacta = useBreakpoint() === 'celular'
-  if (compacta) {
-    return (
-      <div className="nivel-legenda nivel-legenda-compacta" role="group" aria-label="Legenda dos níveis">
-        {NIVEIS.map((n, i) => (
-          <Fragment key={n}>
-            {i > 0 && (
-              <span className="nivel-legenda-ponto" aria-hidden="true">
-                ·
-              </span>
-            )}
-            <span className="nivel-legenda-item">
-              <MarcadorDeNivel nivel={n} tamanho="painel" comTexto={false} />
-              <span aria-hidden="true">{LEGENDA_CURTA[n]}</span>
-              <span className="so-leitor">{`${ROTULO_DO_NIVEL[n]}, ${LINHA_DO_NIVEL[n].toLowerCase()}`}</span>
-            </span>
-          </Fragment>
+  return (
+    <div className="nivel-legenda" role="group" aria-label="Legenda dos níveis e dos sinais">
+      <div className="nivel-legenda-linha">
+        {NIVEIS.map((n) => (
+          <span key={n} className="nivel-legenda-item">
+            <MarcadorDeNivel nivel={n} tamanho="linha" comTexto={false} />
+            <span aria-hidden="true">{LEGENDA_CURTA[n]}</span>
+            <span className="so-leitor">{`${ROTULO_DO_NIVEL[n]}, ${LINHA_DO_NIVEL[n].toLowerCase()}`}</span>
+          </span>
         ))}
       </div>
-    )
-  }
-  return (
-    <div className="nivel-legenda" role="group" aria-label="Legenda dos níveis">
-      <span className="nivel-legenda-titulo" aria-hidden="true">
-        Legenda
-      </span>
-      {NIVEIS.map((n) => (
-        <div key={n} className="nivel-legenda-linha">
-          <MarcadorDeNivel nivel={n} tamanho="painel" comTexto={false} />
-          <span>
-            <strong>{ROTULO_DO_NIVEL[n]}</strong> <span className="nivel-legenda-explica">· {LINHA_DO_NIVEL[n]}</span>
+      <div className="nivel-legenda-linha">
+        {SINAIS.map((c) => (
+          <span key={c} className="nivel-legenda-item">
+            <SinalDeCerteza certeza={c} comTexto={false} />
+            {ROTULO_DA_MODALIDADE[c]}
           </span>
-        </div>
-      ))}
-      <p>Quadrados cheios = profundidade da interpretação. O nome escrito fica sempre ao lado no título do nível e no painel.</p>
+        ))}
+      </div>
+      <p>Linha sem sinal: hipótese afirmada pela fonte.</p>
     </div>
+  )
+}
+
+/** As questionadas pela fonte, embaixo dos níveis (22/12/2026): uma linha que abre e fecha, com a contagem delas. */
+function Questionadas({ quantas, children }: { quantas: number; children: ReactNode }) {
+  const [aberta, alternar] = useSanfona('item:questionadas', true)
+  const corpo = useId()
+  return (
+    <section className="hipoteses-questionadas" aria-label="Hipóteses questionadas pela fonte">
+      <h3>
+        <button type="button" aria-expanded={aberta} aria-controls={corpo} onClick={alternar}>
+          <SinalDeCerteza certeza="questioned" comTexto={false} />
+          <span>Questionadas pela fonte</span>
+          <span className="codigo">{quantas}</span>
+          <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />
+        </button>
+      </h3>
+      <div id={corpo} hidden={!aberta}>
+        {children}
+      </div>
+    </section>
   )
 }
 
@@ -187,11 +214,18 @@ export function HipotesesPorNivel({
   skc?: PorNivel
   acoes?: ReactNode
 }) {
-  const niveis = NIVEIS.filter((n) => item.hipotesesPorNivel[n].length + skc[n].length > 0)
+  const linhas = Object.fromEntries(NIVEIS.map((n) => [n, agruparHipoteses(item.hipotesesPorNivel[n])])) as Record<Nivel, GrupoDeHipoteses[]>
+  const quantas = contarPorNivel(item, skc)
+  const niveis = NIVEIS.filter((n) => quantas[n] > 0)
+  const questionadas = {
+    doLivro: NIVEIS.flatMap((n) => linhas[n].filter((g) => questionada(g.principal))),
+    skc: [...NIVEIS.flatMap((n) => skc[n]), ...skc.semNivel].filter(questionada),
+  }
+  const nQuestionadas = questionadas.doLivro.length + questionadas.skc.length
   // As marcas das fontes só quando o objeto tem hipóteses de mais de uma (O-8: a fonte única já está na cabeça).
   const fontesDoObjeto = new Set(NIVEIS.flatMap((n) => item.hipotesesPorNivel[n].map((h) => h.publicacao)).filter(Boolean))
   const comMarcas = fontesDoObjeto.size > 1
-  if (niveis.length === 0 && item.outrasHipoteses.length === 0 && skc.semNivel.length === 0)
+  if (niveis.length === 0 && item.outrasHipoteses.length === 0 && quantas.semNivel === 0 && nQuestionadas === 0)
     return (
       <>
         <p className="secao-vazia">Nenhuma hipótese registrada para este objeto.</p>
@@ -201,21 +235,37 @@ export function HipotesesPorNivel({
   return (
     <>
       {niveis.map((n: Nivel) => (
-        <BlocoDoNivel key={n} titulo={ROTULO_DO_NIVEL[n]} nivel={n} quantas={agruparHipoteses(item.hipotesesPorNivel[n]).length + skc[n].length}>
-          {agruparHipoteses(item.hipotesesPorNivel[n]).map((g) => (
-            <LinhaDeHipotese key={g.principal.id} h={g.principal} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} />
-          ))}
-          {skc[n].map((h) => (
-            <LinhaSkc key={h.id} h={h} aoAbrir={aoAbrir} />
-          ))}
+        <BlocoDoNivel key={n} titulo={ROTULO_DO_NIVEL[n]} nivel={n} quantas={quantas[n]}>
+          {linhas[n]
+            .filter((g) => !questionada(g.principal))
+            .map((g) => (
+              <LinhaDeHipotese key={g.principal.id} h={g.principal} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} />
+            ))}
+          {skc[n]
+            .filter((h) => !questionada(h))
+            .map((h) => (
+              <LinhaSkc key={h.id} h={h} aoAbrir={aoAbrir} />
+            ))}
         </BlocoDoNivel>
       ))}
-      {skc.semNivel.length > 0 && (
-        <BlocoDoNivel titulo="Sem nível" quantas={skc.semNivel.length}>
-          {skc.semNivel.map((h) => (
-            <LinhaSkc key={h.id} h={h} aoAbrir={aoAbrir} />
-          ))}
+      {quantas.semNivel > 0 && (
+        <BlocoDoNivel titulo="Sem nível" quantas={quantas.semNivel}>
+          {skc.semNivel
+            .filter((h) => !questionada(h))
+            .map((h) => (
+              <LinhaSkc key={h.id} h={h} aoAbrir={aoAbrir} />
+            ))}
         </BlocoDoNivel>
+      )}
+      {nQuestionadas > 0 && (
+        <Questionadas quantas={nQuestionadas}>
+          {questionadas.doLivro.map((g) => (
+            <LinhaDeHipotese key={g.principal.id} h={g.principal} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} semSinal />
+          ))}
+          {questionadas.skc.map((h) => (
+            <LinhaSkc key={h.id} h={h} aoAbrir={aoAbrir} semSinal />
+          ))}
+        </Questionadas>
       )}
       {item.outrasHipoteses.length > 0 && (
         <BlocoDoNivel titulo="Sobre outros objetos" quantas={item.outrasHipoteses.length}>
@@ -225,7 +275,7 @@ export function HipotesesPorNivel({
         </BlocoDoNivel>
       )}
       {acoes}
-      {(niveis.length > 0 || item.outrasHipoteses.length > 0) && <LegendaDosNiveis />}
+      {(niveis.length > 0 || nQuestionadas > 0 || item.outrasHipoteses.length > 0) && <LegendaDosNiveis />}
     </>
   )
 }
@@ -271,12 +321,15 @@ function LinhaDeHipotese({
   aoAbrir,
   outro = false,
   fontes = [],
+  semSinal = false,
 }: {
   h: Hipotese
   aoAbrir?: (id: string, gatilho: HTMLElement) => void
   outro?: boolean
   /** As marcas das fontes da linha (as hipóteses iguais juntas, O-1); vazio no objeto de uma fonte só. */
   fontes?: readonly string[]
+  /** No grupo «Questionadas pela fonte» o sinal está no título. */
+  semSinal?: boolean
 }) {
   const { pathname, state } = useLocation()
   const formas = useFormasEmUso()
@@ -301,7 +354,7 @@ function LinhaDeHipotese({
         sobre={sobre}
         aviso={temAncora(h) ? null : <SemTrecho />}
       />{' '}
-      <span className="item-hipotese-linha-modalidade codigo">
+      <span className="item-hipotese-linha-certeza codigo">
         {fontes.length > 0 && (
           <span className="item-hipotese-linha-fontes">
             {fontes.map((f, i) => (
@@ -312,13 +365,13 @@ function LinhaDeHipotese({
             ))}{' '}
           </span>
         )}
-        {ROTULO_DA_MODALIDADE[h.modalidade]}
+        {!semSinal && (h.modalidade === 'asserted' ? <span className="so-leitor">{ROTULO_DA_MODALIDADE.asserted}</span> : <SinalDeCerteza certeza={h.modalidade} />)}
       </span>
     </Link>
   )
 }
 
-function LinhaSkc({ h, aoAbrir }: { h: HipoteseSkc; aoAbrir?: (id: string, gatilho: HTMLElement) => void }) {
+function LinhaSkc({ h, aoAbrir, semSinal = false }: { h: HipoteseSkc; aoAbrir?: (id: string, gatilho: HTMLElement) => void; semSinal?: boolean }) {
   const { pathname, state } = useLocation()
   const nomeDe = useNomeVivo()
   const nome = nomeDaHipoteseSkc(h, nomeDe)
@@ -337,8 +390,8 @@ function LinhaSkc({ h, aoAbrir }: { h: HipoteseSkc; aoAbrir?: (id: string, gatil
         <MarcadorDeNivel nivel={h.nivel} comTexto={false} />
       </span>
       <TextoDaLinha nome={nome} sobre={sobre} aviso={h.ancora ? null : <SemTrecho texto="sem trecho no texto" />} />{' '}
-      <span className="item-hipotese-linha-modalidade codigo">
-        <span className="marca-skc">SKC</span> {h.modalidade ? ROTULO_DA_MODALIDADE[h.modalidade] : ''}
+      <span className="item-hipotese-linha-certeza codigo">
+        <span className="marca-skc">SKC</span> {!semSinal && <SinalDeCerteza certeza={h.modalidade} />}
       </span>
     </Link>
   )
@@ -416,12 +469,15 @@ export function TextoComTermos({
   termos,
   links = [],
   citacoesClaras = false,
+  destaque,
 }: {
   texto: string
   termos: CampoDoCatalogo['termos']
   links?: readonly LinkNoTexto[]
   /** As citações bibliográficas entre parênteses num tom mais claro (a descrição da CSSL; O-5 de 04/12/2026). */
   citacoesClaras?: boolean
+  /** Os verbetes em destaque (o termo da hipótese, no painel dela). */
+  destaque?: ReadonlySet<string>
 }) {
   // Como na Leitura: o termo inteiro aparece com a forma em uso do usuário (Tarefa 11); aqui não há posições a guardar.
   const formas = useFormasEmUso()
@@ -452,7 +508,7 @@ export function TextoComTermos({
         return (
           <Link
             key={i}
-            className={`termo${dica ? ' tip-start' : ''}`}
+            className={`termo${destaque?.has(p.glId) ? ' termo-destaque' : ''}${dica ? ' tip-start' : ''}`}
             to={`/verbete/${encodeURIComponent(p.glId)}`}
             aria-label={nome ?? undefined}
             data-tip={dica ?? undefined}

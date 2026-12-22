@@ -7,6 +7,7 @@ import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { useAtalhos } from '../app/useAtalhos'
 import { elementosDoObjeto, fontesDosObjetos, item, PREFIXO_DO_GRUPO_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
 import type { ContextoDeNavegacao, Hipotese, ItemDetalhe, ReferenciaBibliografica, Regiao } from '../banco/tipos'
+import { motivosPrincipais } from '../banco/certeza'
 import { NIVEIS } from '../banco/tipos'
 import { comImagemAberta, lerImagemAberta, semImagemAberta, type EstadoDoVisualizador } from '../imagem/estado'
 import { ImagemItem } from '../item/ImagemItem'
@@ -66,6 +67,7 @@ import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Icon, type IconName } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
+import { Motivos } from '../ui/Motivos'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint, useLarguraMinima } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
@@ -1072,9 +1074,9 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
   const rotuloDaFigura = soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero
   const titulo = daNunn ? rotuloDaFigura : (d.descricao ?? d.tipo ?? rotuloDaFigura)
   // A peça só da CSSL tem por título só o tipo («Escaraboide»): embaixo, o motivo principal, a 1ª hipótese iconográfica
-  // (auditoria de UI de 04/12/2026, O-6). Sem hipótese iconográfica, nada.
+  // (auditoria de UI de 04/12/2026, O-6), com o sinal da dúvida (22/12/2026). Sem hipótese iconográfica, nada.
   const soCssl = d.itens.every((i) => i.publicacao === 'CSSL') && daCssl.length > 0
-  const motivo = soCssl ? motivoPrincipal(d, formas) : null
+  const motivos = soCssl ? motivosPrincipais(d.hipotesesPorNivel.iconographic.map((h) => ({ texto: nomeDaHipotese(h, formas), certeza: h.modalidade }))) : []
   return (
     <div className="item-cabeca" data-testid="item-cabeca">
       <p className="item-rotulo">
@@ -1085,19 +1087,13 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
         </span>
       </p>
       <h1>{titulo}</h1>
-      {motivo && (
+      {motivos.length > 0 && (
         <p className="item-motivo" data-testid="item-motivo">
-          {motivo}
+          <Motivos motivos={motivos} />
         </p>
       )}
     </div>
   )
-}
-
-/** O motivo principal da peça: o termo da 1ª hipótese iconográfica (O-6), com a forma do pacote; null sem ela. */
-function motivoPrincipal(d: Pick<ItemDetalhe, 'hipotesesPorNivel'>, formas: ReadonlyMap<string, string>): string | null {
-  const h = d.hipotesesPorNivel.iconographic[0]
-  return h ? nomeDaHipotese(h, formas) : null
 }
 
 /** "2 · 1 do livro; 1 SKC (Museu de Teste)" (PC-ItemAdicionarImagem (b)). */

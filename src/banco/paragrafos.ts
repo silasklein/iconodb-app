@@ -35,7 +35,7 @@ export function correcoesEmUtf16(texto: string, correcoes: readonly CorrecaoDeLe
  * «cf. fig. 2», «Taf.», «Nr.», «S.», «Anm.», «ca.», «v. Chr.», «z. B.», «Jh.»… Uma maiúscula só antes do ponto (uma inicial,
  * «O. Probe») também não fecha; uma minúscula só fecha, fora «v», «n» e «z» («212a und b. Der…» acaba a frase).
  */
-const ABREVIACOES = new Set(
+export const ABREVIACOES: ReadonlySet<string> = new Set(
   [
     'abb', 'abbn', 'taf', 'tf', 'pl', 'pls', 'fig', 'figs', 'illus', 'illuss', 'vgl', 'cf', 'nr', 'nrn', 'anm', 'ca', 'bzw',
     'chr', 'jh', 'jt', 'jhs', 'jts', 'bd', 'bde', 'hg', 'hrsg', 'ders', 'dies', 'ebd', 'ibid', 'op', 'cit', 'loc', 'sog',

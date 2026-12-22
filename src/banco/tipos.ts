@@ -6,6 +6,7 @@
  * (Tarefa 8, `codepointsParaUtf16`).
  */
 import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
+import type { Motivo } from './certeza'
 import type { ReferenciaDeFonte } from './referencias'
 import type { TipoDeTexto } from '../leitura/ordem'
 
@@ -353,8 +354,13 @@ export interface ObjetoResumo {
   sitio: string | null
   /** O id do sítio (`<SIGLA>-<n>` do livro, ou `SI-…` numa ficha SKC); null sem sítio. */
   sitioId?: string | null
-  /** O motivo principal da peça só da CSSL (a 1ª hipótese iconográfica; O-6 de 04/12/2026): o cartão o põe ao lado do tipo. */
-  motivo?: string
+  /**
+   * Os motivos da peça só da CSSL (O-6 de 04/12/2026; a certeza, 22/12/2026): o que a fonte afirma, ou até dois com dúvida,
+   * cada um com o sinal dele. O cartão os põe ao lado do tipo.
+   */
+  motivos?: Motivo[]
+  /** Num verbete: a certeza da hipótese que liga a peça a ele (a mais certa, se há várias); ausente quando a fonte afirma. */
+  certezaDoTermo?: Exclude<Modalidade, 'asserted'>
   miniatura: string | null
   display_mode: ModoDeExibicao | null
   /** Objeto da camada do usuário (SKC), vindo da busca: sem itemId do pacote, miniatura nem modo de exibição. */

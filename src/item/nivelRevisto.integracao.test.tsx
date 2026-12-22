@@ -74,7 +74,7 @@ describe.each([
 
     await userEvent.click(within(grupo).getByRole('radio', { name: 'iconológico' }))
     await waitFor(() => expect(cheios(etiqueta(painel))).toBe(3))
-    expect(etiqueta(painel)).toHaveTextContent(/^Iconológico · Afirmada/i)
+    expect(etiqueta(painel)).toHaveTextContent(/^Iconológico Afirmada/i)
     expect(painel).toHaveTextContent('Nível revisto por você · o automático era iconográfico.')
     expect(estadoAtual().registro('nivel', 'HY-900001')).toMatchObject({ excluido: false, campos: { nivel: 'iconological' } })
     // atrás do painel: o marcador do texto, o bloco e as contagens

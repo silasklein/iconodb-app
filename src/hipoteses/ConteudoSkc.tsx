@@ -43,8 +43,6 @@ export function useHipoteseSkc(id: string): HipoteseSkc | null {
 }
 
 export { nomeDaHipoteseSkc }
-export const etiquetaDaHipoteseSkc = (h: Pick<HipoteseSkc, 'nivel' | 'modalidade'>) =>
-  [h.nivel ? ROTULO_DO_NIVEL[h.nivel] : 'Sem nível', h.modalidade ? ROTULO_DA_MODALIDADE[h.modalidade] : null, 'SKC'].filter(Boolean).join(' · ')
 
 const dataDoHlc = (hlc: string) => {
   const ms = Number(hlc.slice(0, 13))

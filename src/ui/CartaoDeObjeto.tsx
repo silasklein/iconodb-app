@@ -2,10 +2,12 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useOrigemDosLinks } from '../app/OrigemDosLinks'
 import { comVoltar } from '../app/voltar'
-import type { ObjetoResumo } from '../banco/tipos'
+import type { Modalidade, ObjetoResumo } from '../banco/tipos'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { textoDoNrSkc } from '../objetos-skc/numeracao'
 import { useSitiosVivos } from '../sitios/doUsuario'
+import { Motivos } from './Motivos'
+import { SinalDeCerteza } from './SinalDeCerteza'
 import './CartaoDeObjeto.css'
 
 interface Props {
@@ -20,13 +22,15 @@ interface Props {
    * Embaixo do cartão, fora do link (que não pode ter outro link dentro): a marca do achado «do texto» com o link ao § (Tarefa 26).
    */
   rodape?: ReactNode
+  /** Num verbete: a certeza com que a fonte liga a peça ao termo; a dúvida ganha o sinal ao lado do número. */
+  certeza?: Modalidade | null
 }
 
 /** A fonte do cartão pequeno: o livro do número na fonte («IPIAO II: 423» → «IPIAO», «CSSL Jericho 419» → «CSSL»). */
 const fonteCurta = (origem: string): string => /^[^\s:]+/.exec(origem)?.[0] ?? origem
 
 /** Um objeto na grade: miniatura (a principal do usuário, se houver), número (o identificador principal), tipo e sítio. Leva a /item/<número>. */
-export function CartaoDeObjeto({ objeto, state, grande = false, em, rodape }: Props) {
+export function CartaoDeObjeto({ objeto, state, grande = false, em, rodape, certeza }: Props) {
   // O sítio de agora (Tarefa 12): o nome corrigido, o sítio que a pessoa escolheu para o objeto; excluído, com a marca.
   const s = useSitiosVivos(false).doResumo(objeto)
   // Numa tela de origem (verbete, sítio, obra, Busca…; decisão 85) o cartão leva também o «‹ …» de volta a ela.
@@ -45,12 +49,27 @@ export function CartaoDeObjeto({ objeto, state, grande = false, em, rodape }: Pr
         <span className="cartao-numero codigo">
           {objeto.semNumero ? 'Sem número' : objeto.numero}
           {objeto.skc && <span className="cartao-skc"> · SKC{objeto.provisorio ? ' · provisório' : objeto.semNumero ? ' · rascunho' : ''}</span>}
+          {/* Num verbete (22/12/2026): a dúvida da fonte sobre este termo nesta peça. */}
+          {certeza && certeza !== 'asserted' && (
+            <>
+              {' '}
+              <SinalDeCerteza certeza={certeza} tamanho={16} />
+            </>
+          )}
         </span>
         {/* O SKC, Nr. (decisão 38), pequeno, sob o número: "SKC: 12" (decisão 39). */}
         {objeto.nrSkc !== undefined && <span className="cartao-nr-skc">{textoDoNrSkc(objeto.nrSkc)}</span>}
         {/* Um formato só para todas as fontes (B-4, 04/12/2026): o título (com o motivo da peça só da CSSL, O-6), e o sítio do
             cadastro com a fonte («Jerusalém · CSSL»; no cartão grande, o número na fonte inteiro). */}
-        <span className="cartao-tipo">{[objeto.tipo ?? figura ?? '—', objeto.motivo].filter(Boolean).join(' · ')}</span>
+        <span className="cartao-tipo">
+          {objeto.tipo ?? figura ?? '—'}
+          {objeto.motivos && objeto.motivos.length > 0 && (
+            <>
+              {' · '}
+              <Motivos motivos={objeto.motivos} tamanho={16} separador=" · " />
+            </>
+          )}
+        </span>
         <span className="cartao-sitio">
           <span className="cartao-sitio-nome">{sitio || 'sem sítio'}</span>
           {!figura && objeto.origem && <span className="cartao-fonte"> · {grande ? objeto.origem : fonteCurta(objeto.origem)}</span>}

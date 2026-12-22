@@ -441,7 +441,7 @@ describe('Item', () => {
       const folha = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
       expect(folha).toHaveAttribute('aria-modal', 'true')
       expect(folha).toHaveClass('painel-hipotese-folha')
-      expect(within(folha).getByText('Iconográfico · provável')).toBeInTheDocument()
+      expect(folha.querySelector('.painel-hipotese-etiqueta')).toHaveTextContent('Iconográfico provável')
       expect(within(folha).getByRole('heading', { level: 2, name: 'leão-de-teste' })).toBeInTheDocument()
       expect(within(folha).getByText('»Testlöwen mit erhobenem Schwanz«')).toHaveAttribute('lang', 'de')
       expect(within(folha).getByRole('link', { name: 'Abrir verbete' })).toHaveAttribute('href', '/verbete/GL-900001')
@@ -480,7 +480,7 @@ describe('Item', () => {
       await userEvent.click(screen.getByRole('button', { name: /Hipóteses por nível/ }))
       await userEvent.click(within(screen.getByRole('region', { name: 'Hipóteses por nível' })).getByRole('link', { name: /estrela de prova/ }))
       const folha = await screen.findByRole('dialog', { name: 'Hipótese estrela de prova' })
-      expect(within(folha).getByText('Iconológico · possível')).toBeInTheDocument()
+      expect(folha.querySelector('.painel-hipotese-etiqueta')).toHaveTextContent('Iconológico possível')
       expect(within(folha).getByText(/sem trecho no texto PT/)).toBeInTheDocument()
     })
 

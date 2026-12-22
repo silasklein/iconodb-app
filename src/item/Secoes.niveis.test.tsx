@@ -3,6 +3,7 @@
  * Dados sintéticos TESTE; nada de conteúdo de livro.
  */
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import type { Hipotese, Nivel } from '../banco/tipos'
@@ -129,7 +130,7 @@ describe('cada nível é um bloco (decisão 35)', () => {
     expect(screen.queryByRole('region', { name: 'Pré-iconográfico' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Iconológico' })).toBeNull()
     expect(bloco('Iconográfico')).toBeInTheDocument()
-    const legenda = screen.getByRole('group', { name: 'Legenda dos níveis' })
+    const legenda = screen.getByRole('group', { name: 'Legenda dos níveis e dos sinais' })
     expect(legenda).toHaveTextContent('Pré-iconográfico')
     expect(legenda).toHaveTextContent('Iconológico')
   })
@@ -139,48 +140,38 @@ describe('cada nível é um bloco (decisão 35)', () => {
       pre_iconographic: [livro('HY-900101', 'pre_iconographic', 'olhos de teste')],
       iconographic: [livro('HY-900103', 'iconographic', 'figura de teste')],
     })
-    expect(screen.getAllByRole('group', { name: 'Legenda dos níveis' })).toHaveLength(1)
+    expect(screen.getAllByRole('group', { name: 'Legenda dos níveis e dos sinais' })).toHaveLength(1)
     unmount()
     desenhar({})
     expect(screen.getByText('Nenhuma hipótese registrada para este objeto.')).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Legenda dos níveis' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Legenda dos níveis e dos sinais' })).toBeNull()
   })
 
   it('decisão 52: a legenda vem DEPOIS de «Registrar hipótese» (e dos blocos), não entre eles', () => {
     desenhar({ iconographic: [livro('HY-900103', 'iconographic', 'figura de teste')] }, {}, [], <button type="button">Registrar hipótese</button>)
     const botao = screen.getByRole('button', { name: 'Registrar hipótese' })
-    const legenda = screen.getByRole('group', { name: 'Legenda dos níveis' })
+    const legenda = screen.getByRole('group', { name: 'Legenda dos níveis e dos sinais' })
     const ultimaLinha = bloco('Iconográfico').querySelector('[data-hipotese-linha]') as HTMLElement
     expect(ultimaLinha.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(botao.compareDocumentPosition(legenda) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('celular: legenda compacta, de uma linha («■□□ vê · ■■□ significa · ■■■ cultura»), com os nomes completos para o leitor de tela', () => {
+  it.each([375, 1280])('%i px: a legenda, igual nas duas telas: os níveis numa linha («■□□ vê», «■■□ significa», «■■■ cultura») e, embaixo, os sinais da dúvida', (largura) => {
+    instalarMatchMedia(largura)
     desenhar({ iconographic: [livro('HY-900103', 'iconographic', 'figura de teste')] })
-    const legenda = screen.getByRole('group', { name: 'Legenda dos níveis' })
-    expect(legenda).toHaveClass('nivel-legenda-compacta')
-    const itens = legenda.querySelectorAll('.nivel-legenda-item')
-    expect(itens).toHaveLength(3)
-    expect([...itens].map((i) => i.querySelectorAll('rect[data-cheio="true"]').length)).toEqual([1, 2, 3])
-    expect([...itens].map((i) => i.querySelector('[aria-hidden="true"]:not(svg)')?.textContent)).toEqual(['vê', 'significa', 'cultura'])
-    // 30×8 (o tamanho do painel), como no desenho, e a frase explicativa fica só no computador.
-    expect(legenda.querySelector('svg')).toHaveAttribute('width', '30')
-    expect(legenda).not.toHaveTextContent('Quadrados cheios')
+    const legenda = screen.getByRole('group', { name: 'Legenda dos níveis e dos sinais' })
+    const [niveis, sinais] = [...legenda.querySelectorAll('.nivel-legenda-linha')]
+    const doNivel = [...niveis!.querySelectorAll('.nivel-legenda-item')]
+    expect(doNivel.map((i) => i.querySelectorAll('rect[data-cheio="true"]').length)).toEqual([1, 2, 3])
+    expect(doNivel.map((i) => i.querySelector('[aria-hidden="true"]:not(svg)')?.textContent)).toEqual(['vê', 'significa', 'cultura'])
     expect(within(legenda).getByText('Pré-iconográfico, o que se vê')).toHaveClass('so-leitor')
     expect(within(legenda).getByText('Iconológico, o que revela da cultura')).toHaveClass('so-leitor')
-  })
-
-  it('computador: a legenda é a do desenho (uma linha por nível, nome e explicação, e a regra dos quadrados)', () => {
-    instalarMatchMedia(1280)
-    desenhar({ iconographic: [livro('HY-900103', 'iconographic', 'figura de teste')] })
-    const legenda = screen.getByRole('group', { name: 'Legenda dos níveis' })
-    expect(legenda).not.toHaveClass('nivel-legenda-compacta')
-    expect(legenda.querySelectorAll('.nivel-legenda-linha')).toHaveLength(3)
-    expect(within(legenda).getByText('Pré-iconográfico')).toBeInTheDocument()
-    expect(within(legenda).getByText(/O que revela da cultura/)).toBeInTheDocument()
-    expect(legenda).toHaveTextContent('Quadrados cheios = profundidade da interpretação. O nome escrito fica sempre ao lado no título do nível e no painel.')
-    expect(legenda.querySelector('svg')).toHaveAttribute('width', '30')
-    expect(legenda.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect([...sinais!.querySelectorAll('.nivel-legenda-item')].map((i) => [i.querySelector('[data-certeza]')?.getAttribute('data-certeza'), i.textContent])).toEqual([
+      ['probable', 'provável'],
+      ['possible', 'possível'],
+      ['questioned', 'questionada'],
+    ])
+    expect(legenda).toHaveTextContent('Linha sem sinal: hipótese afirmada pela fonte.')
   })
 
   it('os títulos «Sem nível» e «Sobre outros objetos» guardam a coluna do marcador vazia: ficam na mesma vertical dos dos níveis', () => {
@@ -223,7 +214,9 @@ describe('cada nível é um bloco (decisão 35)', () => {
     // Linhas separadas: o nome e o alvo são irmãos, sem o «·» na ponta do nome.
     expect(nome.parentElement).toBe(sobre.parentElement)
     expect(nome).not.toHaveTextContent('·')
-    expect(linha.querySelector('.item-hipotese-linha-modalidade')).toHaveTextContent('afirmada')
+    // afirmada: sem sinal (22/12/2026); só o leitor de tela ouve a palavra
+    expect(linha.querySelector('.item-hipotese-linha-certeza svg')).toBeNull()
+    expect(within(linha).getByText('afirmada')).toHaveClass('so-leitor')
     // O sinal é só visual (o leitor de tela ouve o texto), com a dica; os «·» também são só visuais: o nome do link não os lê.
     const aviso = sobre.querySelector('.item-hipotese-sem-trecho') as HTMLElement
     expect(aviso).toHaveAttribute('data-tip', 'sem trecho no texto em português')
@@ -269,7 +262,7 @@ describe('as hipóteses SKC entram no nível delas (decisão 35 + Tarefa 10)', (
   it('SKC sem nível: nem quadrados nem texto de nível; o bloco «Sem nível» não leva explicação inventada', () => {
     desenhar({}, { semNivel: [skc('HY-testeaaa-3', null, 'sem nível de teste')] })
     const b = bloco('Sem nível')
-    expect(b.querySelector('svg')).toBeNull()
+    expect(b.querySelector('.marcador-nivel')).toBeNull()
     expect(b).not.toHaveTextContent(/nível pré|nível icon/)
     expect(within(b).getByRole('link', { name: /sem nível de teste/ })).toBeInTheDocument()
     expect(b.querySelector('.nivel-explica')).toBeNull()
@@ -346,5 +339,54 @@ describe('hipóteses iguais de fontes diferentes numa linha só (O-1, 04/12/2026
   it('o objeto de uma fonte só: a linha não leva marca de fonte (O-8)', () => {
     desenhar({ iconographic: [livro('HY-1', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO' })] })
     expect(bloco('Iconográfico').querySelector('.item-hipotese-linha-fontes')).toBeNull()
+  })
+})
+
+describe('a certeza (22/12/2026): só a dúvida ganha sinal, e a questionada pela fonte fica à parte', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    instalarMatchMedia(375)
+  })
+  const deusa = livro('HY-900201', 'iconographic', 'deusa de teste', { modalidade: 'questioned' })
+  const escrita = livro('HY-900202', 'iconographic', 'escrita de teste', { modalidade: 'probable' })
+  const letra = livro('HY-900203', 'pre_iconographic', 'letra de teste')
+  const sinal = (id: string) => document.querySelector(`[data-hipotese-linha="${id}"] [data-certeza]`)?.getAttribute('data-certeza') ?? null
+
+  it('≈ provável e ? possível à direita da linha, com a palavra para o leitor de tela; afirmada, nenhum sinal', () => {
+    desenhar({ pre_iconographic: [letra], iconographic: [escrita, livro('HY-900204', 'iconographic', 'leão de teste', { modalidade: 'possible' })] })
+    expect([sinal('HY-900202'), sinal('HY-900204'), sinal('HY-900203')]).toEqual(['probable', 'possible', null])
+    expect(screen.getByRole('link', { name: /escrita de teste.*provável/ })).toBeInTheDocument()
+  })
+
+  it('a questionada sai do nível e da contagem, para «Questionadas pela fonte», que fecha e lembra', async () => {
+    const { unmount } = desenhar({ pre_iconographic: [letra], iconographic: [deusa, escrita] })
+    expect(within(bloco('Iconográfico')).queryByText('deusa de teste')).toBeNull()
+    expect(within(bloco('Iconográfico')).getByText('1 hipótese')).toBeInTheDocument()
+    const grupo = screen.getByRole('region', { name: 'Hipóteses questionadas pela fonte' })
+    const botao = within(grupo).getByRole('button', { name: /Questionadas pela fonte\s*1/ })
+    expect(botao).toHaveAttribute('aria-expanded', 'true')
+    expect(within(grupo).getByRole('link', { name: /deusa de teste/ })).toHaveAttribute('data-hipotese-linha', 'HY-900201')
+    // o sinal está no título do grupo, não em cada linha
+    expect(sinal('HY-900201')).toBeNull()
+    await userEvent.click(botao)
+    expect(botao).toHaveAttribute('aria-expanded', 'false')
+    expect(within(grupo).queryByRole('link', { name: /deusa de teste/ })).toBeNull()
+    unmount()
+    desenhar({ iconographic: [deusa] })
+    expect(screen.getByRole('button', { name: /Questionadas pela fonte/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: 'Iconográfico' })).toBeNull()
+  })
+
+  it('a contagem da seção não conta as questionadas; só com elas, nenhum número (nem zero)', () => {
+    const de = (iconographic: Hipotese[]) => ({ hipotesesPorNivel: { pre_iconographic: [letra], iconographic, iconological: [] } })
+    expect(contarHipoteses(de([deusa, escrita]))).toBe(2)
+    expect(contarHipoteses({ hipotesesPorNivel: { pre_iconographic: [], iconographic: [deusa], iconological: [] } })).toBeNull()
+    expect(contarHipoteses({ hipotesesPorNivel: { pre_iconographic: [], iconographic: [], iconological: [] } })).toBe(0)
+  })
+
+  it('a SKC marcada questionada vai para o mesmo grupo', () => {
+    desenhar({ iconographic: [escrita] }, { iconographic: [skc('HY-testeaaa-9', 'iconographic', 'dúvida minha', { modalidade: 'questioned' })] })
+    expect(within(screen.getByRole('region', { name: 'Hipóteses questionadas pela fonte' })).getByRole('link', { name: /dúvida minha/ })).toBeInTheDocument()
+    expect(within(bloco('Iconográfico')).getByText('1 hipótese')).toBeInTheDocument()
   })
 })
