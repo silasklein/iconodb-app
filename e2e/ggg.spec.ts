@@ -121,10 +121,19 @@ test('«No livro» do objeto em dois livros: as duas linhas, cada uma com o nome
   await entrar(page)
   await page.goto('#/item/CA00004')
   const noLivro = page.getByRole('region', { name: 'No livro' })
-  const linhas = noLivro.locator('p')
+  // no celular (22/12/2026), uma linha por livro: o livro aberto, a sigla e o grupo mais fundo, tudo na mesma altura
+  const linhas = noLivro.locator(celular(page) ? '.no-livro-linha' : 'p')
   await expect(linhas).toHaveCount(2)
-  await expect(linhas.nth(0)).toHaveText(/^TESTE I · /)
-  await expect(linhas.nth(1)).toHaveText('TESTEG · I. Época de teste e imagens de prova › 1. Selos de prova da fase de teste')
+  if (celular(page)) {
+    await expect(linhas.nth(0).getByRole('link', { name: 'Ler no livro: TESTE I' })).toBeVisible()
+    await expect(linhas.nth(1).locator('.no-livro-livro')).toHaveText('TESTEG')
+    await expect(linhas.nth(1).getByRole('link', { name: /^Ler no livro/ })).toHaveCount(0)
+    for (const l of await linhas.all()) expect((await l.boundingBox())!.height, 'uma linha por livro').toBeLessThanOrEqual(50)
+    await semRolagemHorizontal(page, 'o objeto em dois livros')
+  } else {
+    await expect(linhas.nth(0)).toHaveText(/^TESTE I · /)
+    await expect(linhas.nth(1)).toHaveText('TESTEG · I. Época de teste e imagens de prova › 1. Selos de prova da fase de teste')
+  }
   // fix 1: a legenda de cada imagem diz de que livro ela é (desenho 6)
   await expect(page.locator('.imagem-item-credito')).toHaveText(/^TESTE I: 4 · /)
   await page.getByRole('button', { name: 'Imagem seguinte' }).click()

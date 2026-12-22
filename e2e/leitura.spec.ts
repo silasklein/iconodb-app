@@ -5,7 +5,7 @@ import { expect, test } from './fixtures'
  * Tarefa 7 do plano «O IPIAO lido no formato do §»: a leitura de uma obra de catálogo no navegador de verdade, nos dois
  * tamanhos, sobre o pacote sintético (o TESTE, volume I). Das Coleções, «Ler o livro» e ‹ › pelos 12 passos da ordem da
  * Tarefa 2 até «TESTE I: 6» e de volta; sem rolagem horizontal em nenhum passo; o fundo claro; recarregar mantém o passo;
- * «Continuar» nas Coleções; e do objeto, «Ler no livro» e o «‹ origem» de volta ao objeto (decisão 85). Tudo inventado
+ * e do objeto, «Ler no livro» e o «‹ origem» de volta ao objeto (decisão 85). Tudo inventado
  * (repositório público).
  */
 const celular = (page: Page) => (page.viewportSize()?.width ?? 0) < 768
@@ -55,7 +55,7 @@ async function conferirPasso(page: Page, i: number) {
 
 const setas = (page: Page) => page.getByRole('navigation', { name: 'Passos vizinhos' })
 
-test('das Coleções, «Ler o livro» e ‹ › pelos 12 passos; recarregar mantém o passo; «Continuar» volta a ele', async ({ page }) => {
+test('das Coleções, «Ler o livro» e ‹ › pelos 12 passos; recarregar mantém o passo', async ({ page }) => {
   await entrar(page)
   await page.goto('#/colecoes?obra=TESTE-I')
   const lerOLivro = page.getByRole('link', { name: 'Ler o livro', exact: true })
@@ -93,16 +93,11 @@ test('das Coleções, «Ler o livro» e ‹ › pelos 12 passos; recarregar mant
     await conferirPasso(page, i)
   }
 
-  // a posição guardada é o último passo aberto: o 1º; anda-se até «TESTE I: 6» pelo endereço, e o «Continuar» leva a ele
-  await page.goto(PASSOS[PASSOS.length - 1]!.rota)
-  await conferirPasso(page, PASSOS.length - 1)
+  // as Coleções abrem o livro do começo, sem «Continuar» na primeira tela da obra (pedido do usuário de 18/12/2026)
   await page.goto('#/colecoes?obra=TESTE-I')
-  const continuar = page.getByRole('link', { name: 'Continuar: TESTE I: 6', exact: true })
-  await expect(continuar).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ler o livro', exact: true })).toBeVisible()
-  await semRolagemHorizontal(page, 'as Coleções com «Continuar»')
-  await continuar.click()
-  await conferirPasso(page, PASSOS.length - 1)
+  await expect(page.getByRole('link', { name: /^Continuar/ })).toHaveCount(0)
+  await semRolagemHorizontal(page, 'as Coleções')
 })
 
 test('do objeto, «Ler no livro» abre a entrada, e o «‹ origem» volta ao objeto', async ({ page }) => {

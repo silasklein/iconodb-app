@@ -117,3 +117,9 @@
     width: 100%;
   }
 }
+/* Os sinais da dúvida (22/12/2026), como nas listas. */
+.convencoes-sinais {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
