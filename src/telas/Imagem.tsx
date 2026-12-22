@@ -640,7 +640,7 @@ function Visualizador({ img, regioes, origem }: Props) {
               {/* No celular, marcando, a barra fica com as ferramentas do desenho (a pinça continua ampliando). */}
               {(computador || !marcando) && (
                 <>
-                  <IconButton icon="recolher" label="Reduzir" shortcut="-" shortcutLabel="−" tipAbove onClick={() => alterarVista((v, p, c) => passo(v, -1, p, c))} />
+                  <IconButton icon="reduzir" label="Reduzir" shortcut="-" shortcutLabel="−" tipAbove onClick={() => alterarVista((v, p, c) => passo(v, -1, p, c))} />
                   <span className="vis-escala codigo">{`${emPorcento(vista.escala)} %`}</span>
                   <IconButton icon="adicionar" label="Ampliar" shortcut="Z +" shortcutLabel="Z ou +" tipAbove onClick={() => alterarVista((v, p, c) => passo(v, 1, p, c))} />
                 </>

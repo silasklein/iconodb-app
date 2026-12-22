@@ -1349,7 +1349,7 @@ function Ficha({
       {atras.length > 0 && (
         <>
           <p className="ficha-mais">
-            {/* uma linha fina com o «+» à direita, como a dos acordeões (pedido do usuário, 04/12/2026, 15:36); o nome acessível
+            {/* uma linha fina com a seta à direita, como a dos acordeões (04/12/2026; a seta, 22/12/2026); o nome acessível
                 e a dica dizem o que ele abre */}
             <button
               type="button"
@@ -1360,7 +1360,7 @@ function Ficha({
               data-tip={maisAberto ? 'Menos dados da ficha' : `Mais dados da ficha (${atras.length})`}
               onClick={() => setMaisAberto((a) => !a)}
             >
-              <Icon name={maisAberto ? 'recolher' : 'adicionar'} size={18} />
+              <Icon name={maisAberto ? 'recolher' : 'expandir'} size={18} />
             </button>
           </p>
           <dl className="item-ficha ficha-mais-lista" id={idDoMais} role="group" aria-label="Mais dados" hidden={!maisAberto}>

@@ -73,7 +73,7 @@ test('Busca: o bloco «Nos §§» no «Tudo», a aba «Texto» e o § aberto com
     // no celular, o bloco vira um link para a aba (B-2, 04/12/2026): a grade vem logo depois do verbete
     await expect(page.getByRole('region', { name: 'Nos §§' })).toHaveCount(0)
     await semRolagemHorizontal(page, 'a Busca com §§')
-    await page.getByRole('button', { name: 'Nos §§: 2 §§ →' }).click()
+    await page.getByRole('button', { name: 'Nos §§: 2 §§' }).click()
   } else {
     const bloco = page.getByRole('region', { name: 'Nos §§' })
     await expect(bloco.getByRole('listitem')).toHaveCount(2)

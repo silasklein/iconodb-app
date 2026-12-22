@@ -36,7 +36,7 @@ export function Secao({ id, titulo, contagem, aberta, aoAlternar, children }: Pr
           <span>{titulo}</span>
           <span className="secao-meta">
             {contagem !== null && contagem !== undefined && contagem !== '' && <span className="codigo">{contagem}</span>}
-            <Icon name={aberta ? 'recolher' : 'adicionar'} size={18} />
+            <Icon name={aberta ? 'recolher' : 'expandir'} size={18} />
           </span>
         </button>
       </h2>

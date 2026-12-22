@@ -201,7 +201,7 @@ export function Entrar() {
 
           <button type="button" className="entrar-botao" onClick={entrarComDropbox} disabled={ocupado}>
             Entrar com o Dropbox
-            <Icon name="proximo" size={18} />
+            <Icon name="detalhe" size={18} />
           </button>
 
           {!aberto && (

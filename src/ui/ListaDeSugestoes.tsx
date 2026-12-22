@@ -155,7 +155,7 @@ export function ListaDeSugestoes({ id, digitado, sugestoes, ativo, aoEscolher, v
           }}
         >
           <span>Ver todos os resultados para «{digitado.trim()}»</span>
-          <Icon name="proximo" size={18} />
+          <Icon name="detalhe" size={18} />
         </a>
       )}
     </div>

@@ -177,7 +177,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
             voltar a revisar, a explicação) abre no lugar com «Editar»; o estado já está na etiqueta de cima. */}
         <div className="detalhe-fila verbete-acoes">
           <button type="button" className="detalhe-botao-botao" aria-expanded={formaAberta} aria-controls={`editor-${id}`} onClick={() => setFormaAberta((a) => !a)}>
-            <Icon name="editarFicha" size={18} />
+            <Icon name={formaAberta ? 'confirmar' : 'editarFicha'} size={18} />
             {formaAberta ? 'Fechar a edição' : 'Editar'}
           </button>
           {mesclar.botao}

@@ -41,7 +41,7 @@ function GrupoDeFaceta({ faceta: f, aoAlternar }: { faceta: Faceta; aoAlternar: 
         <button type="button" className="faceta-topo" aria-expanded={aberta} aria-controls={corpo} onClick={alternar}>
           <span className="faceta-titulo">{f.rotulo}</span>
           {!aberta && resumo && <span className="faceta-resumo">{resumo}</span>}
-          <Icon name={aberta ? 'expandir' : 'detalhe'} size={16} />
+          <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />
         </button>
       </legend>
       <div id={corpo} className="faceta-corpo" hidden={!aberta}>

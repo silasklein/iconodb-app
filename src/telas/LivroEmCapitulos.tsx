@@ -91,7 +91,7 @@ export function LerNoCapitulo({ rota, rotulo, paginas = null, botao = false }: {
   if (!rota) return null
   return (
     <Link className={botao ? 'ler-paragrafos ler-paragrafos-botao' : 'ler-paragrafos'} to={rota}>
-      <Icon name="glossario" size={botao ? 18 : 16} />
+      <Icon name="livro" size={botao ? 18 : 16} />
       <span className="ler-paragrafos-rotulo">{rotulo}</span>
       {!botao && paginas && <span className="ler-paragrafos-intervalo"> {textoDasPaginas(paginas)}, em sequência</span>}
     </Link>

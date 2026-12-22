@@ -87,7 +87,7 @@ function GrupoSanfona({ id, rotulo, termos, nivel, apagado, children }: { id: st
     <section className="arvore-grupo" data-nivel={nivel} aria-label={rotulo}>
       <h3 className="arvore-grupo-topo">
         <button type="button" className="arvore-grupo-botao" aria-expanded={aberta} aria-controls={corpo} onClick={alternar} data-apagado={apagado ? '' : undefined}>
-          <Icon name={aberta ? 'expandir' : 'detalhe'} size={16} />
+          <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />
           <span className="arvore-grupo-rotulo">{rotulo}</span>
           <span className="codigo arvore-n">{numeroPtBr(termos)}</span>
         </button>
@@ -149,7 +149,7 @@ function Nivel({ ids, limite, profundidade, arvore, abertos, alternar, no, atual
             <div className="arvore-linha" style={{ paddingLeft: `${profundidade * 22}px` }} data-atual={id === atual ? '' : undefined}>
               {filhos.length > 0 ? (
                 <button type="button" className="arvore-seta" aria-expanded={aberto} aria-label={`${aberto ? 'Fechar' : 'Abrir'} ${x.rotulo}`} onClick={() => alternar(id)}>
-                  <Icon name={aberto ? 'expandir' : 'detalhe'} size={16} />
+                  <Icon name={aberto ? 'recolher' : 'expandir'} size={16} />
                 </button>
               ) : (
                 <span className="arvore-seta" aria-hidden="true" />

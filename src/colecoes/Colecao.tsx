@@ -323,7 +323,7 @@ function Titulo({
         <h1>{nome}</h1>
         <div className="colecao-titulo-botoes">
           <button ref={botao} type="button" className="colecao-acao" onClick={() => setRenomeando(true)}>
-            <Icon name="escrever" size={18} />
+            <Icon name="editarFicha" size={18} />
             Renomear
           </button>
           {/* Reserva a largura de «Salvar nome · Cancelar»: o título quebra do mesmo jeito com o campo aberto ou fechado. */}
@@ -386,7 +386,7 @@ function Titulo({
         </div>
         <span className="colecao-titulo-reserva" aria-hidden="true">
           <span className="colecao-acao">
-            <Icon name="escrever" size={18} />
+            <Icon name="editarFicha" size={18} />
             Renomear
           </span>
         </span>

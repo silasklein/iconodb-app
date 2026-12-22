@@ -591,7 +591,7 @@ export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDe
   const mox = (MINI.w - LARGURA_DA_EXTENSAO * ESCALA_DA_MINI) / 2
   const moy = (MINI.h - ALTURA_DA_EXTENSAO * ESCALA_DA_MINI) / 2
 
-  const botaoZoom = (rotulo: string, dica: string, tecla: string, icone: 'adicionar' | 'recolher', aoClicar: () => void, forma: 'cima' | 'baixo') => (
+  const botaoZoom = (rotulo: string, dica: string, tecla: string, icone: 'adicionar' | 'reduzir', aoClicar: () => void, forma: 'cima' | 'baixo') => (
     <button type="button" className={`mapa-botao mapa-zoom mapa-zoom-${forma}`} aria-label={rotulo} data-tip={dica} aria-keyshortcuts={tecla} onClick={aoClicar}>
       <Icon name={icone} />
     </button>
@@ -740,10 +740,10 @@ export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDe
           <div className="mapa-controles" role="toolbar" aria-label="Zoom do mapa">
             <div className="mapa-zoom-par">
               {botaoZoom('Aproximar', 'Aproximar (+)', '+', 'adicionar', () => zoomNoCentro(1.5), 'cima')}
-              {botaoZoom('Afastar', 'Afastar (−)', '-', 'recolher', () => zoomNoCentro(1 / 1.5), 'baixo')}
+              {botaoZoom('Afastar', 'Afastar (−)', '-', 'reduzir', () => zoomNoCentro(1 / 1.5), 'baixo')}
             </div>
             <button type="button" className="mapa-botao mapa-ver-tudo" data-tip="Ver tudo (0)" aria-keyshortcuts="0" onClick={verTudo}>
-              <Icon name="ampliar" size={18} />
+              <Icon name="ajustar" size={18} />
               Ver tudo
             </button>
           </div>
@@ -752,10 +752,10 @@ export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDe
         <div className="mapa-controles" role="toolbar" aria-label="Controles do mapa">
           <div className="mapa-zoom-par">
             {botaoZoom('Aproximar', 'Aproximar', '+', 'adicionar', () => zoomNoCentro(1.5), 'cima')}
-            {botaoZoom('Afastar', 'Afastar', '-', 'recolher', () => zoomNoCentro(1 / 1.5), 'baixo')}
+            {botaoZoom('Afastar', 'Afastar', '-', 'reduzir', () => zoomNoCentro(1 / 1.5), 'baixo')}
           </div>
           <button type="button" className="mapa-botao mapa-quadrado" aria-label="Ver tudo" data-tip="Ver tudo" aria-keyshortcuts="0" onClick={verTudo}>
-            <Icon name="ampliar" />
+            <Icon name="ajustar" />
           </button>
           <button type="button" className={`mapa-botao mapa-quadrado${comLimites ? ' mapa-botao-ligado' : ''}`} aria-label="Limites das regiões" aria-pressed={comLimites} data-tip="Limites das regiões" aria-keyshortcuts="r" onClick={() => setComLimites((l) => !l)}>
             <Icon name="limites" />

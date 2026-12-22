@@ -320,7 +320,7 @@ function EsteLivro({ livro, livros }: { livro: LivroNaBibliografia; livros: read
           {original.primeiro !== null && (
             <div className="detalhe-fila">
               <Link className="detalhe-botao" to={caminhoDoParagrafo(original.sigla, original.primeiro)}>
-                <Icon name="glossario" size={18} />
+                <Icon name="livro" size={18} />
                 Ler o § {original.primeiro}
               </Link>
             </div>
@@ -343,7 +343,7 @@ function EsteLivro({ livro, livros }: { livro: LivroNaBibliografia; livros: read
             </Link>
             {livro.primeiro !== null && (
               <Link className="detalhe-botao" to={caminhoDoParagrafo(livro.sigla, livro.primeiro)}>
-                <Icon name="glossario" size={18} />
+                <Icon name="livro" size={18} />
                 Ler o § {livro.primeiro}
               </Link>
             )}
@@ -430,7 +430,7 @@ export function ObraDetalhe({ id, pagina, voltarPara, computador }: Props) {
       {pub && (
         <div className="detalhe-fila">
           <Link className="detalhe-botao" to={`/obra/${encodeURIComponent(o.id)}/editar`}>
-            <Icon name="escrever" size={18} />
+            <Icon name="editarFicha" size={18} />
             Editar a obra
           </Link>
         </div>

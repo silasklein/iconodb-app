@@ -48,7 +48,7 @@ export const rotuloDaSecao = (obra: string, numero: string | null) => [obra, num
 export function LerOsParagrafos({ sigla, intervalo, rotulo, botao = false }: { sigla: string; intervalo: IntervaloDeParagrafos; rotulo: string; botao?: boolean }) {
   return (
     <Link className={botao ? 'ler-paragrafos ler-paragrafos-botao' : 'ler-paragrafos'} to={caminhoDoParagrafo(sigla, intervalo.primeiro)}>
-      <Icon name="glossario" size={botao ? 18 : 16} />
+      <Icon name="livro" size={botao ? 18 : 16} />
       <span className="ler-paragrafos-rotulo">{rotulo}</span>
       {!botao && <span className="ler-paragrafos-intervalo"> {textoDoIntervalo(intervalo)}, em sequência</span>}
     </Link>

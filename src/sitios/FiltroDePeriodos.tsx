@@ -41,7 +41,7 @@ export function FiltroDePeriodos({ contagens, total, ativos, aoAlternar, aoLimpa
           Período
           {marcados.length > 0 && <span className="periodos-marcados"> · {marcados.join(', ')}</span>}
         </span>
-        <Icon name={aberto ? 'recolher' : 'adicionar'} size={18} />
+        <Icon name={aberto ? 'recolher' : 'expandir'} size={18} />
       </button>
       <div id={id} className="regioes-filtro periodos-filtro" role="group" aria-label="Filtrar por período" aria-busy={carregando || undefined} hidden={!aberto}>
         <button type="button" className="regiao-chip hit" aria-pressed={ativos.size === 0} aria-label={carregando ? 'Todos, carregando' : `Todos, ${sitios(total)}`} onClick={aoLimpar}>

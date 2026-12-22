@@ -95,6 +95,7 @@
 .busca-link {
   display: inline-flex;
   align-items: center;
+  gap: 2px;
   min-height: var(--alvo-toque);
   border: 0;
   background: none;

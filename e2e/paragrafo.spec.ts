@@ -134,7 +134,7 @@ test('o § aberto por link direto: sem origem; no celular o Voltar vai à seçã
   await expect(page.getByRole('region', { name: 'Figuras citadas' })).toHaveCount(0)
   const pe = page.getByRole('navigation', { name: '§ anterior e seguinte' })
   await expect(pe.getByRole('link')).toHaveCount(1)
-  await expect(pe.getByRole('link')).toContainText('§ 2 ›')
+  await expect(pe.getByRole('link')).toContainText('§ 2 →')
   if (celular(page)) await expect(page.getByRole('link', { name: 'Voltar ao capítulo' })).toHaveAttribute('href', '#/grupo/GR-TESTEG-01')
   await semRolagemHorizontal(page, 'o § 1')
 })

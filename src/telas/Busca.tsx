@@ -26,6 +26,7 @@ import { useEstado } from '../usuario/estado'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { LinhaSanfona } from '../ui/Sanfona'
+import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
@@ -264,9 +265,7 @@ export function Busca() {
           <span>
             <span className="busca-etiqueta-chave">{ROTULO_DA_CHAVE[e.chave]}:</span> {e.rotulo}
           </span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
+          <Icon name="fechar" size={16} />
         </button>
       ))}
       <button type="button" className="busca-limpar hit" onClick={limparFiltros}>
@@ -388,7 +387,8 @@ export function Busca() {
                       {escopo === 'tudo' && resultado.paragrafos.length > 0 && !computador && (
                         <p className="busca-no-texto">
                           <button type="button" className="busca-link" onClick={() => ir({ escopo: 'texto' }, false)}>
-                            {comPaginas ? 'No texto' : 'Nos §§'}: {contarNoTexto(resultado.paragrafos.length)} →
+                            {comPaginas ? 'No texto' : 'Nos §§'}: {contarNoTexto(resultado.paragrafos.length)}
+                            <Icon name="detalhe" size={16} />
                           </button>
                         </p>
                       )}

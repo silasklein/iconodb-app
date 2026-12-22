@@ -196,7 +196,7 @@ export function ConteudoSkc({ h, regiaoAcesa, textos, rotulosDasFontes }: Props)
       </div>
       <div className="hipotese-skc-mais">
         <button type="button" className="texto-editavel-botao" aria-expanded={editando} onClick={() => setEditando((e) => !e)}>
-          <Icon name="editarFicha" size={16} />
+          <Icon name={editando ? 'confirmar' : 'editarFicha'} size={16} />
           {editando ? 'Pronto' : 'Editar a hipótese'}
         </button>
         <button type="button" className="texto-editavel-botao" onClick={() => gravar(excluirHipotese(h.id))}>
