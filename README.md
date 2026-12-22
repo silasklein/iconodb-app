@@ -283,7 +283,7 @@ O service worker (`vite-plugin-pwa`, gerado no `npm run build`) guarda no aparel
 
 Versão nova do app: o service worker novo espera; aparece "Nova versão disponível" e o app recarrega só quando o usuário toca em Recarregar (feche antes as outras abas do app).
 
-Os ícones (192, 512, 512 "maskable" e o `apple-touch-icon` de 180) são o logo SKC, preto sobre quadrado branco, em escala inteira e com margens iguais (decisão 21: pixel perfeito). Para refazê-los: `npm run icones`.
+Os ícones (192, 512, 512 "maskable" e o `apple-touch-icon` de 180) são o logo SKC, preto sobre quadrado branco, em pixels inteiros, espelhado e com margens iguais (decisão 21: pixel perfeito); desde 22/12/2026 o símbolo tem 80% do tamanho antigo. Para refazê-los: `npm run icones`.
 
 ## Publicação
 
