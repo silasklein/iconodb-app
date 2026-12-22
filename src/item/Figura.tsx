@@ -1,5 +1,5 @@
 import { linguaDaObra } from '../banco/linguas'
-import { Fragment, useId, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { paragrafosQueCitam } from '../banco/consultas'
@@ -7,6 +7,7 @@ import { secoesQueCitam } from '../banco/leitura'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { caminhoDoParagrafo, destaqueDaFigura, destaqueDaForma } from '../banco/paragrafos'
 import type { CampoDoCatalogo, ItemDaFonte, LugarDoAchado, ObjetoResumo, ParagrafoQueCita, ReferenciaBibliografica, SecaoQueCita, SitioDoItem } from '../banco/tipos'
+import { Icon } from '../ui/Icon'
 import { useCarregar } from '../ui/useCarregar'
 import { acharLinks } from './links'
 import { montarTrechos } from './trechos'
@@ -98,6 +99,39 @@ export function CreditoDaFigura({
   )
 }
 
+/**
+ * O título de «Discutida em N §§» ou «N seções». `fechada` (no celular, quando a peça tem outras leituras; 22/12/2026): um botão
+ * que abre a lista aqui mesmo.
+ */
+function Discutida({ titulo, fechada, classe = 'discutida', children }: { titulo: string; fechada: boolean; classe?: string; children: ReactNode }) {
+  const id = useId()
+  const [aberta, setAberta] = useState(false)
+  if (!fechada)
+    return (
+      <>
+        <p className="discutida-titulo" id={id}>
+          {titulo}
+        </p>
+        <ul className={classe} aria-labelledby={id}>
+          {children}
+        </ul>
+      </>
+    )
+  return (
+    <>
+      <button type="button" className="discutida-abrir" id={id} aria-expanded={aberta} aria-controls={aberta ? `${id}-lista` : undefined} onClick={() => setAberta((a) => !a)}>
+        {titulo}
+        <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />
+      </button>
+      {aberta && (
+        <ul className={classe} id={`${id}-lista`} aria-labelledby={id}>
+          {children}
+        </ul>
+      )}
+    </>
+  )
+}
+
 const quantosParagrafos = (n: number) => `${n} ${n === 1 ? '§' : '§§'}`
 
 /** A frase com a referência à figura destacada («(fig. 3b)», tela 1; `destaqueDaFigura`), ou inteira se não a acha. */
@@ -122,21 +156,18 @@ export function DiscutidaEm({
   citacoes,
   figura = null,
   caminhoDoNoLivro = null,
+  fechada = false,
 }: {
   citacoes: readonly ParagrafoQueCita[]
   figura?: Pick<ItemDaFonte['referencia'], 'numero' | 'sufixo'> | null
   /** O caminho que «No livro» já mostra («III. … › 1. …»): o § que está nele não o repete (O-3, 04/12/2026). */
   caminhoDoNoLivro?: string | null
+  fechada?: boolean
 }) {
   const mesmo = (c: ParagrafoQueCita) => caminhoDoNoLivro !== null && normalizarCaminho(c.caminho.slice(1).join(' › ')) === normalizarCaminho(caminhoDoNoLivro)
-  const id = useId()
   if (citacoes.length === 0) return <p className="discutida-vazia">Nenhum § cita esta figura.</p>
   return (
-    <>
-      <p className="discutida-titulo" id={id}>
-        Discutida em {quantosParagrafos(citacoes.length)}
-      </p>
-      <ul className="discutida" aria-labelledby={id}>
+    <Discutida titulo={`Discutida em ${quantosParagrafos(citacoes.length)}`} fechada={fechada}>
         {citacoes.map((c) => (
           <li key={`${c.sigla}|${c.numero}`}>
             <LinkComOrigem to={caminhoDoParagrafo(c.sigla, c.numero)}>
@@ -150,8 +181,7 @@ export function DiscutidaEm({
             </LinkComOrigem>
           </li>
         ))}
-      </ul>
-    </>
+    </Discutida>
   )
 }
 
@@ -181,20 +211,17 @@ export function DiscutidaEmSecoes({
   citacoes,
   formas,
   oQue = 'esta figura',
+  fechada = false,
 }: {
   citacoes: readonly SecaoQueCita[]
   formas: readonly string[]
   /** «esta figura» ou «esta peça» (a peça do catálogo, 29/11/2026). */
   oQue?: string
+  fechada?: boolean
 }) {
-  const id = useId()
   if (citacoes.length === 0) return <p className="discutida-vazia">Nenhuma seção cita {oQue}.</p>
   return (
-    <>
-      <p className="discutida-titulo" id={id}>
-        Discutida em {quantasSecoes(citacoes.length)}
-      </p>
-      <ul className="discutida discutida-secoes" aria-labelledby={id}>
+    <Discutida titulo={`Discutida em ${quantasSecoes(citacoes.length)}`} fechada={fechada} classe="discutida discutida-secoes">
         {citacoes.map((c) => (
           <li key={`${c.sigla}|${c.localizador}`}>
             <LinkComOrigem to={c.rota}>
@@ -208,8 +235,7 @@ export function DiscutidaEmSecoes({
             </LinkComOrigem>
           </li>
         ))}
-      </ul>
-    </>
+    </Discutida>
   )
 }
 
@@ -218,13 +244,13 @@ export function DiscutidaEmSecoes({
  * «Discutida em» à direita. `credito`: na peça juntada (o objeto que também está noutro livro), o crédito da figura vem aqui,
  * porque a ficha é a do outro livro.
  */
-export function VozDaFigura({ item, credito = null, caminhoDoNoLivro = null }: { item: ItemDaFonte; credito?: ReactNode; caminhoDoNoLivro?: string | null }) {
-  if (item.emCapitulos) return <VozDaFiguraDoCapitulo item={item} credito={credito} />
-  return <VozDaFiguraDosParagrafos item={item} credito={credito} caminhoDoNoLivro={caminhoDoNoLivro} />
+export function VozDaFigura({ item, credito = null, caminhoDoNoLivro = null, fechada = false }: { item: ItemDaFonte; credito?: ReactNode; caminhoDoNoLivro?: string | null; fechada?: boolean }) {
+  if (item.emCapitulos) return <VozDaFiguraDoCapitulo item={item} credito={credito} fechada={fechada} />
+  return <VozDaFiguraDosParagrafos item={item} credito={credito} caminhoDoNoLivro={caminhoDoNoLivro} fechada={fechada} />
 }
 
 /** A figura do livro em capítulos (tela 3 da Nunn): «Nunn» e «Tf. 9,1» à esquerda, «Discutida em N seções» à direita. */
-function VozDaFiguraDoCapitulo({ item, credito }: { item: ItemDaFonte; credito: ReactNode }) {
+function VozDaFiguraDoCapitulo({ item, credito, fechada }: { item: ItemDaFonte; credito: ReactNode; fechada: boolean }) {
   const carga = useCarregar(() => secoesQueCitam(item.id), item.id)
   const livro = rotuloDoLivro(item.publicacao)
   const numero = item.origem.startsWith(`${livro} `) ? item.origem.slice(livro.length + 1) : numeroDaFigura(item)
@@ -236,7 +262,7 @@ function VozDaFiguraDoCapitulo({ item, credito }: { item: ItemDaFonte; credito: 
           <span className="leitura-numero">{numero}</span>
         </div>
         <div className="leitura-corpo" aria-busy={carga.fase === 'carregando' || undefined}>
-          {carga.fase === 'ok' && <DiscutidaEmSecoes citacoes={carga.dados} formas={item.apelidos} />}
+          {carga.fase === 'ok' && <DiscutidaEmSecoes citacoes={carga.dados} formas={item.apelidos} fechada={fechada} />}
           {carga.fase === 'erro' && <p className="discutida-vazia">Não foi possível ler as seções que citam esta figura.</p>}
           {credito && <p className="figura-voz-credito">Crédito: {credito}</p>}
         </div>
@@ -251,12 +277,20 @@ function VozDaFiguraDoCapitulo({ item, credito }: { item: ItemDaFonte; credito: 
  * «Discutida em N seções» à direita, com a frase de cada seção e o link a ela. Nas peças com descrição no catálogo, vem
  * depois da descrição.
  */
-export function VozDaPecaDoCapitulo({ item }: { item: ItemDaFonte }) {
+export function VozDaPecaDoCapitulo({ item, fechada = false, junto = false }: { item: ItemDaFonte; fechada?: boolean; /** Dentro da leitura do mesmo livro (no celular, 22/12/2026): só a linha «Discutida em», sem repetir a sigla. */ junto?: boolean }) {
   const carga = useCarregar(() => secoesQueCitam(item.id), item.id)
   const livro = rotuloDoLivro(item.publicacao)
   const numero = item.origem.startsWith(`${livro} `) ? item.origem.slice(livro.length + 1) : item.origem
   // o texto cita a peça pela prancha («Tf. 43,12») ou pelo número do catálogo («Nr. 12»), como `secoesQueCitam` acha a frase
   const formas = [...item.apelidos, ...(item.referencia.numero ? [`Nr. ${item.referencia.numero}${item.referencia.sufixo ?? ''}`] : [])]
+  if (junto)
+    return carga.fase === 'ok' && carga.dados.length > 0 ? (
+      <OrigemDosLinks rotulo={item.origem}>
+        <div className="discutida-junto" role="group" aria-label={`${item.origem}: discutida no texto`}>
+          <DiscutidaEmSecoes citacoes={carga.dados} formas={formas} oQue="esta peça" fechada={fechada} />
+        </div>
+      </OrigemDosLinks>
+    ) : null
   return (
     <OrigemDosLinks rotulo={item.origem}>
       <div className="leitura figura-voz" role="group" aria-label={`${item.origem}: discutida no texto`}>
@@ -265,7 +299,7 @@ export function VozDaPecaDoCapitulo({ item }: { item: ItemDaFonte }) {
           <span className="leitura-numero">{numero}</span>
         </div>
         <div className="leitura-corpo" aria-busy={carga.fase === 'carregando' || undefined}>
-          {carga.fase === 'ok' && <DiscutidaEmSecoes citacoes={carga.dados} formas={formas} oQue="esta peça" />}
+          {carga.fase === 'ok' && <DiscutidaEmSecoes citacoes={carga.dados} formas={formas} oQue="esta peça" fechada={fechada} />}
           {carga.fase === 'erro' && <p className="discutida-vazia">Não foi possível ler as seções que citam esta peça.</p>}
         </div>
       </div>
@@ -277,7 +311,7 @@ export function VozDaPecaDoCapitulo({ item }: { item: ItemDaFonte }) {
 export const pecasDoCapituloDe = (itens: readonly ItemDaFonte[]): ItemDaFonte[] => itens.filter((i) => i.tipo === 'catalog' && i.emCapitulos === true)
 
 /** A figura do livro em parágrafos (o GGG): «Discutida em N §§». */
-function VozDaFiguraDosParagrafos({ item, credito, caminhoDoNoLivro }: { item: ItemDaFonte; credito: ReactNode; caminhoDoNoLivro: string | null }) {
+function VozDaFiguraDosParagrafos({ item, credito, caminhoDoNoLivro, fechada }: { item: ItemDaFonte; credito: ReactNode; caminhoDoNoLivro: string | null; fechada: boolean }) {
   const carga = useCarregar(() => paragrafosQueCitam(item.id), item.id)
   return (
     <OrigemDosLinks rotulo={rotuloDaOrigem(item)}>
@@ -287,7 +321,7 @@ function VozDaFiguraDosParagrafos({ item, credito, caminhoDoNoLivro }: { item: I
           <span className="leitura-numero">{numeroDaFigura(item)}</span>
         </div>
         <div className="leitura-corpo" aria-busy={carga.fase === 'carregando' || undefined}>
-          {carga.fase === 'ok' && <DiscutidaEm citacoes={carga.dados} figura={item.referencia} caminhoDoNoLivro={caminhoDoNoLivro} />}
+          {carga.fase === 'ok' && <DiscutidaEm citacoes={carga.dados} figura={item.referencia} caminhoDoNoLivro={caminhoDoNoLivro} fechada={fechada} />}
           {carga.fase === 'erro' && <p className="discutida-vazia">Não foi possível ler os §§ que citam esta figura.</p>}
           {credito && <p className="figura-voz-credito">Crédito: {credito}</p>}
         </div>

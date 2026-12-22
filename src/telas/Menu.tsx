@@ -1,22 +1,18 @@
-import { useEffect, useRef, useState, type KeyboardEvent as TeclaDoReact, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent as TeclaDoReact, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useAtalhos } from '../app/useAtalhos'
 import { useBandeja } from '../comparar/useBandeja'
-import { sitios } from '../banco/consultas'
-import { useSitiosSkc } from '../sitios/doUsuario'
-import { useDestinosDosSitios } from '../sitios/useResolucao'
-import { Icon } from '../ui/Icon'
+import { Icon, type IconName } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { IconeDeSincronizacao } from '../ui/IconeDeSincronizacao'
-import { numeroPtBr } from '../ui/numero'
+import { textoDePendencias } from '../ui/numero'
+import { SECOES, secaoDoCaminho } from '../ui/secoes'
 import { usePendencias } from '../ui/usePendencias'
 import { textoCurtoDaUltima, textosDoEstado } from '../usuario/textosDaSync'
 import { atalhoDeSalvar, useSincronizacao } from '../usuario/useSincronizacao'
 import { BotaoSalvar } from './Sincronizacao'
 import './Menu.css'
-
-export const MSG_PROXIMA_VERSAO = 'na próxima versão'
 
 interface Props {
   /** "folha": a folha de baixo do celular (Menu.dc.html). "popover": o mesmo conteúdo, preso à barra superior. */
@@ -33,8 +29,8 @@ const FOCAVEIS = 'a[href], button:not([disabled]), input, select, textarea, [tab
  * Um diálogo modal: o foco começa nele e não sai (Tab dá a volta), Esc fecha, tocar no fundo fecha,
  * o resto da tela fica inerte e o foco volta ao gatilho ao fechar.
  *
- * Revisão (com a contagem), Comparar (com o contador "n/4"), Minhas notas, Sítios, Cópias e exportação, Excluídos e "Atalhos e convenções" funcionam; Ajustes
- * aparece desabilitado, "na próxima versão". Embaixo, a seção Sincronização (2B).
+ * Em cima, as cinco seções, com os ícones da barra do computador (navegação A, 22/12/2026; o ponto na Revisão diz que há casos);
+ * embaixo, o resto, cada linha com o seu ícone, e a seção Sincronização (2B).
  */
 /** A seção Sincronização do Menu (Menu.dc.html): o link para a tela, o estado e "Salvar e sincronizar". */
 function SecaoDeSincronizacao({ aoFechar }: { aoFechar: () => void }) {
@@ -67,22 +63,7 @@ export function Menu({ variante, aoFechar, gatilho }: Props) {
   const fechar = useRef(aoFechar)
   fechar.current = aoFechar
   const pend = usePendencias()
-  const [sitiosDoLivro, setSitiosDoLivro] = useState<readonly string[] | null>(null)
-  const sitiosDoUsuario = useSitiosSkc()
-  // Parte 2C, bloco 2: conta como a lista dos sítios — um sítio do livro mesclado em outro não conta.
-  const destinos = useDestinosDosSitios()
   const bandeja = useBandeja()
-
-  useEffect(() => {
-    let vivo = true
-    sitios().then(
-      (s) => vivo && setSitiosDoLivro(s.map((x) => x.id)),
-      () => undefined,
-    )
-    return () => {
-      vivo = false
-    }
-  }, [])
 
   // O foco entra no menu; o resto da tela fica inerte; ao sair, o foco volta a quem abriu.
   useEffect(() => {
@@ -115,26 +96,15 @@ export function Menu({ variante, aoFechar, gatilho }: Props) {
     }
   }
 
-  const total = sitiosDoLivro === null ? null : sitiosDoLivro.filter((id) => !destinos?.has(id)).length + sitiosDoUsuario.length
-  const sitiosMeta = total === null ? null : `${numeroPtBr(total)} ${total === 1 ? 'sítio' : 'sítios'}`
-  const revisaoMeta = pend === null ? null : `${numeroPtBr(pend.total)} ${pend.total === 1 ? 'caso' : 'casos'}`
+  const secao = secaoDoCaminho(useLocation().pathname)
+  const pendencias = pend !== null && pend.total > 0 ? textoDePendencias(pend.total) : null
 
-  const link = (to: string, rotulo: string, meta: ReactNode, opcoes: { forte?: boolean; atalho?: string } = {}) => (
-    <Link
-      to={to}
-      className={`menu-item${opcoes.forte ? ' menu-item-forte' : ''}`}
-      aria-keyshortcuts={opcoes.atalho}
-      onClick={aoFechar}
-    >
+  const linha = (to: string, icone: IconName, rotulo: string, meta: ReactNode = null, atalho?: string) => (
+    <Link to={to} className="menu-item" aria-keyshortcuts={atalho} onClick={aoFechar}>
+      <Icon name={icone} size={20} />
       <span className="menu-item-nome">{rotulo}</span>
-      {meta !== null && <span className={`menu-item-meta${opcoes.atalho ? ' codigo' : ''}`}>{meta}</span>}
+      {meta !== null && <span className="menu-item-meta codigo">{meta}</span>}
     </Link>
-  )
-  const desabilitado = (rotulo: string) => (
-    <button type="button" className="menu-item" disabled>
-      <span className="menu-item-nome">{rotulo}</span>
-      <span className="menu-item-meta">{MSG_PROXIMA_VERSAO}</span>
-    </button>
   )
 
   return createPortal(
@@ -154,15 +124,30 @@ export function Menu({ variante, aoFechar, gatilho }: Props) {
           <IconButton icon="fechar" label="Fechar o menu" shortcut="Escape" shortcutLabel="Esc" onClick={aoFechar} />
         </div>
         <nav aria-label="Menu" className="menu-lista">
-          {link('/revisao', 'Revisão', revisaoMeta, { forte: true })}
-          {link('/objeto/novo', 'Novo objeto', 'SKC')}
-          {link('/comparar', 'Comparar', bandeja.contador)}
-          {link('/notas', 'Minhas notas', null)}
-          {link('/sitios', 'Sítios', sitiosMeta)}
-          {desabilitado('Ajustes')}
-          {link('/copias', 'Cópias e exportação', 'cópias e arquivos')}
-          {link('/excluidos', 'Excluídos', 'restaurar o que foi excluído')}
-          {link('/atalhos', 'Atalhos e convenções', '?', { atalho: '?' })}
+          <div className="menu-secoes">
+            {SECOES.map((s) => (
+              <Link
+                key={s.chave}
+                to={`/${s.chave}`}
+                className="menu-secao"
+                aria-current={secao === s.chave ? 'page' : undefined}
+                aria-label={s.chave === 'revisao' && pendencias ? `${s.rotulo}, ${pendencias}` : undefined}
+                onClick={aoFechar}
+              >
+                <span className="menu-secao-icone">
+                  <Icon name={s.icone} size={24} />
+                  {s.chave === 'revisao' && pendencias && <span className="menu-secao-ponto" aria-hidden="true" />}
+                </span>
+                {s.rotulo}
+              </Link>
+            ))}
+          </div>
+          {linha('/objeto/novo', 'adicionar', 'Novo objeto', 'SKC')}
+          {linha('/comparar', 'comparar', 'Comparar', bandeja.contador)}
+          {linha('/notas', 'notas', 'Minhas notas')}
+          {linha('/copias', 'baixar', 'Cópias e exportação')}
+          {linha('/excluidos', 'excluir', 'Excluídos')}
+          {linha('/atalhos', 'legenda', 'Atalhos e convenções', variante === 'popover' ? '?' : null, '?')}
         </nav>
         <SecaoDeSincronizacao aoFechar={aoFechar} />
       </div>

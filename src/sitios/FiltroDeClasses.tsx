@@ -40,7 +40,7 @@ export function FiltroDeClasses({ contagens, total, ativas, aoAlternar, aoLimpar
           Classe do artefato
           {marcadas.length > 0 && <span className="periodos-marcados"> · {marcadas.join(', ')}</span>}
         </span>
-        <Icon name={aberto ? 'recolher' : 'adicionar'} size={18} />
+        <Icon name={aberto ? 'recolher' : 'expandir'} size={18} />
       </button>
       <div id={id} className="regioes-filtro periodos-filtro" role="group" aria-label="Filtrar por classe do artefato" aria-busy={carregando || undefined} hidden={!aberto}>
         <button type="button" className="regiao-chip hit" aria-pressed={ativas.size === 0} aria-label={carregando ? 'Todas, carregando' : `Todas, ${sitios(total)}`} onClick={aoLimpar}>

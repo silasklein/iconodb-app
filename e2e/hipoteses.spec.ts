@@ -97,7 +97,7 @@ test('hipótese SKC de um trecho, a posição sobre a do livro e uma região nov
   await expect(marca).toHaveText(/estrela de prova/)
   await marca.click()
   const painel = page.getByRole('dialog', { name: 'Hipótese estrela de prova' })
-  await expect(painel).toContainText('Iconológico · possível · SKC')
+  await expect(painel.locator('.painel-hipotese-etiqueta')).toHaveText(/^Iconológico\s+possível\s+SKC$/)
   await expect(painel).toContainText('»estrela de prova«')
   // A justificativa lida limpa: o número solto (decisão 40) vira link.
   await expect(painel.getByRole('link', { name: 'CA00004' })).toBeVisible()

@@ -111,8 +111,6 @@ interface PropsDaLinha {
   selecionado: boolean
   aoDestacar: (id: string | null) => void
   aoMostrar: (id: string) => void
-  /** O computador usa a mira (PC-SitiosMapa); o celular, o alfinete (SitiosMapa). */
-  computador: boolean
   /** Com período marcado, os objetos do sítio nesses períodos: a linha mostra «9/31» (decisão do usuário, 29/11/2026). */
   nosPeriodos: number | null
   /** Com classe marcada (04/12/2026), o leitor de tela ouve «nos filtros marcados». */
@@ -123,7 +121,7 @@ interface PropsDaLinha {
  * Uma linha da lista: o nome, a coordenada em graus e quantos objetos há lá, e «Mostrar no mapa» (PC-SitiosMapa.dc.html,
  * SitiosMapa.dc.html): leva ao ponto do sítio no mapa interno. Passar o mouse acende o ponto (e o ponto acende a linha).
  */
-const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, aoDestacar, aoMostrar, computador, nosPeriodos, comClasse = false }: PropsDaLinha) {
+const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, aoDestacar, aoMostrar, nosPeriodos, comClasse = false }: PropsDaLinha) {
   const comCoordenada = s.lat !== null && s.lon !== null
   return (
     <div
@@ -155,7 +153,7 @@ const LinhaDoSitio = memo(function LinhaDoSitio({ s, atual, aceso, selecionado, 
       )}
       {comCoordenada ? (
         <button type="button" className="icon-button sitio-mapa sitio-mostrar" aria-label={`Mostrar ${s.nome} no mapa`} data-tip="Mostrar no mapa" onClick={() => aoMostrar(s.id)}>
-          <Icon name={computador ? 'mira' : 'alfinete'} />
+          <Icon name="mapa" />
         </button>
       ) : (
         <span className="sitio-mapa" aria-hidden="true" />
@@ -529,7 +527,6 @@ export function Sitios() {
                 selecionado={selecionados.has(e.item.id)}
                 aoDestacar={aoDestacarLinha}
                 aoMostrar={aoMostrar}
-                computador={computador}
                 nosPeriodos={periodosAtivos.size > 0 || classesAtivas.size > 0 ? nosFiltros(e.item) : null}
                 comClasse={classesAtivas.size > 0}
               />
@@ -553,7 +550,7 @@ export function Sitios() {
                           {numeroPtBr(g.entradas.length)} {g.entradas.length === 1 ? 'sítio' : 'sítios'}
                         </small>
                       </span>
-                      <Icon name={aberta ? 'recolher' : 'adicionar'} />
+                      <Icon name={aberta ? 'recolher' : 'expandir'} />
                     </button>
                   </h2>
                   {aberta && linhas}

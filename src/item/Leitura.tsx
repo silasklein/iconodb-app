@@ -11,6 +11,8 @@ import { useTextoNaTela } from '../hipoteses/textosNaTela'
 import { MarcadorDeNivel } from '../ui/MarcadorDeNivel'
 import { usePodePassarOMouse } from '../ui/usePodePassarOMouse'
 import { posicaoDaPrevia, type Retangulo } from './posicaoDaPrevia'
+import { LerTudo } from '../ui/LerTudo'
+import { useBreakpoint } from '../ui/useBreakpoint'
 import { partesDaFonte, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, type ResumoDaHipotese } from './rotulos'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type ItemDaAncora, type LinkNoTexto, type ParteDaAncora, type Peca } from './trechos'
 import { linguaDaObra, nomeDaLingua } from '../banco/linguas'
@@ -50,6 +52,8 @@ interface Props {
    * prévia fica sem essa linha.
    */
   resumoDaHipotese?: (id: string) => ResumoDaHipotese | null
+  /** Embaixo do texto, na mesma leitura («Discutida em N seções» do mesmo livro, no celular). */
+  depois?: ReactNode
   /** As âncoras das hipóteses SKC no ORIGINAL (`lingua: "de"`), desenhadas quando o original está à vista. */
   ancorasDoOriginal?: readonly Ancora[]
 }
@@ -60,8 +64,9 @@ interface Props {
  * abrem o painel (`?hipotese=<id>`, trocando a entrada do histórico), e citações e números
  * levam à obra e ao item. Em alemão (`idioma="de"`), só o original, sem marcas.
  */
-export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTrecho, termos, ancoras, links = SEM_LINKS, idioma = 'pt', hipoteseAtiva = null, aoAbrirHipotese, trechoId, ancorasDoOriginal = SEM_ANCORAS, resumoDaHipotese }: Props) {
+export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTrecho, termos, ancoras, links = SEM_LINKS, idioma = 'pt', hipoteseAtiva = null, aoAbrirHipotese, trechoId, ancorasDoOriginal = SEM_ANCORAS, resumoDaHipotese, depois }: Props) {
   const { sigla, resto } = partesDaFonte(fonte, publicacao)
+  const celular = useBreakpoint() === 'celular'
   const lingua = linguaDoTrecho ?? linguaDaObra(publicacao)
   const emPortugues = idioma === 'pt' && texto !== null
   const pecas = useMemo(() => (texto === null ? [] : montarTrechos(texto, { termos, ancoras, links })), [texto, termos, ancoras, links])
@@ -88,24 +93,35 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
       </div>
       <div className="leitura-corpo">
         {idioma === 'pt' && texto === null && <p className="leitura-aviso">Sem tradução ainda; o original, em {nomeDaLingua(lingua)}.</p>}
-        {emPortugues ? (
-          <p className="leitura-texto" lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
-            {comInicios(pecas).map(([p, b], i) => (
-              <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} exibir={exibir} resumoDaHipotese={resumoDaHipotese} />
-            ))}
-          </p>
-        ) : (
-          // Sem âncoras, o original é um texto só: o próprio parágrafo diz que ele começa em 0 do texto guardado.
-          <p className="leitura-texto" lang={lingua} data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal ? undefined : 0}>
-            {pecasDoOriginal
-              ? comInicios(pecasDoOriginal).map(([p, b], i) => <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />)
-              : original}
-          </p>
-        )}
+        {/* No celular, um texto comprido começa cortado (22/12/2026); uma hipótese aberta que está nele o abre inteiro. */}
+        <LerTudo
+          altura={ALTURA_DO_COMECO}
+          ativo={celular}
+          aberto={hipoteseAtiva !== null && [...ancoras, ...ancorasDoOriginal].some((x) => x.hipoteseId === hipoteseAtiva)}
+        >
+          {emPortugues ? (
+            <p className="leitura-texto" lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
+              {comInicios(pecas).map(([p, b], i) => (
+                <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} exibir={exibir} resumoDaHipotese={resumoDaHipotese} />
+              ))}
+            </p>
+          ) : (
+            // Sem âncoras, o original é um texto só: o próprio parágrafo diz que ele começa em 0 do texto guardado.
+            <p className="leitura-texto" lang={lingua} data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal ? undefined : 0}>
+              {pecasDoOriginal
+                ? comInicios(pecasDoOriginal).map(([p, b], i) => <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />)
+                : original}
+            </p>
+          )}
+        </LerTudo>
+        {depois}
       </div>
     </div>
   )
 }
+
+/** O começo de uma leitura comprida no celular: umas dez linhas (16 px × 1,55). */
+const ALTURA_DO_COMECO = 248
 
 /** O tamanho da peça no texto guardado (as peças, juntas, recompõem o texto). */
 const tamanho = (p: Peca) => (p.tipo === 'ancora' ? p.partes.reduce((n, x) => n + x.texto.length, 0) : p.texto.length)

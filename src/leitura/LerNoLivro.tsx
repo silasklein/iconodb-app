@@ -34,7 +34,7 @@ interface Props {
 export function BotaoDaLeitura({ para, rotulo, cheio = false, rotuloAcessivel, estado }: Props & { estado?: unknown }) {
   return (
     <LinkComOrigem className={cheio ? 'ler-no-livro ler-no-livro-cheio' : 'ler-no-livro'} to={para} aria-label={rotuloAcessivel} state={estado}>
-      <Icon name="glossario" size={18} />
+      <Icon name="livro" size={18} />
       <span>{rotulo}</span>
     </LinkComOrigem>
   )

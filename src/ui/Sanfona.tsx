@@ -25,7 +25,7 @@ export function SecaoSanfona({ id, titulo, padrao, contagem, rotulo, forcarAbert
         <button type="button" className="sanfona-botao" aria-expanded={aberta} aria-controls={corpo} disabled={forcarAberta} onClick={alternar}>
           <span className="sanfona-titulo">{titulo}</span>
           {contagem !== undefined && <span className="sanfona-contagem">{contagem}</span>}
-          {!forcarAberta && <Icon name={aberta ? 'expandir' : 'detalhe'} size={16} />}
+          {!forcarAberta && <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />}
         </button>
       </h2>
       <div id={corpo} className="sanfona-secao-corpo" hidden={!aberta}>
@@ -42,7 +42,7 @@ export function LinhaSanfona({ id, titulo, padrao, resumo, children }: Props & {
   return (
     <div className="sanfona-linha">
       <button type="button" className="sanfona-botao" aria-expanded={aberta} aria-controls={corpo} onClick={alternar}>
-        <Icon name={aberta ? 'expandir' : 'detalhe'} size={16} />
+        <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />
         <span>{titulo}</span>
         {!aberta && resumo && (
           <span className="sanfona-linha-resumo" aria-hidden="true">

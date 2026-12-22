@@ -7,8 +7,9 @@
 }
 .exp-topo {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  padding: max(16px, env(safe-area-inset-top)) 12px 0;
+  padding: max(16px, env(safe-area-inset-top)) 8px 0;
 }
 .exp-corpo {
   display: flex;

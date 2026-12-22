@@ -104,6 +104,9 @@
 /* O motivo principal da peça só da CSSL, embaixo do título (O-6, 04/12/2026). */
 .item-motivo {
   margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
   font-size: 17px;
   line-height: 1.35;
   color: var(--secundario);
@@ -139,7 +142,7 @@
   text-underline-offset: 3px;
 }
 .item-imagem {
-  margin-top: 28px;
+  margin-top: 20px;
 }
 .item-leituras {
   display: flex;

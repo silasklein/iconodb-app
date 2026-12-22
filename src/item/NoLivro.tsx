@@ -1,10 +1,11 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
-import { OrigemDosLinks } from '../app/OrigemDosLinks'
+import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { lugarNoLivroEmCapitulos, passoDoItem } from '../banco/leitura'
 import type { NoLivro as LugarNoLivro } from '../banco/tipos'
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
 import { rotuloDoLivro } from '../leitura/rotulos'
+import { Icon } from '../ui/Icon'
 import { useCarregar } from '../ui/useCarregar'
 import { chaveDaObra, rotuloDaObra, tituloDoGrupo, type TituloDoLivro as Titulo } from '../telas/obras'
 import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
@@ -39,9 +40,28 @@ export function caminhoNoLivroEmTexto(l: LugarNoLivro, idioma: Idioma): string {
  * A linha do catálogo leva, embaixo, «Ler no livro» (Tarefa 5 da leitura): o passo da entrada do item na leitura da obra.
  * `origens`: o rótulo de cada item do objeto («TESTE I: 3»), a origem que o botão leva à leitura.
  */
-export function NoLivro({ lugares, idioma, origens }: { lugares: readonly LugarNoLivro[]; idioma: Idioma; origens?: ReadonlyMap<string, string | null> }) {
+export function NoLivro({
+  lugares,
+  idioma,
+  origens,
+  compacto = false,
+}: {
+  lugares: readonly LugarNoLivro[]
+  idioma: Idioma
+  origens?: ReadonlyMap<string, string | null>
+  /** No celular (22/12/2026): uma linha por livro. */
+  compacto?: boolean
+}) {
   const id = useId()
   if (lugares.length === 0) return null
+  if (compacto)
+    return (
+      <section className="no-livro no-livro-compacto" aria-label="No livro">
+        {lugares.map((l) => (
+          <LinhaCompacta key={`${l.grupo.id}|${l.subcolecao?.id ?? ''}`} lugar={l} idioma={idioma} origem={origens?.get(l.itemId) ?? null} />
+        ))}
+      </section>
+    )
   return (
     <section className="no-livro" aria-labelledby={id}>
       <h2 className="no-livro-rotulo" id={id}>
@@ -106,6 +126,43 @@ export function NoLivro({ lugares, idioma, origens }: { lugares: readonly LugarN
         )
       })}
     </section>
+  )
+}
+
+/**
+ * Uma linha por livro, no celular (22/12/2026): o livro aberto abre a leitura no passo da peça, a sigla diz qual é o livro e o
+ * link leva ao grupo onde a peça está (o mais fundo; o caminho inteiro está na página dele). O livro sem leitura por passos (o
+ * GGG) fica sem o ícone, na mesma coluna.
+ */
+function LinhaCompacta({ lugar: l, idioma, origem }: { lugar: LugarNoLivro; idioma: Idioma; origem: string | null }) {
+  const carga = useCarregar(
+    async () => {
+      if (l.emParagrafos) return null
+      if (l.emCapitulos) return (await lugarNoLivroEmCapitulos(l.itemId))?.rota ?? null
+      return passoDoItem(l.itemId)
+    },
+    `${l.itemId}|${l.grupo.id}`,
+  )
+  const rota = carga.fase === 'ok' ? carga.dados : null
+  const lingua = linguaDaObra(l.publicacao)
+  const livro = l.emCapitulos ? rotuloDoLivro(l.publicacao) : rotuloDaObra(l.publicacao, l.volume)
+  const lugar = l.subcolecao ? { id: l.subcolecao.id, ...tituloDaSubcolecao(l.subcolecao, idioma, lingua) } : { id: l.grupo.id, ...tituloDoGrupo(l.grupo, idioma, lingua) }
+  return (
+    <div className="no-livro-linha">
+      <span className="no-livro-abrir">
+        {rota && (
+          <OrigemDosLinks rotulo={origem}>
+            <LinkComOrigem className="icon-button tip-start" to={rota} aria-label={`Ler no livro: ${livro}`} data-tip="Ler no livro">
+              <Icon name="livro" size={20} />
+            </LinkComOrigem>
+          </OrigemDosLinks>
+        )}
+      </span>
+      <span className="no-livro-livro">{livro}</span>
+      <Link className="no-livro-grupo" to={`/grupo/${encodeURIComponent(lugar.id)}`} lang={lugar.lang}>
+        {lugar.texto}
+      </Link>
+    </div>
   )
 }
 

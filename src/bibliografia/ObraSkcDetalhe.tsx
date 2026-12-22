@@ -164,7 +164,7 @@ export function ObraSkcDetalhe({ id, pagina, voltarPara, computador }: Props) {
             ) : (
               <div className="obra-skc-botoes">
                 <Link className="form-botao" to={`/obra/${encodeURIComponent(o.id)}/editar`}>
-                  <Icon name="escrever" size={18} />
+                  <Icon name="editarFicha" size={18} />
                   Editar a obra
                 </Link>
                 <button ref={gatilhoRef} type="button" className="form-botao" onClick={() => setExcluindo(true)}>

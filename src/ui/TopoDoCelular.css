@@ -3,8 +3,16 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: max(16px, env(safe-area-inset-top)) 12px 0;
+  /* 8 px dos lados: a peça tem oito ícones de 44 px, que cabem em 375 px (22/12/2026) */
+  padding: max(16px, env(safe-area-inset-top)) 8px 0;
 }
 .topo-celular-acoes {
   display: flex;
+  min-width: 0;
+}
+/* num aparelho mais estreito que 375 px os ícones apertam um pouco, sem rolagem de lado */
+@media (max-width: 367px) {
+  .topo-celular .icon-button {
+    width: 40px;
+  }
 }

@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
+import { maisCerta } from '../banco/certeza'
 import { lugarNoTesauro, verbete, type Verbete as VerbeteCompleto } from '../banco/consultas'
+import type { ObjetoResumo } from '../banco/tipos'
 import { SecaoLugarNoTesauro, TrilhaNoTesauro } from '../glossario/LugarNoTesauro'
 import { AvisoDeDuplicado } from '../glossario/AvisoDeDuplicado'
 import { useDuplicadosDoGlossario, useEdicaoDoVerbete, useEdicaoPublicada, useFormasEmUso, useHipotesesDoVerbete, useNomeVivo } from '../glossario/doUsuario'
@@ -25,7 +27,7 @@ import { ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, nomeDaHipotese } from '../item/r
 import { IconButton } from '../ui/IconButton'
 import { useCarregar } from '../ui/useCarregar'
 import { AvisoDeCopia, useCopiar } from '../ui/useCopiar'
-import { CabecalhoDoDetalhe, ErroNoDetalhe, Linha, MolduraDoDetalhe, NaoEncontrado, SecaoDeObjetos } from './detalhe'
+import { CabecalhoDoDetalhe, ErroNoDetalhe, Linha, MolduraDoDetalhe, NaoEncontrado, ObjetosQuestionados, SecaoDeObjetos } from './detalhe'
 import { Contagem } from '../ui/Contagem'
 import { SecaoSanfona } from '../ui/Sanfona'
 import { VeioDeVoce } from './VeioDeVoce'
@@ -145,7 +147,13 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
   const outras = outrasInteiras(campos.outras)
   const rotuloDaIconclass = new Map(v.iconclass.map((i) => [i.notacao, i.pt ?? i.en ?? i.de] as const))
   const rotuloDoSssl = new Map(v.sssl.map((x) => [x.codigo, x.rotulo] as const))
-  const objetosDaPagina = [...new Map([...v.objetos, ...mesclados.flatMap((m) => m.objetos)].map((o) => [o.numero, o] as const)).values()]
+  // A peça de mais de um dos verbetes mesclados vale pela hipótese mais certa; as que a fonte só questiona ficam à parte.
+  const todosOsObjetos = [...v.objetos, ...mesclados.flatMap((m) => m.objetos)].reduce((mapa, o) => {
+    const antes = mapa.get(o.numero)
+    return mapa.set(o.numero, antes && maisCerta(antes.certezaDoTermo ?? 'asserted', o.certezaDoTermo ?? 'asserted') === (antes.certezaDoTermo ?? 'asserted') ? antes : o)
+  }, new Map<string, ObjetoResumo>())
+  const objetosDaPagina = [...todosOsObjetos.values()].filter((o) => o.certezaDoTermo !== 'questioned')
+  const objetosQuestionados = [...todosOsObjetos.values()].filter((o) => o.certezaDoTermo === 'questioned')
   const hipotesesDoLivro = [...new Map([...v.hipoteses, ...mesclados.flatMap((m) => m.hipoteses)].map((h) => [h.id, h] as const)).values()]
   // As grafias (alemãs) dos mesclados também; o nome em português deles fica em «Mesclado aqui».
   const grafias = [...new Set([...campos.variantes, ...mesclados.flatMap((m) => [m.de, ...m.variantes].filter((x): x is string => !!x))])]
@@ -177,7 +185,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
             voltar a revisar, a explicação) abre no lugar com «Editar»; o estado já está na etiqueta de cima. */}
         <div className="detalhe-fila verbete-acoes">
           <button type="button" className="detalhe-botao-botao" aria-expanded={formaAberta} aria-controls={`editor-${id}`} onClick={() => setFormaAberta((a) => !a)}>
-            <Icon name="editarFicha" size={18} />
+            <Icon name={formaAberta ? 'confirmar' : 'editarFicha'} size={18} />
             {formaAberta ? 'Fechar a edição' : 'Editar'}
           </button>
           {mesclar.botao}
@@ -263,7 +271,15 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
         )}
       </SecaoSanfona>
 
-      <SecaoDeObjetos rotulo="Objetos com este termo" titulo="Objetos" objetos={[...objetosDaPagina, ...skcDoNome]} computador={computador} sanfona={{ id: 'verbete:objetos', padrao: true }} />
+      <SecaoDeObjetos
+        rotulo="Objetos com este termo"
+        titulo="Objetos"
+        objetos={[...objetosDaPagina, ...skcDoNome]}
+        computador={computador}
+        sanfona={{ id: 'verbete:objetos', padrao: true }}
+        vazio={objetosQuestionados.length > 0 ? 'Nenhum objeto em que a fonte sustente este termo.' : undefined}
+        depois={<ObjetosQuestionados objetos={objetosQuestionados} computador={computador} />}
+      />
 
       <NomesComElemento id={v.id} doPacote={v.nomesComElemento} />
 

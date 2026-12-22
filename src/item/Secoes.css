@@ -110,7 +110,7 @@
   padding-top: 18px;
 }
 .item-hipotese-linha-texto,
-.item-hipotese-linha-modalidade {
+.item-hipotese-linha-certeza {
   border-top: 1px solid var(--filete-fino);
 }
 .item-hipotese-linha-texto {
@@ -147,10 +147,59 @@
   color: var(--secundario);
   font-size: 13px;
 }
-.item-hipotese-linha-modalidade {
+/* O sinal da dúvida (22/12/2026) à direita, na altura da primeira linha do nome; afirmada, nada. */
+.item-hipotese-linha-certeza {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 23px;
   padding: 10px 0 10px 16px;
+  box-sizing: content-box;
   font-size: 12px;
   line-height: 23px;
+  color: var(--secundario);
+}
+.item-hipotese-linha-certeza .sinal-de-certeza {
+  color: var(--texto);
+}
+/* As questionadas pela fonte, embaixo dos níveis: em cor secundária e fora das contagens. */
+.hipoteses-questionadas {
+  --coluna-marcador: 36px;
+  margin-top: 12px;
+}
+.hipoteses-questionadas h3 {
+  margin: 0;
+  font-family: var(--fonte-texto);
+}
+.hipoteses-questionadas button {
+  display: grid;
+  grid-template-columns: var(--coluna-marcador) minmax(0, 1fr) auto auto;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--filete);
+  background: none;
+  color: var(--secundario);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+}
+.hipoteses-questionadas button .codigo {
+  margin-right: 14px;
+  font-size: 13px;
+}
+.hipoteses-questionadas button:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}
+.hipoteses-questionadas .item-hipotese-linha,
+.hipoteses-questionadas .item-hipotese-linha-certeza .sinal-de-certeza {
   color: var(--secundario);
 }
 @media (hover: hover) {
@@ -158,49 +207,23 @@
     text-decoration-color: currentColor;
   }
 }
-/* Legenda: uma vez por seção, depois de «Registrar hipótese» (decisão 52). Quadrados de 30×8 na cor do texto, como no desenho. */
+/* Legenda: uma vez por seção, depois de «Registrar hipótese» (decisão 52); os níveis e, embaixo, os sinais da dúvida (22/12/2026). */
 .nivel-legenda {
-  margin-top: 24px;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--filete);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
   --marcador-cheio: var(--texto);
   --marcador-vazio: #6b6b6b;
 }
-.nivel-legenda-titulo {
-  margin-bottom: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--secundario);
-}
 .nivel-legenda-linha {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 36px;
-  font-size: 14px;
-}
-.nivel-legenda-explica {
-  color: var(--secundario);
-}
-.nivel-legenda p {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--secundario);
-}
-/* No celular: uma linha só («■□□ vê · ■■□ significa · ■■■ cultura»). */
-.nivel-legenda-compacta {
-  flex-direction: row;
   flex-wrap: wrap;
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 4px;
-  min-height: 36px;
-  font-size: 13px;
-  line-height: 20px;
+  gap: 6px 16px;
 }
 .nivel-legenda-item {
   display: inline-flex;
@@ -208,7 +231,8 @@
   gap: 6px;
   white-space: nowrap;
 }
-.nivel-legenda-ponto {
+.nivel-legenda p {
+  margin: -2px 0 0;
   color: var(--secundario);
 }
 @media (min-width: 768px) {
@@ -216,14 +240,14 @@
     --coluna-marcador: 44px;
     margin-top: 40px;
   }
+  .hipoteses-questionadas {
+    --coluna-marcador: 44px;
+  }
   .nivel-titulos h3 {
     font-size: 20px;
   }
   .nivel-cabeca .marcador-nivel {
     padding-top: 8px;
-  }
-  .nivel-legenda {
-    margin-top: 32px;
   }
   /* Computador: «nome · alvo · sem trecho no texto PT» numa linha só (PC-ItemNiveis); só o celular quebra. */
   .item-hipotese-linha-nome,

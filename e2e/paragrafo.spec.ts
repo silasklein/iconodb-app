@@ -37,7 +37,7 @@ test('da figura ao § 2: o português, o alemão corrigido com o cartão do lido
   const voz = page.getByRole('region', { name: 'Leituras' }).getByRole('group', { name: 'TESTEG: 1a' })
   // a referência à figura destacada na frase; o caminho do § é o mesmo de «No livro» e não se repete (O-3, 04/12/2026)
   await expect(voz.locator('.discutida-fig')).toHaveText('(Abb. 1a)')
-  await expect(page.locator('.no-livro')).toContainText('I. Época de teste e imagens de prova › 1. Selos de prova da fase de teste')
+  await expect(page.locator('.no-livro')).toContainText((page.viewportSize()?.width ?? 0) < 768 ? '1. Selos de prova da fase de teste' : 'I. Época de teste e imagens de prova › 1. Selos de prova da fase de teste')
   await expect(voz.locator('.discutida-onde')).toHaveCount(0)
   await voz.getByRole('link', { name: /§ 2/ }).click()
 
@@ -134,7 +134,7 @@ test('o § aberto por link direto: sem origem; no celular o Voltar vai à seçã
   await expect(page.getByRole('region', { name: 'Figuras citadas' })).toHaveCount(0)
   const pe = page.getByRole('navigation', { name: '§ anterior e seguinte' })
   await expect(pe.getByRole('link')).toHaveCount(1)
-  await expect(pe.getByRole('link')).toContainText('§ 2 ›')
+  await expect(pe.getByRole('link')).toContainText('§ 2 →')
   if (celular(page)) await expect(page.getByRole('link', { name: 'Voltar ao capítulo' })).toHaveAttribute('href', '#/grupo/GR-TESTEG-01')
   await semRolagemHorizontal(page, 'o § 1')
 })

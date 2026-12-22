@@ -43,8 +43,6 @@ export function useHipoteseSkc(id: string): HipoteseSkc | null {
 }
 
 export { nomeDaHipoteseSkc }
-export const etiquetaDaHipoteseSkc = (h: Pick<HipoteseSkc, 'nivel' | 'modalidade'>) =>
-  [h.nivel ? ROTULO_DO_NIVEL[h.nivel] : 'Sem nível', h.modalidade ? ROTULO_DA_MODALIDADE[h.modalidade] : null, 'SKC'].filter(Boolean).join(' · ')
 
 const dataDoHlc = (hlc: string) => {
   const ms = Number(hlc.slice(0, 13))
@@ -196,7 +194,7 @@ export function ConteudoSkc({ h, regiaoAcesa, textos, rotulosDasFontes }: Props)
       </div>
       <div className="hipotese-skc-mais">
         <button type="button" className="texto-editavel-botao" aria-expanded={editando} onClick={() => setEditando((e) => !e)}>
-          <Icon name="editarFicha" size={16} />
+          <Icon name={editando ? 'confirmar' : 'editarFicha'} size={16} />
           {editando ? 'Pronto' : 'Editar a hipótese'}
         </button>
         <button type="button" className="texto-editavel-botao" onClick={() => gravar(excluirHipotese(h.id))}>

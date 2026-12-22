@@ -167,7 +167,7 @@ export function FigurasCitadas({ figuras, titulo = 'Figuras citadas', limite }: 
 export function Trilho({ lingua, fonte, linhas, aoAbrir, original }: { lingua: 'de' | 'en'; fonte: string; linhas: number; aoAbrir: () => void; original?: string }) {
   return (
     <button type="button" className={`paragrafo-trilho paragrafo-trilho-${lingua}`} style={{ gridRow: `1 / span ${linhas}` }} onClick={aoAbrir}>
-      <Icon name="adicionar" size={18} />
+      <Icon name="expandir" size={18} />
       <span>
         <span className="so-leitor">Abrir o</span> <b>{nomeDaColuna(lingua, original)}</b> · {fonte}
       </span>
@@ -271,7 +271,7 @@ export function PeDosVizinhos({ rotulo, anterior, seguinte, estado }: { rotulo: 
     <nav className="paragrafo-pe" aria-label={rotulo}>
       {anterior ? (
         <Link to={anterior.para} replace state={estado} className="paragrafo-pe-anterior">
-          <b>‹ {anterior.titulo}</b>
+          <b>← {anterior.titulo}</b>
           <FraseDoVizinho v={anterior} />
         </Link>
       ) : (
@@ -279,7 +279,7 @@ export function PeDosVizinhos({ rotulo, anterior, seguinte, estado }: { rotulo: 
       )}
       {seguinte && (
         <Link to={seguinte.para} replace state={estado} className="paragrafo-pe-seguinte">
-          <b>{seguinte.titulo} ›</b>
+          <b>{seguinte.titulo} →</b>
           <FraseDoVizinho v={seguinte} />
         </Link>
       )}

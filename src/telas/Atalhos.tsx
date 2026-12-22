@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { CONTEXTOS, ROTULO_DO_CONTEXTO, declaracoesDoContexto, rotuloDaTecla, type Declaracao } from '../app/atalhos'
 import { useAtalhos } from '../app/useAtalhos'
 import { IconButton } from '../ui/IconButton'
+import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useIrParaTras } from '../ui/useVoltar'
@@ -60,6 +61,14 @@ function Convencoes() {
             <span className="amostra amostra-termo">Citações e números</span>
           </dt>
           <dd>As citações de obras e os números de outros objetos, quando levam à Bibliografia ou ao objeto, têm o mesmo sublinhado fino e contínuo dos termos.</dd>
+        </div>
+        <div>
+          <dt className="convencoes-sinais">
+            <SinalDeCerteza certeza="probable" /> <SinalDeCerteza certeza="possible" /> <SinalDeCerteza certeza="questioned" />
+          </dt>
+          <dd>
+            A dúvida da fonte sobre uma hipótese: ≈ provável, ? possível, ≠ questionada pela fonte (fica à parte e fora das contagens). Sem sinal, a fonte afirma.
+          </dd>
         </div>
         <div>
           <dt>Imagem invertida</dt>

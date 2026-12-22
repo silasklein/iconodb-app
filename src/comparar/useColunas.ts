@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { aoReabrir } from '../banco/cliente'
 import { item } from '../banco/consultas'
 import type { ItemDetalhe } from '../banco/tipos'
+import { contarPorNivel } from '../item/Secoes'
 import { hipotesesSkcDosObjetos, porNivel as agruparPorNivel, type PorNivel } from '../hipoteses/doUsuario'
 import { comNiveisRevistos, useNiveisDaCamada } from '../hipoteses/niveis'
 import { semPonto, textoDaData } from '../item/ficha'
@@ -58,12 +59,8 @@ async function itemComCssl(numero: string): Promise<ItemDetalhe | null> {
   return registros.length > 0 ? { ...d, imagens: imagensComCssl(d.imagens, registros) } : d
 }
 
-const contar = (p: PorNivel | undefined, d?: ItemDetalhe) => ({
-  pre_iconographic: (d?.hipotesesPorNivel.pre_iconographic.length ?? 0) + (p?.pre_iconographic.length ?? 0),
-  iconographic: (d?.hipotesesPorNivel.iconographic.length ?? 0) + (p?.iconographic.length ?? 0),
-  iconological: (d?.hipotesesPorNivel.iconological.length ?? 0) + (p?.iconological.length ?? 0),
-  semNivel: p?.semNivel.length ?? 0,
-})
+/** As mesmas contagens da página da peça: as iguais de fontes diferentes numa linha só, sem as questionadas pela fonte (22/12/2026). */
+const contar = (p: PorNivel | undefined, d?: ItemDetalhe) => contarPorNivel(d, p)
 
 const semDados = (ref: string, situacao: Coluna['situacao'], marca: string, skc: boolean, numero: string | null = null): Coluna => ({
   ref,

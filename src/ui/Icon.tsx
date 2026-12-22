@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 
 /**
- * Todos os glifos do design, um por conceito (auditoria AI-8).
+ * Todos os glifos do design, um por conceito (auditoria AI-8), com uma função só cada um (conferência de 22/12/2026):
+ * - ‹ volta à tela de antes; ← → anterior e próximo; › vai a outra tela; ⌄ ⌃ abrem e fecham uma seção aqui mesmo;
+ * - + cria; um desenho com + junta àquilo (coleção, hipótese, imagem); + e − também aproximam e afastam a imagem e o mapa;
+ * - o lápis escreve texto; o lápis no quadrado edita dados; ✓ grava, conclui ou diz «aprovado».
  * Grade 24 x 24, traço de 1,5 px, pontas e junções arredondadas, cor = currentColor.
  * O comentário de cada glifo diz de qual tela do design ele foi tirado.
  */
@@ -16,17 +19,19 @@ const GLIFOS = {
       <path d="M11 6l-6 6 6 6" />
     </>
   ),
-  /** Próximo item no grupo; também a seta de "entrar" (Item, Login). */
+  /** Próximo item no grupo ou na lista (Item). Ir a outra tela é `detalhe`. */
   proximo: (
     <>
       <path d="M5 12h14" />
       <path d="M13 6l6 6-6 6" />
     </>
   ),
-  /** Ir ao detalhe: seta de linha (ItemDesktop, Revisao). */
+  /** Ir a outra tela: o detalhe, a ficha, os resultados (ItemDesktop, Revisao). Uma seção que abre aqui é `expandir`. */
   detalhe: <path d="M9 5l7 7-7 7" />,
-  /** Abrir uma lista ou seletor (MinhasNotas). */
+  /** Abrir uma seção aqui mesmo: a sanfona fechada, em todas as telas. */
   expandir: <path d="M6 9l6 6 6-6" />,
+  /** Fechar uma seção aqui mesmo: a sanfona aberta, em todas as telas. */
+  recolher: <path d="M6 15l6-6 6 6" />,
   /** Descer até as imagens do grupo (PC-Grupo). */
   descer: (
     <>
@@ -77,8 +82,17 @@ const GLIFOS = {
       <rect x="13" y="13" width="7" height="7" />
     </>
   ),
-  /** Glossário (PC-*). */
+  /** Glossário: o dicionário fechado, com o A (PC-*). */
   glossario: (
+    <>
+      <path d="M6 3.5h13v17H6z" />
+      <path d="M9 3.5v17" />
+      <path d="M11.4 14.5l2.4-6 2.4 6" />
+      <path d="M12.2 12.6h3.2" />
+    </>
+  ),
+  /** O texto do livro: «Ler no livro», «Ler o §» (Item, Colecoes, Bibliografia). */
+  livro: (
     <>
       <path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z" />
       <path d="M12 6.5v13" />
@@ -104,6 +118,24 @@ const GLIFOS = {
     <>
       <path d="M4 13.5L6.5 5h11l2.5 8.5V19H4z" />
       <path d="M4 13.5h5l1 2h4l1-2h5" />
+    </>
+  ),
+  /** Minhas notas: a lista (Menu). Escrever uma nota é `escrever`. */
+  notas: (
+    <>
+      <path d="M6 3.5h8.5L18.5 7.5v13H6z" />
+      <path d="M14.5 3.5v4h4" />
+      <path d="M9 12h6.5" />
+      <path d="M9 15.5h6.5" />
+    </>
+  ),
+  /** Atalhos e convenções: a legenda dos sinais (Menu). */
+  legenda: (
+    <>
+      <path d="M4 5h4.5v4.5H4z" />
+      <path d="M12 7.2h8" />
+      <circle cx="6.3" cy="16.8" r="2.2" />
+      <path d="M12 16.8h8" />
     </>
   ),
   /** Sincronizar (Main, Item, Menu). */
@@ -132,13 +164,7 @@ const GLIFOS = {
     </>
   ),
   /** Filtrar resultados (Busca, Glossario). */
-  filtro: (
-    <>
-      <path d="M4 6h16" />
-      <path d="M7 12h10" />
-      <path d="M10 18h4" />
-    </>
-  ),
+  filtro: <path d="M4 5h16l-6.2 7.4V19l-3.6-1.8v-4.8z" />,
   /** Ordenar a lista (Bibliografia). */
   ordenar: (
     <>
@@ -148,26 +174,17 @@ const GLIFOS = {
       <path d="M13.5 7.5L17 4l3.5 3.5" />
     </>
   ),
-  /** Ver outros objetos com o mesmo termo (Hipotese). */
-  outrosObjetos: (
-    <>
-      <rect x="3" y="5" width="5" height="8" />
-      <rect x="9.5" y="5" width="5" height="8" />
-      <rect x="16" y="5" width="5" height="8" />
-      <path d="M3 18.5h18" strokeDasharray="1 2.5" />
-    </>
-  ),
 
   // Ações
-  /** Adicionar, criar (Colecoes, Item, Comparar). */
+  /** Criar, juntar (Colecoes, Item, Comparar); no zoom, aproximar. Abrir uma seção é `expandir`. */
   adicionar: (
     <>
       <path d="M12 5v14" />
       <path d="M5 12h14" />
     </>
   ),
-  /** Recolher ou tirar (Item, PC-Revisao). */
-  recolher: <path d="M5 12h14" />,
+  /** Afastar: o par do + no zoom da imagem e do mapa (Imagem, SitiosMapa). */
+  reduzir: <path d="M5 12h14" />,
   /** Confirmar, salvar, aprovado (Nota, Glossario, NovaHipotese). */
   confirmar: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   /** Copiar referência (Item, Bibliografia, Sitio). */
@@ -223,15 +240,6 @@ const GLIFOS = {
       <path d="M10 12.5h4" />
     </>
   ),
-  /** Trocar o sítio escolhido (Item, ItemSitio). */
-  trocar: (
-    <>
-      <path d="M4 8h14" />
-      <path d="M15 5l3 3-3 3" />
-      <path d="M20 16H6" />
-      <path d="M9 13l-3 3 3 3" />
-    </>
-  ),
   /** Abrir em outra aba (PC-Sitio, PC-Sitios). */
   abrirExterno: (
     <>
@@ -261,8 +269,16 @@ const GLIFOS = {
       <path d="M3 16.5l9 4.5 9-4.5" />
     </>
   ),
-  /** Guardar na coleção (Item). */
-  guardar: <path d="M6 3h12v18l-6-4-6 4z" />,
+  /** Adicionar à coleção: os quadrados das Coleções com + (Item). */
+  guardar: (
+    <>
+      <rect x="4" y="4" width="7" height="7" />
+      <rect x="13" y="4" width="7" height="7" />
+      <rect x="4" y="13" width="7" height="7" />
+      <path d="M16.5 13v7" />
+      <path d="M13 16.5h7" />
+    </>
+  ),
   /** Comparar objetos (Item, PC-Grupo). */
   comparar: (
     <>
@@ -289,7 +305,7 @@ const GLIFOS = {
       <path d="M20 15v5h-5" />
     </>
   ),
-  /** Ajustar à tela (PC-Imagem). */
+  /** Ver inteiro: ajustar a imagem à tela (PC-Imagem), «Ver tudo» no mapa (SitiosMapa). */
   ajustar: (
     <>
       <path d="M8 4H4v4" />
@@ -340,6 +356,14 @@ const GLIFOS = {
       <path d="M4 15v5h16v-5" />
     </>
   ),
+  /** Guardar uma cópia: «Cópias e exportação» (Menu). */
+  baixar: (
+    <>
+      <path d="M12 4v11" />
+      <path d="M7.5 10.5L12 15l4.5-4.5" />
+      <path d="M4 15v5h16v-5" />
+    </>
+  ),
   /** Marcar região (Imagem, NovaHipotese). */
   marcarRegiao: <path d="M4 8l6-4 9 3 1 9-7 5-8-3z" />,
   /** Mostrar ou ocultar as regiões (Imagem). */
@@ -373,7 +397,7 @@ const GLIFOS = {
   ),
 
   // Sítios e ajuda
-  /** Escolher no mapa (NovoSitio, Sitio). */
+  /** O mapa: escolher um ponto, mostrar o sítio no mapa (NovoSitio, Sitio, SitiosMapa). */
   mapa: (
     <>
       <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" />
@@ -381,42 +405,8 @@ const GLIFOS = {
       <path d="M15 6v14" />
     </>
   ),
-  /** Mira para clicar no mapa (PC-NovoSitio). */
-  mira: (
-    <>
-      <circle cx="12" cy="12" r="5" />
-      <path d="M12 2v5" />
-      <path d="M12 17v5" />
-      <path d="M2 12h5" />
-      <path d="M17 12h5" />
-    </>
-  ),
-  /** Alfinete de mapa: «Mostrar no mapa» nas linhas do celular (SitiosMapa). */
-  alfinete: (
-    <>
-      <path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z" />
-      <circle cx="12" cy="10" r="2.3" />
-    </>
-  ),
   /** Limites das regiões: o polígono tracejado (SitiosMapa, PC-SitiosMapa). */
   limites: <path d="M4 5l7-1.5 9 3-1.5 9.5L10 20l-6-3.5z" strokeDasharray="2.5 2.5" />,
-  /** Opção escolhida (ItemSitio). */
-  marcado: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none" />
-    </>
-  ),
-  /** Opção não escolhida (ItemSitio). */
-  desmarcado: <circle cx="12" cy="12" r="8.5" />,
-  /** Ajuda (Nota, PC-Notas). */
-  ajuda: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5" />
-      <path d="M12 16.8v.2" />
-    </>
-  ),
   /** Aviso de erro em campo (NovoSitio). */
   aviso: (
     <>
@@ -428,7 +418,7 @@ const GLIFOS = {
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof GLIFOS
-export type IconSize = 16 | 18 | 20 | 22
+export type IconSize = 16 | 18 | 20 | 22 | 24 | 24
 
 export const ICON_NAMES = Object.keys(GLIFOS) as IconName[]
 

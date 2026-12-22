@@ -163,7 +163,7 @@ function SitioDoCartao({
             Enter
           </span>
         )}
-        {!computador && <Icon name="proximo" size={18} />}
+        {!computador && <Icon name="detalhe" size={18} />}
       </Link>
     </div>
   )

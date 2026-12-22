@@ -23,6 +23,7 @@ import {
   type PlanoDeRestauracao,
 } from '../copias/restaurar'
 import { assinarFila } from '../imagens-usuario/fila'
+import { BotaoDoMenu } from '../ui/BotaoDoMenu'
 import { Icon } from '../ui/Icon'
 import { numeroPtBr } from '../ui/numero'
 import { IconButton } from '../ui/IconButton'
@@ -556,6 +557,7 @@ export function Exportar() {
       {celular && (
         <div className="exp-topo">
           <IconButton icon="voltar" label="Voltar" href="#/" tipPosition="start" />
+          <BotaoDoMenu />
         </div>
       )}
       <main className="exp-corpo">

@@ -86,7 +86,7 @@ export function GrupoDosPares({ pares, aberto, abertos, aoAbrir, aoDecidir, aoDe
         </span>
         <span className="revisao-grupo-fim">
           <span className="codigo revisao-grupo-quantidade">{numeroPtBr(quantos)}</span>
-          <Icon name={aberto ? 'recolher' : 'adicionar'} size={16} />
+          <Icon name={aberto ? 'recolher' : 'expandir'} size={16} />
         </span>
       </button>
       {aberto && (
@@ -214,7 +214,7 @@ function Par({ par, r, pacote, sobre, aberto, aoAbrir, aoDecidir, aoFalhar }: Pr
             </span>
           )}
         </span>
-        <Icon name={aberto ? 'recolher' : 'adicionar'} size={16} />
+        <Icon name={aberto ? 'recolher' : 'expandir'} size={16} />
       </button>
       {aberto && (
         <div id={idDoCorpo} className="revisao-par-corpo">

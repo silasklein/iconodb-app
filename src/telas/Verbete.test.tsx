@@ -187,6 +187,26 @@ describe('Verbete (celular)', () => {
     await waitFor(() => expect(within(hipoteses).getAllByRole('link')[0]).toHaveTextContent(/iconográfico · afirmada/))
   })
 
+  it('a peça em que a fonte só questiona o termo sai da contagem e da grade, para «Questionados pela fonte»; a dúvida ganha sinal no cartão (22/12/2026)', async () => {
+    localStorage.clear()
+    renderizarRota('/verbete/GL-900002')
+    const objetos = await screen.findByRole('region', { name: 'Objetos com este termo' })
+    expect(objetos.querySelector('.sanfona-secao-topo')).toHaveTextContent('1 objeto')
+    const questionados = within(objetos).getByRole('region', { name: 'Objetos em que a fonte questiona este termo' })
+    const botao = within(questionados).getByRole('button', { name: /Questionados pela fonte\s*1/ })
+    expect(within(questionados).getAllByRole('link')).toHaveLength(1)
+    await userEvent.click(botao)
+    expect(within(questionados).queryByRole('link')).toBeNull()
+    localStorage.clear()
+  })
+
+  it('no cartão, o sinal da dúvida vem ao lado do número', async () => {
+    renderizarRota('/verbete/GL-900001')
+    const objetos = await screen.findByRole('region', { name: 'Objetos com este termo' })
+    const sinais = Object.fromEntries([...objetos.querySelectorAll('.cartao-numero')].map((n) => [/^\w+/.exec(n.textContent!)![0], n.querySelector('[data-certeza]')?.getAttribute('data-certeza') ?? null]))
+    expect(sinais).toMatchObject({ CA00001: null, CA00002: 'probable' })
+  })
+
   it('um verbete de sítio lista os objetos achados lá', async () => {
     renderizarRota('/verbete/GL-900004')
     const objetos = await screen.findByRole('region', { name: 'Objetos com este termo' })

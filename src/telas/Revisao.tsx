@@ -652,7 +652,7 @@ function TelaDaRevisao() {
                 <span className="revisao-parte-apoio">
                   {plural(doControle.length, 'fila', 'filas')} · {plural(casosDoControle, 'caso', 'casos')}
                 </span>
-                <Icon name={mostraControle ? 'recolher' : 'adicionar'} size={18} />
+                <Icon name={mostraControle ? 'recolher' : 'expandir'} size={18} />
               </button>
             </h2>
             {mostraControle && (
@@ -726,7 +726,7 @@ function Grupo({ g, aberto, ateAbertos, ateResolvidos, aoAbrir, aoVerAte, aoReso
       </span>
       <span className="revisao-grupo-fim">
         <span className={`codigo revisao-grupo-quantidade${g.soConsulta ? ' revisao-grupo-quantidade-so-consulta' : ''}`}>{numeroPtBr(g.quantidade)}</span>
-        <Icon name={g.link ? 'detalhe' : aberto ? 'recolher' : 'adicionar'} size={16} />
+        <Icon name={g.link ? 'detalhe' : aberto ? 'recolher' : 'expandir'} size={16} />
       </span>
     </>
   )

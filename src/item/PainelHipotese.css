@@ -111,6 +111,43 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  row-gap: 2px;
+}
+.painel-hipotese-etiqueta-parte {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.painel-hipotese-certeza {
+  gap: 6px;
+}
+/* «O que a fonte diz» (22/12/2026): entre dois filetes, antes dos dados. */
+.painel-hipotese-frase {
+  padding: 14px 0;
+  border-top: 1px solid #d4d4d4;
+  border-bottom: 1px solid #d4d4d4;
+}
+.painel-hipotese-frase h3 {
+  margin: 0 0 8px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.painel-hipotese-corpo .painel-hipotese-frase p {
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.painel-hipotese-frase .termo {
+  color: inherit;
+}
+.painel-hipotese-frase .termo-destaque {
+  font-weight: 600;
 }
 .painel-hipotese-ordem {
   display: flex;

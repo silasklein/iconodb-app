@@ -237,17 +237,17 @@ describe('«Regiões a desenhar»', () => {
         <Menu variante="popover" aoFechar={() => undefined} />
       </>
     ))
-    const barra = () => screen.getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
-    const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).textContent
-    await waitFor(() => expect(menu()).toContain(`${TOTAL} casos`))
+    const barra = () => within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
+    const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).getAttribute('aria-label')
+    await waitFor(() => expect(menu()).toContain(`${TOTAL} pendências`))
     await act(() => registrar('regiao', 'RG-aaaaaaaa-5', 'criar', regiao))
     await waitFor(() => expect(apoio()).toContain(`${TOTAL - 1} casos`))
-    expect(menu()).toContain(`${TOTAL - 1} casos`)
+    expect(menu()).toContain(`${TOTAL - 1} pendências`)
     expect(barra()).toBe(`Revisão, ${TOTAL - 1} pendências`)
     expect(screen.queryByRole('button', { name: /^Regiões a desenhar/ })).toBeNull() // o grupo esvaziou
     await act(() => registrar('regiao', 'RG-aaaaaaaa-5', 'excluir'))
     await waitFor(() => expect(apoio()).toContain(`${TOTAL} casos`))
-    expect(menu()).toContain(`${TOTAL} casos`)
+    expect(menu()).toContain(`${TOTAL} pendências`)
     expect(barra()).toBe(`Revisão, ${TOTAL} pendências`)
     expect(screen.getByRole('button', { name: /^Regiões a desenhar/ })).toHaveTextContent('1')
   })
@@ -299,8 +299,8 @@ describe('«Traduções não revisadas» (só consulta)', () => {
         <Menu variante="popover" aoFechar={() => undefined} />
       </>
     ))
-    await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).textContent).toContain(`${TOTAL} casos`))
-    expect(screen.getByRole('link', { name: /^Revisão, / })).toHaveAttribute('aria-label', `Revisão, ${TOTAL} pendências`)
+    await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).getAttribute('aria-label')).toContain(`${TOTAL} pendências`))
+    expect(within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: /^Revisão, / })).toHaveAttribute('aria-label', `Revisão, ${TOTAL} pendências`)
     expect(within(screen.getByRole('navigation', { name: 'Menu' })).queryByText(/Traduções não revisadas/)).toBeNull()
   })
 })
@@ -533,13 +533,13 @@ describe('uma conta só: página, Menu e ponto da barra', () => {
       <Menu variante="popover" aoFechar={() => undefined} />
     </>
   )
-  const barra = () => screen.getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
-  const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).textContent
+  const barra = () => within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
+  const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).getAttribute('aria-label')
 
   it('resolver um caso baixa um nos três, no mesmo ciclo', async () => {
     instalarMatchMedia(1280)
     abrir('/revisao?abrir=medidas-nao-organizadas', tela())
-    await waitFor(() => expect(menu()).toContain(`${TOTAL} casos`))
+    await waitFor(() => expect(menu()).toContain(`${TOTAL} pendências`))
     expect(barra()).toBe(`Revisão, ${TOTAL} pendências`)
     expect(apoio()).toContain(`${TOTAL} casos`)
     // no computador: escolher o caso na lista e «Marcar como resolvido» no detalhe
@@ -547,24 +547,24 @@ describe('uma conta só: página, Menu e ponto da barra', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Marcar como resolvido' }))
     // um só waitFor: quando a página mudou, o Menu e a barra já mudaram junto
     await waitFor(() => expect(apoio()).toContain(`${TOTAL - 1} casos`))
-    expect(menu()).toContain(`${TOTAL - 1} casos`)
+    expect(menu()).toContain(`${TOTAL - 1} pendências`)
     expect(barra()).toBe(`Revisão, ${TOTAL - 1} pendências`)
     await userEvent.click(within(screen.getByText('CA00004: marcado como resolvido.').parentElement!).getByRole('button', { name: 'Desfazer' }))
     await waitFor(() => expect(apoio()).toContain(`${TOTAL} casos`))
-    expect(menu()).toContain(`${TOTAL} casos`)
+    expect(menu()).toContain(`${TOTAL} pendências`)
     expect(barra()).toBe(`Revisão, ${TOTAL} pendências`)
   })
 
   it('um evento que chega da sincronização (outro aparelho resolveu um caso) atualiza os três', async () => {
     instalarMatchMedia(1280)
     abrir('/revisao?abrir=medidas-nao-organizadas', tela())
-    await waitFor(() => expect(menu()).toContain(`${TOTAL} casos`))
+    await waitFor(() => expect(menu()).toContain(`${TOTAL} pendências`))
     const doOutro = ev({ ap: B, seq: 1, ms: Date.now() + 60_000, tipo: 'revisao', reg: CHAVE_MEDIDA, op: 'criar', campos: { tipo: 'medidas_nao_normalizadas' } })
     await act(async () => {
       await receberEventos([doOutro, ev({ ap: B, seq: 1, n: 1, ms: Date.now() + 60_000, tipo: 'revisao', reg: CHAVE_MEDIDA, op: 'restaurar' })])
     })
     await waitFor(() => expect(apoio()).toContain(`${TOTAL - 1} casos`))
-    expect(menu()).toContain(`${TOTAL - 1} casos`)
+    expect(menu()).toContain(`${TOTAL - 1} pendências`)
     expect(barra()).toBe(`Revisão, ${TOTAL - 1} pendências`)
     // no computador a linha resolvida só escolhe o caso (o «Desfazer» está no detalhe)
     expect(within(screen.getByRole('list', { name: 'Resolvidos de Medidas não organizadas' })).getByText('5 cm?')).toBeInTheDocument()
@@ -574,7 +574,7 @@ describe('uma conta só: página, Menu e ponto da barra', () => {
       await receberEventos([desfaz])
     })
     await waitFor(() => expect(apoio()).toContain(`${TOTAL} casos`))
-    expect(menu()).toContain(`${TOTAL} casos`)
+    expect(menu()).toContain(`${TOTAL} pendências`)
     expect(barra()).toBe(`Revisão, ${TOTAL} pendências`)
     await registrar('revisao', CHAVE_MEDIDA, 'restaurar') // limpa para o próximo teste
   })
@@ -582,14 +582,14 @@ describe('uma conta só: página, Menu e ponto da barra', () => {
   it('ligar o sítio de um objeto (também o que ainda não sincronizou) e aprovar um verbete baixam nos três', async () => {
     instalarMatchMedia(1280)
     abrir('/revisao', tela())
-    await waitFor(() => expect(menu()).toContain(`${TOTAL} casos`))
+    await waitFor(() => expect(menu()).toContain(`${TOTAL} pendências`))
     await act(() => registrar('item-sitio', 'CA00001', 'alterar', { sitio: 'TESTE-2', sitioNome: 'Tell Probe Teste' }))
     await waitFor(() => expect(apoio()).toContain(`${TOTAL - 1} casos`))
-    expect(menu()).toContain(`${TOTAL - 1} casos`)
+    expect(menu()).toContain(`${TOTAL - 1} pendências`)
     expect(barra()).toBe(`Revisão, ${TOTAL - 1} pendências`)
     await act(() => registrar('verbete', 'GL-900002', 'alterar', { status: 'approved', formaAprovada: null }))
     await waitFor(() => expect(apoio()).toContain(`${TOTAL - 2} casos`))
-    expect(menu()).toContain(`${TOTAL - 2} casos`)
+    expect(menu()).toContain(`${TOTAL - 2} pendências`)
     // um sítio que ainda não chegou a este aparelho resolve (não é problema da pessoa)
     await act(() => registrar('item-sitio', 'CA00002', 'alterar', { sitio: 'SI-bbbbbbbb-1', sitioNome: 'Tell Remoto' }))
     await waitFor(() => expect(apoio()).toContain(`${TOTAL - 3} casos`))
@@ -801,13 +801,13 @@ describe('Tarefa 15 (2C, bloco 2): «Sítios que podem ser o mesmo»', () => {
         <Menu variante="popover" aoFechar={() => undefined} />
       </>
     ))
-    const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).textContent
-    const barra = () => screen.getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
-    await waitFor(() => expect(menu()).toContain(`${TOTAL} casos`))
+    const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).getAttribute('aria-label')
+    const barra = () => within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
+    await waitFor(() => expect(menu()).toContain(`${TOTAL} pendências`))
     expect(barra()).toBe(`Revisão, ${TOTAL} pendências`)
     await userEvent.click(screen.getByRole('button', { name: 'São lugares diferentes' }))
     await waitFor(() => expect(apoio()).toContain(`${TOTAL - 1} casos`))
-    expect(menu()).toContain(`${TOTAL - 1} casos`)
+    expect(menu()).toContain(`${TOTAL - 1} pendências`)
     expect(barra()).toBe(`Revisão, ${TOTAL - 1} pendências`)
   })
 })

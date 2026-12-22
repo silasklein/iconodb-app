@@ -67,9 +67,9 @@ describe('PainelHipotese', () => {
       expect(marcador.querySelectorAll('rect[data-cheio="true"]')).toHaveLength(2)
       expect(marcador.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
       expect(marcador.querySelector('svg')).toHaveAttribute('width', '30')
-      // O nome escrito fica ao lado do marcador («Iconográfico · …») e é ele que o leitor de tela ouve: o marcador não diz
+      // O nome escrito fica ao lado do marcador («Iconográfico …») e é ele que o leitor de tela ouve: o marcador não diz
       // «nível iconográfico» por cima (seria a segunda vez).
-      expect(etiqueta).toHaveTextContent(/Iconográfico · /)
+      expect(etiqueta).toHaveTextContent('Iconográfico afirmada')
       expect(etiqueta.querySelector('.so-leitor')).toBeNull()
       expect(etiqueta.textContent).not.toMatch(/nível/i)
     })

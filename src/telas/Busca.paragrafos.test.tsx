@@ -98,7 +98,7 @@ describe.each([
   it.skipIf(largura >= 768)('celular (B-2, 04/12/2026): no «Tudo», o texto é um link para a aba, e a grade vem logo', async () => {
     mock.mockResolvedValue(resultado([achado(1), achado(2), achado(3), achado(4)]))
     abrir('/busca?q=selo')
-    const link = await screen.findByRole('button', { name: 'Nos §§: 4 §§ →' })
+    const link = await screen.findByRole('button', { name: 'Nos §§: 4 §§' })
     expect(screen.queryByRole('region', { name: 'Nos §§' })).toBeNull()
     await userEvent.click(link)
     expect(await screen.findByRole('button', { name: 'Texto, 4 §§' })).toHaveAttribute('aria-pressed', 'true')

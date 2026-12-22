@@ -71,15 +71,15 @@ describe.each([
     await screen.findByRole('region', { name: 'No livro' })
     // a linha do livro em parágrafos nem pede o passo (não há o que esperar carregar): o botão não pode aparecer depois
     expect(vi.mocked(passoDoItem)).not.toHaveBeenCalled()
-    expect(screen.queryByRole('link', { name: 'Ler no livro' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Ler no livro/ })).not.toBeInTheDocument()
     cleanup()
     abrir('/item/CA00004')
     const noLivro = await screen.findByRole('region', { name: 'No livro' })
-    expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', '/ler/TESTE/entrada/4')
+    expect(await within(noLivro).findByRole('link', { name: /^Ler no livro/ })).toHaveAttribute('href', '/ler/TESTE/entrada/4')
     // só a linha do catálogo pediu (e já respondeu): uma consulta, um botão
     expect(vi.mocked(passoDoItem).mock.calls.map(([id]) => id)).toEqual(['TESTE-0004'])
-    expect(within(noLivro).getAllByRole('link', { name: 'Ler no livro' })).toHaveLength(1)
-    expect(noLivro.querySelectorAll('.no-livro-caminho')).toHaveLength(2)
+    expect(within(noLivro).getAllByRole('link', { name: /^Ler no livro/ })).toHaveLength(1)
+    expect(noLivro.querySelectorAll(largura === 375 ? '.no-livro-linha' : '.no-livro-caminho')).toHaveLength(2)
   })
 
   it('a ficha: só o crédito (sem sítio, a linha vazia some); sem a seção Catálogo', async () => {
@@ -146,7 +146,13 @@ describe.each([
     const fontes = within(leituras()).getAllByTestId('leitura-fonte').map((f) => f.textContent)
     expect(fontes.slice(0, 2)).toEqual(['TESTEI: 4', 'TESTEG1b'])
     const voz = within(leituras()).getByRole('group', { name: 'TESTEG: 1b' })
-    expect(await within(voz).findByText('Discutida em 1 §')).toBeInTheDocument()
+    const titulo1 = await within(voz).findByText('Discutida em 1 §')
+    if (largura === 375) {
+      // no celular, ao lado da leitura do outro livro, a lista começa fechada (22/12/2026)
+      expect(titulo1).toHaveAttribute('aria-expanded', 'false')
+      expect(within(voz).queryByRole('link', { name: /§ 2/ })).toBeNull()
+      await userEvent.click(titulo1)
+    }
     expect(within(voz).getByRole('link', { name: /§ 2/ })).toHaveAttribute('href', '/paragrafo/TESTEG/2')
     // o crédito da figura vem na voz dela, não na ficha do TESTE
     expect(voz).toHaveTextContent('Crédito: 1a-b Autor 1999: 22 Abb. 4 (Testkredit)')

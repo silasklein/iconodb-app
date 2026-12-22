@@ -308,7 +308,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
                 )}
                 <LinkComOrigem className="ler-ficha" to={`/item/${encodeURIComponent(p.entrada.numero)}`}>
                   Abrir a ficha completa
-                  <Icon name="proximo" size={18} />
+                  <Icon name="detalhe" size={18} />
                 </LinkComOrigem>
               </div>
             )}

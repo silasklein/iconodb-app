@@ -712,7 +712,7 @@ describe('a hipótese SKC aberta', () => {
     })
     abrir(`/item/CA00001?hipotese=${id}`)
     const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
-    expect(within(painel).getByText('Iconográfico · provável · SKC')).toBeInTheDocument()
+    expect(painel.querySelector('.painel-hipotese-etiqueta')).toHaveTextContent('Iconográfico provável SKC')
     expect(within(painel).getByText(/juba/)).toBeInTheDocument()
     expect(within(painel).getByText(/acesa na imagem/)).toBeInTheDocument()
     expect(screen.getByText('Região acesa: juba')).toBeInTheDocument()

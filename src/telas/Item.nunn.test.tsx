@@ -5,6 +5,7 @@
  * inventado (repositório público).
  */
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from '../banco/cliente'
@@ -63,10 +64,16 @@ describe.each([
     expect(marca).toHaveTextContent('TESTEN')
     expect(marca.querySelector('[data-tip]')).toHaveAttribute('data-tip', 'do texto do capítulo')
     const noLivro = screen.getByRole('region', { name: 'No livro' })
-    expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', rotaDaEntrada('TESTEN', 'G13a'))
-    expect(within(noLivro).getByText(/^TESTEN/).closest('p')).toHaveTextContent('TESTEN · 3. A glíptica-modelo › C. Catálogo-modelo › A. I. 1. O primeiro grupo-modelo')
-    expect(within(noLivro).getByRole('link', { name: '3. A glíptica-modelo' })).toHaveAttribute('href', '/grupo/GR-TESTEN-02')
-    expect(within(noLivro).getByRole('link', { name: 'C. Catálogo-modelo' })).toHaveAttribute('href', '/grupo/GR-TESTEN-02?sub=GR-TESTEN-02-03')
+    expect(await within(noLivro).findByRole('link', { name: /^Ler no livro/ })).toHaveAttribute('href', rotaDaEntrada('TESTEN', 'G13a'))
+    if (largura === 375) {
+      // no celular, uma linha: a sigla e o grupo mais fundo (22/12/2026)
+      expect(noLivro.querySelector('.no-livro-linha')).toHaveTextContent(/^TESTEN\S/)
+      expect(noLivro.querySelector('.no-livro-grupo')).toHaveAttribute('href', expect.stringContaining('GR-TESTEN-02'))
+    } else {
+      expect(within(noLivro).getByText(/^TESTEN/).closest('p')).toHaveTextContent('TESTEN · 3. A glíptica-modelo › C. Catálogo-modelo › A. I. 1. O primeiro grupo-modelo')
+      expect(within(noLivro).getByRole('link', { name: '3. A glíptica-modelo' })).toHaveAttribute('href', '/grupo/GR-TESTEN-02')
+      expect(within(noLivro).getByRole('link', { name: 'C. Catálogo-modelo' })).toHaveAttribute('href', '/grupo/GR-TESTEN-02?sub=GR-TESTEN-02-03')
+    }
     // a voz do livro: «TESTEN» e «Gl. 13a»
     const fonte = within(screen.getByRole('region', { name: 'Leituras' })).getAllByTestId('leitura-fonte')[0]!
     expect(fonte).toHaveTextContent(/^TESTENGl\. 13a$/)
@@ -92,8 +99,8 @@ describe.each([
     expect(linhasDaFicha()).toEqual(['Classe', 'Data', 'Medidas', 'Tipo', 'Crédito'])
     expect(valorDaFicha('Tipo')).toHaveTextContent('rosa Musterton')
     const noLivro = screen.getByRole('region', { name: 'No livro' })
-    expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'))
-    expect(within(noLivro).getByText(/^TESTEN/).closest('p')).toHaveTextContent('TESTEN · 2. As terracotas-modelo › B. Os tipos-modelo › III. Figuras-modelo sentadas')
+    expect(await within(noLivro).findByRole('link', { name: /^Ler no livro/ })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'))
+    if (largura === 1280) expect(within(noLivro).getByText(/^TESTEN/).closest('p')).toHaveTextContent('TESTEN · 2. As terracotas-modelo › B. Os tipos-modelo › III. Figuras-modelo sentadas')
   })
 
   it('«Discutida em 2 seções» (q3 A): o lugar numa linha acima da frase, a menção destacada, o caminho embaixo e o link', async () => {
@@ -119,8 +126,10 @@ describe.each([
     abrir('/item/PE00004')
     await titulo()
     const voz = await screen.findByRole('group', { name: 'TESTEN Gl. 12: discutida no texto' })
-    expect(within(voz).getByTestId('leitura-fonte')).toHaveTextContent(/^TESTENGl\. 12$/)
-    expect(await within(voz).findByText('Discutida em 2 seções')).toBeInTheDocument()
+    // no celular, dentro da leitura do mesmo livro (22/12/2026), que já tem a sigla e o número
+    expect((largura === 375 ? voz.closest<HTMLElement>('.leitura')! : voz).querySelector('.leitura-fonte')).toHaveTextContent(/^TESTENGl\. 12$/)
+    const discutida = await within(voz).findByText('Discutida em 2 seções')
+    if (largura === 375) await userEvent.click(discutida)
     const [secao, anhang] = within(voz).getAllByRole('listitem') as [HTMLElement, HTMLElement]
     expect(secao.querySelector('.discutida-paragrafo')).toHaveTextContent('Kap. 2 · B. III. 2')
     expect(within(secao).getByRole('link')).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.B.III.2-txt-1'))
@@ -133,7 +142,8 @@ describe.each([
     abrir('/item/PE00006')
     await titulo()
     const voz = await screen.findByRole('group', { name: 'TESTEN Gl. 13a: discutida no texto' })
-    expect(await within(voz).findByText(/^Discutida em \d seç(ão|ões)$/)).toBeInTheDocument()
+    const discutida = await within(voz).findByText(/^Discutida em \d seç(ão|ões)$/)
+    if (largura === 375) await userEvent.click(discutida)
     expect(within(voz).getAllByRole('link').length).toBeGreaterThan(0)
   })
 })

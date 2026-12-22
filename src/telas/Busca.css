@@ -12,7 +12,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: max(16px, env(safe-area-inset-top)) 12px 0;
+  padding: max(16px, env(safe-area-inset-top)) 8px 0;
+}
+.busca-cabecalho-acoes {
+  display: flex;
 }
 
 .busca-celular {
@@ -95,6 +98,7 @@
 .busca-link {
   display: inline-flex;
   align-items: center;
+  gap: 2px;
   min-height: var(--alvo-toque);
   border: 0;
   background: none;

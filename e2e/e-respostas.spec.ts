@@ -6,7 +6,7 @@ import { escreverNota } from './notasNaTela'
 
 /**
  * As respostas do grupo E (decisão 54), no navegador de verdade, nos dois tamanhos: a lista de Sítios (região no fim da coordenada,
- * título da lista filtrada, alfinete no celular, «Novo sítio» à direita do título no computador), o erro do Dropbox na Sincronização
+ * título da lista filtrada, o mapa dobrado em «Mostrar no mapa», «Novo sítio» à direita do título no computador), o erro do Dropbox na Sincronização
  * («Nada se perdeu…», «Copiar detalhes», histórico só com o título), o histórico vazio, «Minhas notas» vazia no computador e a
  * pergunta de descartar imagens. Com SHOTS_DIR definido, guarda capturas.
  */
@@ -51,12 +51,11 @@ test('E-5: Sítios com a região no fim da coordenada, o título da lista filtra
   await expect(linha('Tell do Nada').locator('.sitio-coord')).toHaveText('0 N · 0 E')
   await semRolagemHorizontal(page, 'Sítios')
   const mostrar = page.getByRole('button', { name: 'Mostrar Tell do Egito no mapa' })
-  const alfinete = 'M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z'
+  // «Mostrar no mapa» é o mesmo desenho no celular e no computador (conferência dos ícones, 22/12/2026)
+  await expect(mostrar.locator('path').first()).toHaveAttribute('d', 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z')
   if (celular(page)) {
-    await expect(mostrar.locator('path').first()).toHaveAttribute('d', alfinete)
     await expect(page.locator('.sitios-titulo-linha')).toHaveCount(0)
   } else {
-    await expect(mostrar.locator('path').first()).not.toHaveAttribute('d', alfinete)
     const titulo = page.locator('.sitios-titulo-linha')
     const h1 = (await titulo.getByRole('heading', { level: 1, name: 'Sítios' }).boundingBox())!
     const novo = (await titulo.getByRole('link', { name: 'Novo sítio' }).boundingBox())!

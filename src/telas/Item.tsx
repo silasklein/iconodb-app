@@ -7,6 +7,7 @@ import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { useAtalhos } from '../app/useAtalhos'
 import { elementosDoObjeto, fontesDosObjetos, item, PREFIXO_DO_GRUPO_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
 import type { ContextoDeNavegacao, Hipotese, ItemDetalhe, ReferenciaBibliografica, Regiao } from '../banco/tipos'
+import { motivosPrincipais } from '../banco/certeza'
 import { NIVEIS } from '../banco/tipos'
 import { comImagemAberta, lerImagemAberta, semImagemAberta, type EstadoDoVisualizador } from '../imagem/estado'
 import { ImagemItem } from '../item/ImagemItem'
@@ -66,6 +67,7 @@ import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Icon, type IconName } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
+import { Motivos } from '../ui/Motivos'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint, useLarguraMinima } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
@@ -776,6 +778,18 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
     if (comPainel) setAviso(null)
   }, [comPainel, aberta])
 
+  // No celular «Discutida em N» começa fechada (22/12/2026), a não ser que seja tudo o que os livros dizem da peça.
+  // A da peça que tem leitura do mesmo livro vai embaixo dela, sem repetir a sigla: na última leitura desse item.
+  const juntoDaLeitura = new Map(
+    computador
+      ? []
+      : pecasDoCapitulo.flatMap((p) => {
+          const daPeca = d.leituras.filter((l) => l.itemId === p.id)
+          return daPeca.length > 0 ? [[daPeca[daPeca.length - 1]!.passagemId, p] as const] : []
+        }),
+  )
+  const discutidaFechada = !computador && d.leituras.length + vozes.length + livrosLigados.length + skcLigados.length > 0
+
   const conteudo = (
     <>
       {ligadoDe && ligadoDe !== d.numero && (
@@ -784,17 +798,18 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         </p>
       )}
       <Cabeca d={d} skcLigados={skcLigados} livrosLigados={livrosLigados} daCssl={daCssl} />
-      {!abb && (
-        <FonteUnica.Provider value={fonteUnica}>
-          <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />
-        </FonteUnica.Provider>
-      )}
-      <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} />
+      {/* No celular a imagem vem logo depois do título (22/12/2026): é o que se procura numa peça. */}
       {!computador && (
         <section className="item-imagem" aria-label="Imagem">
           {imagem}
         </section>
       )}
+      {!abb && (
+        <FonteUnica.Provider value={fonteUnica}>
+          <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />
+        </FonteUnica.Provider>
+      )}
+      <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} compacto={!computador} />
       <section className="item-leituras" aria-label="Leituras">
         {/* A frase só quando nem a CSSL tem descrição, e só depois de ler a CSSL (auditoria de 29/11/2026, C-1). */}
         {d.leituras.length === 0 && figuras.length === 0 && pecasDoCapitulo.length === 0 && vozes.length === 0 && cargaDaCssl.fase !== 'carregando' && (
@@ -817,6 +832,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
             ancorasDoOriginal={ancorasSkc[i]!.de}
             trechoId={l.passagemId}
             resumoDaHipotese={resumoDaHipotese}
+            depois={juntoDaLeitura.has(l.passagemId) ? <VozDaPecaDoCapitulo item={juntoDaLeitura.get(l.passagemId)!} fechada junto /> : null}
           />
         ))}
         {figuras.map((f) => {
@@ -828,12 +844,13 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
               item={f}
               credito={campo && <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} comPrefixo />}
               caminhoDoNoLivro={lugar ? caminhoNoLivroEmTexto(lugar, idioma) : null}
+              fechada={discutidaFechada}
             />
           )
         })}
         {/* A peça do catálogo da Nunn: as seções que a discutem (29/11/2026), depois da descrição do catálogo, se houver. */}
-        {pecasDoCapitulo.map((p) => (
-          <VozDaPecaDoCapitulo key={p.id} item={p} />
+        {pecasDoCapitulo.filter((p) => ![...juntoDaLeitura.values()].includes(p)).map((p) => (
+          <VozDaPecaDoCapitulo key={p.id} item={p} fechada={discutidaFechada} />
         ))}
         <LeiturasDosLivros numeros={livrosLigados} itens={itensDosLivros} idioma={idioma} semAviso hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
         {/* A descrição da CSSL: uma voz como as dos livros, depois delas (auditoria de 29/11/2026, 3.2). */}
@@ -1072,9 +1089,9 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
   const rotuloDaFigura = soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero
   const titulo = daNunn ? rotuloDaFigura : (d.descricao ?? d.tipo ?? rotuloDaFigura)
   // A peça só da CSSL tem por título só o tipo («Escaraboide»): embaixo, o motivo principal, a 1ª hipótese iconográfica
-  // (auditoria de UI de 04/12/2026, O-6). Sem hipótese iconográfica, nada.
+  // (auditoria de UI de 04/12/2026, O-6), com o sinal da dúvida (22/12/2026). Sem hipótese iconográfica, nada.
   const soCssl = d.itens.every((i) => i.publicacao === 'CSSL') && daCssl.length > 0
-  const motivo = soCssl ? motivoPrincipal(d, formas) : null
+  const motivos = soCssl ? motivosPrincipais(d.hipotesesPorNivel.iconographic.map((h) => ({ texto: nomeDaHipotese(h, formas), certeza: h.modalidade }))) : []
   return (
     <div className="item-cabeca" data-testid="item-cabeca">
       <p className="item-rotulo">
@@ -1085,19 +1102,13 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
         </span>
       </p>
       <h1>{titulo}</h1>
-      {motivo && (
+      {motivos.length > 0 && (
         <p className="item-motivo" data-testid="item-motivo">
-          {motivo}
+          <Motivos motivos={motivos} />
         </p>
       )}
     </div>
   )
-}
-
-/** O motivo principal da peça: o termo da 1ª hipótese iconográfica (O-6), com a forma do pacote; null sem ela. */
-function motivoPrincipal(d: Pick<ItemDetalhe, 'hipotesesPorNivel'>, formas: ReadonlyMap<string, string>): string | null {
-  const h = d.hipotesesPorNivel.iconographic[0]
-  return h ? nomeDaHipotese(h, formas) : null
 }
 
 /** "2 · 1 do livro; 1 SKC (Museu de Teste)" (PC-ItemAdicionarImagem (b)). */
@@ -1349,7 +1360,7 @@ function Ficha({
       {atras.length > 0 && (
         <>
           <p className="ficha-mais">
-            {/* uma linha fina com o «+» à direita, como a dos acordeões (pedido do usuário, 04/12/2026, 15:36); o nome acessível
+            {/* uma linha fina com a seta à direita, como a dos acordeões (04/12/2026; a seta, 22/12/2026); o nome acessível
                 e a dica dizem o que ele abre */}
             <button
               type="button"
@@ -1360,7 +1371,7 @@ function Ficha({
               data-tip={maisAberto ? 'Menos dados da ficha' : `Mais dados da ficha (${atras.length})`}
               onClick={() => setMaisAberto((a) => !a)}
             >
-              <Icon name={maisAberto ? 'recolher' : 'adicionar'} size={18} />
+              <Icon name={maisAberto ? 'recolher' : 'expandir'} size={18} />
             </button>
           </p>
           <dl className="item-ficha ficha-mais-lista" id={idDoMais} role="group" aria-label="Mais dados" hidden={!maisAberto}>

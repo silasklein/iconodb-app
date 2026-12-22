@@ -538,8 +538,10 @@ describe('consultas sobre o pacote sintético', () => {
     const lista = await verbetes()
     const por = new Map(lista.map((v) => [v.id, v]))
     expect(por.get('GL-900001')).toMatchObject({ pt: 'leão-de-teste', de: 'Testlöwe', en: 'test lion', status: 'approved', objetos: 2 })
-    // o número de objetos é o de verbete(id).objetos, para todos os verbetes
-    for (const v of lista) expect(v.objetos).toBe((await verbete(v.id))!.objetos.length)
+    // o número de objetos é o da página do verbete, para todos: sem as peças que a fonte só questiona (22/12/2026)
+    for (const v of lista) expect(v.objetos).toBe((await verbete(v.id))!.objetos.filter((o) => o.certezaDoTermo !== 'questioned').length)
+    expect((await verbete('GL-900002'))!.objetos.map((o) => o.certezaDoTermo ?? 'asserted').sort()).toEqual(['asserted', 'questioned'])
+    expect(por.get('GL-900002')!.objetos).toBe(1)
     expect(por.get('GL-900004')!.objetos).toBe(3) // nome de sítio: os três objetos achados lá
     expect(por.get('GL-900005')!.objetos).toBe(4) // e a figura TESTEG-0001a, no TESTEG-2 de mesmo verbete-nome (M6)
   })

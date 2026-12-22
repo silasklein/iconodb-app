@@ -4,14 +4,12 @@
  * TESTE-2 e TESTE-6 «Túmulo Probe Teste» parte de TESTE-5; TESTE-7 e TESTE-8 sem relação. A grafia «Probetal Teste» de TESTE-2
  * está no pacote como `origem = 'usuario'`, mas o app lê as grafias da pessoa só da camada (F12): o teste a escreve na camada.
  */
-import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from '../banco/cliente'
 import { buscar } from '../busca/consulta'
 import { sugerir } from '../busca/sugestoes'
-import { MemoryRouter } from 'react-router'
-import { Menu } from '../telas/Menu'
 import { tabelaDoPacote } from '../busca/fold'
 import { montarFila } from '../revisao/fila'
 import { renderizarRota, usarFoldDoPacoteSintetico } from '../test/renderizarRota'
@@ -137,18 +135,6 @@ describe('a busca (a página inteira) vale pelo destino (especificação §7)', 
     } finally {
       await desfazerMescla('SI-aaaaaaaa-1', [])
     }
-  })
-})
-
-describe('o Menu conta os sítios como a lista', () => {
-  it('11 sítios: os 11 do pacote (pacote 11: com TESTEG-9; Tarefa 24b da Nunn: com TESTEN-10 e TESTEN-11) menos TESTE-4 (mesclado em TESTE-2), mais o seu', async () => {
-    render(
-      <MemoryRouter>
-        <Menu variante="folha" aoFechar={() => undefined} />
-      </MemoryRouter>,
-    )
-    const sitiosLink = await screen.findByRole('link', { name: /Sítios/ })
-    await waitFor(() => expect(sitiosLink).toHaveTextContent('11 sítios'))
   })
 })
 

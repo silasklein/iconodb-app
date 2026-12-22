@@ -126,9 +126,9 @@ describe('a página do § (tela 2)', () => {
       const pe = screen.getByRole('navigation', { name: '§ anterior e seguinte' })
       const [antes, depois] = within(pe).getAllByRole('link')
       expect(antes).toHaveAttribute('href', '/paragrafo/TESTEG/1')
-      expect(antes).toHaveTextContent('‹ § 1Este livro de teste inventado ordena as suas imagens de prova em parágrafos; cada frase é uma frase de teste.')
+      expect(antes).toHaveTextContent('← § 1Este livro de teste inventado ordena as suas imagens de prova em parágrafos; cada frase é uma frase de teste.')
       expect(depois).toHaveAttribute('href', '/paragrafo/TESTEG/3')
-      expect(depois).toHaveTextContent('§ 3 ›Um escaravelho de teste de Tell Achado Teste (Abb. 2) encerra a série de prova.')
+      expect(depois).toHaveTextContent('§ 3 →Um escaravelho de teste de Tell Achado Teste (Abb. 2) encerra a série de prova.')
     })
 
     it('‹ › anda em ordem: o § 3 é o segundo da seção, com «ler a seção do começo»; o § 1, do capítulo, sem anterior', async () => {

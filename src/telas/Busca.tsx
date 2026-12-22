@@ -26,6 +26,8 @@ import { useEstado } from '../usuario/estado'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { LinhaSanfona } from '../ui/Sanfona'
+import { BotaoDoMenu } from '../ui/BotaoDoMenu'
+import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
@@ -264,9 +266,7 @@ export function Busca() {
           <span>
             <span className="busca-etiqueta-chave">{ROTULO_DA_CHAVE[e.chave]}:</span> {e.rotulo}
           </span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
+          <Icon name="fechar" size={16} />
         </button>
       ))}
       <button type="button" className="busca-limpar hit" onClick={limparFiltros}>
@@ -283,15 +283,18 @@ export function Busca() {
         {!computador && (
           <div className="busca-cabecalho">
             <IconButton icon="voltar" label="Voltar" href="#/" tipPosition="start" />
-            {estado.fase === 'ok' && resultado!.facetas.length > 0 && (
-              <IconButton
-                icon="filtro"
-                label="Filtrar resultados: publicação, período, sítio, tipo, nome na inscrição, elemento teofórico, nível, certeza"
-                expandido={folha}
-                abre="dialog"
-                onClick={() => setFolha(true)}
-              />
-            )}
+            <span className="busca-cabecalho-acoes">
+              {estado.fase === 'ok' && resultado!.facetas.length > 0 && (
+                <IconButton
+                  icon="filtro"
+                  label="Filtrar resultados: publicação, período, sítio, tipo, nome na inscrição, elemento teofórico, nível, certeza"
+                  expandido={folha}
+                  abre="dialog"
+                  onClick={() => setFolha(true)}
+                />
+              )}
+              <BotaoDoMenu />
+            </span>
           </div>
         )}
 
@@ -388,7 +391,8 @@ export function Busca() {
                       {escopo === 'tudo' && resultado.paragrafos.length > 0 && !computador && (
                         <p className="busca-no-texto">
                           <button type="button" className="busca-link" onClick={() => ir({ escopo: 'texto' }, false)}>
-                            {comPaginas ? 'No texto' : 'Nos §§'}: {contarNoTexto(resultado.paragrafos.length)} →
+                            {comPaginas ? 'No texto' : 'Nos §§'}: {contarNoTexto(resultado.paragrafos.length)}
+                            <Icon name="detalhe" size={16} />
                           </button>
                         </p>
                       )}

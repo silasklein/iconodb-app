@@ -145,7 +145,7 @@ export function SecaoLugarNoTesauro({ id, nome, lugar, pai: paiDoLivro, paiDoPac
     <SecaoSanfona id="verbete:tesauro" rotulo="Lugar no tesauro" titulo="Lugar no tesauro" padrao forcarAberta={editando}>
       <div className="verbete-tesauro-acoes">
         <button type="button" className="detalhe-botao-botao" aria-pressed={editando} onClick={() => setEditandoEm(editando ? null : id)}>
-          <Icon name="editarFicha" size={18} />
+          <Icon name={editando ? 'confirmar' : 'editarFicha'} size={18} />
           {editando ? 'Concluir' : 'Editar o lugar no tesauro'}
         </button>
       </div>

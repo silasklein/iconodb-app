@@ -85,17 +85,16 @@ describe('a lista de sítios com os sítios do usuário', () => {
     await registrar('sitio', 'TESTE-2', 'alterar', { lat: null, lon: null })
   })
 
-  it('E-5: o ícone de «Mostrar no mapa» é o alfinete no celular e a mira no computador; no computador «Novo sítio» fica à direita do título', async () => {
+  it('E-5 e 22/12/2026: «Mostrar no mapa» é o mapa dobrado, no celular e no computador; no computador «Novo sítio» fica à direita do título', async () => {
     renderizarRota('/sitios')
     const botao = await screen.findByRole('button', { name: 'Mostrar Tell Inventado no mapa' })
-    expect(botao.querySelector('svg path')?.getAttribute('d')).toMatch(/^M12 21s/)
+    expect(botao.querySelector('svg path')?.getAttribute('d')).toMatch(/^M3 6l6-2/)
     expect(document.querySelector('.sitios-titulo-linha')).toBeNull()
     cleanup()
     instalarMatchMedia(1280, { hover: true })
     renderizarRota('/sitios')
     const desktop = await screen.findByRole('button', { name: 'Mostrar Tell Inventado no mapa' })
-    expect(desktop.querySelectorAll('svg circle, svg path').length).toBe(5) // a mira: um círculo e quatro traços
-    expect(desktop.querySelector('svg path')?.getAttribute('d')).not.toMatch(/^M12 21s/)
+    expect(desktop.querySelector('svg path')?.getAttribute('d')).toMatch(/^M3 6l6-2/)
     const linha = document.querySelector('.sitios-titulo-linha')!
     expect(within(linha as HTMLElement).getByRole('heading', { level: 1, name: 'Sítios' })).toBeInTheDocument()
     expect(within(linha as HTMLElement).getByRole('link', { name: 'Novo sítio' })).toHaveAttribute('href', '/sitios/novo')

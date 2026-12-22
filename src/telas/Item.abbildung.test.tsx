@@ -42,7 +42,7 @@ describe.each([
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^TESTEN Abb\. 1$/)
     expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^Abbildung da TESTEN$/)
     const noLivro = screen.getByRole('region', { name: 'No livro' })
-    expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.A-txt-1'))
+    expect(await within(noLivro).findByRole('link', { name: /^Ler no livro/ })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.A-txt-1'))
     expect(await within(screen.getByRole('region', { name: 'Leituras' })).findByText('Abb. 1: Molde-modelo de uma terracota')).toBeInTheDocument()
     expect(container.querySelector('.item-numero')).toBeNull()
     expect(container.textContent).not.toContain('TESTEN-A001')

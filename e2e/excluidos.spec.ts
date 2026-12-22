@@ -156,10 +156,9 @@ test('Excluídos: a lista por tipo, a aprovação antes de restaurar, Cancelar n
   await page.getByRole('group', { name: 'Excluir o objeto CA00005?' }).getByRole('button', { name: 'Excluir', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Objeto excluído.' })).toBeVisible()
 
-  // 6. A tela, pelo Menu: «Excluídos», com «restaurar o que foi excluído».
+  // 6. A tela, pelo Menu: «Excluídos».
   const menu = await abrirMenu(page)
   const entrada = menu.getByRole('link', { name: /Excluídos/ })
-  await expect(entrada).toContainText('restaurar o que foi excluído')
   await entrada.click()
   await expect(page).toHaveURL(/#\/excluidos$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Excluídos' })).toBeVisible()

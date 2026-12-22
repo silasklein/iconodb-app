@@ -23,6 +23,12 @@
 .cartao-numero {
   font-size: 12px;
 }
+/* o sinal da dúvida (22/12/2026) não muda a altura da linha: os cartões da fila continuam alinhados */
+.cartao-numero .sinal-de-certeza,
+.cartao-tipo .sinal-de-certeza {
+  margin-block: -4px;
+  vertical-align: -3px;
+}
 .cartao-skc {
   color: var(--secundario);
 }
