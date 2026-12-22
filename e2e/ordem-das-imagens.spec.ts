@@ -44,7 +44,7 @@ test('ordenar as imagens: a foto em primeiro, guardada depois de recarregar; «O
     await dialogo.getByRole('button', { name: 'Pôr em primeiro' }).tap()
   } else {
     // arrastar a foto pelo puxador para cima do desenho (eventos de ponteiro, mouse)
-    const puxador = dialogo.getByRole('button', { name: 'Mover Foto do livro' })
+    const puxador = dialogo.getByRole('button', { name: 'Mover Foto do livro', exact: true })
     const alvo = dialogo.getByRole('listitem').first()
     const de = (await puxador.boundingBox())!
     const para = (await alvo.boundingBox())!

@@ -164,9 +164,15 @@ test('objeto: da subcoleção, «1 / 1» dentro dela; o «No livro» leva ao gru
 
   // «No livro»: o nome do livro · o período › o grupo › a subcoleção; o nome em texto, o caminho em links.
   const noLivro = page.getByRole('region', { name: 'No livro' })
-  await expect(noLivro.locator('p').first()).toHaveText(/^TESTE I · Calcolítico \(fase de teste\) › /)
-  // os links do caminho (embaixo dele, desde a Tarefa 5 da leitura, «Ler no livro»)
-  await expect(noLivro.locator('p').first().getByRole('link')).toHaveText(['Calcolítico (fase de teste)', '1. Animais de teste e figuras de prova', '1.2–1.3 Figuras de prova e sinais de teste'])
+  if (celular) {
+    // no celular (22/12/2026), uma linha: a sigla e o grupo mais fundo
+    await expect(noLivro.locator('.no-livro-livro')).toHaveText('TESTE I')
+    await expect(noLivro.locator('.no-livro-grupo')).toHaveText('1.2–1.3 Figuras de prova e sinais de teste')
+  } else {
+    await expect(noLivro.locator('p').first()).toHaveText(/^TESTE I · Calcolítico \(fase de teste\) › /)
+    // os links do caminho (embaixo dele, desde a Tarefa 5 da leitura, «Ler no livro»)
+    await expect(noLivro.locator('p').first().getByRole('link')).toHaveText(['Calcolítico (fase de teste)', '1. Animais de teste e figuras de prova', '1.2–1.3 Figuras de prova e sinais de teste'])
+  }
   await expect(noLivro.getByRole('link', { name: 'Ler no livro' })).toBeVisible()
   await semRolagemHorizontal(page, 'Objeto da subcoleção')
   await foto(page, 'subcolecoes-9-objeto-topo')
@@ -179,9 +185,14 @@ test('objeto: da subcoleção, «1 / 1» dentro dela; o «No livro» leva ao gru
   await page.getByRole('button', { name: 'Mostrar o original alemão' }).click()
 
   // O link do grupo abre o grupo.
-  await noLivro.getByRole('link', { name: '1. Animais de teste e figuras de prova', exact: true }).click()
-  await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01$/)
-  await expect(page.getByRole('heading', { level: 1, name: '1. Animais de teste e figuras de prova', exact: true })).toBeVisible()
+  if (celular) {
+    await noLivro.locator('.no-livro-grupo').click()
+    await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01-02$/)
+  } else {
+    await noLivro.getByRole('link', { name: '1. Animais de teste e figuras de prova', exact: true }).click()
+    await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01$/)
+    await expect(page.getByRole('heading', { level: 1, name: '1. Animais de teste e figuras de prova', exact: true })).toBeVisible()
+  }
 
   // Pelo endereço, sem estado: o contexto é o grupo de cima.
   await page.goto('#/item/CA00002')
