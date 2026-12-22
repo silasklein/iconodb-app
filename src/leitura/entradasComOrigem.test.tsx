@@ -89,7 +89,7 @@ describe.each([
   it('do Objeto: «Ler no livro» abre a entrada, e a leitura diz «‹ TESTE I: 3»', async () => {
     abrir('/item/CA00003')
     const noLivro = await screen.findByRole('region', { name: 'No livro' })
-    await userEvent.click(await within(noLivro).findByRole('link', { name: 'Ler no livro' }))
+    await userEvent.click(await within(noLivro).findByRole('link', { name: /^Ler no livro/ }))
     expect(await screen.findByRole('heading', { level: 1, name: /TESTE I: 3/ })).toBeInTheDocument()
     const volta = await origemNaLeitura(aparelho === 'computador', 'TESTE I: 3')
     expect(volta).toHaveAttribute('href', aparelho === 'computador' ? '/item/CA00003' : '#/item/CA00003')

@@ -237,7 +237,7 @@ describe('«Regiões a desenhar»', () => {
         <Menu variante="popover" aoFechar={() => undefined} />
       </>
     ))
-    const barra = () => screen.getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
+    const barra = () => within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
     const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).getAttribute('aria-label')
     await waitFor(() => expect(menu()).toContain(`${TOTAL} pendências`))
     await act(() => registrar('regiao', 'RG-aaaaaaaa-5', 'criar', regiao))
@@ -300,7 +300,7 @@ describe('«Traduções não revisadas» (só consulta)', () => {
       </>
     ))
     await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).getAttribute('aria-label')).toContain(`${TOTAL} pendências`))
-    expect(screen.getByRole('link', { name: /^Revisão, / })).toHaveAttribute('aria-label', `Revisão, ${TOTAL} pendências`)
+    expect(within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: /^Revisão, / })).toHaveAttribute('aria-label', `Revisão, ${TOTAL} pendências`)
     expect(within(screen.getByRole('navigation', { name: 'Menu' })).queryByText(/Traduções não revisadas/)).toBeNull()
   })
 })
@@ -533,7 +533,7 @@ describe('uma conta só: página, Menu e ponto da barra', () => {
       <Menu variante="popover" aoFechar={() => undefined} />
     </>
   )
-  const barra = () => screen.getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
+  const barra = () => within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
   const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).getAttribute('aria-label')
 
   it('resolver um caso baixa um nos três, no mesmo ciclo', async () => {
@@ -802,7 +802,7 @@ describe('Tarefa 15 (2C, bloco 2): «Sítios que podem ser o mesmo»', () => {
       </>
     ))
     const menu = () => within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: /Revisão/ }).getAttribute('aria-label')
-    const barra = () => screen.getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
+    const barra = () => within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: /^Revisão, / }).getAttribute('aria-label')
     await waitFor(() => expect(menu()).toContain(`${TOTAL} pendências`))
     expect(barra()).toBe(`Revisão, ${TOTAL} pendências`)
     await userEvent.click(screen.getByRole('button', { name: 'São lugares diferentes' }))
