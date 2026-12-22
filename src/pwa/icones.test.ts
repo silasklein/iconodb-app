@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
-import { ALTURA_DA_GRADE, ICONES, LARGURA_DA_GRADE, margens, retangulosDoLogo } from '../../scripts/gerar-icones.ts'
+import { ALTURA_DA_GRADE, desenhar, ICONES, LARGURA_DA_GRADE, margens, retangulosDoLogo, tamanhoDoLogo, type Trecho } from '../../scripts/gerar-icones.ts'
 
 const RAIZ = join(import.meta.dirname, '..', '..')
 
@@ -42,16 +42,48 @@ describe('ícones do app: pixel perfeito', () => {
     expect(Math.max(...retangulos.map((r) => r.y + r.h))).toBe(ALTURA_DA_GRADE)
   })
 
-  it('os tamanhos e as escalas pedidos', () => {
-    expect(ICONES.map((i) => [i.arquivo, i.lado, i.escala])).toEqual([
-      ['icon-192.png', 192, 8],
-      ['icon-512.png', 512, 24],
-      ['icon-512-maskable.png', 512, 18],
-      ['apple-touch-icon.png', 180, 8],
+  // Até 22/12/2026 o quadrado da grade tinha 8, 24, 18 e 8 pixels; o usuário pediu o símbolo 20% menor.
+  it('o símbolo tem 80% do tamanho antigo, com menos de meio pixel de diferença em cada borda', () => {
+    const antes = { 'icon-192.png': 8, 'icon-512.png': 24, 'icon-512-maskable.png': 18, 'apple-touch-icon.png': 8 } as Record<string, number>
+    expect(ICONES.map((i) => [i.arquivo, i.lado])).toEqual([
+      ['icon-192.png', 192],
+      ['icon-512.png', 512],
+      ['icon-512-maskable.png', 512],
+      ['apple-touch-icon.png', 180],
     ])
-    expect(margens(ICONES[0]!)).toEqual({ x: 20, y: 52 })
-    expect(margens(ICONES[1]!)).toEqual({ x: 28, y: 124 })
-    expect(margens(ICONES[3]!)).toEqual({ x: 14, y: 46 })
+    for (const i of ICONES) {
+      const quadrado = antes[i.arquivo]! * 0.8
+      const { largura, altura } = tamanhoDoLogo(i)
+      expect(Math.abs(largura - LARGURA_DA_GRADE * quadrado), `${i.arquivo}: largura`).toBeLessThan(1)
+      expect(Math.abs(altura - ALTURA_DA_GRADE * quadrado), `${i.arquivo}: altura`).toBeLessThan(1)
+      for (const [quadrados, pixels] of [...i.colunas, ...i.linhas]) expect(Math.abs(pixels - quadrados * quadrado), `${i.arquivo}: trecho de ${quadrados}`).toBeLessThan(1)
+    }
+    expect(ICONES.map(tamanhoDoLogo)).toEqual([
+      { largura: 122, altura: 70 },
+      { largura: 364, altura: 212 },
+      { largura: 274, altura: 158 },
+      { largura: 122, altura: 70 },
+    ])
+    expect(ICONES.map(margens)).toEqual([
+      { x: 35, y: 61 },
+      { x: 74, y: 150 },
+      { x: 119, y: 177 },
+      { x: 29, y: 55 },
+    ])
+  })
+
+  it('os trechos somam a grade 19 x 11 e são espelhados', () => {
+    const quadrados = (t: Trecho[]) => t.reduce((s, [q]) => s + q, 0)
+    for (const i of ICONES) {
+      expect(quadrados(i.colunas)).toBe(LARGURA_DA_GRADE)
+      expect(quadrados(i.linhas)).toBe(ALTURA_DA_GRADE)
+      expect(i.colunas.toReversed()).toEqual(i.colunas)
+      expect(i.linhas.toReversed()).toEqual(i.linhas)
+    }
+  })
+
+  it('uma borda do logo fora dos trechos é erro, não um desenho torto', () => {
+    expect(() => desenhar(ICONES[0]!, [{ x: 1, y: 0, w: 2, h: 3 }])).toThrow('uma borda em 1')
   })
 
   describe.each(ICONES)('$arquivo', (espec) => {
@@ -67,13 +99,27 @@ describe('ícones do app: pixel perfeito', () => {
       expect([...valores].sort((a, b) => a - b)).toEqual([0, 255])
     })
 
-    it(`cada quadrado da grade é um bloco de ${espec.escala} x ${espec.escala} pixels pretos, e o resto é branco`, () => {
+    it('cada pixel tem a cor do quadrado da grade onde cai, e o resto é branco', () => {
+      // de cada pixel para o seu quadrado da grade, sem passar pelo gerador
+      const quadradoDe = (trechos: Trecho[], margem: number) => {
+        const saida = new Array<number>(espec.lado).fill(-1)
+        let pixel = margem
+        let quadrado = 0
+        for (const [quadrados, pixels] of trechos) {
+          saida.fill(quadrado, pixel, pixel + pixels) // o primeiro do trecho vale por ele todo: nenhuma borda cai no meio
+          pixel += pixels
+          quadrado += quadrados
+        }
+        return saida
+      }
+      const colunas = quadradoDe(espec.colunas, mx)
+      const linhas = quadradoDe(espec.linhas, my)
       const esperado = new Uint8Array(espec.lado * espec.lado).fill(255)
-      for (let gy = 0; gy < ALTURA_DA_GRADE; gy++) {
-        for (let gx = 0; gx < LARGURA_DA_GRADE; gx++) {
-          const preto = retangulos.some((r) => gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h)
-          if (!preto) continue
-          for (let dy = 0; dy < espec.escala; dy++) for (let dx = 0; dx < espec.escala; dx++) esperado[(my + gy * espec.escala + dy) * espec.lado + mx + gx * espec.escala + dx] = 0
+      for (let y = 0; y < espec.lado; y++) {
+        for (let x = 0; x < espec.lado; x++) {
+          const gx = colunas[x]!
+          const gy = linhas[y]!
+          if (gx >= 0 && gy >= 0 && retangulos.some((r) => gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h)) esperado[y * espec.lado + x] = 0
         }
       }
       expect(png.pixels).toEqual(esperado)

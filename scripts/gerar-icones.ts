@@ -1,8 +1,12 @@
 /**
  * Gera os ícones do app (PNG) a partir da grade 19 x 11 do logo SKC (src/ui/Logo.tsx),
- * pixel a pixel, sem passar por nenhum rasterizador: cada quadrado da grade vira
- * `escala x escala` pixels pretos sobre um quadrado branco, em escala INTEIRA e com
+ * pixel a pixel, sem passar por nenhum rasterizador: cada trecho da grade (as barras e os
+ * vãos) vira um número INTEIRO de pixels pretos sobre um quadrado branco, espelhado e com
  * margens iguais dos dois lados (decisão 21: pixel perfeito, sem suavização).
+ *
+ * O símbolo tem 80% do tamanho que tinha até 22/12/2026 (pedido do usuário: «20% menor»).
+ * A escala deixou de ser um inteiro só (8 x 0,8 = 6,4 pixels por quadrado), por isso cada
+ * trecho diz os seus pixels: o inteiro mais perto que mantém o desenho simétrico.
  *
  * Uso: `npm run icones` (grava em public/). Os testes (src/pwa/icones.test.ts) leem os PNG
  * gravados e conferem cada pixel.
@@ -32,40 +36,74 @@ export interface EspecDeIcone {
   arquivo: string
   /** Lado do quadrado, em pixels. */
   lado: number
-  /** Pixels por quadrado da grade. */
-  escala: number
+  /** Os trechos da largura, da esquerda para a direita. */
+  colunas: Trecho[]
+  /** Os trechos da altura, de cima para baixo. */
+  linhas: Trecho[]
 }
 
+/** Um trecho da grade: quantos quadrados ele tem e quantos pixels ocupa. */
+export type Trecho = readonly [quadrados: number, pixels: number]
+
+/** A largura do logo: letra (3 + 4), vão, haste, vão, letra (4 + 3). */
+const colunas = (ponta: number, resto: number, vao: number, haste: number): Trecho[] => [[3, ponta], [4, resto], [1, vao], [3, haste], [1, vao], [4, resto], [3, ponta]]
+/** A altura do logo: três barras e dois vãos. */
+const linhas = (barra: number, vao: number, meio: number): Trecho[] => [[3, barra], [1, vao], [3, meio], [1, vao], [3, barra]]
+
 /**
- * - 192 e 512: o logo ocupa a maior escala inteira que deixa margem (152 x 88 e 456 x 264);
- * - maskable 512: o logo inteiro dentro do círculo de segurança (raio de 40% do lado = 204,8 px).
- *   A escala 20 (380 x 220) deixaria os cantos a 219,5 px do centro, fora do círculo; a 18
- *   (342 x 198) ficam a 197,6 px;
- * - apple-touch-icon 180: o iOS aplica a própria máscara de cantos.
+ * - 180 (iPhone; o iOS aplica a própria máscara de cantos) e 192: 122 x 70 (eram 152 x 88);
+ * - 512: 364 x 212 (eram 456 x 264);
+ * - maskable 512: 274 x 158 (eram 342 x 198), dentro do círculo de segurança (raio de 40% do lado).
  */
 export const ICONES: EspecDeIcone[] = [
-  { arquivo: 'icon-192.png', lado: 192, escala: 8 },
-  { arquivo: 'icon-512.png', lado: 512, escala: 24 },
-  { arquivo: 'icon-512-maskable.png', lado: 512, escala: 18 },
-  { arquivo: 'apple-touch-icon.png', lado: 180, escala: 8 },
+  { arquivo: 'icon-192.png', lado: 192, colunas: colunas(19, 26, 6, 20), linhas: linhas(19, 6, 20) },
+  { arquivo: 'icon-512.png', lado: 512, colunas: colunas(58, 76, 19, 58), linhas: linhas(58, 19, 58) },
+  { arquivo: 'icon-512-maskable.png', lado: 512, colunas: colunas(43, 58, 14, 44), linhas: linhas(43, 14, 44) },
+  { arquivo: 'apple-touch-icon.png', lado: 180, colunas: colunas(19, 26, 6, 20), linhas: linhas(19, 6, 20) },
 ]
 
+const pixelsDe = (trechos: Trecho[]) => trechos.reduce((soma, [, pixels]) => soma + pixels, 0)
+
+/** O tamanho do logo dentro do ícone, em pixels. */
+export const tamanhoDoLogo = (espec: EspecDeIcone) => ({ largura: pixelsDe(espec.colunas), altura: pixelsDe(espec.linhas) })
+
 /** Margens (esquerda/direita e acima/abaixo): inteiras e iguais dos dois lados. */
-export function margens({ lado, escala }: EspecDeIcone): { x: number; y: number } {
-  const x = (lado - LARGURA_DA_GRADE * escala) / 2
-  const y = (lado - ALTURA_DA_GRADE * escala) / 2
-  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) throw new Error(`Margens não inteiras em ${lado} com escala ${escala}`)
+export function margens(espec: EspecDeIcone): { x: number; y: number } {
+  const { largura, altura } = tamanhoDoLogo(espec)
+  const x = (espec.lado - largura) / 2
+  const y = (espec.lado - altura) / 2
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) throw new Error(`Margens não inteiras em ${espec.arquivo}`)
   return { x, y }
+}
+
+/** De uma linha da grade (0, 3, 7, …) para o pixel onde ela cai, a partir da margem. */
+export function posicoes(trechos: Trecho[], margem: number): Map<number, number> {
+  const mapa = new Map([[0, margem]])
+  let quadrado = 0
+  let pixel = margem
+  for (const [quadrados, pixels] of trechos) {
+    quadrado += quadrados
+    pixel += pixels
+    mapa.set(quadrado, pixel)
+  }
+  return mapa
 }
 
 /** Pixels em tons de cinza (8 bits): 0 = preto, 255 = branco. */
 export function desenhar(espec: EspecDeIcone, retangulos: Retangulo[]): Uint8Array {
   const { x: mx, y: my } = margens(espec)
-  const { lado, escala } = espec
+  const { lado } = espec
+  const nasColunas = posicoes(espec.colunas, mx)
+  const nasLinhas = posicoes(espec.linhas, my)
+  const em = (mapa: Map<number, number>, linhaDaGrade: number) => {
+    const pixel = mapa.get(linhaDaGrade)
+    if (pixel === undefined) throw new Error(`${espec.arquivo}: o logo tem uma borda em ${linhaDaGrade}, que não é o fim de nenhum trecho`)
+    return pixel
+  }
   const pixels = new Uint8Array(lado * lado).fill(255)
   for (const r of retangulos) {
-    for (let y = my + r.y * escala; y < my + (r.y + r.h) * escala; y++) {
-      for (let x = mx + r.x * escala; x < mx + (r.x + r.w) * escala; x++) pixels[y * lado + x] = 0
+    for (let y = em(nasLinhas, r.y); y < em(nasLinhas, r.y + r.h); y++) {
+      for (let x = em(nasColunas, r.x); x < em(nasColunas, r.x + r.w); x++) pixels[y * lado + x] = 0
     }
   }
   return pixels
