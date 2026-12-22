@@ -396,6 +396,11 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
         </p>
       )}
       <Cabeca o={o} info={info} membros={membros} focarPeriodo={corrigir === 'periodo'} />
+      {!computador && (
+        <section className="item-imagem" aria-label="Imagem">
+          {imagem}
+        </section>
+      )}
       {editando ? (
         <EditarFicha
           id={id}
@@ -407,11 +412,6 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
         />
       ) : (
         <Ficha o={o} campos={registro.campos} />
-      )}
-      {!computador && (
-        <section className="item-imagem" aria-label="Imagem">
-          {imagem}
-        </section>
       )}
       <p className="objeto-aviso" role="status" hidden={!imagemExcluida}>
         {imagemExcluida && (

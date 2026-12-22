@@ -7,30 +7,12 @@ import { BotaoDeSincronizacao } from './BotaoDeSincronizacao'
 import { IconButton } from './IconButton'
 import { Logo } from './Logo'
 import { textoDePendencias } from './numero'
+import { SECOES, secaoDoCaminho } from './secoes'
 import { usePendencias } from './usePendencias'
 import './BarraSuperior.css'
 
 export const PLACEHOLDER_DA_BUSCA = 'termo, sítio ou número…'
 const ESPERA_AO_DIGITAR_MS = 250
-
-type Secao = 'colecoes' | 'glossario' | 'sitios' | 'bibliografia' | 'revisao'
-
-/** A seção a que a tela pertence: Coleções vale também para os grupos, Glossário para os verbetes, e assim por diante. */
-export function secaoDoCaminho(pathname: string): Secao | null {
-  const primeiro = pathname.split('/')[1] ?? ''
-  const mapa: Record<string, Secao> = {
-    colecoes: 'colecoes',
-    grupo: 'colecoes',
-    glossario: 'glossario',
-    verbete: 'glossario',
-    sitios: 'sitios',
-    sitio: 'sitios',
-    bibliografia: 'bibliografia',
-    obra: 'bibliografia',
-    revisao: 'revisao',
-  }
-  return mapa[primeiro] ?? null
-}
 
 interface Props {
   /** Mostra o campo de busca ao centro (padrão). O Início do computador tem o próprio campo e o dispensa. */
@@ -96,13 +78,6 @@ export function BarraSuperior({ busca = true }: Props) {
   }
 
   const rotuloDaRevisao = pend && pend.total > 0 ? `Revisão, ${textoDePendencias(pend.total)}` : 'Revisão'
-  const secoes: { icone: 'colecoes' | 'glossario' | 'sitios' | 'bibliografia'; rotulo: string; chave: Secao; atalho: string }[] = [
-    { icone: 'colecoes', rotulo: 'Coleções', chave: 'colecoes', atalho: 'g c' },
-    { icone: 'glossario', rotulo: 'Glossário', chave: 'glossario', atalho: 'g l' },
-    { icone: 'sitios', rotulo: 'Sítios', chave: 'sitios', atalho: 'g s' },
-    { icone: 'bibliografia', rotulo: 'Bibliografia', chave: 'bibliografia', atalho: 'g b' },
-  ]
-
   return (
     <header className="barra-superior">
       <div className="barra-esquerda">
@@ -127,7 +102,7 @@ export function BarraSuperior({ busca = true }: Props) {
       <nav className="barra-direita" aria-label="Navegação">
         {/* No Início, os quatro já estão como links embaixo da busca (auditoria de UI de 04/12/2026, I-1). */}
         {pathname !== '/' &&
-          secoes.map((s) => (
+          SECOES.filter((s) => s.chave !== 'revisao').map((s) => (
             <IconButton key={s.chave} icon={s.icone} label={s.rotulo} shortcut={s.atalho} href={`#/${s.chave}`} atual={secao === s.chave} />
           ))}
         <IconButton

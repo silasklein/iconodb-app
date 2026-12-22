@@ -41,6 +41,44 @@
   margin-bottom: 4px;
 }
 
+/* No celular, uma linha por livro (22/12/2026): o livro aberto, a sigla e o grupo, que corta no fim da linha. */
+.no-livro-compacto {
+  margin-top: 18px;
+  gap: 0;
+  border-bottom: 1px solid var(--filete-fino);
+}
+.no-livro-linha {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-top: 1px solid var(--filete-fino);
+  font-size: 14px;
+}
+.no-livro-abrir {
+  flex: none;
+  width: 44px;
+  margin-left: -12px;
+  margin-right: 4px;
+}
+.no-livro-linha .no-livro-livro {
+  flex: none;
+  min-width: 60px;
+  margin-right: 8px;
+  font-weight: 600;
+}
+.no-livro-grupo {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* a linha inteira é o alvo do toque */
+  line-height: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration-color: #6b6b6b;
+  text-underline-offset: 3px;
+}
+
 @media (min-width: 768px) {
   .no-livro {
     margin: 22px 0 0;

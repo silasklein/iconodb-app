@@ -9,12 +9,13 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: max(16px, env(safe-area-inset-top)) 12px 0;
+  padding: max(16px, env(safe-area-inset-top)) 8px 0;
 }
 .sync-onde {
   font-size: 13px;
   color: var(--secundario-consulta);
-  padding-right: 12px;
+  margin-left: auto;
+  padding-right: 4px;
 }
 .sync-corpo {
   display: flex;

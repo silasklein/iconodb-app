@@ -77,7 +77,7 @@ test('os três níveis em destaque, a hipótese SKC, o painel e as medidas', asy
     await expect(bloco.locator('.nivel-cabeca .marcador-nivel rect[data-cheio="true"]')).toHaveCount(i + 1)
   }
   await expect(secao.getByRole('region', { name: 'Pré-iconográfico', exact: true }).getByText('1 hipótese', { exact: true })).toHaveCount(1)
-  await expect(secao.getByRole('group', { name: 'Legenda dos níveis' })).toHaveCount(1)
+  await expect(secao.getByRole('group', { name: 'Legenda dos níveis e dos sinais' })).toHaveCount(1)
   const skc = secao.locator('[data-hipotese-linha^="HY-"]').filter({ hasText: 'SKC' })
   await expect(skc).toHaveCount(1)
   await expect(skc.locator('rect[data-cheio="true"]')).toHaveCount(1)
@@ -142,24 +142,21 @@ test('os três níveis em destaque, a hipótese SKC, o painel e as medidas', asy
   expect(aviso!.x + aviso!.width).toBeLessThanOrEqual(linhaBox!.x + linhaBox!.width + 0.5)
   await expect(semTrecho).toHaveAccessibleName(/objeto inteiro.*sem trecho no texto em português/)
   expect(await semTrecho.evaluate((el) => el.getAttribute('aria-label'))).toBeNull()
-  // Decisão 52: a legenda vem depois de «Registrar hipótese»; no celular é de uma linha só; os quadrados têm 30×8 na cor do texto.
+  // Decisão 52: a legenda vem depois de «Registrar hipótese»; os níveis e os sinais (22/12/2026) numa linha cada, nas duas telas.
   const registrar = secao.getByRole('button', { name: 'Registrar hipótese' })
-  const legenda = secao.getByRole('group', { name: 'Legenda dos níveis' })
+  const legenda = secao.getByRole('group', { name: 'Legenda dos níveis e dos sinais' })
   expect((await registrar.boundingBox())!.y).toBeLessThan((await legenda.boundingBox())!.y)
   const ultimaLinha = await secao.locator('a[data-hipotese-linha]').last().boundingBox()
   expect((await registrar.boundingBox())!.y).toBeGreaterThan(ultimaLinha!.y)
   const marcaDaLegenda = await legenda.locator('svg').first().evaluate((svg) => ({ w: svg.getBoundingClientRect().width, h: svg.getBoundingClientRect().height, cheio: getComputedStyle(svg.querySelector('rect[data-cheio="true"]')!).fill, texto: getComputedStyle(svg).color }))
-  expect([marcaDaLegenda.w, marcaDaLegenda.h]).toEqual([30, 8])
+  expect([marcaDaLegenda.w, marcaDaLegenda.h]).toEqual([22, 6])
   expect(marcaDaLegenda.cheio).toBe('rgb(237, 237, 237)')
-  if (celular) {
-    const itens = await legenda.locator('.nivel-legenda-item').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))
+  for (const linha of await legenda.locator('.nivel-legenda-linha').all()) {
+    const itens = await linha.locator('.nivel-legenda-item').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))
     expect(itens).toHaveLength(3)
-    expect(Math.max(...itens) - Math.min(...itens), 'legenda do celular numa linha só').toBeLessThanOrEqual(2)
-    expect((await legenda.boundingBox())!.height).toBeLessThanOrEqual(40)
-    await expect(legenda).not.toContainText('Quadrados cheios')
-  } else {
-    await expect(legenda).toContainText('Quadrados cheios = profundidade da interpretação')
+    expect(Math.max(...itens) - Math.min(...itens), 'cada linha da legenda numa linha só').toBeLessThanOrEqual(2)
   }
+  await expect(legenda).toContainText('Linha sem sinal: hipótese afirmada pela fonte.')
   await foto(page, 'r1-legenda-depois-do-botao', legenda)
   // Foco do teclado: uma linha focada mostra o contorno.
   await semTrecho.focus()

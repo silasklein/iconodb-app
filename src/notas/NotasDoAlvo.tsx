@@ -194,6 +194,11 @@ function NotasDeUmAlvo({ tipo, ref_, variante, ancorar, pedido = 0, rotuloDoAlvo
       <Icon name="escrever" size={20} />
       Escrever nota
     </button>
+  ) : variante === 'leitura' ? (
+    // na peça, só o lápis (22/12/2026): a sigla «SKC notas» à esquerda já diz de quê
+    <Link className="icon-button nota-escrever-icone" to={caminhoDaNotaNova(tipo, ref_)} aria-label="Escrever nota" data-tip="Escrever nota">
+      <Icon name="escrever" size={20} />
+    </Link>
   ) : (
     <Link className="nota-escrever" to={caminhoDaNotaNova(tipo, ref_)} aria-label={sobre}>
       <Icon name="escrever" size={20} />

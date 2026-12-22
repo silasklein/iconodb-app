@@ -43,7 +43,6 @@ describe('a regra dos ícones: uma função para cada um', () => {
 
   it('todo ícone do conjunto é usado em alguma tela', () => {
     const semUso = ICON_NAMES.filter((n) => onde(new RegExp(`['"]${n}['"]`)).length === 0)
-    // notas, legenda e baixar entram no Menu com as telas do celular (plano 2)
-    expect(semUso.filter((n) => !['notas', 'legenda', 'baixar'].includes(n))).toEqual([])
+    expect(semUso).toEqual([])
   })
 })

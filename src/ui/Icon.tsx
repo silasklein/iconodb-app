@@ -418,7 +418,7 @@ const GLIFOS = {
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof GLIFOS
-export type IconSize = 16 | 18 | 20 | 22
+export type IconSize = 16 | 18 | 20 | 22 | 24 | 24
 
 export const ICON_NAMES = Object.keys(GLIFOS) as IconName[]
 

@@ -103,7 +103,7 @@ test('a seção K2.B.III.2: as citações marcadas no alemão, a prévia com mou
   await expect(page).toHaveURL(/#\/item\/PE00004\?hipotese=HY-900301$/)
   const painel = page.getByRole('dialog', { name: /^Hipótese / })
   await expect(painel).toBeVisible()
-  await expect(painel).toContainText('Iconográfico · provável')
+  await expect(painel.locator('.painel-hipotese-etiqueta')).toHaveText(/^Iconográfico\s+provável$/)
   await expect(painel).toContainText('vgl. Musterglyptik')
   await capturar(page, 'peca-com-a-hipotese')
   if (celular(page)) await page.getByRole('link', { name: 'Voltar (Kap. 2 · B. III. 2)' }).first().waitFor()

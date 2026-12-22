@@ -274,6 +274,10 @@ a.nota-origem {
   line-height: 1.55;
   overflow-wrap: break-word;
 }
+.nota-escrever-icone {
+  margin-left: -12px;
+  color: var(--texto);
+}
 .nota-escrever {
   display: inline-flex;
   align-items: center;

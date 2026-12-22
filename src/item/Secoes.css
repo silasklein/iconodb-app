@@ -171,6 +171,7 @@
 }
 .hipoteses-questionadas h3 {
   margin: 0;
+  font-family: var(--fonte-texto);
 }
 .hipoteses-questionadas button {
   display: grid;

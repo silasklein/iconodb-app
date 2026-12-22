@@ -483,6 +483,7 @@
 }
 .objetos-questionados h3 {
   margin: 0 0 4px;
+  font-family: var(--fonte-texto);
 }
 .objetos-questionados button {
   display: flex;

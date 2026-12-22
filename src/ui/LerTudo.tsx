@@ -1,5 +1,4 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Icon } from './Icon'
 import './LerTudo.css'
 
 /**
@@ -23,6 +22,8 @@ export function LerTudo({ altura, ativo = true, aberto: forcado = false, childre
     olho.observe(el.firstElementChild ?? el)
     return () => olho.disconnect()
   }, [altura, ativo])
+  // aberto de fora uma vez (uma hipótese aberta no texto), fica aberto: fechar o painel não encolhe o texto debaixo do dedo
+  if (forcado && !aberto) setAberto(true)
   const cortado = ativo && comprido && !aberto && !forcado
   return (
     <>
@@ -31,6 +32,8 @@ export function LerTudo({ altura, ativo = true, aberto: forcado = false, childre
         id={id}
         className={cortado ? 'ler-tudo-cortado' : undefined}
         style={cortado ? { maxHeight: altura } : undefined}
+        // um trecho com várias hipóteses abre a lista delas ali mesmo: a caixa cortada a esconderia
+        onClickCapture={cortado ? (e) => (e.target as Element).closest('button') && setAberto(true) : undefined}
         onFocus={
           cortado
             ? (e) => {
@@ -45,7 +48,6 @@ export function LerTudo({ altura, ativo = true, aberto: forcado = false, childre
       {cortado && (
         <button type="button" className="ler-tudo-botao" aria-expanded={false} aria-controls={id} onClick={() => setAberto(true)}>
           Ler tudo
-          <Icon name="expandir" size={16} />
         </button>
       )}
     </>

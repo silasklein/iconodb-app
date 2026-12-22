@@ -45,7 +45,7 @@ async function noCaso(page: Page, lista: Locator, texto: string): Promise<Locato
 }
 const total = async (page: Page) => Number(/^([\d.]+) casos?/.exec((await page.getByText(/ · o que o processamento não decidiu sozinho/).textContent()) ?? '')![1]!.replace('.', ''))
 
-/** O número que o Menu mostra ao lado de «Revisão» (no celular o Menu abre do Início; no computador, da barra). */
+/** O número que o Menu diz na seção Revisão (o ponto, com «N pendências» para o leitor de tela) (no celular o Menu abre do Início; no computador, da barra). */
 async function contagemDoMenu(page: Page): Promise<number> {
   const volta = page.url()
   if (celular(page)) {
@@ -55,8 +55,8 @@ async function contagemDoMenu(page: Page): Promise<number> {
     await page.getByRole('button', { name: 'Menu' }).click()
   }
   const link = page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: /^Revisão/ })
-  await expect(link).toContainText(/\d casos?/)
-  const n = Number(/([\d.]+) casos?/.exec((await link.textContent())!)![1]!.replace('.', ''))
+  await expect(link).toHaveAccessibleName(/^Revisão, [\d.]+ pendências?$/)
+  const n = Number(/([\d.]+) pendências?/.exec((await link.getAttribute('aria-label'))!)![1]!.replace('.', ''))
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0)
   await page.goto(volta.slice(volta.indexOf('#')))

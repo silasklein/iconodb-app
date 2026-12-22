@@ -778,6 +778,18 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
     if (comPainel) setAviso(null)
   }, [comPainel, aberta])
 
+  // No celular «Discutida em N» começa fechada (22/12/2026), a não ser que seja tudo o que os livros dizem da peça.
+  // A da peça que tem leitura do mesmo livro vai embaixo dela, sem repetir a sigla: na última leitura desse item.
+  const juntoDaLeitura = new Map(
+    computador
+      ? []
+      : pecasDoCapitulo.flatMap((p) => {
+          const daPeca = d.leituras.filter((l) => l.itemId === p.id)
+          return daPeca.length > 0 ? [[daPeca[daPeca.length - 1]!.passagemId, p] as const] : []
+        }),
+  )
+  const discutidaFechada = !computador && d.leituras.length + vozes.length + livrosLigados.length + skcLigados.length > 0
+
   const conteudo = (
     <>
       {ligadoDe && ligadoDe !== d.numero && (
@@ -786,17 +798,18 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         </p>
       )}
       <Cabeca d={d} skcLigados={skcLigados} livrosLigados={livrosLigados} daCssl={daCssl} />
-      {!abb && (
-        <FonteUnica.Provider value={fonteUnica}>
-          <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />
-        </FonteUnica.Provider>
-      )}
-      <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} />
+      {/* No celular a imagem vem logo depois do título (22/12/2026): é o que se procura numa peça. */}
       {!computador && (
         <section className="item-imagem" aria-label="Imagem">
           {imagem}
         </section>
       )}
+      {!abb && (
+        <FonteUnica.Provider value={fonteUnica}>
+          <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />
+        </FonteUnica.Provider>
+      )}
+      <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} compacto={!computador} />
       <section className="item-leituras" aria-label="Leituras">
         {/* A frase só quando nem a CSSL tem descrição, e só depois de ler a CSSL (auditoria de 29/11/2026, C-1). */}
         {d.leituras.length === 0 && figuras.length === 0 && pecasDoCapitulo.length === 0 && vozes.length === 0 && cargaDaCssl.fase !== 'carregando' && (
@@ -819,6 +832,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
             ancorasDoOriginal={ancorasSkc[i]!.de}
             trechoId={l.passagemId}
             resumoDaHipotese={resumoDaHipotese}
+            depois={juntoDaLeitura.has(l.passagemId) ? <VozDaPecaDoCapitulo item={juntoDaLeitura.get(l.passagemId)!} fechada junto /> : null}
           />
         ))}
         {figuras.map((f) => {
@@ -830,12 +844,13 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
               item={f}
               credito={campo && <CreditoDaFigura campo={campo} item={f} bibliografia={bibliografia} comPrefixo />}
               caminhoDoNoLivro={lugar ? caminhoNoLivroEmTexto(lugar, idioma) : null}
+              fechada={discutidaFechada}
             />
           )
         })}
         {/* A peça do catálogo da Nunn: as seções que a discutem (29/11/2026), depois da descrição do catálogo, se houver. */}
-        {pecasDoCapitulo.map((p) => (
-          <VozDaPecaDoCapitulo key={p.id} item={p} />
+        {pecasDoCapitulo.filter((p) => ![...juntoDaLeitura.values()].includes(p)).map((p) => (
+          <VozDaPecaDoCapitulo key={p.id} item={p} fechada={discutidaFechada} />
         ))}
         <LeiturasDosLivros numeros={livrosLigados} itens={itensDosLivros} idioma={idioma} semAviso hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
         {/* A descrição da CSSL: uma voz como as dos livros, depois delas (auditoria de 29/11/2026, 3.2). */}

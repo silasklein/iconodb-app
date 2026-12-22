@@ -161,11 +161,11 @@ test('a tela pelo Menu e pela Sincronização; camada vazia e sem internet: os t
   expect(nomes.some((t) => t.startsWith('Exportar'))).toBe(false)
   const i = nomes.findIndex((t) => t.startsWith('Cópias e exportação'))
   expect(i).toBeGreaterThan(-1)
-  expect(nomes[i]).toBe('Cópias e exportaçãocópias e arquivos')
+  expect(nomes[i]).toBe('Cópias e exportação')
   expect(nomes[i + 1]).toMatch(/^Excluídos/)
   expect(nomes[i + 2]).toMatch(/^Atalhos e convenções/)
-  // P8: o nome e a descrição cabem numa linha cada (também a 375)
-  for (const sel of ['.menu-item-nome', '.menu-item-meta']) {
+  // P8: o nome cabe numa linha (também a 375)
+  for (const sel of ['.menu-item-nome']) {
     const linhas = await links.nth(i).locator(sel).evaluate((el) => {
       const r = document.createRange()
       r.selectNodeContents(el)

@@ -26,6 +26,7 @@ import { useEstado } from '../usuario/estado'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { LinhaSanfona } from '../ui/Sanfona'
+import { BotaoDoMenu } from '../ui/BotaoDoMenu'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { useBreakpoint } from '../ui/useBreakpoint'
@@ -282,15 +283,18 @@ export function Busca() {
         {!computador && (
           <div className="busca-cabecalho">
             <IconButton icon="voltar" label="Voltar" href="#/" tipPosition="start" />
-            {estado.fase === 'ok' && resultado!.facetas.length > 0 && (
-              <IconButton
-                icon="filtro"
-                label="Filtrar resultados: publicação, período, sítio, tipo, nome na inscrição, elemento teofórico, nível, certeza"
-                expandido={folha}
-                abre="dialog"
-                onClick={() => setFolha(true)}
-              />
-            )}
+            <span className="busca-cabecalho-acoes">
+              {estado.fase === 'ok' && resultado!.facetas.length > 0 && (
+                <IconButton
+                  icon="filtro"
+                  label="Filtrar resultados: publicação, período, sítio, tipo, nome na inscrição, elemento teofórico, nível, certeza"
+                  expandido={folha}
+                  abre="dialog"
+                  onClick={() => setFolha(true)}
+                />
+              )}
+              <BotaoDoMenu />
+            </span>
           </div>
         )}
 

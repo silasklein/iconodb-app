@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { sair } from '../dropbox/auth'
 import { MSG_SEM_PACOTE_NO_DROPBOX, MSG_SEM_PERMISSAO } from '../dropbox/mensagens'
 import { procurarAgora, useAtualizandoOsLivros, useNovidadeDosLivros, type Novidade } from '../pacote/novidade'
+import { BotaoDoMenu } from '../ui/BotaoDoMenu'
 import { FaixaDosLivros } from '../ui/FaixaDosLivros'
 import { IconButton } from '../ui/IconButton'
 import { IconeDeSincronizacao } from '../ui/IconeDeSincronizacao'
@@ -366,6 +367,7 @@ export function Sincronizacao() {
         <div className="sync-topo">
           <IconButton icon="voltar" label="Voltar" href="#/" tipPosition="start" />
           <span className="sync-onde">{onde}</span>
+          <BotaoDoMenu />
         </div>
       )}
       <main className="sync-corpo">

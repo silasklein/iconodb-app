@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { linhasDaFila, sitios } from '../banco/consultas'
+import { linhasDaFila } from '../banco/consultas'
 import { linhasDeTeste } from '../../tests/suporte/filaDeTeste'
 import { definirSync, modulo as sync, zerarSync } from '../../tests/suporte/syncSimulada'
 import { Menu } from './Menu'
@@ -25,31 +25,47 @@ function abrir(props: Partial<React.ComponentProps<typeof Menu>> = {}) {
 describe('Menu', () => {
   beforeEach(() => {
     vi.mocked(linhasDaFila).mockResolvedValue(linhasDeTeste(4248))
-    vi.mocked(sitios).mockResolvedValue(Array.from({ length: 90 }, () => ({}) as never))
   })
 
-  it('é um diálogo modal "Menu" com as entradas que existem e a contagem da Revisão', async () => {
+  it('é um diálogo modal "Menu"; em cima, as cinco seções com o ícone e o nome (navegação A, 22/12/2026), e a Revisão diz quantas pendências há', async () => {
     abrir()
     const dialogo = screen.getByRole('dialog', { name: 'Menu' })
     expect(dialogo).toHaveAttribute('aria-modal', 'true')
-    const nav = within(dialogo).getByRole('navigation', { name: 'Menu' })
-    const revisao = within(nav).getByRole('link', { name: /Revisão/ })
-    expect(revisao).toHaveAttribute('href', '/revisao')
-    expect(await within(nav).findByText('4.248 casos')).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: /Minhas notas/ })).toHaveAttribute('href', '/notas')
-    const sitiosLink = within(nav).getByRole('link', { name: /Sítios/ })
-    expect(sitiosLink).toHaveAttribute('href', '/sitios')
-    expect(await within(nav).findByText('90 sítios')).toBeInTheDocument()
+    const secoes = [...dialogo.querySelectorAll<HTMLAnchorElement>('.menu-secao')]
+    expect(secoes.map((s) => [s.textContent, s.getAttribute('href'), s.querySelectorAll('svg').length])).toEqual([
+      ['Coleções', '/colecoes', 1],
+      ['Glossário', '/glossario', 1],
+      ['Sítios', '/sitios', 1],
+      ['Bibliografia', '/bibliografia', 1],
+      ['Revisão', '/revisao', 1],
+    ])
+    expect(await within(dialogo).findByRole('link', { name: 'Revisão, 4.248 pendências' })).toHaveAttribute('href', '/revisao')
+    expect(dialogo.querySelector('.menu-secao-ponto')).not.toBeNull()
   })
 
-  it('Comparar é um link com o contador da bandeja; Ajustes fica desabilitado, com "na próxima versão"', () => {
+  it('a seção da tela de agora fica marcada', () => {
+    render(
+      <MemoryRouter initialEntries={['/verbete/GL-900001']}>
+        <Menu variante="folha" aoFechar={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Glossário' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Coleções' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('embaixo, as outras entradas, na ordem, cada uma com o seu ícone; nada que não funcione', () => {
     abrir()
-    const comparar = screen.getByRole('link', { name: /Comparar/ })
-    expect(comparar).toHaveAttribute('href', '/comparar')
-    expect(comparar).toHaveTextContent('0/4')
-    const item = screen.getByRole('button', { name: /Ajustes/ })
-    expect(item).toBeDisabled()
-    expect(item).toHaveTextContent('na próxima versão')
+    const linhas = [...screen.getByRole('navigation', { name: 'Menu' }).querySelectorAll<HTMLAnchorElement>('.menu-item')]
+    expect(linhas.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Novo objetoSKC', '/objeto/novo'],
+      ['Comparar0/4', '/comparar'],
+      ['Minhas notas', '/notas'],
+      ['Cópias e exportação', '/copias'],
+      ['Excluídos', '/excluidos'],
+      ['Atalhos e convenções', '/atalhos'],
+    ])
+    for (const l of linhas) expect(l.querySelectorAll('svg')).toHaveLength(1)
+    expect(screen.queryByText('Ajustes')).toBeNull()
   })
 
   describe('a seção Sincronização (Menu.dc.html)', () => {
@@ -86,31 +102,10 @@ describe('Menu', () => {
     })
   })
 
-  it('"Cópias e exportação" (2C, bloco 1; antes "Exportar") leva a /copias, com «cópias e arquivos» (P8), logo antes de "Excluídos", e fecha o menu como as outras entradas', async () => {
+  it('Enter numa entrada a abre e fecha o menu', async () => {
     const { aoFechar } = abrir()
-    const nav = screen.getByRole('navigation', { name: 'Menu' })
-    const copias = within(nav).getByRole('link', { name: /Cópias e exportação/ })
-    expect(copias).toHaveAttribute('href', '/copias')
-    expect(copias).toHaveTextContent(/^Cópias e exportaçãocópias e arquivos$/)
-    expect(within(nav).queryByRole('link', { name: /^Exportar/ })).toBeNull()
-    const links = within(nav).getAllByRole('link').map((l) => l.getAttribute('href'))
-    expect(links.indexOf('/copias')).toBe(links.indexOf('/excluidos') - 1)
-    // O teclado: Tab chega a ela, e Enter a abre (fecha o menu), como nas outras.
-    copias.focus()
+    screen.getByRole('link', { name: 'Cópias e exportação' }).focus()
     await userEvent.keyboard('{Enter}')
-    expect(aoFechar).toHaveBeenCalled()
-  })
-
-  it('"Excluídos" (2C, bloco 1) leva a /excluidos, com «restaurar o que foi excluído», ao lado de "Cópias e exportação" e antes de "Atalhos e convenções"', async () => {
-    const { aoFechar } = abrir()
-    const nav = screen.getByRole('navigation', { name: 'Menu' })
-    const excluidos = within(nav).getByRole('link', { name: /Excluídos/ })
-    expect(excluidos).toHaveAttribute('href', '/excluidos')
-    expect(excluidos).toHaveTextContent(/^Excluídosrestaurar o que foi excluído$/)
-    const links = within(nav).getAllByRole('link').map((l) => l.getAttribute('href'))
-    expect(links.indexOf('/excluidos')).toBe(links.indexOf('/copias') + 1)
-    expect(links.indexOf('/excluidos')).toBe(links.indexOf('/atalhos') - 1)
-    await userEvent.click(excluidos)
     expect(aoFechar).toHaveBeenCalled()
   })
 

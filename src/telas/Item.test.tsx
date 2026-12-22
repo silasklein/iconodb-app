@@ -64,7 +64,7 @@ describe('Item', () => {
   afterEach(() => instalarMatchMedia(375))
 
   describe('cabeçalho, ficha e leituras', () => {
-    it('o número fica no topo, com a origem em rótulo pequeno; depois a ficha curta e a imagem', async () => {
+    it('o número fica no topo, com a origem em rótulo pequeno; no celular, a imagem logo depois do título, e então a ficha (22/12/2026)', async () => {
       abrir('/item/CA00001')
       expect(await titulo()).toHaveTextContent('Pingente com leão-de-teste. Pedra de teste.')
       const cabeca = screen.getByTestId('item-cabeca')
@@ -76,8 +76,8 @@ describe('Item', () => {
       // o acervo começa fechado em «Mais dados da ficha» (29/11)
       expect(document.querySelector('.ficha-mais-lista')).toHaveTextContent('Musterstadt, Testmuseum, Inv. T-0001')
       expect(ficha).toHaveTextContent('H 4,2; B 3,1')
-      // ordem no documento: cabeça, ficha, imagem, leituras
-      const ordem = [cabeca, ficha, screen.getByRole('region', { name: 'Imagem' }), leituras()]
+      // ordem no documento: cabeça, imagem, ficha, «No livro», leituras
+      const ordem = [cabeca, screen.getByRole('region', { name: 'Imagem' }), ficha, screen.getByRole('region', { name: 'No livro' }), leituras()]
       for (let i = 1; i < ordem.length; i++) expect(ordem[i - 1]!.compareDocumentPosition(ordem[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
@@ -259,13 +259,24 @@ describe('Item', () => {
         expect(screen.getByRole('link', { name: 'Voltar ao grupo' })).toBeInTheDocument()
       })
 
-      it('«No livro» logo abaixo da ficha, com o caminho até a subcoleção; o original alemão troca os títulos', async () => {
+      it('no celular, «No livro» é uma linha por livro (22/12/2026): o livro aberto abre a leitura, a sigla e o link do grupo mais fundo', async () => {
+        abrir('/item/CA00002')
+        await titulo()
+        const noLivro = screen.getByRole('region', { name: 'No livro' })
+        expect(await within(noLivro).findByRole('link', { name: 'Ler no livro: TESTE I' })).toHaveAttribute('href', '/ler/TESTE/entrada/2')
+        expect(noLivro.querySelectorAll('.no-livro-linha')).toHaveLength(1)
+        expect(within(noLivro).getByRole('link', { name: '1.2–1.3 Figuras de prova e sinais de teste' })).toHaveAttribute('href', `/grupo/${SUB}`)
+        await userEvent.click(await pronto())
+        expect(within(noLivro).getByRole('link', { name: '1.2–1.3 Prüfgestalten und Testzeichen' })).toHaveAttribute('lang', 'de')
+      })
+
+      it('no computador, «No livro» logo abaixo da ficha, com o caminho até a subcoleção; o original alemão troca os títulos', async () => {
+        instalarMatchMedia(1280)
         abrir('/item/CA00002')
         await titulo()
         const noLivro = screen.getByRole('region', { name: 'No livro' })
         const ficha = screen.getByRole('group', { name: 'Ficha' })
         expect(ficha.compareDocumentPosition(noLivro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-        expect(noLivro.compareDocumentPosition(screen.getByRole('region', { name: 'Imagem' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         // Tarefa 5 da leitura: depois do caminho, «Ler no livro» (o passo da entrada)
         await within(noLivro).findByRole('link', { name: 'Ler no livro' })
         expect(within(noLivro).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/colecoes?obra=TESTE-I', '/grupo/GR-TESTE-I-01', `/grupo/${SUB}`, '/ler/TESTE/entrada/2'])
@@ -275,7 +286,8 @@ describe('Item', () => {
         expect(within(noLivro).getByRole('link', { name: '1. Testtiere und Probefiguren' })).toBeInTheDocument()
       })
 
-      it('o objeto direto no grupo: «No livro» com dois níveis', async () => {
+      it('o objeto direto no grupo: «No livro» com dois níveis (computador)', async () => {
+        instalarMatchMedia(1280)
         abrir('/item/CA00003')
         await titulo()
         const noLivro = screen.getByRole('region', { name: 'No livro' })
@@ -584,7 +596,8 @@ describe('Item', () => {
       await tecla('L')
       expect(within(leituras()).getByText(/Der Probeanhänger zeigt/)).toHaveAttribute('lang', 'de')
       // nenhum termo nem citação virou link; só o caminho para escrever a nota continua na voz "SKC notas"
-      expect(within(leituras()).queryAllByRole('link').map((a) => a.textContent?.trim())).toEqual(['Escrever nota'])
+      expect(within(leituras()).queryAllByRole('link').map((a) => a.textContent?.trim())).toEqual([''])
+      expect(within(leituras()).getByRole('link', { name: 'Escrever nota' })).toBeInTheDocument()
       expect(botao).toHaveAttribute('aria-pressed', 'true')
       await userEvent.click(botao)
       expect(within(leituras()).getByRole('link', { name: 'gravação de teste' })).toBeInTheDocument()
