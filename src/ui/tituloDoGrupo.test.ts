@@ -32,6 +32,13 @@ describe('tituloDoGrupo', () => {
     expect(tituloDoGrupo({ ...G1, numero: '1', subcolecoes: 2 }, 'de')).toEqual({ texto: '1. Testtiere und Probefiguren', lang: 'de' })
     expect(tituloDoGrupo({ titulo: 'x', tituloDe: 'Testtiere', numero: '1', subcolecoes: 2 }, 'de')).toEqual({ texto: '1. Testtiere', lang: 'de' })
   })
+
+  it('o capítulo que o livro numera por escrito não leva o número antes (Passo 4: era «1. Capítulo 1: …»)', () => {
+    const c = { titulo: 'Capítulo 1: Um ensaio', tituloDe: 'Chapter One: A Test', numero: '1', subcolecoes: 3 }
+    expect(tituloDoGrupo(c).texto).toBe('Capítulo 1: Um ensaio')
+    expect(tituloDoGrupo(c, 'de', 'en')).toEqual({ texto: 'Chapter One: A Test', lang: 'en' })
+    expect(tituloDoGrupo({ ...c, titulo: 'Capítulos de ensaio' }).texto).toBe('1. Capítulos de ensaio')
+  })
 })
 
 describe('rotuloDaSubcolecao (Tarefa 6, revisão da Tarefa 25, 4: o mesmo rótulo no «No livro» e no caminho do §)', () => {
@@ -58,6 +65,8 @@ describe('rotuloDaSubcolecao (Tarefa 6, revisão da Tarefa 25, 4: o mesmo rótul
     expect(rotuloDaSubcolecao('1', '1. Testsiegel')).toBe('1. Testsiegel')
     expect(rotuloDaSubcolecao('1.2', '1.2 Prüfgestalten')).toBe('1.2 Prüfgestalten')
     expect(rotuloDaSubcolecao(null, 'Selos de prova')).toBe('Selos de prova')
+    // a seção que o livro não numera vem com o número vazio (Passo 4: «Figuras antropomorfas», não «5. Figuras antropomorfas»)
+    expect(rotuloDaSubcolecao('', 'Selos de prova')).toBe('Selos de prova')
     expect(rotuloDaSubcolecao('', 'Selos de prova')).toBe('Selos de prova')
   })
 })

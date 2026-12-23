@@ -1,0 +1,4 @@
+/* A legenda como o livro a imprime: cada parte («a: …», «b: …», «Créditos: …», «1. …») começa a própria linha. */
+.linhas-do-livro {
+  white-space: pre-line;
+}

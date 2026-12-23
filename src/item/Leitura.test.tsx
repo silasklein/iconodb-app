@@ -30,6 +30,14 @@ describe('Leitura', () => {
     expect(within(rotulo).getByText('I: 2')).toBeInTheDocument()
   })
 
+  it('a legenda guarda as linhas do livro («a: …», «Créditos: …»); a descrição, não', () => {
+    const { unmount } = desenhar({ trechoId: 'PA-TESTE-Fig1-cap-1', texto: 'Fig. 1: Teste.\na: um molde.', termos: [] })
+    expect(screen.getByText(/a: um molde/)?.closest('p')).toHaveClass('leitura-texto', 'linhas-do-livro')
+    unmount()
+    desenhar({ trechoId: 'PA-TESTE-0002-cat-1' })
+    expect(document.querySelector('.leitura-texto')).not.toHaveClass('linhas-do-livro')
+  })
+
   it('Foco 4: com 𓀀 antes, o link do termo é exatamente o termo e leva ao verbete', () => {
     desenhar()
     const link = screen.getByRole('link', { name: 'leão-de-teste' })

@@ -270,7 +270,7 @@ function LateralDoCapitulo({
       <h1>{tituloDoGrupo(g).texto}</h1>
       <span className="grupo-dividido-contagem">{r ? textoDoCapitulo(r) : textoDePecas(g.objetos)}</span>
       <LerNoCapitulo rota={r?.leitura ?? null} rotulo="Ler o capítulo" paginas={r?.paginas ?? null} />
-      <nav className="grupo-dividido-lista" aria-label="Seções e blocos">
+      <nav className={g.subcolecoes.some((s) => s.numero) ? 'grupo-dividido-lista' : 'grupo-dividido-lista lista-sem-numeros'} aria-label="Seções e blocos">
         <ul>
           <li>
             <Linha

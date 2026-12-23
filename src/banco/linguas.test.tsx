@@ -85,6 +85,9 @@ describe('as peças puras da língua do original', () => {
     expect(tituloDaLegenda('Abb. 1: Molde de uma terracota')).toBe('Molde de uma terracota')
     expect(tituloDaLegenda('Pl. XVIII — Assur, temple d’Ishtar')).toBe('Assur, temple d’Ishtar')
     expect(tituloDaLegenda('Fig. 1.1. Sites where shrine models were found')).toBe('Sites where shrine models were found')
+    // a legenda em linhas (passo 4, 23/12/2026): o título, sem as partes nem os créditos; a prancha com fotos numeradas, inteira
+    expect(tituloDaLegenda('Fig. 7: Moldes de teste.\na: um molde.\nCréditos: a: Museu de Teste.')).toBe('Moldes de teste.')
+    expect(tituloDaLegenda('Prancha 8:\n1. Um suporte.\n2. Outro.')).toBe('Prancha 8:\n1. Um suporte.\n2. Outro.')
   })
 })
 

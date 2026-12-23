@@ -187,6 +187,12 @@
   background: var(--superficie);
   box-shadow: 0 0 0 4px var(--superficie);
 }
+/* o parágrafo cortado pela virada da página: a parte é um pedaço da linha */
+.ler-parte {
+  scroll-margin-top: 96px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 .ler-rotulo {
   display: block;
   margin: 0 0 4px;
