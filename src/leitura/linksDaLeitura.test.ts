@@ -12,8 +12,7 @@ describe('linksDaLinha', () => {
     const texto = 'Figuras de prova em pingentes (1–3); vgl. 5 und 7a.'
     const links = linksDaLinha(texto, [], [REF(1, 'CA00001'), REF(3, 'CA00003'), REF(7, 'CA00007', 'a')], 'TESTE', 'I')
     expect(links.map((l) => [texto.slice(l.inicio, l.fim), l.destino, l.rotulo])).toEqual([
-      ['1', '/item/CA00001', 'Abrir CA00001, TESTE I: 1'],
-      ['3', '/item/CA00003', 'Abrir CA00003, TESTE I: 3'],
+      ['1–3', '/item/CA00001', 'Ver as peças de TESTE I: 1–3 (2 peças)'],
       ['7a', '/item/CA00007', 'Abrir CA00007, TESTE I: 7a'],
     ])
   })

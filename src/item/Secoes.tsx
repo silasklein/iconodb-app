@@ -10,9 +10,12 @@ import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import { useFormasEmUso, useNomeVivo } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
+import { ROTULO_DO_CAMPO } from '../leitura/rotulos'
 import type { PorNivel } from '../hipoteses/doUsuario'
 import { nomeDaHipoteseSkc, type HipoteseSkc } from '../hipoteses/modelo'
 import type { Idioma } from './Leitura'
+import { useComCitacoes, useComTodasAsCitacoes } from './CitacoesNoTexto'
+import { LinkDoIntervalo } from './LinkDoIntervalo'
 import { ajustarDica } from './posicaoDaDica'
 import { LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora } from './rotulos'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto } from './trechos'
@@ -397,19 +400,6 @@ function LinhaSkc({ h, aoAbrir, semSinal = false }: { h: HipoteseSkc; aoAbrir?: 
   )
 }
 
-const ROTULO_DA_CATEGORIA: Record<number, string> = {
-  0: 'Aparato',
-  3: 'Sítio e achado',
-  4: 'Datação',
-  5: 'Descrição',
-  6: 'Medidas',
-  7: 'Acervo e publicação',
-  8: 'Paralelos',
-  9: 'Peso',
-  10: 'Estado de conservação',
-  11: 'Material',
-}
-
 /**
  * Os campos do catálogo que a seção Catálogo mostra: os dos itens de catálogo. A figura de um livro em parágrafos
  * (`tipo === 'figura'`, o GGG; Tarefa 24) não tem ficha de catálogo: o crédito dela (o campo 7) vai à ficha ou à voz dela.
@@ -421,6 +411,7 @@ export function camposDoCatalogo(d: Pick<ItemDetalhe, 'catalogo' | 'itens'>): Ca
 
 /** Os campos 3–8 (e 0) do catálogo, cada um em português quando há, senão como impresso. */
 export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[]; idioma: Idioma }) {
+  const comCitacoes = useComCitacoes()
   if (campos.length === 0) return <p className="secao-vazia">Sem campos de catálogo.</p>
   return (
     <dl className="catalogo">
@@ -429,9 +420,9 @@ export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[
         return (
           <Fragment key={c.unidade}>
             <dt>
-              <span className="codigo">{c.categoria}</span> {ROTULO_DA_CATEGORIA[c.categoria] ?? 'Campo'}
+              <span className="codigo">{c.categoria}</span> {ROTULO_DO_CAMPO[c.categoria] ?? 'Campo'}
             </dt>
-            <dd lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : c.literal}</dd>
+            <dd lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} links={comCitacoes(c.unidade, c.texto!, [])} /> : <TextoComTermos texto={c.literal} termos={[]} links={comCitacoes(c.unidade, c.literal, [])} />}</dd>
           </Fragment>
         )
       })}
@@ -489,6 +480,7 @@ export function TextoComTermos({
       {montarTrechos(texto, { termos, links }).map((p, i) => {
         const inicio = b
         b += p.tipo === 'ancora' ? p.partes.reduce((n, x) => n + x.texto.length, 0) : p.texto.length
+        if (p.tipo === 'link' && p.intervalo) return <LinkDoIntervalo key={i} className="item-ficha-link" texto={p.texto} rotulo={p.rotulo} intervalo={p.intervalo} />
         if (p.tipo === 'link')
           return p.destino.startsWith('/') ? (
             <Link key={i} className="item-ficha-link" to={p.destino} aria-label={p.rotulo}>
@@ -528,6 +520,7 @@ const GRAU = { strict: 'estrito', comparable: 'comparável' } as const
 /** Paralelos (comparison) e remissões do texto (passage_item `mentions`). */
 export function Relacoes({ relacoes }: { relacoes: ItemDetalhe['relacoes'] }) {
   const { paralelos, remissoes } = relacoes
+  const comCitacoes = useComTodasAsCitacoes()
   if (paralelos.length === 0 && remissoes.length === 0) return <p className="secao-vazia">Sem paralelos nem remissões.</p>
   return (
     <>
@@ -543,7 +536,7 @@ export function Relacoes({ relacoes }: { relacoes: ItemDetalhe['relacoes'] }) {
                     {p.numero}
                   </Link>
                 ) : (
-                  <span>{p.externo ?? p.itemId ?? '—'}</span>
+                  <span>{p.externo ? <TextoComTermos texto={p.externo} termos={[]} links={comCitacoes(p.externo)} /> : (p.itemId ?? '—')}</span>
                 )}
                 {p.semelhanca && <span className="relacoes-nota">{p.semelhanca}</span>}
                 {p.locator && <span className="relacoes-nota">{formatarLocalizador(p.locator)}</span>}
@@ -607,6 +600,7 @@ export function Bibliografia({
   /** A marca da fonte de cada citação do livro («TESTE II: 23»), quando a peça tem mais de uma fonte; null sem marca. */
   fonteDe?: (r: ReferenciaDaSecao) => string | null
 }) {
+  const comCitacoes = useComTodasAsCitacoes()
   if (referencias.length === 0 && outras.length === 0) return <p className="secao-vazia">Sem referências.</p>
   // Agrupada por obra (auditoria de UI de 04/12/2026, O-2): a obra (a forma Chicago) uma vez; embaixo, cada citação dela, com
   // a página e a marca da fonte. A citação não resolvida fica sozinha. As citações de outra fonte (a CSSL) da mesma obra vão
@@ -633,10 +627,17 @@ export function Bibliografia({
   }
   const citacao = (r: ReferenciaDaSecao) => {
     const fonte = fonteDe?.(r) ?? null
+    const daObra = r.resolvida && r.obraId ? [{ inicio: 0, fim: r.bruto.length, destino: `/obra/${encodeURIComponent(r.obraId)}`, rotulo: r.bruto }] : []
+    // «Muller 2002: II 176 fig. 168»: a obra leva à obra, e o número, à peça dela (passo 2 do plano geral, 23/12/2026)
+    const comPeca = comCitacoes(r.bruto, daObra)
     return (
       <li key={`${r.sigla}:${r.id}`} data-ref={`${r.sigla}:${r.id}`}>
         <span className="bibliografia-linha">
-          {r.resolvida && r.obraId ? (
+          {comPeca.some((l) => l.deFora) ? (
+            <span className="bibliografia-citacao" tabIndex={-1}>
+              <TextoComTermos texto={r.bruto} termos={[]} links={comPeca} />
+            </span>
+          ) : r.resolvida && r.obraId ? (
             <Link to={`/obra/${encodeURIComponent(r.obraId)}`} className="bibliografia-citacao">
               {r.bruto}
             </Link>

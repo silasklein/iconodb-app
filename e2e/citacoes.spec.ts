@@ -54,7 +54,8 @@ test('uma citação com intervalo numa nota: links, a folha do intervalo, abrir 
   await foto(page, 'citacao-2-folha')
   await page.keyboard.press('ArrowDown')
   await expect(objetos.nth(0)).toBeFocused()
-  await page.keyboard.press('ArrowDown')
+  // a folha é uma grade de figuras (23/12/2026): → vai à seguinte, ↓ à da linha de baixo
+  await page.keyboard.press('ArrowRight')
   await expect(objetos.nth(1)).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(folha).toHaveCount(0)

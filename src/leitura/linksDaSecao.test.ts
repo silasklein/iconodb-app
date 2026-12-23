@@ -26,15 +26,9 @@ const vistos = (texto: string, refs = REFS, remissoes: { bruto: string; rota: st
   linksDaSecao(texto, refs, remissoes).map((l) => [texto.slice(l.inicio, l.fim), l.destino])
 
 describe('linksDaSecao', () => {
-  it('«Tf. 9,1-2»: o começo e o fim da faixa, cada um à sua peça', () => {
-    expect(vistos('hält ein Kind (Tf. 9,1-2); vgl.')).toEqual([
-      ['Tf. 9,1', '/item/PE00001'],
-      ['2', '/item/PE00002'],
-    ])
-    expect(vistos('(Tf. 9,1–2)')).toEqual([
-      ['Tf. 9,1', '/item/PE00001'],
-      ['2', '/item/PE00002'],
-    ])
+  it('«Tf. 9,1-2»: a faixa é um link só, que abre a folha com as peças dela (23/12/2026)', () => {
+    expect(vistos('hält ein Kind (Tf. 9,1-2); vgl.')).toEqual([['Tf. 9,1-2', '/item/PE00001']])
+    expect(vistos('(Tf. 9,1–2)')).toEqual([['Tf. 9,1–2', '/item/PE00001']])
   })
   it('«Tf.» de uma peça que a seção não cita, ou de outra prancha, fica texto', () => {
     expect(vistos('vgl. Autor 1990, Tf. 12,3 und Tf. 9,3')).toEqual([])
@@ -65,5 +59,30 @@ describe('as medidas da entrada', () => {
   it('em português, o «x» entre os números vira «×»', () => {
     expect(medidaEmPortugues('1,5 x 1,1 X 0,7')).toBe('1,5 × 1,1 × 0,7')
     expect(medidaEmPortugues('erh. H. 14,5')).toBe('erh. H. 14,5')
+  })
+})
+
+describe('a série de cada livro (passo 2 do plano geral, 23/12/2026)', () => {
+  const pecas = (lista: string[], serie = '') => lista.map((a) => r(`X-${a}`, `OB-${a}`, serie, Number(/(\d+)[a-z]?$/.exec(a)![1]), [a], /\d([a-z])$/.exec(a)?.[1] ?? ''))
+  const links = (texto: string, lista: string[]) => linksDaSecao(texto, pecas(lista)).map((l) => [texto.slice(l.inicio, l.fim), l.intervalo?.pecas.map((p) => p.rotulo) ?? l.destino])
+
+  it('«figs. 3.25–3.27» e «3.25–27»: o intervalo no capítulo dele', () => {
+    const KATZ = ['fig. 3.25', 'fig. 3.26', 'fig. 3.27', 'fig. 4.4']
+    expect(links('Os santuários (figs. 3.25–3.27, 4.4).', KATZ)).toEqual([['figs. 3.25–3.27', ['fig. 3.25', 'fig. 3.26', 'fig. 3.27']], ['4.4', '/item/OB-fig.%204.4']])
+    expect(links('ver figs. 3.25–27', KATZ)).toEqual([['figs. 3.25–27', ['fig. 3.25', 'fig. 3.26', 'fig. 3.27']]])
+  })
+  it('«nºs 95 a 98» e a lista «nºs 95, 96 e talvez 98»; a figura de outra obra fica texto', () => {
+    const MAQ = ['95', '96', '97', '98']
+    expect(links('como os nºs 95 a 98.', MAQ)).toEqual([['nºs 95 a 98', ['nº 95', 'nº 96', 'nº 97', 'nº 98']]])
+    expect(links('os nºs 95, 96 e talvez 98', MAQ)).toEqual([['nºs 95', '/item/OB-95'], ['96', '/item/OB-96'], ['98', '/item/OB-98']])
+    expect(links('Muster 1980, p. 12, n° 95 e Muster 1907, fig. 96', MAQ)).toEqual([])
+  })
+  it('«CAT36, 38–40»: a chave vale para a lista', () => {
+    expect(links('Suportes (CAT36, 38–40).', ['CAT36', 'CAT38', 'CAT39', 'CAT40'])).toEqual([['CAT36', '/item/OB-CAT36'], ['38–40', ['CAT38', 'CAT39', 'CAT40']]])
+  })
+  it('só as peças que o trecho cita; a linha do sítio do Anhang («PA-X#3») é do trecho dela', () => {
+    const refs = [{ ...REFS[2]!, trechos: ['PA-X'] }]
+    expect(linksDaSecao('vgl. Nr. 12', refs, [], { trechoId: 'PA-Y' })).toEqual([])
+    expect(linksDaSecao('vgl. Nr. 12', refs, [], { trechoId: 'PA-X#3' })).toHaveLength(1)
   })
 })

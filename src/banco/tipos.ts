@@ -895,6 +895,8 @@ export interface ReferenciaDaSecao extends ReferenciaDoParagrafo {
   /** G, R, S, T, K; '' na Abb. */
   serie: string
   apelidos: string[]
+  /** Os trechos da seção que a citam (`passage_item`); sem o campo, vale para a seção inteira. */
+  trechos?: string[]
 }
 
 /**

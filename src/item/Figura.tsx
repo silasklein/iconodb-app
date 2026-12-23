@@ -103,7 +103,7 @@ export function CreditoDaFigura({
  * O título de «Discutida em N §§» ou «N seções». `fechada` (no celular, quando a peça tem outras leituras; 22/12/2026): um botão
  * que abre a lista aqui mesmo.
  */
-function Discutida({ titulo, fechada, classe = 'discutida', children }: { titulo: string; fechada: boolean; classe?: string; children: ReactNode }) {
+export function Discutida({ titulo, fechada, classe = 'discutida', children }: { titulo: string; fechada: boolean; classe?: string; children: ReactNode }) {
   const id = useId()
   const [aberta, setAberta] = useState(false)
   if (!fechada)

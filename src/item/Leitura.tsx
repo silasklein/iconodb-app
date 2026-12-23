@@ -4,6 +4,7 @@ import { LinkComOrigem } from '../app/OrigemDosLinks'
 import type { Ancora, Modalidade, Nivel, Termo } from '../banco/tipos'
 import { eHipoteseSkc } from '../hipoteses/modelo'
 import { useFormasEmUso } from '../glossario/doUsuario'
+import { LinkDoIntervalo } from './LinkDoIntervalo'
 import { ajustarDica } from './posicaoDaDica'
 import { exibirTermo, type TermoExibido } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
@@ -181,6 +182,7 @@ function PecaDoTexto({
         <TermoNoTexto glId={peca.glId} guardado={peca.texto} b={b} exibir={exibir} />
       )
     case 'link':
+      if (peca.intervalo) return <LinkDoIntervalo className="link-texto" texto={peca.texto} rotulo={peca.rotulo} intervalo={peca.intervalo} b={b} />
       return (
         <Link className="link-texto" to={peca.destino} aria-label={peca.rotulo} data-b={b} data-b-fim={b + peca.texto.length}>
           {peca.texto}

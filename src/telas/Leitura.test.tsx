@@ -182,10 +182,13 @@ describe('a página de leitura (desenhos 1 e 2)', () => {
       expect(within(pt).getByText('Mapa')).toBeInTheDocument()
       // a legenda não tem tradução
       expect(within(pt).getByText('sem tradução ainda; o original:')).toBeInTheDocument()
-      // «(1–3)»: o 1 e o 3 são remissões às entradas citadas
-      expect(within(pt).getByRole('link', { name: 'Abrir CA00001, TESTE I: 1' })).toHaveTextContent(/^1$/)
-      expect(within(pt).getByRole('link', { name: 'Abrir CA00001, TESTE I: 1' })).toHaveAttribute('href', '/item/CA00001')
-      expect(within(pt).getByRole('link', { name: 'Abrir CA00003, TESTE I: 3' })).toHaveAttribute('href', '/item/CA00003')
+      // «(1–3)»: um link só, que abre a folha com as três peças (passo 2 do plano geral, 23/12/2026)
+      const intervalo = within(pt).getByRole('button', { name: 'Ver as peças de TESTE I: 1–3 (3 peças)' })
+      expect(intervalo).toHaveTextContent(/^1–3$/)
+      await userEvent.click(intervalo)
+      const folha = await screen.findByRole('dialog', { name: 'TESTE I: 1–3' })
+      expect((await within(folha).findAllByRole('link')).map((a) => a.getAttribute('href'))).toEqual(['/item/CA00001', '/item/CA00002', '/item/CA00003'])
+      await userEvent.click(within(folha).getByRole('button', { name: 'Fechar a lista' }))
       expect(within(pt).getByRole('link', { name: 'leões-de-teste' })).toHaveAttribute('href', '/verbete/GL-900001')
       const faixa = screen.getByRole('region', { name: 'Figuras citadas' })
       expect(within(faixa).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/item/CA00001', '/item/CA00002', '/item/CA00003'])

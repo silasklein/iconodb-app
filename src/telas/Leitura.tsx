@@ -10,10 +10,13 @@ import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
+import { CitacoesNoTexto, useComCitacoes } from '../item/CitacoesNoTexto'
+import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
 import type { LinkNoTexto } from '../item/trechos'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
 import { linksDaSecao } from '../leitura/linksDaSecao'
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { MapaDaLegenda } from '../leitura/MapaDaLegenda'
 import type { TipoDeTexto } from '../leitura/ordem'
 import { ROTULO_DO_TIPO } from '../leitura/rotulos'
@@ -121,10 +124,18 @@ export function Leitura() {
   return (
     <OrigemDosLinks rotulo={p.titulo}>
       <TopoDoCelular voltar={voltar} />
-      <PaginaDaLeitura key={carga.dados.rota} p={p} rota={carga.dados.rota} />
+      <CitacoesNoTexto unidades={trechosDoPasso(p)}>
+        <PaginaDaLeitura key={carga.dados.rota} p={p} rota={carga.dados.rota} />
+      </CitacoesNoTexto>
     </OrigemDosLinks>
   )
 }
+
+/** Quantas figuras a faixa do celular mostra antes de «Mostrar todas». */
+const FIGURAS_NA_FAIXA = 24
+
+/** Os trechos (e os campos do catálogo) que o passo mostra. */
+const trechosDoPasso = (p: PassoDetalhe): string[] => (p.secao ? [...p.secao.trechos, ...p.secao.legendas, ...p.secao.notas] : p.linhas).map((t) => t.id)
 
 /** A aba do celular fica a mesma de um passo ao outro (só nesta sessão). */
 let ultimaAba: Lingua = 'pt'
@@ -246,7 +257,8 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
     : 1 + p.linhas.length + p.linhas.filter((l) => l.mapa).length + p.linhas.filter((l) => l.cabecalhos).length
   const meta = metaDoPasso(p)
   const entrada = p.tipo === 'entrada'
-  const limite = computador ? FIGURAS_NUMA_LINHA : undefined
+  // a faixa do celular rola de lado: um passo que cita o catálogo inteiro («CAT1–118») não carrega as 118 miniaturas de uma vez
+  const limite = computador ? FIGURAS_NUMA_LINHA : FIGURAS_NA_FAIXA
 
   return (
     <div className="paragrafo ler-pagina" ref={raiz}>
@@ -456,7 +468,8 @@ function LinhaNaLingua({
   const semTraducao = lingua === 'pt' && l.portugues === null
   const texto = lingua === 'de' || semTraducao ? l.texto : l.portugues!
   const termos: readonly Termo[] = lingua === 'pt' && !semTraducao ? l.termos : NENHUM
-  const links = useMemo(() => linksDaLinha(texto, termos, referencias, sigla, volume), [texto, termos, referencias, sigla, volume])
+  const comCitacoes = useComCitacoes()
+  const links = useMemo(() => comCitacoes(l.id, texto, linksDaLinha(texto, termos, referencias, sigla, volume)), [comCitacoes, l.id, texto, termos, referencias, sigla, volume])
   const pecas = useMemo(() => pecasDoParagrafo(texto, { termos, links }), [texto, termos, links])
   const mapa = l.rotulo === 'Mapa'
   let pos = 0
@@ -518,6 +531,7 @@ function PecaNaLinha({ peca, link }: { peca: ReturnType<typeof pecasDoParagrafo>
       )
     }
     case 'link':
+      if (peca.intervalo) return <LinkDoIntervalo className="paragrafo-fig" texto={peca.texto} rotulo={peca.rotulo ?? peca.texto} intervalo={peca.intervalo} />
       return (
         // o nome acessível da remissão diz o objeto («Abrir CA00001, TESTE I: 1»); o da figura é o próprio texto
         <LinkComOrigem className="paragrafo-fig" to={peca.destino} aria-label={link && link.rotulo !== peca.texto ? link.rotulo : undefined}>
@@ -592,7 +606,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   const idNotas = useId()
   const notas = useMemo(() => secao.notas.map((n) => n.ordinal), [secao.notas])
   const saltos = useMemo(() => saltosDasNotas(secao.trechos, lingua, notas, idNotas), [secao.trechos, lingua, notas, idNotas])
-  const links = useCallback((texto: string) => linksDaSecao(texto, secao.referencias, secao.remissoes), [secao.referencias, secao.remissoes])
+  const links = useCallback((texto: string, trechoId: string) => linksDaSecao(texto, secao.referencias, secao.remissoes, { trechoId, obra: rotuloDoLivro(secao.sigla) }), [secao])
   const todos: readonly TrechoDoParagrafo[] = [...secao.trechos, ...secao.legendas, ...secao.notas]
   const quantas = lingua === 'de' ? todos.reduce((n, t) => n + correcoesDe(t, 'de').length, 0) : 0
   const paginas = paginasDaSecao(secao.paginas)

@@ -11,6 +11,7 @@ import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { apendiceDosSitios } from '../banco/leitura'
 import type { SecaoDetalhe } from '../banco/tipos'
 import { BotaoDaLeitura } from '../leitura/LerNoLivro'
+import { CitacoesNoTexto } from '../item/CitacoesNoTexto'
 import { linksDaSecao } from '../leitura/linksDaSecao'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { Salto, saltosDasNotas, TextoNaLingua, useCartaoDoLido } from '../telas/Paragrafo'
@@ -34,7 +35,9 @@ export function NoApendice({ ids }: { ids: readonly string[] }) {
   return (
     <>
       {carga.dados.map((s) => (
-        <SecaoDoSitio key={`${s.sigla}|${s.localizador}`} secao={s} comCabecalho={porLivro.get(s.sigla)! > 1} />
+        <CitacoesNoTexto key={`${s.sigla}|${s.localizador}`} unidades={[...s.trechos, ...s.notas].map((t) => t.id)}>
+          <SecaoDoSitio secao={s} comCabecalho={porLivro.get(s.sigla)! > 1} />
+        </CitacoesNoTexto>
       ))}
     </>
   )
@@ -53,7 +56,7 @@ function SecaoDoSitio({ secao, comCabecalho }: { secao: SecaoDetalhe; comCabecal
   const idNotas = useId()
   const rotulo = `No livro: ${rotuloDoLivro(secao.sigla)}, Anhang`
   const paginas = paginasDaSecao(secao.paginas)
-  const links = useCallback((texto: string) => linksDaSecao(texto, secao.referencias, secao.remissoes), [secao.referencias, secao.remissoes])
+  const links = useCallback((texto: string, trechoId: string) => linksDaSecao(texto, secao.referencias, secao.remissoes, { trechoId, obra: rotuloDoLivro(secao.sigla) }), [secao])
 
   // cada trecho em linhas; o trecho de cada linha, para o desenho do § (os termos, os links, as chamadas)
   const linhas = useMemo(

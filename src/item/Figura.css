@@ -3,10 +3,17 @@
  * do sítio na ficha. As cores são as do item (tema escuro): nenhuma cor nova.
  */
 .figura-voz .discutida-titulo,
+.citada-em .discutida-titulo,
 .figura-voz .discutida-vazia {
   margin: 0 0 8px;
   font-size: 13px;
   color: var(--secundario);
+}
+/* «Citada em N lugares» embaixo da leitura (23/12/2026): separada do texto por um filete, como a linha fechada. */
+.citada-em.discutida-junto > .discutida-titulo {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--filete-fino);
 }
 /* Fechada, no celular (22/12/2026): a linha inteira abre a lista. */
 .discutida-abrir {

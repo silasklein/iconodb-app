@@ -637,6 +637,25 @@ export async function lugarDoAchado(sigla: string, itemId: string, trechoId: str
 }
 
 /**
+ * O lugar de um trecho corrido na leitura da obra, para quem o cita de fora («Citada em», passo 2 do plano geral): no livro em
+ * capítulos, a seção («MAQ II · 4. II. 1»); no catálogo, a página impressa do trecho («IPIAO II · p. 49»). null: não está na leitura.
+ */
+export async function lugarDoTrecho(sigla: string, trechoId: string, pagina: number | null): Promise<{ titulo: string; rota: string } | null> {
+  const ordem = await ordemGuardada(sigla)
+  const i = ordem?.porTrecho.get(trechoId)
+  if (!ordem || i === undefined) return null
+  const p = ordem.passos[i]!
+  const rota = rotaDoTrecho(sigla, trechoId)
+  if (p.tipo !== 'texto') return { titulo: tituloDoPasso(sigla, p), rota }
+  const livro = rotuloDoVolume(sigla, p.volume)
+  const impressa = paginaImpressa(pagina, ordem.volumes.find((v) => v.volume === p.volume)?.deslocamentos ?? []) ?? p.pagina
+  // a seção sem número impresso («K4.x3.x3», a MAQ II) fica com o capítulo e a página
+  if (p.titulo && /\.x\d/.test(p.localizador ?? '')) return { titulo: `${livro} · ${p.titulo.split(' · ')[0]} · p. ${impressa}`, rota }
+  if (p.titulo) return { titulo: `${livro} · ${p.titulo}`, rota }
+  return { titulo: `${livro} · p. ${impressa}`, rota }
+}
+
+/**
  * O rótulo curto do vizinho de uma seção (Tarefa 23 da Nunn; tela 1, «‹ B. III. 1»): sem o começo («Kap. 2», «Anhang») que
  * ele tem em comum com o título do passo atual; de outro capítulo, o título inteiro.
  */
@@ -1353,20 +1372,53 @@ async function rotaDaRemissao(ordem: OrdemDaObra, alvo: string, trecho: string |
 }
 
 /** A seção do passo de texto `i` do livro em capítulos (veja `SecaoDetalhe`). */
+/** As peças que os trechos `trechos` do livro em capítulos citam, com os apelidos com que ele as cita (`linksDaSecao`). */
+export async function referenciasDosTrechos(esq: string, trechos: readonly string[]): Promise<ReferenciaDaSecao[]> {
+  const mencoes = await executar<L>(
+    `SELECT pi.item_id, i.number, i.suffix, i.series, json_group_array(DISTINCT pi.passage_id) AS trechos
+     FROM ${esq}.passage_item pi JOIN ${esq}.item i ON i.id = pi.item_id
+     WHERE pi.role = 'mentions' AND pi.passage_id IN ${EM_IDS} GROUP BY pi.item_id`,
+    { $ids: ids(trechos) },
+  )
+  const itens = mencoes.map((l) => s(l.item_id)!)
+  const [objetos, apelidos] = await Promise.all([numerosDosItens(itens), apelidosDosItens(itens)])
+  return mencoes
+    .map((l) => ({
+      itemId: s(l.item_id)!,
+      objeto: objetos.get(s(l.item_id)!)!,
+      numero: n(l.number) ?? 0,
+      sufixo: s(l.suffix) ?? '',
+      serie: s(l.series) ?? '',
+      apelidos: apelidos.get(s(l.item_id)!) ?? [],
+      trechos: JSON.parse(s(l.trechos) ?? '[]') as string[],
+    }))
+    .sort((a, b) => cmpTexto(a.serie, b.serie) || a.numero - b.numero || cmpTexto(a.sufixo, b.sufixo) || cmpTexto(a.itemId, b.itemId))
+}
+
+/**
+ * As peças que cada descrição de um livro em capítulos cita, para a página da peça (`linksDaSecao`: «em relação ao nº 182» na MAQ,
+ * «CAT1–118» na YAV; passo 2 do plano geral, 23/12/2026). Os trechos dos outros livros ficam de fora: a página já os liga.
+ */
+export async function referenciasDasLeituras(leituras: readonly { publicacao: string; passagemId: string }[]): Promise<ReferenciaDaSecao[]> {
+  const emCapitulos = await livrosEmCapitulos()
+  const saida: ReferenciaDaSecao[] = []
+  for (const pub of await publicacoesAbertas()) {
+    const dele = leituras.filter((l) => l.publicacao === pub.sigla).map((l) => l.passagemId)
+    if (dele.length > 0 && emCapitulos.has(pub.sigla)) saida.push(...(await referenciasDosTrechos(pub.esquema, dele)))
+  }
+  return saida
+}
+
 async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetalhe> {
   const p = ordem.passos[i] as Extract<PassoDaLeitura, { tipo: 'texto' }>
   const esq = ordem.esquema
   const volume = ordem.volumes.find((v) => v.volume === p.volume)
   const impressa = (x: number | null) => paginaImpressa(x, volume?.deslocamentos ?? [])
   const caminho = p.caminho ?? []
-  const [kinds, trechos, mencoes, refs, grupo, anterior, seguinte] = await Promise.all([
+  const [kinds, trechos, referencias, refs, grupo, anterior, seguinte] = await Promise.all([
     executar<L>(`SELECT id, kind FROM ${esq}.passage WHERE id IN ${EM_IDS}`, { $ids: ids(p.trechos) }),
     trechosDoLivro(esq, ordem.sigla, p.trechos, impressa),
-    executar<L>(
-      `SELECT DISTINCT pi.item_id, i.number, i.suffix, i.series FROM ${esq}.passage_item pi JOIN ${esq}.item i ON i.id = pi.item_id
-       WHERE pi.role = 'mentions' AND pi.passage_id IN ${EM_IDS}`,
-      { $ids: ids(p.trechos) },
-    ),
+    referenciasDosTrechos(esq, p.trechos),
     executar<L>(`SELECT passage_id, raw, target_volume, target_page, target_passage FROM ${esq}.passage_ref WHERE passage_id IN ${EM_IDS} ORDER BY id`, {
       $ids: ids(p.trechos),
     }),
@@ -1378,10 +1430,8 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
   const corridos = trechos.filter((t) => kindDe.get(t.id) === 'running_text')
   const legendas = trechos.filter((t) => kindDe.get(t.id) === 'caption')
   const notas = trechos.filter((t) => kindDe.get(t.id) === 'footnote')
-  const itens = mencoes.map((l) => s(l.item_id)!)
-  const [objetos, apelidos, figuras, remissoes, hipoteses] = await Promise.all([
-    numerosDosItens(itens),
-    apelidosDosItens(itens),
+  const itens = referencias.map((r) => r.itemId)
+  const [figuras, remissoes, hipoteses] = await Promise.all([
     resumosDosItens(itens, 'fonte'),
     Promise.all(
       refs.map(
@@ -1403,16 +1453,6 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
   const citados = new Set(itens)
   const fora = [...new Set(hipoteses.map((h) => h.alvo.itemId).filter((x): x is string => x !== null && !citados.has(x)))]
   const alvos = await resumosDosItens(fora, 'dada')
-  const referencias: ReferenciaDaSecao[] = mencoes
-    .map((l) => ({
-      itemId: s(l.item_id)!,
-      objeto: objetos.get(s(l.item_id)!)!,
-      numero: n(l.number) ?? 0,
-      sufixo: s(l.suffix) ?? '',
-      serie: s(l.series) ?? '',
-      apelidos: apelidos.get(s(l.item_id)!) ?? [],
-    }))
-    .sort((a, b) => cmpTexto(a.serie, b.serie) || a.numero - b.numero || cmpTexto(a.sufixo, b.sufixo) || cmpTexto(a.itemId, b.itemId))
   const paginas = corridos.map((t) => t.pagina).filter((x): x is number => x !== null)
   return {
     sigla: ordem.sigla,

@@ -89,12 +89,20 @@ const SEPARADOR = /^\s*(?:,|;|\.(?=\d)|und\b|u\.|and\b|e\b|&|sowie\b)\s*/u
 
 type Parte = { numero: number; letra: string }
 
+/** Um número ou um intervalo da lista («52-53», «212a»), [inicio, fim) nela, com as figuras dele. */
+export interface PedacoDaLista {
+  inicio: number
+  fim: number
+  figuras: Parte[]
+}
+
 /**
  * As figuras de uma lista depois da chave («3b-c», «52-53», «210-211,213», «212a und b», «3a; 5b»), expandidas, e quanto do
  * texto a lista ocupa (até o fim da última parte; o separador que não leva a outra parte fica fora).
  */
-function lerListaDeFiguras(texto: string): { partes: Parte[]; comprimento: number } {
+function lerListaDeFiguras(texto: string): { partes: Parte[]; comprimento: number; pedacos: PedacoDaLista[] } {
   const partes: Parte[] = []
+  const pedacos: PedacoDaLista[] = []
   let resto = texto
   let ultimo: Parte | null = null
   let comprimento = 0
@@ -103,6 +111,8 @@ function lerListaDeFiguras(texto: string): { partes: Parte[]; comprimento: numbe
     // a letra solta só continua uma parte com letra («3a, c», «212a und b»): em «Abb. 7, o motivo» o «o» é palavra
     const letraSo = num ? null : ultimo?.letra ? LETRA_QUE_CONTINUA.exec(resto) : null
     if (!num && !letraSo) break
+    const inicioDoPedaco = texto.length - resto.length
+    const antes = partes.length
     const atual: Parte = num ? { numero: Number(num[1]), letra: num[2] ?? '' } : { numero: ultimo!.numero, letra: letraSo![1]! }
     resto = resto.slice((num ?? letraSo)![0].length)
     const traco = TRACO.exec(resto)
@@ -126,11 +136,12 @@ function lerListaDeFiguras(texto: string): { partes: Parte[]; comprimento: numbe
       ultimo = atual
     }
     comprimento = texto.length - resto.length
+    pedacos.push({ inicio: inicioDoPedaco, fim: comprimento, figuras: partes.slice(antes) })
     const sep = SEPARADOR.exec(resto)
     if (!sep) break
     resto = resto.slice(sep[0].length)
   }
-  return { partes, comprimento }
+  return { partes, comprimento, pedacos }
 }
 
 /** Uma referência a figuras no texto: a chave e a lista («Abb. 1a», «figs. 3a–b»), [inicio, fim) em UTF-16, e as figuras dela. */
@@ -138,6 +149,8 @@ export interface ReferenciaNoTexto {
   inicio: number
   fim: number
   figuras: { numero: number; letra: string }[]
+  /** Cada número ou intervalo da lista, com a posição no texto; o primeiro começa na chave («Abb. 80–82»). */
+  pedacos: PedacoDaLista[]
 }
 
 /** As referências a figuras do texto, em ordem («Pl.» e «Taf.», pranchas, não contam). */
@@ -145,8 +158,14 @@ export function referenciasDeFiguras(texto: string): ReferenciaNoTexto[] {
   const saida: ReferenciaNoTexto[] = []
   for (const m of texto.matchAll(CHAVE_DA_FIGURA)) {
     const depois = m.index + m[0].length
-    const { partes, comprimento } = lerListaDeFiguras(texto.slice(depois))
-    if (partes.length > 0) saida.push({ inicio: m.index, fim: depois + comprimento, figuras: partes })
+    const { partes, comprimento, pedacos } = lerListaDeFiguras(texto.slice(depois))
+    if (partes.length > 0)
+      saida.push({
+        inicio: m.index,
+        fim: depois + comprimento,
+        figuras: partes,
+        pedacos: pedacos.map((p, i) => ({ inicio: i === 0 ? m.index : depois + p.inicio, fim: depois + p.fim, figuras: p.figuras })),
+      })
   }
   return saida
 }
