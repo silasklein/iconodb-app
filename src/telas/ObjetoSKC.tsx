@@ -127,7 +127,7 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
   const estadoDasSetas = comVoltar(undefined, deOnde)
   const voltarDoTopo = deOnde
     ? { href: `#${deOnde.caminho}`, rotulo: rotuloDoIconeDeVoltar(deOnde), aoClicar: aoVoltarParaOrigem }
-    : { href: '#/colecoes', rotulo: 'Voltar a Meus objetos' }
+    : { href: '#/colecoes?obra=SKC', rotulo: 'Voltar a Meus objetos' }
 
   // Posição em "Meus objetos" (anterior e próximo na ordem da lista).
   const meus = useObjetosSkc()
@@ -285,11 +285,11 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
   if (!registro) {
     return (
       <div className="item">
-        <TopoDoCelular voltar={{ href: '#/colecoes', rotulo: 'Voltar a Meus objetos' }} />
+        <TopoDoCelular voltar={{ href: '#/colecoes?obra=SKC', rotulo: 'Voltar a Meus objetos' }} />
         <div className="item-aviso" role="status">
           <p>Objeto não encontrado.</p>
           <p>
-            <Link to="/colecoes">Ver Meus objetos</Link>
+            <Link to="/colecoes?obra=SKC">Ver Meus objetos</Link>
           </p>
         </div>
       </div>
@@ -320,7 +320,7 @@ export function ObjetoSKC({ id, membros, ligadoDe = null, numeroAntigo = null }:
   const nav = posicao >= 0 && (
     <nav aria-label="Posição em Meus objetos" className="item-posicao">
       <span className="item-posicao-origem">
-        <Link to="/colecoes" className="item-posicao-rotulo">
+        <Link to="/colecoes?obra=SKC" className="item-posicao-rotulo">
           Meus objetos
         </Link>
         <span aria-hidden="true"> · </span>

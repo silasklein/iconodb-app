@@ -51,24 +51,19 @@ describe('o livro em capítulos nas Coleções (Tarefa 24a da Nunn)', () => {
   ])('%s', (nome, largura) => {
     beforeEach(() => instalarMatchMedia(largura))
 
-    it('a aba (tela 5): os capítulos sem período, com a linha de cada um, e «Ler o livro»', async () => {
+    it('a página do livro: os capítulos sem período, cada um com as peças ou as páginas, e «Ler o livro»', async () => {
       abrir('/colecoes?obra=TESTEN')
       const cap3 = await screen.findByRole('link', { name: /3\. A glíptica-modelo/ })
       expect(cap3).toHaveAttribute('href', '/grupo/GR-TESTEN-02')
-      expect(await within(cap3).findByText(/^4 peças · 3 seções · catálogo Gl\. 12–13a$/)).toBeInTheDocument()
-      const cap2 = screen.getByRole('link', { name: /2\. As terracotas-modelo/ })
+      expect(await within(cap3).findByText(/^4 peças$/)).toBeInTheDocument()
       // a Abb. 1 não é peça (Tarefa 25b): só as figuras T 1 e T 2
-      expect(within(cap2).getByText(/^2 figuras · 2 seções · pp\. 40–49$/)).toBeInTheDocument()
+      expect(within(screen.getByRole('link', { name: /2\. As terracotas-modelo/ })).getByText(/^2 peças$/)).toBeInTheDocument()
       const anhang = screen.getByRole('link', { name: /Apêndice: sítios-modelo/ })
-      expect(within(anhang).getByText(/^2 sítios · pp\. 208–209$/)).toBeInTheDocument()
+      expect(within(anhang).getByText(/^pp\. 208–209$/)).toBeInTheDocument()
       expect(screen.queryByRole('heading', { level: 2, name: /Período persa/ })).toBeNull()
       expect(await screen.findByRole('link', { name: 'Ler o livro' })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2-txt-1'))
-      if (nome === 'computador') {
-        expect(screen.getByText('TESTEN · capítulos do livro, com as seções dentro')).toBeInTheDocument()
-        expect(screen.getByText('3 partes · 3 figuras · 3 peças do catálogo')).toBeInTheDocument()
-        // o Apêndice não tem figura: «§» no lugar da miniatura
-        expect(anhang.querySelector('.colecoes-sem-figura')).toHaveTextContent('§')
-      }
+      // o Apêndice não tem figura: «§» no lugar da miniatura
+      expect(anhang.querySelector('.obra-grupo-sem-figura')).toHaveTextContent('§')
     })
 
     it('o capítulo (tela 5b): «TESTEN · Capítulo 3», a linha, «Ler o capítulo», as seções e, abaixo do cabeçalho do catálogo, os blocos', async () => {

@@ -1,0 +1,123 @@
+/* Os Períodos: linhas das obras, colunas dos períodos, blocos simétricos em volta do meio da linha. */
+.periodos-das-obras {
+  padding: 0 12px 40px 24px;
+}
+.periodos-cabeca,
+.periodos-linha {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 44px;
+  align-items: center;
+}
+.periodos-cabeca {
+  align-items: end;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--texto);
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.periodos-nome,
+.periodos-cabeca .periodos-total {
+  display: none;
+}
+.periodos-colunas {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: center;
+}
+.periodos-linha {
+  height: 54px;
+  border-bottom: 1px solid var(--filete);
+  color: var(--texto);
+  text-decoration: none;
+}
+.periodos-linha .periodos-colunas {
+  height: 100%;
+}
+.periodos-celula {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.periodos-bloco {
+  width: 100%;
+  background: var(--texto);
+}
+.periodos-obra {
+  min-width: 0;
+}
+.periodos-capa {
+  display: none;
+}
+.periodos-sigla {
+  font-family: var(--fonte-titulo);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.periodos-total {
+  text-align: right;
+  font-size: 12px;
+}
+.periodos-nota {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secundario);
+}
+.periodos-linha:focus-visible {
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .periodos-linha:hover {
+    background: var(--superficie);
+  }
+}
+@media (min-width: 768px) {
+  .periodos-das-obras {
+    padding: 0 48px 64px;
+  }
+  .periodos-cabeca,
+  .periodos-linha {
+    grid-template-columns: 180px minmax(0, 1fr) 72px;
+  }
+  .periodos-cabeca {
+    font-size: 13px;
+    line-height: 1.25;
+    letter-spacing: normal;
+  }
+  .periodos-cabeca .periodos-total {
+    display: block;
+    font-size: 13px;
+    color: var(--secundario);
+  }
+  .periodos-obra {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .periodos-capa {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+  }
+  .periodos-sigla {
+    font-size: 18px;
+  }
+  .periodos-total {
+    font-size: 14px;
+  }
+}
+@media (min-width: 1000px) {
+  .periodos-nome {
+    display: inline;
+  }
+  .periodos-curto {
+    display: none;
+  }
+}

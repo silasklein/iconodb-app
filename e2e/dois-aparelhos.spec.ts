@@ -257,7 +257,7 @@ const ordemNaTela = async (page: Page) =>
     .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.replace('Mover ', '')))
 
 async function abrirColecao(page: Page, nome: string) {
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   await page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: new RegExp(nome) }).click()
   await expect(page.getByRole('heading', { level: 1, name: nome })).toBeVisible()
 }
@@ -329,7 +329,7 @@ test('A cria nota, coleção, objeto SKC com foto e hipótese com região e sinc
     await foto(B.page, '1-b-nota')
     await semRolagemHorizontal(B.page, 'item com a nota em B')
 
-    await B.page.goto('#/colecoes')
+    await B.page.goto('#/colecoes?obra=SKC')
     const colecaoEmB = B.page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Coleção TESTE de A/ })
     await expect(colecaoEmB).toContainText('1')
     await colecaoEmB.click()
@@ -568,7 +568,7 @@ test('Foco 4: os dois criam um objeto CA sem internet e consolidam ao mesmo temp
       await expect(x.page.getByTestId('objeto-cabeca')).not.toContainText('provisório')
       await x.page.goto('#/item/CA00006')
       await expect(x.page.getByRole('heading', { level: 1, name: 'Selo TESTE criado em B.' })).toBeVisible({ timeout: 30_000 })
-      await x.page.goto('#/colecoes')
+      await x.page.goto('#/colecoes?obra=SKC')
       const meus = x.page.getByRole('region', { name: 'Meus objetos' })
       await expect(meus.getByRole('link', { name: /CA00005/ })).toHaveCount(1)
       await expect(meus.getByRole('link', { name: /CA00006/ })).toHaveCount(1)

@@ -1,11 +1,11 @@
 /**
  * Etapa 4, Tarefa 26 (tela 3 aprovada): o livro em parágrafos nas Coleções, sobre o pacote sintético. O `TESTEG` (o modelo do
  * GGG) tem o capítulo GR-TESTEG-01 («I. Época de teste e imagens de prova», o § 1) com a seção GR-TESTEG-01-01 («1. Selos de
- * prova da fase de teste», os §§ 2–3) e três figuras. A aba do livro lista os capítulos sem período; o capítulo é o grupo, com
+ * prova da fase de teste», os §§ 2–3) e três figuras. A página do livro lista os capítulos sem período; o capítulo é o grupo, com
  * «Ler o capítulo» no lugar de «Ler a introdução»; a seção é a subcoleção, com «Ler a seção» e «§§ desta seção» (decisão 91,
- * a8: «Ler» abre o primeiro § da seção, e ‹ › segue em ordem). A tradução (TESTEGEN) não é aba.
+ * a8: «Ler» abre o primeiro § da seção, e ‹ › segue em ordem). A tradução (TESTEGEN) não é obra da Estante.
  */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { executar, usarMotor } from '../banco/cliente'
@@ -49,30 +49,23 @@ describe('o livro em parágrafos nas Coleções (Tarefa 26)', () => {
   describe.each([
     ['celular', 375],
     ['computador', 1280],
-  ])('a aba do livro (%s)', (_, largura) => {
+  ])('a página do livro (%s)', (_, largura) => {
     beforeEach(() => instalarMatchMedia(largura))
 
-    it('os capítulos sem cabeçalho de período, cada um com «N figuras · N seções · §§ a–b»; a tradução não é aba', async () => {
+    it('os capítulos sem cabeçalho de período, cada um com as suas peças; a tradução não é obra da Estante', async () => {
       abrir('/colecoes?obra=TESTEG')
       const capitulo = await screen.findByRole('link', { name: /I\. Época de teste e imagens de prova/ })
       expect(capitulo).toHaveAttribute('href', '/grupo/GR-TESTEG-01')
-      expect(capitulo.querySelector('.colecoes-grupo-n')).toHaveTextContent(/^3 figuras · 1 seção · §§ 1–3$/)
+      expect(capitulo.querySelector('.obra-grupo-n')).toHaveTextContent(/^3 peças$/)
       expect(screen.queryByRole('heading', { level: 2, name: /Ferro II/ })).toBeNull()
-      const abas = within(screen.getByRole('navigation', { name: 'Obras' })).getAllByRole('link')
-      expect(abas.map((a) => a.textContent)).toEqual(['SKC', 'TESTE I', 'TESTEG', 'TESTEN'])
+      cleanup()
+      abrir('/colecoes')
+      const obras = within(await screen.findByRole('navigation', { name: 'Obras' })).getAllByRole('link')
+      expect(obras.map((a) => a.querySelector('.estante-sigla')?.textContent)).toEqual(['SKC', 'TESTE I', 'TESTEG', 'TESTEN'])
     })
   })
 
-  it('no computador, o resumo da aba: «TESTEG · capítulos do livro, com as seções dentro» e «1 capítulo · 3 figuras · 3 §§»', async () => {
-    instalarMatchMedia(1280)
-    abrir('/colecoes?obra=TESTEG')
-    await screen.findByRole('link', { name: /I\. Época de teste/ })
-    const resumo = document.querySelector('.colecoes-resumo') as HTMLElement
-    expect(resumo).toHaveTextContent('TESTEG · capítulos do livro, com as seções dentro')
-    expect(resumo).toHaveTextContent('1 capítulo · 3 figuras · 3 §§')
-  })
-
-  it('a aba do livro de catálogo continua por período, com «objetos»', async () => {
+  it('a página do livro de catálogo continua por período', async () => {
     abrir('/colecoes?obra=TESTE-I')
     expect(await screen.findByRole('heading', { level: 2, name: 'Calcolítico (fase de teste)' })).toBeInTheDocument()
   })

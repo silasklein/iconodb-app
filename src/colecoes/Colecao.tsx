@@ -44,11 +44,11 @@ export function Colecao({ id }: { id: string }) {
   if (!c) {
     return (
       <div className="colecao">
-        <TopoDoCelular voltar={{ href: '#/colecoes', rotulo: 'Voltar às coleções' }} />
+        <TopoDoCelular voltar={{ href: '#/colecoes?obra=SKC', rotulo: 'Voltar às coleções' }} />
         <div className="colecao-aviso" role="status">
           <p>Coleção não encontrada.</p>
           <p>
-            <Link to="/colecoes">Ver as coleções</Link>
+            <Link to="/colecoes?obra=SKC">Ver as coleções</Link>
           </p>
         </div>
       </div>
@@ -131,10 +131,10 @@ function ColecaoAberta({ c }: { c: ColecaoVista }) {
   return (
     <OrigemDosLinks rotulo={`Coleção: ${nome}`}>
       <div className="colecao">
-        <TopoDoCelular voltar={{ href: '#/colecoes', rotulo: 'Voltar às coleções' }} />
+        <TopoDoCelular voltar={{ href: '#/colecoes?obra=SKC', rotulo: 'Voltar às coleções' }} />
         {computador && (
           <nav aria-label="Trilha" className="colecao-trilha">
-            <Link className="hit" to="/colecoes">
+            <Link className="hit" to="/colecoes?obra=SKC">
               Coleções
             </Link>{' '}
             · SKC

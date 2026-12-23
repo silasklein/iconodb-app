@@ -92,6 +92,6 @@ describe.each([
     app(B)
     await screen.findByRole('navigation', { name: 'Posição em Meus objetos' })
     expect(screen.queryByRole('navigation', { name: 'Origem' })).toBeNull()
-    if (aparelho === 'celular') expect(screen.getByRole('link', { name: 'Voltar a Meus objetos' })).toHaveAttribute('href', '#/colecoes')
+    if (aparelho === 'celular') expect(screen.getByRole('link', { name: 'Voltar a Meus objetos' })).toHaveAttribute('href', '#/colecoes?obra=SKC')
   })
 })

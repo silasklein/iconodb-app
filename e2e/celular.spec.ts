@@ -17,6 +17,8 @@ const rolagem = (page: Page) => page.evaluate(() => document.documentElement.scr
 const TELAS = [
   '#/',
   '#/colecoes',
+  '#/colecoes?vista=periodos',
+  '#/colecoes?obra=SKC',
   '#/colecoes?obra=TESTE-I',
   '#/grupo/GR-TESTE-I-01',
   '#/item/CA00001',

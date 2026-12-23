@@ -31,8 +31,8 @@ test('criar uma coleção pela folha do item, pôr outros dois objetos, reordena
   await page.getByRole('button', { name: 'Abrir o app' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })).toBeVisible()
 
-  // 1. A aba SKC, ainda vazia: "Meus objetos" com o cartão "Novo objeto" e "Minhas coleções" com o estado vazio.
-  await page.goto('#/colecoes')
+  // 1. A página SKC, ainda vazia: "Meus objetos" com o cartão "Novo objeto" e "Minhas coleções" com o estado vazio.
+  await page.goto('#/colecoes?obra=SKC')
   await expect(page.getByRole('region', { name: 'Meus objetos' }).getByRole('link', { name: /Novo objeto/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Minhas coleções' }).getByText(/Nenhuma coleção ainda/)).toBeVisible()
   await foto(page, 'colecoes-1-skc-vazia')
@@ -70,7 +70,7 @@ test('criar uma coleção pela folha do item, pôr outros dois objetos, reordena
   await page.keyboard.press('Escape')
 
   // 5. A aba SKC agora lista as duas coleções com a contagem; abrir a primeira.
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   const minhas = page.getByRole('region', { name: 'Minhas coleções' })
   await expect(minhas.getByRole('link', { name: /Remates de exemplo/ })).toContainText('1')
   const primeira = minhas.getByRole('link', { name: /Íbices em selos/ })
@@ -157,7 +157,7 @@ test('uma reordenação feita em outra aba enquanto se digita uma nota por item:
   await folha.getByRole('button', { name: 'Criar' }).click()
   await expect(folha.getByRole('checkbox', { name: 'Incluir em Remota' })).toBeChecked()
   await page.keyboard.press('Escape')
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   await page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Remota/ }).click()
   await page.getByLabel('Adicionar por código').fill('CA00002 CA00003')
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
@@ -216,7 +216,7 @@ test('a descrição digitada e a página recarregada logo em seguida: o texto n�
   await folha.getByRole('button', { name: 'Criar' }).click()
   await expect(folha.getByRole('checkbox', { name: 'Incluir em Descrita na pressa' })).toBeChecked()
   await page.keyboard.press('Escape')
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   await page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Descrita na pressa/ }).click()
 
   // Menos de um segundo depois da última tecla a página recarrega: nem o blur nem o atraso de 1 s chegaram a gravar.
@@ -251,7 +251,7 @@ test('«Renomear» não desloca nada na página e o campo mostra o nome inteiro:
   await expect(folha.getByRole('checkbox', { name: 'Incluir em Íbices em selos' })).toBeChecked()
   await page.keyboard.press('Escape')
   await expect(folha).toHaveCount(0)
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   await page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Íbices em selos/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Íbices em selos' })).toBeVisible()
   const contagem = page.locator('.colecao-contagens')
@@ -337,7 +337,7 @@ test('«Renomear»: sem pulo na primeira letra (nome de 60 letras), sem vão dep
   await expect(folha.getByRole('checkbox', { name: 'Incluir em Íbices em selos' })).toBeChecked()
   await page.keyboard.press('Escape')
   await expect(folha).toHaveCount(0)
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   await page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Íbices em selos/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Íbices em selos' })).toBeVisible()
   const topo = async () => (await page.locator('.colecao-contagens').boundingBox())!.y

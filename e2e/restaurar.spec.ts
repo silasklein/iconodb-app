@@ -229,7 +229,7 @@ test('a cópia completa de um perfil restaurada num perfil novo com o Dropbox va
     // A nota, a coleção e o objeto (com o mesmo número e a foto) voltaram em B.
     await B.page.goto('#/item/CA00001')
     await expect(notaDoObjeto(B.page)).toContainText('Nota TESTE para restaurar.')
-    await B.page.goto('#/colecoes')
+    await B.page.goto('#/colecoes?obra=SKC')
     await expect(B.page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Coleção TESTE para restaurar/ })).toBeVisible()
     await B.page.goto('#/item/CA00005')
     await expect(B.page.getByRole('heading', { level: 1, name: 'Selo TESTE para restaurar.' })).toBeVisible()
