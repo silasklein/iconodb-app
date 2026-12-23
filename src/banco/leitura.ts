@@ -648,10 +648,8 @@ export async function lugarDoTrecho(sigla: string, trechoId: string, pagina: num
   const rota = rotaDoTrecho(sigla, trechoId)
   if (p.tipo !== 'texto') return { titulo: tituloDoPasso(sigla, p), rota }
   const livro = rotuloDoVolume(sigla, p.volume)
-  const impressa = paginaImpressa(pagina, ordem.volumes.find((v) => v.volume === p.volume)?.deslocamentos ?? []) ?? p.pagina
-  // a seção sem número impresso («K4.x3.x3», a MAQ II) fica com o capítulo e a página
-  if (p.titulo && /\.x\d/.test(p.localizador ?? '')) return { titulo: `${livro} · ${p.titulo.split(' · ')[0]} · p. ${impressa}`, rota }
   if (p.titulo) return { titulo: `${livro} · ${p.titulo}`, rota }
+  const impressa = paginaImpressa(pagina, ordem.volumes.find((v) => v.volume === p.volume)?.deslocamentos ?? []) ?? p.pagina
   return { titulo: `${livro} · p. ${impressa}`, rota }
 }
 

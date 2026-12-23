@@ -58,6 +58,7 @@ import { FolhaDeColecao } from '../colecoes/FolhaDeColecao'
 import { useAdicionarAComparar } from '../comparar/AdicionarAComparar'
 import { useSitiosVivos } from '../sitios/doUsuario'
 import { TrocarSitio } from '../sitios/TrocarSitio'
+import { Italico } from '../texto/Italico'
 import { ClasseDaFicha } from '../item/ClasseDaFicha'
 import { juntarImagens, useImagensDoUsuario } from '../imagens-usuario/exibicao'
 import { useOrdenarAsImagens } from '../imagens-usuario/OrdemDasImagens'
@@ -1123,7 +1124,7 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
           {!esperando && <CsslNaCabeca registros={daCssl} separador={fontes !== ''} />}
         </span>
       </p>
-      <h1>{titulo}</h1>
+      <h1>{daNunn ? titulo : <Italico>{titulo}</Italico>}</h1>
       {motivos.length > 0 && (
         <p className="item-motivo" data-testid="item-motivo">
           <Motivos motivos={motivos} />
@@ -1277,7 +1278,7 @@ function Ficha({
           chave: c.unidade,
           texto,
           marca: marcaDoItem(c.itemId),
-          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt && !(categoria === 6 && c.termos.length === 0) ? <TextoComTermos texto={c.texto!} termos={c.termos} links={comCitacoes(c.unidade, c.texto!, [])} /> : semPonto(texto)}</span>,
+          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt && !(categoria === 6 && c.termos.length === 0) ? <TextoComTermos texto={c.texto!} termos={c.termos} links={comCitacoes(c.unidade, c.texto!, [])} portugues /> : pt ? <Italico>{semPonto(texto)}</Italico> : semPonto(texto)}</span>,
           fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO) },
         }
       })
@@ -1325,7 +1326,7 @@ function Ficha({
           chave: c.unidade,
           texto: sem.texto,
           marca: marcaDoItem(c.itemId),
-          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{termos.length ? <TextoComTermos texto={sem.texto} termos={termos} /> : semPonto(sem.texto)}</span>,
+          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{termos.length ? <TextoComTermos texto={sem.texto} termos={termos} portugues /> : semPonto(sem.texto)}</span>,
           fonte: { texto: sem.texto, termos, lang: pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO) },
         },
       ]

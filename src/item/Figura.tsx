@@ -9,6 +9,7 @@ import { caminhoDoParagrafo, destaqueDaFigura, destaqueDaForma } from '../banco/
 import type { CampoDoCatalogo, ItemDaFonte, LugarDoAchado, ObjetoResumo, ParagrafoQueCita, ReferenciaBibliografica, SecaoQueCita, SitioDoItem } from '../banco/tipos'
 import { Icon } from '../ui/Icon'
 import { useCarregar } from '../ui/useCarregar'
+import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { acharLinks } from './links'
 import { montarTrechos } from './trechos'
 import '../imagens-usuario/MarcaSkc.css'
@@ -134,17 +135,28 @@ export function Discutida({ titulo, fechada, classe = 'discutida', children }: {
 
 const quantosParagrafos = (n: number) => `${n} ${n === 1 ? '§' : '§§'}`
 
-/** A frase com a referência à figura destacada («(fig. 3b)», tela 1; `destaqueDaFigura`), ou inteira se não a acha. */
-function FraseComAFigura({ frase, figura }: { frase: string; figura: Pick<ItemDaFonte['referencia'], 'numero' | 'sufixo'> | null }) {
-  const d = figura?.numero ? destaqueDaFigura(frase, figura.numero, figura.sufixo ?? '') : null
-  if (!d) return <>{frase}</>
+/** Uma frase com um trecho destacado e, em português, as palavras estrangeiras em itálico. */
+export function FraseComDestaque({ frase, destaque: d, portugues }: { frase: string; destaque: { inicio: number; fim: number } | null; portugues: boolean }) {
   return (
-    <>
-      {frase.slice(0, d.inicio)}
-      <span className="discutida-fig">{frase.slice(d.inicio, d.fim)}</span>
-      {frase.slice(d.fim)}
-    </>
+    <TextoEmItalico texto={portugues ? frase : null}>
+      {d ? (
+        <>
+          <Pedaco texto={frase.slice(0, d.inicio)} b={0} />
+          <span className="discutida-fig">
+            <Pedaco texto={frase.slice(d.inicio, d.fim)} b={d.inicio} />
+          </span>
+          <Pedaco texto={frase.slice(d.fim)} b={d.fim} />
+        </>
+      ) : (
+        <Pedaco texto={frase} b={0} />
+      )}
+    </TextoEmItalico>
   )
+}
+
+/** A frase com a referência à figura destacada («(fig. 3b)», tela 1; `destaqueDaFigura`), ou inteira se não a acha. */
+function FraseComAFigura({ frase, figura, portugues }: { frase: string; figura: Pick<ItemDaFonte['referencia'], 'numero' | 'sufixo'> | null; portugues: boolean }) {
+  return <FraseComDestaque frase={frase} destaque={figura?.numero ? destaqueDaFigura(frase, figura.numero, figura.sufixo ?? '') : null} portugues={portugues} />
 }
 
 /**
@@ -174,7 +186,7 @@ export function DiscutidaEm({
               <span className="discutida-paragrafo">§ {c.numero}</span>
               <span className="discutida-texto">
                 <span className="discutida-frase" lang={c.lingua === 'pt' ? 'pt-BR' : linguaDaObra(c.sigla)}>
-                  <FraseComAFigura frase={c.frase} figura={figura} />
+                  <FraseComAFigura frase={c.frase} figura={figura} portugues={c.lingua === 'pt'} />
                 </span>
                 {c.caminho.length > 1 && !mesmo(c) && <span className="discutida-onde">{c.caminho.slice(1).join(' › ')}</span>}
               </span>
@@ -190,16 +202,8 @@ const normalizarCaminho = (s: string) => s.replace(/\s+/g, ' ').trim().toLocaleL
 const quantasSecoes = (n: number) => `${n} ${n === 1 ? 'seção' : 'seções'}`
 
 /** A frase com a menção da peça destacada («(Tf. 9,1–2)»; `destaqueDaForma`), ou inteira se não a acha. */
-function FraseComAPeca({ frase, formas }: { frase: string; formas: readonly string[] }) {
-  const d = destaqueDaForma(frase, formas)
-  if (!d) return <>{frase}</>
-  return (
-    <>
-      {frase.slice(0, d.inicio)}
-      <span className="discutida-fig">{frase.slice(d.inicio, d.fim)}</span>
-      {frase.slice(d.fim)}
-    </>
-  )
+function FraseComAPeca({ frase, formas, portugues }: { frase: string; formas: readonly string[]; portugues: boolean }) {
+  return <FraseComDestaque frase={frase} destaque={destaqueDaForma(frase, formas)} portugues={portugues} />
 }
 
 /**
@@ -228,7 +232,7 @@ export function DiscutidaEmSecoes({
               <span className="discutida-paragrafo">{c.titulo}</span>
               <span className="discutida-texto">
                 <span className="discutida-frase" lang={c.lingua === 'pt' ? 'pt-BR' : linguaDaObra(c.sigla)}>
-                  <FraseComAPeca frase={c.frase} formas={formas} />
+                  <FraseComAPeca frase={c.frase} formas={formas} portugues={c.lingua === 'pt'} />
                 </span>
                 {c.trilha.length > 0 && <span className="discutida-onde">{c.trilha.join(' › ')}</span>}
               </span>

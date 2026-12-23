@@ -6,6 +6,7 @@ import type { Modalidade, ObjetoResumo } from '../banco/tipos'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { textoDoNrSkc } from '../objetos-skc/numeracao'
 import { useSitiosVivos } from '../sitios/doUsuario'
+import { Italico } from '../texto/Italico'
 import { Motivos } from './Motivos'
 import { SinalDeCerteza } from './SinalDeCerteza'
 import './CartaoDeObjeto.css'
@@ -62,7 +63,7 @@ export function CartaoDeObjeto({ objeto, state, grande = false, em, rodape, cert
         {/* Um formato só para todas as fontes (B-4, 04/12/2026): o título (com o motivo da peça só da CSSL, O-6), e o sítio do
             cadastro com a fonte («Jerusalém · CSSL»; no cartão grande, o número na fonte inteiro). */}
         <span className={`cartao-tipo${objeto.nomeada ? ' cartao-nome' : ''}`}>
-          {objeto.tipo ?? figura ?? '—'}
+          {objeto.tipo ? <Italico>{objeto.tipo}</Italico> : (figura ?? '—')}
           {objeto.motivos && objeto.motivos.length > 0 && (
             <>
               {' · '}

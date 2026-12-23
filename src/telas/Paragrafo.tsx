@@ -13,6 +13,7 @@ import type { LinkNoTexto } from '../item/trechos'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
+import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { IconButton } from '../ui/IconButton'
@@ -504,7 +505,7 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   })
   if (texto === null)
     return <Tag className={`${classe} paragrafo-falta`}>{nota ? 'Sem inglês para esta nota.' : 'Sem inglês para este trecho.'}</Tag>
-  const desenhar = (peca: PecaDoParagrafo, i: number) => (
+  const desenhar = (peca: PecaDoParagrafo, i: number, b: number = inicios[i]!) => (
     <PecaNoTexto
       key={i}
       peca={peca}
@@ -515,7 +516,7 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
       ancora={ancoras[i]}
       proprios={links !== undefined}
       emSup={chamadaEmSup}
-      b={inicios[i]!}
+      b={b}
       hipoteses={hipoteses}
     />
   )
@@ -523,7 +524,9 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
     <Tag className={citacoes.length > 0 ? `${classe} com-hipoteses` : classe} lang={semTraducao ? original : lang}>
       {semTraducao && <small className="paragrafo-sem-traducao" lang="pt-BR">sem tradução ainda; o original: </small>}
       {antes}
-      {temQuadro(texto) ? <TextoComQuadro pecas={pecas.map((peca, i) => [{ ...peca, i }, inicios[i]!] as const)} desenhar={(peca) => desenhar(peca, peca.i)} /> : pecas.map(desenhar)}
+      <TextoEmItalico texto={lingua === 'pt' && !semTraducao ? texto : null}>
+        {temQuadro(texto) ? <TextoComQuadro pecas={pecas.map((peca, i) => [{ ...peca, i }, inicios[i]!] as const)} desenhar={(peca, b) => desenhar(peca, peca.i, b)} /> : pecas.map((peca, i) => desenhar(peca, i))}
+      </TextoEmItalico>
     </Tag>
   )
 }
@@ -550,12 +553,12 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
   const doPacote = useFormasDoPacote()
   switch (peca.tipo) {
     case 'texto':
-      return <>{peca.texto}</>
+      return <Pedaco texto={peca.texto} b={b} />
     case 'termo': {
       const { texto, nome } = exibirTermo(peca.texto, formas.get(peca.glId), doPacote?.get(peca.glId))
       return (
         <Link className="termo" to={`/verbete/${encodeURIComponent(peca.glId)}`} aria-label={nome ?? undefined}>
-          {texto}
+          <Pedaco texto={peca.texto} b={b} mostrado={texto} />
         </Link>
       )
     }
@@ -571,7 +574,7 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
       if (peca.intervalo) return <LinkDoIntervalo className={`paragrafo-fig${proprios && !peca.deFora ? ' paragrafo-fig-proprio' : ''}`} texto={peca.texto} rotulo={peca.rotulo ?? peca.texto} intervalo={peca.intervalo} />
       return (
         <LinkComOrigem className={`paragrafo-fig${proprios && !peca.deFora && peca.destino.startsWith('/item/') ? ' paragrafo-fig-proprio' : ''}`} to={peca.destino}>
-          {peca.texto}
+          <Pedaco texto={peca.texto} b={b} />
         </LinkComOrigem>
       )
     case 'ancora':

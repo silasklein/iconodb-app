@@ -13,6 +13,7 @@ import { useFormasDoPacote } from '../glossario/formasDoPacote'
 import { ROTULO_DO_CAMPO } from '../leitura/rotulos'
 import type { PorNivel } from '../hipoteses/doUsuario'
 import { nomeDaHipoteseSkc, type HipoteseSkc } from '../hipoteses/modelo'
+import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import type { Idioma } from './Leitura'
 import { useComCitacoes, useComTodasAsCitacoes } from './CitacoesNoTexto'
 import { LinkDoIntervalo } from './LinkDoIntervalo'
@@ -422,7 +423,7 @@ export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[
             <dt>
               <span className="codigo">{c.categoria}</span> {ROTULO_DO_CAMPO[c.categoria] ?? 'Campo'}
             </dt>
-            <dd lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} links={comCitacoes(c.unidade, c.texto!, [])} /> : <TextoComTermos texto={c.literal} termos={[]} links={comCitacoes(c.unidade, c.literal, [])} />}</dd>
+            <dd lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} links={comCitacoes(c.unidade, c.texto!, [])} portugues /> : <TextoComTermos texto={c.literal} termos={[]} links={comCitacoes(c.unidade, c.literal, [])} />}</dd>
           </Fragment>
         )
       })}
@@ -438,20 +439,20 @@ export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[
 const CITACAO_ENTRE_PARENTESES = /\((?:cf\.\s*|p\. ex\.\s*|vgl\.\s*)?[A-ZÀ-ÖØ-Þ][\p{L}\-'’.&/ ]*?(?:\s(?:et al\.|u\.a\.|e))?\s²?\d{4}[a-z]?(?:\s*[:,;][^()]*)?\)/gu
 
 /** O texto com as citações entre parênteses num tom mais claro (`.texto-citacao`); o resto como está. */
-function comCitacoesClaras(texto: string): ReactNode {
+function comCitacoesClaras(texto: string, b: number): ReactNode {
   const partes: ReactNode[] = []
   let ultimo = 0
   for (const m of texto.matchAll(CITACAO_ENTRE_PARENTESES)) {
-    if (m.index > ultimo) partes.push(texto.slice(ultimo, m.index))
+    if (m.index > ultimo) partes.push(<Pedaco key={`t${ultimo}`} texto={texto.slice(ultimo, m.index)} b={b + ultimo} />)
     partes.push(
       <span key={m.index} className="texto-citacao">
-        {m[0]}
+        <Pedaco texto={m[0]} b={b + m.index} />
       </span>,
     )
     ultimo = m.index + m[0].length
   }
-  if (partes.length === 0) return texto
-  if (ultimo < texto.length) partes.push(texto.slice(ultimo))
+  if (partes.length === 0) return <Pedaco texto={texto} b={b} />
+  if (ultimo < texto.length) partes.push(<Pedaco key={`t${ultimo}`} texto={texto.slice(ultimo)} b={b + ultimo} />)
   return partes
 }
 
@@ -461,6 +462,7 @@ export function TextoComTermos({
   links = [],
   citacoesClaras = false,
   destaque,
+  portugues = false,
 }: {
   texto: string
   termos: CampoDoCatalogo['termos']
@@ -469,6 +471,8 @@ export function TextoComTermos({
   citacoesClaras?: boolean
   /** Os verbetes em destaque (o termo da hipótese, no painel dela). */
   destaque?: ReadonlySet<string>
+  /** O texto é português: as palavras estrangeiras vão em itálico (src/texto/italico.ts). */
+  portugues?: boolean
 }) {
   // Como na Leitura: o termo inteiro aparece com a forma em uso do usuário (Tarefa 11); aqui não há posições a guardar.
   const formas = useFormasEmUso()
@@ -476,7 +480,7 @@ export function TextoComTermos({
   const inteiros = chavesDosTermos(texto, termos)
   let b = 0
   return (
-    <>
+    <TextoEmItalico texto={portugues ? texto : null}>
       {montarTrechos(texto, { termos, links }).map((p, i) => {
         const inicio = b
         b += p.tipo === 'ancora' ? p.partes.reduce((n, x) => n + x.texto.length, 0) : p.texto.length
@@ -484,7 +488,7 @@ export function TextoComTermos({
         if (p.tipo === 'link')
           return p.destino.startsWith('/') ? (
             <Link key={i} className="item-ficha-link" to={p.destino} aria-label={p.rotulo}>
-              {p.texto}
+              <Pedaco texto={p.texto} b={inicio} />
             </Link>
           ) : (
             <a key={i} className="item-ficha-link" href={p.destino} target="_blank" rel="noopener noreferrer" aria-label={`${p.rotulo} (abre a CSSL)`}>
@@ -493,7 +497,7 @@ export function TextoComTermos({
           )
         if (p.tipo !== 'termo') {
           const simples = p.tipo === 'ancora' ? p.partes.map((x) => x.texto).join('') : p.texto
-          return <Fragment key={i}>{citacoesClaras ? comCitacoesClaras(simples) : simples}</Fragment>
+          return <Fragment key={i}>{citacoesClaras ? comCitacoesClaras(simples, inicio) : <Pedaco texto={simples} b={inicio} />}</Fragment>
         }
         const forma = formas.get(p.glId)
         const { texto: mostrado, dica, nome } = forma !== undefined && inteiros.has(chaveDoTermo(inicio, inicio + p.texto.length, p.glId)) ? exibirTermo(p.texto, forma, doPacote?.get(p.glId)) : { texto: p.texto, dica: null, nome: null }
@@ -507,11 +511,11 @@ export function TextoComTermos({
             onPointerEnter={dica ? (e) => ajustarDica(e.currentTarget) : undefined}
             onFocus={dica ? (e) => ajustarDica(e.currentTarget) : undefined}
           >
-            {mostrado}
+            <Pedaco texto={p.texto} b={inicio} mostrado={mostrado} />
           </Link>
         )
       })}
-    </>
+    </TextoEmItalico>
   )
 }
 

@@ -21,7 +21,7 @@ type LinksDoCampo = { original: LinkNoTexto[]; pt: LinkNoTexto[] } | undefined
  * IPIAO, do GGG, da Nunn e do Corpus são links (`links`, os do texto mostrado).
  */
 function Campo({ pt, original, idioma, lingua, links }: { pt: TextoPt | undefined; original: string; idioma: Idioma; lingua: string; links: LinksDoCampo }) {
-  if (idioma === 'pt' && pt) return <span lang="pt-BR"><TextoComTermos texto={pt.texto} termos={pt.termos} links={links?.pt} /></span>
+  if (idioma === 'pt' && pt) return <span lang="pt-BR"><TextoComTermos texto={pt.texto} termos={pt.termos} links={links?.pt} portugues /></span>
   return <span lang={lingua}><TextoComTermos texto={original} termos={[]} links={links?.original} /></span>
 }
 
@@ -76,7 +76,7 @@ function RegistroDaCssl({ r, idioma }: { r: RegistroCssl; idioma: Idioma }) {
         <div className="cssl-iconografia">
           {iconografiaPt ? (
             <p lang="pt-BR">
-              <TextoComTermos texto={iconografiaPt.texto} termos={iconografiaPt.termos} links={r.links.iconografia?.pt} />
+              <TextoComTermos texto={iconografiaPt.texto} termos={iconografiaPt.termos} links={r.links.iconografia?.pt} portugues />
               {iconografiaPt.desatualizada && <span className="cssl-aviso"> (tradução de uma versão anterior do texto)</span>}
             </p>
           ) : (

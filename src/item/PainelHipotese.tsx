@@ -220,7 +220,7 @@ function OQueAFonteDiz({ h }: { h: Hipotese }) {
       {/* a frase da dúvida fica à vista quase sempre: só a descrição sem ponto, de meia página, começa cortada */}
       <LerTudo altura={330}>
         <p lang={frase.lingua}>
-          <TextoComTermos texto={frase.texto} termos={frase.termos} destaque={destaque} />
+          <TextoComTermos texto={frase.texto} termos={frase.termos} destaque={destaque} portugues={pt} />
         </p>
       </LerTudo>
     </section>
