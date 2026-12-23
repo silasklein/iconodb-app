@@ -70,6 +70,8 @@ describe('a série de cada livro (passo 2 do plano geral, 23/12/2026)', () => {
     const KATZ = ['fig. 3.25', 'fig. 3.26', 'fig. 3.27', 'fig. 4.4']
     expect(links('Os santuários (figs. 3.25–3.27, 4.4).', KATZ)).toEqual([['figs. 3.25–3.27', ['fig. 3.25', 'fig. 3.26', 'fig. 3.27']], ['4.4', '/item/OB-fig.%204.4']])
     expect(links('ver figs. 3.25–27', KATZ)).toEqual([['figs. 3.25–27', ['fig. 3.25', 'fig. 3.26', 'fig. 3.27']]])
+    // as publicações do usuário: o ano do artigo vem antes, no apelido
+    expect(links('o selo (Fig. 11.3) e os outros', ['2026a, fig. 11.3'])).toEqual([['Fig. 11.3', '/item/OB-2026a%2C%20fig.%2011.3']])
   })
   it('«nºs 95 a 98» e a lista «nºs 95, 96 e talvez 98»; a figura de outra obra fica texto', () => {
     const MAQ = ['95', '96', '97', '98']
