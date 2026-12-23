@@ -27,7 +27,7 @@
 .quadro-td,
 .quadro-th {
   display: table-cell;
-  padding: 5px 14px 5px 0;
+  padding: 5px 12px 5px 0;
   border-top: 1px solid var(--filete);
   text-align: left;
   vertical-align: top;
@@ -48,6 +48,13 @@
 .quadro-3 .quadro-rotulo {
   white-space: nowrap;
 }
+.quadro-rotulos-compridos .quadro-rotulo {
+  width: 38%;
+  white-space: normal;
+}
+.quadro-2 .quadro-td {
+  overflow-wrap: anywhere;
+}
 /* quatro colunas ou mais: as células não se espremem no celular; a caixa rola de lado */
 .quadro-4 .quadro-td + .quadro-td,
 .quadro-5 .quadro-td + .quadro-td,
@@ -55,5 +62,5 @@
 .quadro-7 .quadro-td + .quadro-td,
 .quadro-8 .quadro-td + .quadro-td,
 .quadro-9 .quadro-td + .quadro-td {
-  min-width: 84px;
+  min-width: 58px;
 }

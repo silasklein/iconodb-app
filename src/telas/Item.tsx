@@ -1254,7 +1254,7 @@ function Ficha({
           chave: c.unidade,
           texto,
           marca: marcaDoItem(c.itemId),
-          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(c.literal)}</span>,
+          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt && !(categoria === 6 && c.termos.length === 0) ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(texto)}</span>,
           fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO) },
         }
       })

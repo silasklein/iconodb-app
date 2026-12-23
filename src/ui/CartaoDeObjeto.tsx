@@ -61,7 +61,7 @@ export function CartaoDeObjeto({ objeto, state, grande = false, em, rodape, cert
         {objeto.nrSkc !== undefined && <span className="cartao-nr-skc">{textoDoNrSkc(objeto.nrSkc)}</span>}
         {/* Um formato só para todas as fontes (B-4, 04/12/2026): o título (com o motivo da peça só da CSSL, O-6), e o sítio do
             cadastro com a fonte («Jerusalém · CSSL»; no cartão grande, o número na fonte inteiro). */}
-        <span className="cartao-tipo">
+        <span className={`cartao-tipo${objeto.nomeada ? ' cartao-nome' : ''}`}>
           {objeto.tipo ?? figura ?? '—'}
           {objeto.motivos && objeto.motivos.length > 0 && (
             <>

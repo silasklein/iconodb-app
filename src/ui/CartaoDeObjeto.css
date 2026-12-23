@@ -45,6 +45,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* o nome da peça (plano 4, 23/12/2026) traz o lugar e o número, que o distinguem: inteiro, em até três linhas */
+.cartao-nome {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  white-space: normal;
+}
 .cartao-sitio {
   color: var(--secundario);
 }

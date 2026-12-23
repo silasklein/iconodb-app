@@ -2,6 +2,10 @@ import { Fragment, type ReactNode } from 'react'
 import { blocosDoTexto, type Celula } from './quadro'
 import './Quadro.css'
 
+/** O rótulo comprido («Decoração, elementos») quebra em linhas, para a coluna do valor caber no celular; o curto («l. 4») não. */
+const ROTULO_COMPRIDO = 12
+const comprido = <P extends { tipo: string; texto?: string }>(c: Celula<P> | undefined) => (c ?? []).reduce((n, f) => n + (f.peca.texto?.length ?? ROTULO_COMPRIDO), 0) > ROTULO_COMPRIDO
+
 /**
  * O texto de um trecho com quadro (./quadro.ts): cada linha solta num parágrafo e cada quadro numa tabela, com `desenhar` para
  * cada pedaço (o mesmo desenho das peças do texto corrido). No celular, a tabela larga rola de lado dentro da própria caixa.
@@ -17,7 +21,7 @@ export function TextoComQuadro<P extends { tipo: string; texto?: string }>({ pec
           </span>
         ) : (
           <span key={i} className="quadro-caixa" tabIndex={bloco.colunas > 3 ? 0 : undefined} role={bloco.colunas > 3 ? 'group' : undefined} aria-label={bloco.colunas > 3 ? 'Quadro' : undefined}>
-            <span role="table" className={`quadro quadro-${Math.min(bloco.colunas, 9)}`}>
+            <span role="table" className={`quadro quadro-${Math.min(bloco.colunas, 9)}${bloco.colunas === 2 && bloco.linhas.some((l) => comprido(l[0])) ? ' quadro-rotulos-compridos' : ''}`}>
               {bloco.cabecalho && (
                 <span role="row" className="quadro-tr">
                   {Array.from({ length: bloco.colunas }, (_, k) => (

@@ -354,6 +354,8 @@ export interface ObjetoResumo {
   itemId: string
   origem: string
   tipo: string | null
+  /** O `tipo` é o nome da peça (`object_title`, plano 4), com o lugar e o número: no cartão ele aparece inteiro. */
+  nomeada?: true
   /** O nome do sítio como o livro (ou a ficha SKC) o tem; as telas mostram o nome de agora (src/sitios/doUsuario.ts). */
   sitio: string | null
   /** O id do sítio (`<SIGLA>-<n>` do livro, ou `SI-…` numa ficha SKC); null sem sítio. */

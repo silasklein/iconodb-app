@@ -737,6 +737,7 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
       itemId: s(l.id)!,
       origem: origemDe(l),
       tipo: titulos.get(numero) ?? tipoCurto(s(l.campo5)),
+      ...(titulos.has(numero) ? { nomeada: true as const } : {}),
       sitio: Array.isArray(achado) ? s(achado[0]) : null,
       sitioId: Array.isArray(achado) ? s(achado[1]) : null,
       miniatura: s(l.thumb_path),
