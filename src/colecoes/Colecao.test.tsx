@@ -649,7 +649,7 @@ describe('nota por item da coleção (editor da Tarefa 6)', () => {
     expect(within(linhas()[0]!).queryByText('Conferir a escala.')).toBeNull()
     await userEvent.click(within(linhas()[1]!).getByRole('button', { name: 'Tirar CA00002 da coleção' }))
     await waitFor(() => expect(numerosNaTela()).toEqual(['CA00001']))
-    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
     await waitFor(() => expect(numerosNaTela()).toEqual(['CA00001', 'CA00002']))
     expect(within(linhas()[1]!).getByText('Conferir a escala.')).toBeInTheDocument()
   })
