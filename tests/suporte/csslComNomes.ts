@@ -21,6 +21,7 @@ export const AZA = 'GL-990103'
 export const YHW = 'GL-990110'
 export const UZA = 'GL-990104'
 export const SERVO = 'GL-990120'
+export const FILHO = 'GL-990121'
 
 const COMUM = `
 CREATE TABLE nome_pessoal (gl_id TEXT PRIMARY KEY, grupo TEXT NOT NULL, linguas TEXT NOT NULL, transliteracao TEXT NOT NULL,
@@ -35,6 +36,7 @@ INSERT INTO glossary_entry (id, kind, pt, pt_proposed, de, en, he, variants, def
   ('${AZA}', 'name', 'Aza', 'Aza', 'Aza', 'Aza', 'עזע', '["ʿzʿ","Aza","ʿzʾ","עזא"]', 'Nome pessoal (inscrições de selos da CSSL).', '[]', '[]', '[]', NULL, 'proposed'),
   ('${UZA}', 'name', 'Uza', 'Uza', 'Uza', 'Uzza', 'עזא', '["ʿzʾ","Uza"]', 'Nome pessoal (inscrições de selos da CSSL).', '[]', '[]', '[]', NULL, 'proposed'),
   ('${SERVO}', 'concept', 'servo do rei', 'servo do rei', 'Knecht des Königs', NULL, NULL, '["Knecht des Königs"]', 'Título de pessoa nas inscrições de selos (CSSL).', '[]', '[]', '[]', NULL, 'proposed'),
+  ('${FILHO}', 'concept', 'filho', 'filho', 'Sohn', 'son', NULL, '["Sohn"]', NULL, '[]', '[]', '[]', NULL, 'proposed'),
   ('${YHW}', 'name', '-yhw', '-yhw', '-jhw', '-yhw', 'יהו', '["-yhw","yhw","jhw","יהו"]', 'Elemento teofórico (sufixo) de nomes pessoais: JHWH.', '[]', '[]', '[]', '${JHWH}', 'proposed');
 INSERT INTO nome_pessoal VALUES
   ('${GEMARIAS}', 'semitico', '["hebraico"]', 'gmryhw', '${GEMARIAS}', 6, '5 óstracos (Arad ×3, Jerusalém, Laquis) · Onomasticon.net'),
@@ -55,6 +57,8 @@ INSERT INTO inscricao VALUES
   ('${U1}', 2, 'CSSL', 'anterior', 'lgmryh / bn špn', NULL, NULL, 'Teste, Autor', NULL, 'hebraico', 'Avigad e Sass 1997, nº 470'),
   ('${U2}', 0, 'CSSL', 'principal', 'lʿzʿ ʿbd hmlk', 'לעזע עבד המלך', '(Pertencente) a Aza, servo do rei', NULL, NULL, 'aramaico ou amonita', 'Avigad e Sass 1997, nº 1110'),
   ('${U2}', 1, 'PN', 'conferencia', 'lʿzʾ ʿbd hmlk', 'לעזא עבד המלך', NULL, NULL, 'WSS 441', 'aramaico ou amonita', 'Avigad e Sass 1997, nº 1110');
+CREATE TABLE palavra_na_inscricao (uuid TEXT NOT NULL, ordem INTEGER NOT NULL, inicio INTEGER NOT NULL, fim INTEGER NOT NULL, gl_id TEXT NOT NULL, PRIMARY KEY (uuid, ordem, inicio));
+INSERT INTO palavra_na_inscricao VALUES ('${U1}', 0, 16, 25, '${GEMARIAS}'), ('${U1}', 0, 29, 36, '${FILHO}');
 INSERT INTO nome_na_inscricao VALUES
   ('${U1}', 0, 'dono', 'm', '${GEMARIAS}', 'gmryhw', 0, NULL, '["CSSL","ONOM"]', '[]',
    '{"juizo":"possivel","pessoa":"Gemarias, filho de Safã (Jr 36,10.12.25)","quote":"vgl. Jeremia 36:10"}', NULL, NULL, NULL),
@@ -70,6 +74,7 @@ const DOCS: [string, string, string][] = [
   [GEMARIAS, 'Gemarias', 'gemarias gemarjahu gemaryahu גמריהו gmryhw gmrjhw gemarjahu'],
   [SAFA, 'Safã', 'safa schafan shaphan שפן spn schafan'],
   [AZA, 'Aza', 'aza aza aza עזע z aza z עזא'],
+  [FILHO, 'filho', 'filho sohn son'],
   [SERVO, 'servo do rei', 'servo do rei servo do rei knecht des konigs knecht des konigs'],
   [UZA, 'Uza', 'uza uza uza uzza עזא z uza'],
   [YHW, '-yhw', '-yhw -jhw -yhw יהו -yhw yhw jhw יהו'],

@@ -132,8 +132,16 @@ export interface LeituraDaInscricao {
   /** Os sinais hieroglíficos (Unicode), só quando a CSSL dá os números de Gardiner (coluna `hieroglifos`, 19/12/2026). */
   hieroglifos?: string | null
   traducao: string | null
+  /** As palavras da tradução ligadas ao glossário: parentesco, títulos e nomes (`palavra_na_inscricao`, 23/12/2026), em UTF-16. */
+  palavras?: readonly PalavraDaTraducao[]
   autor: string | null
   ref: string | null
+}
+
+export interface PalavraDaTraducao {
+  inicio: number
+  fim: number
+  glId: string
 }
 
 /** O elemento teofórico de um nome: o verbete dele («-yhw») e o da divindade a que pertence («JHWH»). */
@@ -355,7 +363,8 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
   const saida = new Map<string, InscricaoCssl>()
   if (uuids.length === 0 || !(await temNomes())) return saida
   const $ids = JSON.stringify(uuids)
-  const [leituras, nomes, elementos] = await Promise.all([
+  const [comPalavras] = await executar<L>(`SELECT 1 AS n FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = 'palavra_na_inscricao'`)
+  const [leituras, nomes, elementos, palavras] = await Promise.all([
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.inscricao WHERE uuid IN ${EM_IDS} ORDER BY uuid, ordem`, { $ids }),
     executar<L>(
       `SELECT n.*, g.pt, g.de, g.he, p.transliteracao FROM ${ESQUEMA_DA_CSSL}.nome_na_inscricao n
@@ -370,7 +379,13 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
         ORDER BY e.gl_id, e.posicao DESC`,
       { $ids },
     ),
+    comPalavras ? executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.palavra_na_inscricao WHERE uuid IN ${EM_IDS} ORDER BY uuid, ordem, inicio`, { $ids }) : Promise.resolve<L[]>([]),
   ])
+  const palavrasDe = new Map<string, PalavraDaTraducao[]>()
+  for (const p of palavras) {
+    const k = `${s(p.uuid)}|${n(p.ordem)}`
+    palavrasDe.set(k, [...(palavrasDe.get(k) ?? []), { inicio: n(p.inicio)!, fim: n(p.fim)!, glId: s(p.gl_id)! }])
+  }
   // os verbetes das leituras alternativas e dos elementos à vista nos fragmentos
   const ids = new Set<string>()
   for (const l of nomes) for (const x of [...lista(l.alternativas), ...lista(l.elementos), ...lista(l.titulos)]) ids.add(x)
@@ -401,6 +416,7 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
       he: s(l.leitura_he),
       hieroglifos: s(l.hieroglifos),
       traducao: s(l.traducao_pt),
+      ...(palavrasDe.has(`${u}|${n(l.ordem)}`) ? { palavras: palavrasDe.get(`${u}|${n(l.ordem)}`)! } : {}),
       autor: s(l.autor),
       ref: s(l.ref),
     })

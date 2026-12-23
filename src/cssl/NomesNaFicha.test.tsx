@@ -5,7 +5,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
-import { GEMARIAS, JHWH, YHW, pacoteComNomes } from '../../tests/suporte/csslComNomes'
+import { FILHO, GEMARIAS, JHWH, YHW, pacoteComNomes } from '../../tests/suporte/csslComNomes'
 import { usarMotor } from '../banco/cliente'
 import { instalarMatchMedia } from '../test/larguraDeTela'
 import { Item } from '../telas/Item'
@@ -51,6 +51,18 @@ it('a inscrição: o hebraico, a transliteração em itálico, as marcas e a tra
   expect(within(dd).getAllByTestId('marca-da-fonte').map((m) => m.querySelector('.marca-skc')!.textContent)).toEqual(expect.arrayContaining(['CSSL', 'ONOM']))
   expect(dd).toHaveTextContent('«(Pertencente) a Gemarjahu, o fi(lho) de Shafan»')
   expect(dd).toHaveTextContent(/anterior.*Teste, Autor.*lgmryh \/ bn špn/)
+})
+
+it('as palavras da tradução ligadas ao glossário: o parentesco e o nome, também com a marca de restauração (23/12/2026)', async () => {
+  abrir('/item/PE00005')
+  const dd = await valorDe('Inscrição')
+  expect(within(dd).getByRole('link', { name: 'fi(lho)' })).toHaveAttribute('href', `/verbete/${FILHO}`)
+  expect(within(dd).getByRole('link', { name: 'Gemarjahu' })).toHaveAttribute('href', `/verbete/${GEMARIAS}`)
+})
+
+it('o verbete da palavra mostra as peças que a têm na inscrição', async () => {
+  renderizarRota(`/verbete/${FILHO}`)
+  expect(await screen.findByText('PE00005')).toBeInTheDocument()
 })
 
 it('o dono e o pai: o verbete, o hebraico, a transliteração, o elemento teofórico e a identificação', async () => {

@@ -186,7 +186,12 @@ function metaDoPasso(p: PassoDetalhe): { texto: string; comeco: string } {
 }
 
 /** «TESTE I 2020»: a obra com o ano do volume (o cabeçalho do alemão e o trilho, como o «TESTEG 2021» do §); sem ano, a obra. */
-const obraComAno = (p: PassoDetalhe) => (p.ano !== null ? `${p.obra} ${p.ano}` : p.obra)
+const obraComAno = (p: PassoDetalhe) => {
+  // nas publicações do usuário (KLEIN), o ano é o do capítulo, com a letra («2026a · § 11.5.1»), não o do livro
+  const daPublicacao = /^(\d{4}[a-z]?) · /.exec(p.titulo ?? '')?.[1]
+  const ano = daPublicacao ?? p.ano
+  return ano !== null ? `${p.obra} ${ano}` : p.obra
+}
 
 /** O vizinho no pé: a etiqueta do tipo antes da frase quando ele é de outro tipo. */
 const noPe = (v: VizinhoDaLeitura | null, tipo: PassoDetalhe['rotuloDoTipo']): VizinhoNoPe | null =>
@@ -279,7 +284,8 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
               <span className={`ler-tipo${entrada ? ' ler-tipo-entrada' : ''}`}>{ROTULO_DO_TIPO[p.rotuloDoTipo]}</span>
             </div>
             {/* o título da seção abaixo do título do passo (decisão 110, q1 A) */}
-            {p.subtitulo && (
+            {/* «2026a · Resumo» já diz o título da seção: não se repete embaixo */}
+            {p.subtitulo && !p.titulo.endsWith(` · ${p.subtitulo.texto}`) && (
               <p className="ler-subtitulo" lang={p.subtitulo.lang}>
                 {p.subtitulo.texto}
               </p>

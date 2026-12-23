@@ -39,6 +39,8 @@
 }
 .cartao-tipo,
 .cartao-sitio {
+  /* o contêiner da certeza escondida (.so-leitor, absoluta): sem ele, a página da busca fica mais larga que o celular */
+  position: relative;
   font-size: 12px;
   line-height: 1.4;
   white-space: nowrap;

@@ -53,3 +53,11 @@
 .aspas-do-original {
   display: none;
 }
+
+/* A chamada de nota no texto da peça, como na leitura do livro (src/telas/Leitura.css). */
+.chamada-de-nota {
+  font-size: 0.68em;
+  font-weight: 500;
+  line-height: 0;
+  vertical-align: 0.5em;
+}

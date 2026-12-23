@@ -13,7 +13,7 @@ import { classeDaCssl, classeDaSerie, classeDoCodigo, type Classe } from './clas
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type Parametro, type PublicacaoAberta } from './cliente'
 import { LINGUA_PADRAO, linguaDaObra, linguaDoId, normalizarLingua } from './linguas'
 import { chaveDaFonte, formatarReferencias, type ReferenciaDeFonte } from './referencias'
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotulos'
 import { desenhoMaiorPrimeiro } from '../item/desenhoMaior'
 import { tradicaoValida } from '../sitios/modelo'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../ui/tituloDoGrupo'
@@ -454,6 +454,29 @@ async function miniaturaDaCsslNoLugarDoGgg(resumos: ObjetoResumo[], linhas: read
   }
 }
 
+/**
+ * A peça que o usuário leu numa publicação dele mostra, nos cartões, o desenho a traço do artigo, como a página da peça (regra
+ * dele de 23/12/2026; src/cssl/ordem.ts). Sem as publicações no pacote, ou sem desenho, nada muda.
+ */
+async function miniaturaDasMinhasPublicacoes(resumos: ObjetoResumo[]): Promise<void> {
+  const pub = resumos.length > 0 ? (await publicacoesAbertas()).find((p) => p.sigla === PUBLICACOES_SKC) : undefined
+  if (!pub) return
+  const linhas = await executar<L>(
+    `SELECT om.object_id AS objeto, im.thumb_path AS miniatura FROM main.object_member om
+       JOIN ${pub.esquema}.image im ON im.item_id = om.item_id AND im.ordinal = 1 AND im.display_mode = 'traco'
+      WHERE om.publication = $sigla AND om.object_id IN ${EM_IDS} ORDER BY om.item_id`,
+    { $sigla: PUBLICACOES_SKC, $ids: ids(resumos.map((r) => r.numero)) },
+  )
+  const desenho = new Map([...linhas].reverse().map((l) => [s(l.objeto)!, s(l.miniatura)!]))
+  for (const r of resumos) {
+    const m = desenho.get(r.numero)
+    if (m) {
+      r.miniatura = m
+      r.display_mode = 'traco'
+    }
+  }
+}
+
 /** O item de uma peça que só está na CSSL: `CSSL-<uuid>` (o registro). */
 export const PREFIXO_DO_ITEM_DA_CSSL = 'CSSL-'
 /** O id do grupo de um sítio da CSSL nas Coleções: `CSSL-SITIO-<uuid do sítio>`. */
@@ -816,6 +839,7 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
   await sitioDeOutroMembro(resumos)
   // a miniatura do GGG cede à da CSSL (regra do usuário de 30/11/2026: as imagens da CSSL substituem as do GGG na peça)
   await miniaturaDaCsslNoLugarDoGgg(resumos, linhas)
+  await miniaturaDasMinhasPublicacoes(resumos)
   // o achado «do texto» do livro em capítulos: a seção ou a entrada de onde veio (Tarefa 25a da Nunn; `lugarDoAchado`)
   if (noCapitulo.size > 0) {
     const { lugarDoAchado } = await import('./leitura')
@@ -1656,8 +1680,8 @@ async function itensDoGrupo(id: string): Promise<string[]> {
 export const tituloDaLegenda = (legenda: string): string => {
   const [primeira = '', segunda = ''] = legenda.trim().split('\n')
   const texto = segunda && !/^\s*\d+\s?\./.test(segunda) ? primeira : legenda
-  // «Abb. 1:» (a Nunn), «Pl. I —» (a MAQ), «Fig. 1.1.» (a KATZ)
-  return texto.replace(/^\s*(?:Abb\.\s*\d+[a-z]?|Pl\.\s*[IVXLCDM\d]+[a-z]?|Fig\.\s*\d+(?:\.\d+)*[a-z]?)\s*[:.–—-]?\s*/, '').trim() || texto.trim()
+  // «Abb. 1:» (a Nunn), «Pl. I —» (a MAQ), «Fig. 1.1.» (a KATZ), «Mapa 11.1» (as publicações do usuário)
+  return texto.replace(/^\s*(?:Mapa?\s*\d+(?:\.\d+)*[a-z]?|Abb\.\s*\d+[a-z]?|Pl\.\s*[IVXLCDM\d]+[a-z]?|Fig\.\s*\d+(?:\.\d+)*[a-z]?)\s*[:.–—-]?\s*/, '').trim() || texto.trim()
 }
 
 /**
@@ -1884,6 +1908,9 @@ export const temElementosNosFragmentos = () => temColunaDosNomes('elementos')
 /** O pacote tem os títulos como verbetes (`nome_na_inscricao.titulos`)? */
 export const temTitulosComoVerbetes = () => temColunaDosNomes('titulos')
 
+/** O pacote tem as palavras das traduções das inscrições (`palavra_na_inscricao`: «filha», «servo»; 23/12/2026)? */
+export const temPalavrasNasInscricoes = () => temTabelaDaCssl('palavra_na_inscricao')
+
 /** Os itens (todas as ligações dos registros da CSSL) com um nome que os verbetes alcançam; [] sem a camada dos nomes. */
 export async function itensDosNomes(glIds: readonly string[]): Promise<string[]> {
   if (glIds.length === 0 || !(await temNomesNoPacote())) return []
@@ -1898,7 +1925,14 @@ export async function itensDosNomes(glIds: readonly string[]): Promise<string[]>
          ${(await temTitulosComoVerbetes()) ? `OR EXISTS (SELECT 1 FROM json_each(coalesce(ni.titulos, '[]')) t WHERE t.value IN (SELECT value FROM json_each($ids)))` : ''}`,
     { $ids: JSON.stringify(glIds) },
   )
-  return linhas.map((l) => s(l.item_id)!).filter(Boolean)
+  const dasPalavras = (await temPalavrasNasInscricoes())
+    ? await executar<L>(
+        `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.palavra_na_inscricao p JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = p.uuid
+          WHERE p.gl_id IN (SELECT value FROM json_each($ids))`,
+        { $ids: JSON.stringify(glIds) },
+      )
+    : []
+  return [...new Set([...linhas, ...dasPalavras].map((l) => s(l.item_id)!).filter(Boolean))]
 }
 
 /** O que o formulário da inscrição de um objeto SKC escolhe: os nomes pessoais, os títulos e os elementos teofóricos do glossário. */
@@ -2587,7 +2621,13 @@ export async function verbete(glId: string): Promise<Verbete | null> {
              ${(await temTitulosComoVerbetes()) ? `OR EXISTS (SELECT 1 FROM json_each(coalesce(ni.titulos, '[]')) t WHERE t.value = $id)` : ''}`,
         { $id: glId },
       )
-      return linhas.map((x) => s(x.item_id))
+      const dasPalavras = (await temPalavrasNasInscricoes())
+        ? await executar<L>(
+            `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.palavra_na_inscricao p JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = p.uuid WHERE p.gl_id = $id`,
+            { $id: glId },
+          )
+        : []
+      return [...new Set([...linhas, ...dasPalavras].map((x) => s(x.item_id)))]
     })(),
   ])
   const itens = [...hipoteses.map((h) => h.alvo.itemId), ...noSitio.map((x) => s(x.item_id)), ...daCssl.map((x) => s(x.item_id)), ...doNome].filter(

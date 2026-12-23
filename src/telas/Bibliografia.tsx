@@ -1,4 +1,5 @@
 import { comArtigo, linguaDaObra } from '../banco/linguas'
+import { PUBLICACOES_SKC } from '../leitura/rotulos'
 import { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, Navigate, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router'
@@ -417,8 +418,8 @@ export function ObraDetalhe({ id, pagina, voltarPara, computador }: Props) {
         {cslDaCamada ? <ReferenciaChicago csl={cslDaCamada} semChicago={cslDaCamada.title} /> : o.chicagoHtml ? htmlComItalico(o.chicagoHtml) : chicagoEmTexto(o)}
       </p>
       <AvisoDeCopia aviso={aviso} />
-      {citadas.length > 0 && (
-        <p className="obra-citada">{citadas.map(([sigla, curtas]) => `Citada como ${curtas.map((c) => `«${c}»`).join(', ')} ${sigla === 'CSSL' ? 'na' : 'no'} ${sigla}`).join(' · ')}</p>
+      {citadas.some(([sigla]) => sigla !== PUBLICACOES_SKC) && (
+        <p className="obra-citada">{citadas.filter(([sigla]) => sigla !== PUBLICACOES_SKC).map(([sigla, curtas]) => `Citada como ${curtas.map((c) => `«${c}»`).join(', ')} ${sigla === 'CSSL' ? 'na' : 'no'} ${sigla}`).join(' · ')}</p>
       )}
       <EsteLivroDaObra obraId={o.id} />
       {(cslDaCamada || curtaDaCamada) && (

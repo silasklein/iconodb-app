@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import type { Grupo } from '../banco/tipos'
+import { tituloDoGrupo } from '../telas/obras'
 import { Link } from 'react-router'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { Icon } from '../ui/Icon'
@@ -18,13 +20,45 @@ const MSG_FALHA = 'Não foi possível guardar a mudança; tente de novo.'
  * A aba SKC das Coleções (ColecoesObjetos.dc.html): "Meus objetos" (os objetos SKC do usuário e o cartão "+ Novo
  * objeto", que leva à criação de objetos: Tarefa 9) e "Minhas coleções" (as coleções SKC, criar uma, restaurar
  * as excluídas).
+ * Entre os dois, "Minhas publicações" (23/12/2026): os capítulos e artigos do usuário que estão no pacote.
  */
-export function PainelSkc() {
+export function PainelSkc({ publicacoes = [] }: { publicacoes?: readonly Grupo[] }) {
   return (
     <div className="painel-skc">
       <MeusObjetos />
+      {publicacoes.length > 0 && <MinhasPublicacoes publicacoes={publicacoes} />}
       <MinhasColecoes />
     </div>
+  )
+}
+
+/** As publicações do usuário, da mais nova à mais antiga, com o título original e quantas peças cada uma lê. */
+function MinhasPublicacoes({ publicacoes }: { publicacoes: readonly Grupo[] }) {
+  return (
+    <section className="colecoes-corpo painel-skc-secao" aria-label="Minhas publicações">
+      <div className="colecoes-secao-titulo">
+        <h2>Minhas publicações</h2>
+        <span className="codigo">{numeroPtBr(publicacoes.length)} · SKC</span>
+      </div>
+      <div className="painel-skc-colecoes">
+        {[...publicacoes].reverse().map((g) => {
+          const titulo = tituloDoGrupo(g)
+          return (
+            <Link key={g.id} className="colecoes-grupo" to={`/grupo/${encodeURIComponent(g.id)}`}>
+              <span className="colecoes-grupo-texto">
+                <span className="colecoes-grupo-nome" lang={titulo.lang}>
+                  {titulo.texto}
+                </span>
+                <span className="colecoes-grupo-n codigo">
+                  {numeroPtBr(g.objetos)}
+                  <span className="so-leitor"> {g.objetos === 1 ? 'peça' : 'peças'}</span>
+                </span>
+              </span>
+            </Link>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 

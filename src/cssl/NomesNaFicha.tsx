@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { InscricaoCssl, LeituraDaInscricao, NomeNaInscricao, RegistroCssl } from './consultas'
+import type { InscricaoCssl, LeituraDaInscricao, NomeNaInscricao, PalavraDaTraducao, RegistroCssl } from './consultas'
 import { nomeDaLingua } from '../objetos-skc/inscricao'
 import { MarcaDaBase } from './MarcaDaBase'
 import './NomesNaFicha.css'
@@ -73,7 +73,11 @@ function Inscricao({ i }: { i: InscricaoCssl }) {
           {pn.he && <Hebraico texto={pn.he} />} <Translit texto={pn.leitura} /> <Marcas fontes={['PN']} />
         </span>
       )}
-      {principal?.traducao && <span className="nome-traducao">«{principal.traducao}»</span>}
+      {principal?.traducao && (
+        <span className="nome-traducao">
+          «<Traducao texto={principal.traducao} palavras={principal.palavras ?? []} />»
+        </span>
+      )}
       {outras.map((l, k) => (
         <LeituraOutra key={k} l={l} />
       ))}
@@ -84,6 +88,28 @@ function Inscricao({ i }: { i: InscricaoCssl }) {
         </small>
       )}
     </span>
+  )
+}
+
+/** A tradução com as palavras ligadas aos verbetes delas: «a filha de Menahem», «servo do rei» (pedido do usuário, 23/12/2026). */
+function Traducao({ texto, palavras }: { texto: string; palavras: readonly PalavraDaTraducao[] }) {
+  const partes: ReactNode[] = []
+  let pos = 0
+  for (const p of palavras) {
+    if (p.inicio < pos || p.fim > texto.length) continue
+    partes.push(texto.slice(pos, p.inicio))
+    partes.push(
+      <Link key={p.inicio} to={`/verbete/${encodeURIComponent(p.glId)}`}>
+        {texto.slice(p.inicio, p.fim)}
+      </Link>,
+    )
+    pos = p.fim
+  }
+  return (
+    <>
+      {partes}
+      {texto.slice(pos)}
+    </>
   )
 }
 

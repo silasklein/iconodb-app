@@ -35,6 +35,9 @@ export const ROTULO_DO_CAMPO: Record<number, string> = {
  * 17/12/2026), não a sigla `MAQII`; os outros livros são a sigla (no pacote sintético, o `TESTEN` faz as
  * vezes da Nunn e fica `TESTEN`).
  */
-const NOME_DO_LIVRO: Record<string, string> = { NUNN: 'Nunn', MAQII: 'MAQ II' }
+const NOME_DO_LIVRO: Record<string, string> = { NUNN: 'Nunn', MAQII: 'MAQ II', KLEIN: 'SKC' }
+
+/** As publicações do próprio usuário no pacote (cada uma é um capítulo): aparecem como «SKC» (pedido dele, 23/12/2026), na aba SKC. */
+export const PUBLICACOES_SKC = 'KLEIN'
 
 export const rotuloDoLivro = (sigla: string): string => NOME_DO_LIVRO[sigla] ?? sigla

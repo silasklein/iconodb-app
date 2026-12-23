@@ -6,6 +6,7 @@ import { caminhoDoParagrafo } from '../banco/paragrafos'
 import { BotaoDaLeitura } from '../leitura/LerNoLivro'
 import { estadoDoGrupo } from '../app/origem'
 import { PainelSkc } from '../colecoes/PainelSkc'
+import { PUBLICACOES_SKC } from '../leitura/rotulos'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Miniatura } from '../ui/Miniatura'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
@@ -58,7 +59,10 @@ export function Colecoes() {
   const [params] = useSearchParams()
   const computador = useBreakpoint() === 'computador'
   const carga = useCarregar(async () => ({ grupos: await grupos(), capitulos: await livrosEmCapitulos() }))
-  const obras = useMemo(() => (carga.fase === 'ok' ? obrasDosGrupos(carga.dados.grupos) : []), [carga])
+  const todas = useMemo(() => (carga.fase === 'ok' ? obrasDosGrupos(carga.dados.grupos) : []), [carga])
+  // as publicações do usuário ficam na aba SKC, com os objetos e as coleções dele, não numa aba de livro (23/12/2026)
+  const obras = useMemo(() => todas.filter((o) => o.chave !== PUBLICACOES_SKC), [todas])
+  const publicacoes = todas.find((o) => o.chave === PUBLICACOES_SKC)?.grupos
   const aba = obras.find((o) => o.chave === params.get('obra')) ?? null
   // O livro em capítulos (a Nunn; Tarefa 24a, tela 5): os capítulos, como o livro em parágrafos.
   const emCapitulos = aba !== null && carga.fase === 'ok' && aba.grupos.some((g) => carga.dados.capitulos.has(g.publicacao))
@@ -73,7 +77,7 @@ export function Colecoes() {
         <div className="colecoes-cabecalho">
           <h1>Coleções</h1>
           <span className="colecoes-apoio">
-            {computador ? 'As suas coleções e os grupos de cada obra, na ordem da autora' : aba ? 'Por obra, com os grupos da autora na ordem dela' : 'Por obra; em SKC, os meus objetos e as minhas coleções'}
+            {computador ? 'As suas coleções e os grupos de cada obra, na ordem da autora' : aba ? 'Por obra, com os grupos da autora na ordem dela' : 'Por obra; em SKC, os meus objetos, publicações e coleções'}
           </span>
         </div>
 
@@ -91,7 +95,7 @@ export function Colecoes() {
         {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
 
         {aba === null ? (
-          carga.fase !== 'erro' && !esperandoObra && <PainelSkc />
+          carga.fase !== 'erro' && !esperandoObra && <PainelSkc publicacoes={publicacoes} />
         ) : aba.chave === 'CSSL' ? (
           <SitiosDaCssl obra={aba} computador={computador} />
         ) : emCapitulos ? (

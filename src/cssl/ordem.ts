@@ -13,12 +13,24 @@
  * capa do objeto), antes das imagens do livro; a prancha composta do VI/VII vem depois das do livro (corrigido em
  * 05/12/2026, 13:11: uma prancha nunca passa à frente de um desenho). As imagens do VI e do VII se
  * reconhecem pelo crédito («© CSSL VI (Uehlinger et al. 2025) · …», «© CSSL VII · …»), não pelo DOI (o VII ainda não tem).
+ * As publicações do próprio usuário (regra dele de 23/12/2026, 17:42): a peça que ele leu abre sempre no desenho a traço do
+ * artigo dele, e a segunda imagem é a figura composta do artigo, antes das de todos os outros livros e da CSSL. Se o artigo
+ * não tem desenho da peça, vale a ordem de cima.
+ *
  * A ordem escolhida pela pessoa continua valendo acima de tudo isto.
  */
 import type { Imagem } from '../banco/consultas'
 import type { ImagemCssl, RegistroCssl } from './consultas'
 
 export function imagensComCssl<T extends Imagem>(livro: readonly T[], registros: readonly RegistroCssl[]): (T | ImagemCssl)[] {
+  const minhas = livro.filter(eImagemDasMinhasPublicacoes)
+  if (minhas.length === 0 || !minhas.some((i) => i.display_mode === 'traco')) return comAsDaCssl(livro, registros)
+  const desenho = minhas.filter((i) => i.display_mode === 'traco')
+  const ordem = [...desenho, ...minhas.filter((i) => i.display_mode !== 'traco'), ...comAsDaCssl(livro.filter((i) => !eImagemDasMinhasPublicacoes(i)), registros)]
+  return ordem.map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
+}
+
+function comAsDaCssl<T extends Imagem>(livro: readonly T[], registros: readonly RegistroCssl[]): (T | ImagemCssl)[] {
   const daCssl = registros.flatMap((r) => r.imagens)
   if (daCssl.length === 0) return [...livro]
   livro = livro.filter((img) => !eImagemDoGgg(img))
@@ -43,3 +55,6 @@ export const eImagemDaCssl = (img: Pick<Imagem, 'id'>): boolean => img.id.starts
 
 /** Uma imagem do GGG ou do GGIG (`IMG-GGG-…`, `IMG-GGIG-…`): a da CSSL a substitui na peça (30/11/2026). */
 export const eImagemDoGgg = (img: Pick<Imagem, 'id'>): boolean => /^IMG-GGI?G-/.test(img.id)
+
+/** Uma imagem das publicações do usuário (`IMG-KLEIN-…`; na tela, SKC). */
+export const eImagemDasMinhasPublicacoes = (img: Pick<Imagem, 'id'>): boolean => img.id.startsWith('IMG-KLEIN-')

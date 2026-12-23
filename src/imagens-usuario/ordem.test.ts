@@ -1,6 +1,6 @@
 /** A ordem das imagens de um objeto (27/11/2026), com o IndexedDB de teste. Só ids TESTE. */
 import { estadoAtual, registrar } from '../usuario/estado'
-import { aplicarOrdem, gravarOrdem, moverImagemPara, ocultarImagem, ocultasDoObjeto, ordemDoObjeto, primeiraDaOrdem, restaurarImagem, voltarAOrdemPadrao } from './ordem'
+import { aplicarOrdem, capaDaMinhaPublicacao, gravarOrdem, moverImagemPara, ocultarImagem, ocultasDoObjeto, ordemDoObjeto, primeiraDaOrdem, restaurarImagem, voltarAOrdemPadrao } from './ordem'
 
 const img = (id: string, ordinal: number) => ({ id, ordinal })
 
@@ -23,6 +23,28 @@ describe('aplicarOrdem', () => {
   it('um id que o objeto não tem mais é ignorado; um repetido vale na primeira vez', () => {
     const r = aplicarOrdem(padrao, ['IM-sumiu-1', 'CSSL-teste-1', 'CSSL-teste-1', 'TESTE-0001-1'])
     expect(r.map((i) => i.id)).toEqual(['CSSL-teste-1', 'TESTE-0001-1', 'IM-a-1'])
+  })
+
+  it('o desenho da publicação do usuário vem antes de uma ordem que ainda não o tem; posto na lista, fica onde ela diz (23/12/2026)', () => {
+    const p = [img('IMG-KLEIN-2099a-f1-1', 1), img('IMG-KLEIN-2099a-f1-2', 2), img('CSSL-teste-1', 3), img('CSSL-teste-2', 4)]
+    expect(aplicarOrdem(p, ['CSSL-teste-2', 'CSSL-teste-1']).map((i) => i.id)).toEqual(['IMG-KLEIN-2099a-f1-1', 'IMG-KLEIN-2099a-f1-2', 'CSSL-teste-2', 'CSSL-teste-1'])
+    expect(aplicarOrdem(p, ['CSSL-teste-2', 'IMG-KLEIN-2099a-f1-1']).map((i) => i.id)).toEqual(['CSSL-teste-2', 'IMG-KLEIN-2099a-f1-1', 'IMG-KLEIN-2099a-f1-2', 'CSSL-teste-1'])
+    // sem o desenho no começo da ordem padrão (o artigo não o tem), a figura nova vai para o fim, como qualquer outra
+    const semDesenho = [img('TESTE-0001-1', 1), img('IMG-KLEIN-2099a-f1-1', 2)]
+    expect(aplicarOrdem(semDesenho, ['TESTE-0001-1']).map((i) => i.id)).toEqual(['TESTE-0001-1', 'IMG-KLEIN-2099a-f1-1'])
+  })
+})
+
+describe('capaDaMinhaPublicacao', () => {
+  it('a miniatura do artigo do usuário é a capa até ele pôr uma imagem do artigo na ordem', async () => {
+    const caminho = 'imagens/KLEIN/KLEIN-2099a-f1/thumb-1.webp'
+    expect(capaDaMinhaPublicacao(estadoAtual(), 'CA90077', caminho)).toBe(true)
+    expect(capaDaMinhaPublicacao(estadoAtual(), 'CA90077', 'imagens/TESTE/TESTE-0001/thumb-1.webp')).toBe(false)
+    expect(capaDaMinhaPublicacao(estadoAtual(), 'CA90077', null)).toBe(false)
+    await gravarOrdem('CA90077', ['CSSL-teste-1'])
+    expect(capaDaMinhaPublicacao(estadoAtual(), 'CA90077', caminho)).toBe(true)
+    await gravarOrdem('CA90077', ['CSSL-teste-1', 'IMG-KLEIN-2099a-f1-1'])
+    expect(capaDaMinhaPublicacao(estadoAtual(), 'CA90077', caminho)).toBe(false)
   })
 })
 

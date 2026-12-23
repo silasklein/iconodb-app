@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { PUBLICACOES_SKC } from '../leitura/rotulos'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { estadoDoGrupo, estadoVindoDoPai, type EstadoVindoDoGrupo } from '../app/origem'
 import { grupo, type GrupoDetalhe, type SubcolecaoResumo } from '../banco/consultas'
@@ -294,6 +295,8 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
   const { secoes, blocos } = partesDaLista(g.subcolecoes, resumo)
   const descer = () => grade.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const catalogo = !!r && r.catalogo > 0
+  // as publicações do usuário não têm catálogo: as figuras que elas leem, e as páginas (23/12/2026)
+  const comFaixa = catalogo && g.publicacao !== PUBLICACOES_SKC
   // o Apêndice (os sítios do Anhang) não tem peças: os sítios no lugar delas, e sem a grade vazia
   const sitios = !!r && r.sitios > 0 && pecasDe(r) === 0
   return (
@@ -324,10 +327,10 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
               <dt>Seções</dt>
               <dd>{numeroPtBr(r?.secoes ?? g.subcolecoes.length)}</dd>
             </div>
-            {r && (catalogo ? r.faixa : r.paginas) && (
+            {r && (comFaixa ? r.faixa : r.paginas) && (
               <div>
-                <dt>{catalogo ? 'Catálogo' : 'Páginas'}</dt>
-                <dd>{catalogo ? r.faixa : textoDasPaginas(r.paginas!)}</dd>
+                <dt>{comFaixa ? 'Catálogo' : 'Páginas'}</dt>
+                <dd>{comFaixa ? r.faixa : textoDasPaginas(r.paginas!)}</dd>
               </div>
             )}
           </dl>
