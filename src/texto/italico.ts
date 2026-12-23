@@ -13,6 +13,8 @@ export interface TrechoEmItalico {
   fim: number
   /** O original entre aspas: o caractere antes de `inicio` e o de `fim` são as aspas que não aparecem. */
   aspas?: true
+  /** A letra que o livro usa neste pedaço (`letra_do_livro`, passo 3b): o negrito; sem ela, itálico. */
+  negrito?: true
 }
 
 export interface ListaDeItalico {

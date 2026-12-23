@@ -1,0 +1,10 @@
+/* A legenda da letra dos números, embaixo do quadro (passo 3b). */
+.legenda-da-letra {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--secundario);
+}
+.legenda-da-letra b {
+  font-weight: 600;
+}

@@ -70,9 +70,17 @@ export function useItalico(texto: string | null): readonly TrechoEmItalico[] {
 
 const Contexto = createContext<readonly TrechoEmItalico[]>(NENHUM)
 
-/** O texto inteiro em português; dentro, cada peça usa `Pedaco`. `null`: não é português, e nada muda. */
-export function TextoEmItalico({ texto, children }: { texto: string | null; children: ReactNode }) {
-  return <Contexto.Provider value={useItalico(texto)}>{children}</Contexto.Provider>
+/**
+ * O texto inteiro em português; dentro, cada peça usa `Pedaco`. `null`: não é português, e nada muda. `doLivro`: o negrito e o
+ * itálico que o livro usa neste trecho (./letraDoLivro.ts), que valem em qualquer língua e passam à frente da lista.
+ */
+export function TextoEmItalico({ texto, doLivro = NENHUM, children }: { texto: string | null; doLivro?: readonly TrechoEmItalico[]; children: ReactNode }) {
+  const daLista = useItalico(texto)
+  const todos = useMemo(
+    () => (doLivro.length === 0 ? daLista : [...doLivro, ...daLista.filter((t) => !doLivro.some((d) => d.inicio < t.fim && t.inicio < d.fim))].sort((a, b) => a.inicio - b.inicio)),
+    [daLista, doLivro],
+  )
+  return <Contexto.Provider value={todos}>{children}</Contexto.Provider>
 }
 
 /** Uma parte do texto, que começa em `b` (UTF-16), com os trechos dela em itálico e as aspas do original escondidas. */
@@ -102,7 +110,7 @@ function partes(texto: string, b: number, trechos: readonly TrechoEmItalico[]): 
     const f = Math.min(t.fim, fim)
     if (i < f) {
       ate(i)
-      saida.push(<i key={`i${i}`}>{texto.slice(i - b, f - b)}</i>)
+      saida.push(t.negrito ? <b key={`i${i}`}>{texto.slice(i - b, f - b)}</b> : <i key={`i${i}`}>{texto.slice(i - b, f - b)}</i>)
       pos = f
     }
     if (t.aspas) aspa(t.fim)

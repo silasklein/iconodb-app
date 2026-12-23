@@ -18,6 +18,8 @@ import { TextoComQuadro } from '../ui/Quadro'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { partesDaFonte, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, type ResumoDaHipotese } from './rotulos'
 import { Pedaco, TextoEmItalico } from '../texto/Italico'
+import { LegendaDaLetra } from '../texto/LegendaDaLetra'
+import { useLetraDoLivro } from '../texto/letraDoLivro'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type ItemDaAncora, type LinkNoTexto, type ParteDaAncora, type Peca } from './trechos'
 import { linguaDaObra, nomeDaLingua } from '../banco/linguas'
 import './Leitura.css'
@@ -88,6 +90,9 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
   // O texto guardado fica registrado: a âncora de uma hipótese SKC é calculada sobre ele (revisão 1, I7).
   useTextoNaTela(trechoId, 'pt', texto)
   useTextoNaTela(trechoId, 'de', original)
+  // o negrito e o itálico do livro nos números do quadro (passo 3b), nas duas línguas
+  const letra = useLetraDoLivro(trechoId, temQuadro(original))
+  const comLetra = (emPortugues ? letra.pt : letra.original).length > 0
 
   return (
     <div className="leitura">
@@ -105,7 +110,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
         >
           {emPortugues ? (
             <p className="leitura-texto" lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
-              <TextoEmItalico texto={texto}>
+              <TextoEmItalico texto={texto} doLivro={letra.pt}>
               {temQuadro(texto) ? (
                 <TextoComQuadro
                   pecas={comInicios(pecas)}
@@ -122,10 +127,12 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
             // Sem âncoras, o original é um texto só: o próprio parágrafo diz que ele começa em 0 do texto guardado.
             <p className="leitura-texto" lang={lingua} data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal || temQuadro(original) ? undefined : 0}>
               {temQuadro(original) ? (
-                <TextoComQuadro
-                  pecas={comInicios(pecasDoOriginal ?? [{ tipo: 'texto', texto: original }])}
-                  desenhar={(p, b) => <PecaDoTexto peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />}
-                />
+                <TextoEmItalico texto={null} doLivro={letra.original}>
+                  <TextoComQuadro
+                    pecas={comInicios(pecasDoOriginal ?? [{ tipo: 'texto', texto: original }])}
+                    desenhar={(p, b) => <PecaDoTexto peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />}
+                  />
+                </TextoEmItalico>
               ) : pecasDoOriginal ? (
                 comInicios(pecasDoOriginal).map(([p, b], i) => <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />)
               ) : (
@@ -133,6 +140,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
               )}
             </p>
           )}
+          {comLetra && <LegendaDaLetra />}
         </LerTudo>
         {depois}
       </div>
