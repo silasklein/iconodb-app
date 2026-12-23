@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { CONTEXTOS, ROTULO_DO_CONTEXTO, declaracoesDoContexto, rotuloDaTecla, type Declaracao } from '../app/atalhos'
 import { useAtalhos } from '../app/useAtalhos'
+import { Icon, type IconName } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
@@ -35,6 +36,83 @@ function Teclas({ d }: { d: Declaracao }) {
         </Fragment>
       ))}
     </span>
+  )
+}
+
+/** A legenda dos ícones (plano 3): os que aparecem sozinhos, sem o nome ao lado, na ordem em que se encontram. */
+const ICONES: { titulo: string; itens: [IconName, string][] }[] = [
+  {
+    titulo: 'Seções',
+    itens: [
+      ['colecoes', 'Coleções: os livros'],
+      ['glossario', 'Glossário'],
+      ['sitios', 'Sítios'],
+      ['bibliografia', 'Bibliografia'],
+      ['revisao', 'Revisão'],
+      ['notas', 'Minhas notas'],
+      ['sincronizar', 'Sincronizar'],
+      ['menu', 'Menu'],
+    ],
+  },
+  {
+    titulo: 'Na peça',
+    itens: [
+      ['livro', 'Ler no livro'],
+      ['niveis', 'Hipóteses por nível'],
+      ['traducao', 'Ver o original'],
+      ['guardar', 'Pôr numa coleção'],
+      ['comparar', 'Comparar'],
+      ['ampliar', 'Ampliar a imagem'],
+      ['adicionarImagem', 'Pôr uma imagem sua'],
+      ['divergem', 'Os livros divergem'],
+    ],
+  },
+  {
+    titulo: 'Escrever e corrigir',
+    itens: [
+      ['escrever', 'Escrever uma nota'],
+      ['editarFicha', 'Corrigir um dado'],
+      ['registrarHipotese', 'Registrar uma hipótese'],
+      ['conferir', 'Conferir na fonte'],
+      ['confirmar', 'Está certo, concluir'],
+      ['mesclar', 'Mesclar dois verbetes'],
+      ['desfazer', 'Desfazer'],
+      ['excluir', 'Excluir'],
+    ],
+  },
+  {
+    titulo: 'Andar e procurar',
+    itens: [
+      ['buscar', 'Buscar'],
+      ['filtro', 'Filtrar'],
+      ['ordenar', 'Ordenar'],
+      ['proximo', 'Seguinte'],
+      ['detalhe', 'Ir a outra tela'],
+      ['expandir', 'Abrir aqui mesmo'],
+      ['periodos', 'Os períodos'],
+      ['copiar', 'Copiar a referência'],
+    ],
+  },
+]
+
+function LegendaDosIcones() {
+  return (
+    <section className="atalhos-secao" aria-labelledby="atalhos-icones">
+      <h2 id="atalhos-icones">Ícones</h2>
+      {ICONES.map((g) => (
+        <div key={g.titulo} className="legenda-grupo">
+          <h3>{g.titulo}</h3>
+          <ul>
+            {g.itens.map(([icone, nome]) => (
+              <li key={icone}>
+                <Icon name={icone} size={22} />
+                <span>{nome}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   )
 }
 
@@ -111,9 +189,13 @@ export function Atalhos() {
       <TopoDoCelular voltar={{ href: '#/' }} busca={false} />
       <main className="pagina-consulta-corpo atalhos-corpo">
         <header className="atalhos-cabeca">
-          <h1>Atalhos e convenções</h1>
+          <h1>{computador ? 'Atalhos e convenções' : 'Legenda'}</h1>
           {computador && <IconButton icon="fechar" label="Fechar a lista de atalhos" shortcut="Escape" shortcutLabel="Esc" tipPosition="start" onClick={voltar} />}
         </header>
+        <LegendaDosIcones />
+        {!computador && <Convencoes />}
+        {computador && (
+          <>
         <p className="pagina-consulta-apoio">
           As teclas não valem dentro de campos de texto, nem com Ctrl, ⌘ ou Alt (essas ficam com o navegador). A exceção é Ctrl+S (⌘S no Mac): salva e sincroniza em qualquer lugar.
         </p>
@@ -131,6 +213,8 @@ export function Atalhos() {
           </section>
         ))}
         <Convencoes />
+          </>
+        )}
       </main>
     </div>
   )

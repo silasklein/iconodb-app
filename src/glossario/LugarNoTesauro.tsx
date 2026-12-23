@@ -6,6 +6,7 @@ import { caminhoDaBusca } from '../busca/url'
 import { CampoDeEscolha, type OpcaoDeEscolha } from '../objetos-skc/CampoDeEscolha'
 import { Linha } from '../telas/detalhe'
 import { Icon } from '../ui/Icon'
+import { IconButton } from '../ui/IconButton'
 import { SecaoSanfona } from '../ui/Sanfona'
 import { useCarregar } from '../ui/useCarregar'
 import { useFormasEmUso, useNomeVivo, useTesauroDoUsuario, useVerbetesSkc } from './doUsuario'
@@ -142,13 +143,9 @@ export function SecaoLugarNoTesauro({ id, nome, lugar, pai: paiDoLivro, paiDoPac
   const tipos = tesauro.correspondencias.get(id)
   const tipoDe = (chave: string) => tipos?.get(chave)
   return (
-    <SecaoSanfona id="verbete:tesauro" rotulo="Lugar no tesauro" titulo="Lugar no tesauro" padrao forcarAberta={editando}>
-      <div className="verbete-tesauro-acoes">
-        <button type="button" className="detalhe-botao-botao" aria-pressed={editando} onClick={() => setEditandoEm(editando ? null : id)}>
-          <Icon name={editando ? 'confirmar' : 'editarFicha'} size={18} />
-          {editando ? 'Concluir' : 'Editar o lugar no tesauro'}
-        </button>
-      </div>
+    <SecaoSanfona
+      acao={<IconButton icon={editando ? 'confirmar' : 'editarFicha'} label={editando ? 'Concluir' : 'Editar o lugar no tesauro'} pressionado={editando} onClick={() => setEditandoEm(editando ? null : id)} />}
+      id="verbete:tesauro" rotulo="Lugar no tesauro" titulo="Lugar no tesauro" padrao forcarAberta={editando}>
       {editando ? (
         <EdicaoDoLugar
           id={id}

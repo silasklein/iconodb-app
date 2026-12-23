@@ -165,6 +165,8 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
     <>
       <IconButton icon="buscar" label="Buscar objetos com este termo" href={`#${caminhoDaBusca(nome, { escopo: 'termo' })}`} />
       <IconButton icon="copiar" label="Copiar referência" onClick={() => void copiar(`${nome} (${v.id})`)} />
+      {mesclar.icone}
+      <IconButton icon={formaAberta ? 'confirmar' : 'editarFicha'} label={formaAberta ? 'Concluir a edição' : 'Editar o verbete'} expandido={formaAberta} onClick={() => setFormaAberta((a) => !a)} />
     </>
   )
 
@@ -184,13 +186,6 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
       <section className="detalhe-bloco" aria-label="Forma em português">
         {/* O verbete abre em modo de leitura (auditoria de UI de 04/12/2026, G-1): a edição (a forma em português, aprovar ou
             voltar a revisar, a explicação) abre no lugar com «Editar»; o estado já está na etiqueta de cima. */}
-        <div className="detalhe-fila verbete-acoes">
-          <button type="button" className="detalhe-botao-botao" aria-expanded={formaAberta} aria-controls={`editor-${id}`} onClick={() => setFormaAberta((a) => !a)}>
-            <Icon name={formaAberta ? 'confirmar' : 'editarFicha'} size={18} />
-            {formaAberta ? 'Fechar a edição' : 'Editar'}
-          </button>
-          {mesclar.botao}
-        </div>
         {formaAberta && (
           <div id={`editor-${id}`}>
             <EditorDaForma key={id} id={id} original={original} emUso={nome} status={status} aprovacaoDesatualizada={aprovacaoDesatualizada} statusDoPacote={v.status} doPacote aprovadoPeloPacote={status === 'approved' && v.status === 'approved' && (edicao?.status ?? null) === null} />

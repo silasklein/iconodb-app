@@ -19,6 +19,7 @@ import { useMesclasDoGlossario, sugestaoDeQualFica, type MesclasDoGlossario } fr
 import { eVerbeteSkc } from './modelo'
 import { desfazerMesclaDoVerbete, mesclarVerbetes } from './operacoes'
 import '../sitios/Sitios.css'
+import { IconButton } from '../ui/IconButton'
 import '../sitios/Mesclar.css'
 
 const ERRO = 'Não foi possível guardar; tente de novo.'
@@ -331,11 +332,12 @@ export function useMesclarNaPagina(id: string) {
       </button>
     </div>
   )
+  const icone = <IconButton icon="mesclar" label="Mesclar com outro verbete" expandido={mesclarCom !== null} onClick={() => setMesclarCom((m) => (m ? null : { outro: null }))} />
   const caixa = mesclarCom && (
     <div className="sitio-mesclar-lugar">
       <MesclarVerbete key={mesclarCom.outro ?? ''} id={id} outroInicial={mesclarCom.outro} aoFechar={() => setMesclarCom(null)} />
     </div>
   )
-  return { botao, caixa, abrirCom: (outro: string) => setMesclarCom({ outro }), voltou, setVoltou }
+  return { botao, icone, caixa, abrirCom: (outro: string) => setMesclarCom({ outro }), voltou, setVoltou }
 }
 

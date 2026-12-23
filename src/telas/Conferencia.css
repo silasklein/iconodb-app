@@ -1,0 +1,166 @@
+/* Conferir por peso (plano 6): uma carta por vez; as três ações ficam no pé, ao alcance do polegar. */
+.conferencia {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 24px 140px;
+}
+.conferencia-topo h1 {
+  margin: 0 0 14px;
+  font-family: var(--fonte-titulo);
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.conferencia-barra {
+  position: relative;
+  height: 4px;
+  background: var(--filete);
+}
+.conferencia-barra span {
+  display: block;
+  height: 100%;
+  background: var(--texto);
+}
+.conferencia-barra i {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 1px;
+  height: 12px;
+  background: var(--texto);
+}
+.conferencia-apoio {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--secundario);
+}
+.conferencia-apoio b {
+  color: var(--texto);
+}
+.conferencia-carta {
+  margin-top: 28px;
+}
+.conferencia-desenhos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  min-height: 132px;
+}
+.conferencia-desenhos a {
+  min-width: 0;
+  text-decoration: none;
+}
+.conferencia-desenhos .miniatura-imagem,
+.conferencia-desenhos .miniatura-aviso {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  object-fit: contain;
+  background: var(--fundo);
+}
+.conferencia-desenhos .miniatura-aviso {
+  background: var(--superficie);
+  padding: 12px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.conferencia-desenhos .codigo {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--secundario);
+}
+.conferencia-carta h2 {
+  margin: 24px 0 6px;
+  font-family: var(--fonte-titulo);
+  font-size: 34px;
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.conferencia-linguas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--secundario);
+}
+.conferencia-frase {
+  margin: 20px 0 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--texto);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.conferencia-frase footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--secundario);
+}
+.conferencia-usos {
+  margin: 18px 0 0;
+  font-family: var(--fonte-codigo);
+  font-size: 12px;
+  color: var(--secundario);
+}
+.conferencia-acoes {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 14px 24px max(20px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--filete);
+  background: var(--fundo);
+}
+.conferencia-acao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--controle);
+  border-radius: 50%;
+  background: none;
+  color: var(--texto);
+  cursor: pointer;
+}
+.conferencia-certo {
+  width: 72px;
+  height: 72px;
+  border-color: var(--texto);
+  background: var(--texto);
+  color: var(--fundo);
+}
+.conferencia-acao[data-tip]::after {
+  top: auto;
+  right: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(50%);
+}
+@media (min-width: 768px) {
+  .conferencia {
+    max-width: 760px;
+    padding-top: 40px;
+  }
+  .conferencia-topo h1 {
+    font-size: 32px;
+  }
+  .conferencia-carta h2 {
+    font-size: 44px;
+  }
+}

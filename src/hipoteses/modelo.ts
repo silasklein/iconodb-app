@@ -185,6 +185,8 @@ export interface PosicaoSkc {
   hipotese: string
   posicao: Posicao | null
   justificativa: string
+  /** A pessoa conferiu a hipótese na fonte (plano 6): o trecho diz mesmo isso. Não é concordar com ela. */
+  conferida: boolean
   excluido: boolean
 }
 
@@ -309,6 +311,7 @@ export function lerPosicao(r: Registro): PosicaoSkc {
     hipotese: r.id,
     posicao: (POSICOES as readonly unknown[]).includes(c.posicao) ? (c.posicao as Posicao) : null,
     justificativa: texto(c.justificativa),
+    conferida: c.conferida === true,
     excluido: r.excluido,
   }
 }

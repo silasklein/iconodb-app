@@ -15,12 +15,12 @@ interface Props {
 }
 
 /** Uma seção que abre e fecha (o verbete): título em caixa alta com a contagem e a seta à direita, como «OBJETOS 158». */
-export function SecaoSanfona({ id, titulo, padrao, contagem, rotulo, forcarAberta = false, children }: Props & { contagem?: ReactNode; rotulo: string }) {
+export function SecaoSanfona({ id, titulo, padrao, contagem, rotulo, acao, forcarAberta = false, children }: Props & { contagem?: ReactNode; rotulo: string; acao?: ReactNode }) {
   const [escolha, alternar] = useSanfona(id, padrao)
   const aberta = forcarAberta || escolha
   const corpo = useId()
   return (
-    <section className="detalhe-secao" aria-label={rotulo}>
+    <section className={acao ? 'detalhe-secao sanfona-com-acao' : 'detalhe-secao'} aria-label={rotulo}>
       <h2 className="sanfona-secao-topo">
         <button type="button" className="sanfona-botao" aria-expanded={aberta} aria-controls={corpo} disabled={forcarAberta} onClick={alternar}>
           <span className="sanfona-titulo">{titulo}</span>
@@ -28,6 +28,7 @@ export function SecaoSanfona({ id, titulo, padrao, contagem, rotulo, forcarAbert
           {!forcarAberta && <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />}
         </button>
       </h2>
+      {acao && <span className="sanfona-secao-acao">{acao}</span>}
       <div id={corpo} className="sanfona-secao-corpo" hidden={!aberta}>
         {children}
       </div>

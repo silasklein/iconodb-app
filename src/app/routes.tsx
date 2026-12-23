@@ -35,6 +35,7 @@ const NovoObjeto = lazy(() => import('../telas/NovoObjeto').then((m) => ({ defau
 const Revisao = lazy(() => import('../telas/Revisao').then((m) => ({ default: m.Revisao })))
 const Sincronizacao = lazy(() => import('../telas/Sincronizacao').then((m) => ({ default: m.Sincronizacao })))
 const NovoSitio = lazy(() => import('../sitios/NovoSitio').then((m) => ({ default: m.NovoSitio })))
+const Conferencia = lazy(() => import('../telas/Conferencia').then((m) => ({ default: m.Conferencia })))
 const Atalhos = lazy(() => import('../telas/Atalhos').then((m) => ({ default: m.Atalhos })))
 
 export interface Rota {
@@ -80,6 +81,7 @@ export const ROTAS: Rota[] = [
   { path: '/sitios/novo', elemento: <NovoSitio /> },
   { path: '/sitio/:id', elemento: <Sitios /> },
   { path: '/revisao', elemento: <Revisao /> },
+  { path: '/conferir', elemento: <Conferencia /> },
   { path: '/atalhos', elemento: <Atalhos /> },
   { path: '/notas', elemento: <MinhasNotas /> },
   // A nota aberta é também a tela de /nota/:id ("nova" cria uma): no computador a lista e a nota juntas, no celular a nota sozinha.

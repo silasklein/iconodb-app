@@ -228,7 +228,7 @@ const APOIO: Record<string, string> = {
 }
 export const ROTULO_DOS_VERBETES = 'Verbetes a revisar'
 
-const REVISAR_VERBETES: Destino = { rotulo: 'Abrir o Glossário', para: '/glossario?revisar=1' }
+const REVISAR_VERBETES: Destino = { rotulo: 'Conferir por peso', para: '/conferir' }
 const MAX_TEXTO = 200
 
 const enc = encodeURIComponent
@@ -524,7 +524,7 @@ export function montarFila(entrada: EntradaDaFila): Fila {
   // Os verbetes a revisar: só a contagem; abre o Glossário filtrado.
   const verbetes = verbetesARever(estado, entrada.verbetesDoPacote, entrada.redirecionamentos)
   if (verbetes > 0) {
-    const g = grupo(ROTULO_DOS_VERBETES, 'formas em português ainda só propostas · abre o Glossário filtrado')
+    const g = grupo(ROTULO_DOS_VERBETES, 'formas em português ainda só propostas · um por vez, dos mais usados aos menos')
     g.quantidade = verbetes
     g.link = REVISAR_VERBETES
   }

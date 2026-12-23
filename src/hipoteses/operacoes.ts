@@ -303,6 +303,20 @@ export async function escolherPosicao(hipotese: string, posicao: Posicao | null)
   await registrarVarios(pedidos)
 }
 
+/** Marca (ou desmarca) a hipótese do livro como conferida na fonte pela pessoa, no mesmo registro da posição (plano 6). */
+export async function marcarConferida(hipotese: string, conferida: boolean): Promise<void> {
+  if (!eHipoteseDoLivro(hipotese)) throw new Error(`não é uma hipótese do livro: ${hipotese}`)
+  const atual = estadoAtual().registro('posicao', hipotese)
+  if (!atual) {
+    await registrar('posicao', hipotese, 'criar', { hipotese, conferida })
+    return
+  }
+  const pedidos: PedidoDeEvento[] = []
+  if (atual.excluido) pedidos.push({ tipo: 'posicao', reg: hipotese, op: 'restaurar', campos: {} })
+  pedidos.push({ tipo: 'posicao', reg: hipotese, op: 'alterar', campos: { conferida } })
+  await registrarVarios(pedidos)
+}
+
 /**
  * "Desfazer" logo depois de registrar (revisão 1, I6): exclui a hipótese e, se o registro criou uma região nova, a região
  * também, numa só gravação. Nada fica órfão (uma região-elemento sem hipótese apareceria em "Sobre" e no visualizador).
