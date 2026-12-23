@@ -1,10 +1,39 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { blocosDoTexto, type Celula } from './quadro'
 import './Quadro.css'
 
 /** O rótulo comprido («Decoração, elementos») quebra em linhas, para a coluna do valor caber no celular; o curto («l. 4») não. */
 const ROTULO_COMPRIDO = 12
 const comprido = <P extends { tipo: string; texto?: string }>(c: Celula<P> | undefined) => (c ?? []).reduce((n, f) => n + (f.peca.texto?.length ?? ROTULO_COMPRIDO), 0) > ROTULO_COMPRIDO
+
+/** O quadro só de números e sinais (contagens, medidas): as colunas ficam na largura do que trazem, e cabem mais delas no celular. */
+const CELULA_CURTA = 9
+const curtas = <P extends { tipo: string; texto?: string }>(linhas: readonly (readonly (Celula<P> | undefined)[])[]) =>
+  linhas.every((l) => l.slice(1).every((c) => (c ?? []).reduce((n, f) => n + (f.peca.texto?.length ?? CELULA_CURTA + 1), 0) <= CELULA_CURTA))
+
+/** A caixa do quadro: enquanto houver coluna escondida à direita, a borda se esfuma (o sinal de que ali se rola de lado). */
+function CaixaDoQuadro({ larga, children }: { larga: boolean; children: ReactNode }) {
+  const caixa = useRef<HTMLSpanElement>(null)
+  const [continua, setContinua] = useState(false)
+  useEffect(() => {
+    const el = caixa.current
+    if (!el || !larga) return
+    const ver = () => setContinua(el.scrollWidth - el.clientWidth - el.scrollLeft > 4)
+    ver()
+    el.addEventListener('scroll', ver, { passive: true })
+    const tamanho = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(ver)
+    tamanho?.observe(el)
+    return () => {
+      el.removeEventListener('scroll', ver)
+      tamanho?.disconnect()
+    }
+  }, [larga])
+  return (
+    <span ref={caixa} className={`quadro-caixa${continua ? ' quadro-continua' : ''}`} tabIndex={larga ? 0 : undefined} role={larga ? 'group' : undefined} aria-label={larga ? 'Quadro' : undefined}>
+      {children}
+    </span>
+  )
+}
 
 /**
  * O texto de um trecho com quadro (./quadro.ts): cada linha solta num parágrafo e cada quadro numa tabela, com `desenhar` para
@@ -20,8 +49,8 @@ export function TextoComQuadro<P extends { tipo: string; texto?: string }>({ pec
             {conteudo(bloco.fatias)}
           </span>
         ) : (
-          <span key={i} className="quadro-caixa" tabIndex={bloco.colunas > 3 ? 0 : undefined} role={bloco.colunas > 3 ? 'group' : undefined} aria-label={bloco.colunas > 3 ? 'Quadro' : undefined}>
-            <span role="table" className={`quadro quadro-${Math.min(bloco.colunas, 9)}${bloco.colunas === 2 && bloco.linhas.some((l) => comprido(l[0])) ? ' quadro-rotulos-compridos' : ''}`}>
+          <CaixaDoQuadro key={i} larga={bloco.colunas > 3}>
+            <span role="table" className={`quadro quadro-${Math.min(bloco.colunas, 9)}${bloco.colunas === 2 && bloco.linhas.some((l) => comprido(l[0])) ? ' quadro-rotulos-compridos' : ''}${bloco.colunas > 3 && curtas(bloco.linhas) ? ' quadro-de-numeros' : ''}`}>
               {bloco.cabecalho && (
                 <span role="row" className="quadro-tr">
                   {Array.from({ length: bloco.colunas }, (_, k) => (
@@ -41,7 +70,7 @@ export function TextoComQuadro<P extends { tipo: string; texto?: string }>({ pec
                 </span>
               ))}
             </span>
-          </span>
+          </CaixaDoQuadro>
         ),
       )}
     </>

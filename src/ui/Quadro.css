@@ -86,3 +86,15 @@
 .quadro-9 :is(.quadro-td, .quadro-th):last-child {
   padding-right: 0;
 }
+/* só números e sinais: a coluna fica na largura do que traz (tem de vir depois das regras por nº de colunas) */
+.quadro.quadro-de-numeros .quadro-td + .quadro-td {
+  min-width: 0;
+}
+.quadro.quadro-de-numeros :is(.quadro-td, .quadro-th):not(:last-child) {
+  padding-right: 8px;
+}
+/* há coluna escondida à direita: a borda se esfuma até se rolar ao fim */
+.quadro-continua {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
