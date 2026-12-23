@@ -19,7 +19,7 @@
   font-weight: 500;
 }
 /* a linha do número, como na peça dos livros; o ícone conta por que o número mudou, sem tirar espaço da imagem (23/12/2026) */
-.objeto-rotulo {
+.item-rotulo.objeto-rotulo {
   align-items: center;
   gap: 0 12px;
   min-height: 24px;
