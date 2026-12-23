@@ -34,6 +34,7 @@ import { trechosEmUtf16 } from '../item/offsets'
 import { comCitacoesDePecas } from '../banco/citacoesDePecas'
 import { PainelHipotese, type OrdemNoTexto } from '../item/PainelHipotese'
 import { LARGURA_DO_PAINEL_LATERAL } from '../item/CascaDoPainel'
+import { LivrosDivergem } from '../item/LivrosDivergem'
 import { caminhoNoLivroEmTexto, NoLivro } from '../item/NoLivro'
 import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
@@ -837,6 +838,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       )}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} compacto={!computador} />
       <section className="item-leituras" aria-label="Leituras">
+        {!abb && <LivrosDivergem itens={d.itens.map((i) => i.id)} origens={origensDosItens} rotulo={d.itens[0]?.origem ?? d.numero} />}
         {/* A frase só quando nem a CSSL tem descrição, e só depois de ler a CSSL (auditoria de 29/11/2026, C-1). */}
         {d.leituras.length === 0 && figuras.length === 0 && pecasDoCapitulo.length === 0 && vozes.length === 0 && cargaDaCssl.fase !== 'carregando' && (
           <p className="item-sem-leitura">Nenhuma fonte tem texto sobre este objeto.</p>

@@ -21,6 +21,35 @@ const ancora = (texto: string, trecho: string, hipoteseId: string, glId = 'GL-1'
 /** O texto de uma peça (o que ela desenha). */
 const textoDe = (p: Peca): string => (p.tipo === 'ancora' ? p.partes.map((x) => x.texto).join('') : p.texto)
 
+describe('a citação inteira da hipótese (plano 5)', () => {
+  const texto = 'Um leão-de-teste de cauda erguida (TESTE 3) aparece.'
+  it('aberta, a frase fica acesa em volta da palavra marcada', () => {
+    const frase = cp(texto, 'leão-de-teste de cauda erguida')
+    const pecas = montarTrechos(texto, { termos: [termo(texto, 'leão-de-teste')], ancoras: [{ ...ancora(texto, 'leão-de-teste', 'HY-1'), frase }], frase })
+    expect(pecas.map((p) => [p.tipo, textoDe(p), p.acesa ?? false])).toEqual([
+      ['texto', 'Um ', false],
+      ['ancora', 'leão-de-teste', true],
+      ['texto', ' de cauda erguida', true],
+      ['texto', ' (TESTE 3) aparece.', false],
+    ])
+  })
+
+  it('o link de uma peça dentro de uma frase inteira marcada continua link; dentro de uma palavra marcada, não', () => {
+    const frase = cp(texto, 'de cauda erguida (TESTE 3)')
+    const link = { ...cp(texto, 'TESTE 3'), destino: '/item/PE00003', rotulo: 'TESTE I: 3' }
+    const partida = montarTrechos(texto, { ancoras: [{ ...ancora(texto, 'de cauda erguida (TESTE 3)', 'HY-1'), frase }], links: [link as never] })
+    expect(partida.map((p) => [p.tipo, textoDe(p)])).toEqual([
+      ['texto', 'Um leão-de-teste '],
+      ['ancora', 'de cauda erguida ('],
+      ['link', 'TESTE 3'],
+      ['ancora', ')'],
+      ['texto', ' aparece.'],
+    ])
+    const inteira = montarTrechos(texto, { ancoras: [ancora(texto, 'de cauda erguida (TESTE 3)', 'HY-1')], links: [link as never] })
+    expect(inteira.filter((p) => p.tipo === 'ancora').map(textoDe)).toEqual(['de cauda erguida (TESTE 3)'])
+  })
+})
+
 describe('montarTrechos', () => {
   it('Foco 4: com 𓀀 antes do termo, o trecho marcado é exatamente o termo', () => {
     const texto = 'No verso está o sinal 𓀀 ao lado de um leão-de-teste de cauda erguida.'
