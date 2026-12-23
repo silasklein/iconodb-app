@@ -4,6 +4,7 @@ import { estadoDoGrupo } from '../app/origem'
 import { primeiraPecaDaCssl, type Grupo } from '../banco/consultas'
 import { obrasDeLeitura } from '../banco/leitura'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
+import { volumeNoLivro } from '../leitura/rotulos'
 import { textoDasPaginas, textoDePecas, pecasDe, useResumoDosCapitulos } from '../telas/LivroEmCapitulos'
 import { textoDoIntervalo } from '../telas/LivroEmParagrafos'
 import { tituloDoGrupo } from '../telas/obras'
@@ -58,7 +59,7 @@ export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; vo
               <nav className="obra-volumes" aria-label="Volumes">
                 {volumes.map((v) => (
                   <Link key={v.chave} to={caminhoDaObra(v.chave)} replace aria-label={v.rotulo} aria-current={v.chave === obra.chave ? 'page' : undefined}>
-                    {v.volume}
+                    {volumeNoLivro(v.sigla, v.volume)}
                   </Link>
                 ))}
               </nav>

@@ -7,6 +7,7 @@
  *   tela mostra a da primeira peça da obra.
  * - As peças contam uma vez cada (o objeto, não o item); o período é o do número dela, como no resto do app.
  */
+import { livroDaPublicacao } from '../leitura/rotulos'
 import { chaveDaObra } from '../telas/obras'
 import { CODIGOS_DE_PERIODO } from '../sitios/periodos'
 import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
@@ -31,10 +32,17 @@ export interface FichaDaObra {
   /** Quantas peças a obra tem (com e sem período). */
   pecas: number
   periodos: ReadonlyMap<CodigoDePeriodo, number>
+  /** As mesmas contas para o livro inteiro (o IPIAO, a MAQ, a YAV), com a peça que está em dois volumes contada uma vez. */
+  livro: Contas
   /** Se a obra tem capítulos (grupos) no pacote; sem eles, ela não entra nas Coleções. */
   temGrupos: boolean
   /** Só na CSSL: de quantos sítios são as peças só dela. */
   sitios: number
+}
+
+export interface Contas {
+  pecas: number
+  periodos: ReadonlyMap<CodigoDePeriodo, number>
 }
 
 type L = Record<string, unknown>
@@ -76,15 +84,7 @@ async function lerFichas(): Promise<Map<string, FichaDaObra>> {
   const capas = await lerCapas()
   const contar = (chave: string, linhas: readonly L[]) => {
     const f = fichas.get(chave)
-    if (!f) return
-    const periodos = new Map<CodigoDePeriodo, number>()
-    for (const l of linhas) {
-      const n = Number(l.n) || 0
-      f.pecas += n
-      const p = String(l.periodo ?? '')
-      if (n > 0 && CODIGOS.has(p)) periodos.set(p as CodigoDePeriodo, n)
-    }
-    f.periodos = periodos
+    if (f) Object.assign(f, somar(linhas))
   }
   for (const { sigla, esquema: esq } of await publicacoesAbertas()) {
     const volumes = await executar<L>(
@@ -105,6 +105,7 @@ async function lerFichas(): Promise<Map<string, FichaDaObra>> {
         capa: capas.get(chave) ?? null,
         pecas: 0,
         periodos: new Map(),
+        livro: SEM_CONTAS,
         temGrupos: Number(v.tem_grupos) === 1,
         sitios: 0,
       })
@@ -122,6 +123,15 @@ async function lerFichas(): Promise<Map<string, FichaDaObra>> {
     }
     for (const [chave, linhas] of porVolume) contar(chave, linhas)
   }
+  const publicacoes = [...new Set([...fichas.values()].map((f) => f.sigla))]
+  const porLivro = new Map<string, L[]>()
+  for (const l of await executar<L>(
+    `SELECT p.value ->> 'livro' AS livro, substr(om.object_id, 1, 2) AS periodo, count(DISTINCT om.object_id) AS n
+       FROM json_each($publicacoes) p JOIN main.object_member om ON om.publication = p.value ->> 'sigla' GROUP BY 1, 2`,
+    { $publicacoes: JSON.stringify(publicacoes.map((sigla) => ({ sigla, livro: livroDaPublicacao(sigla) }))) },
+  ))
+    porLivro.set(String(l.livro), [...(porLivro.get(String(l.livro)) ?? []), l])
+  for (const f of fichas.values()) f.livro = somar(porLivro.get(livroDaPublicacao(f.sigla)) ?? [])
   if (await temTabelaDaCssl('cssl_ligacao')) {
     const chave = 'CSSL'
     const [r] = await executar<L>(
@@ -140,12 +150,27 @@ async function lerFichas(): Promise<Map<string, FichaDaObra>> {
       capa: capas.get(chave) ?? null,
       pecas: 0,
       periodos: new Map(),
+      livro: SEM_CONTAS,
       temGrupos: sitios > 0,
       sitios,
     })
     contar(chave, await executar<L>(`SELECT substr(objeto, 1, 2) AS periodo, count(DISTINCT objeto) AS n FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE objeto IS NOT NULL GROUP BY 1`))
   }
   return fichas
+}
+
+const SEM_CONTAS: Contas = { pecas: 0, periodos: new Map() }
+
+function somar(linhas: readonly L[]): Contas {
+  const periodos = new Map<CodigoDePeriodo, number>()
+  let pecas = 0
+  for (const l of linhas) {
+    const n = Number(l.n) || 0
+    pecas += n
+    const p = String(l.periodo ?? '')
+    if (n > 0 && CODIGOS.has(p)) periodos.set(p as CodigoDePeriodo, n)
+  }
+  return { pecas, periodos }
 }
 
 async function lerCapas(): Promise<Map<string, string>> {
