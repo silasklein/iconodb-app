@@ -47,8 +47,9 @@ const doApelido = (re: RegExp, comGrupo: boolean) => (_: ReferenciaDaSecao, apel
 const SERIES: readonly Serie[] = [
   { chave: String.raw`Tf\.\s*`, grupo: ',', ler: doApelido(/^Tf\. (\d+),(\d+)([a-z]?)$/, true), nome: (g, x) => `Tf. ${g},${x}` },
   { chave: String.raw`Nr\.\s*`, grupo: null, ler: (r) => (r.serie === 'G' ? ['', r.numero, r.sufixo] : null), nome: (_, x) => `Nr. ${x}` },
-  { chave: String.raw`[Ff]igs?\.\s*`, grupo: '.', ler: doApelido(/^fig\. (\d+)\.(\d+)([a-z]?)$/, true), nome: (g, x) => `fig. ${g}.${x}` },
-  { chave: String.raw`[Ff]igs?\.\s*`, grupo: null, ler: doApelido(/^fig\. (\d+)([a-z]?)$/, false), nome: (_, x) => `fig. ${x}` },
+  // «2026a, fig. 11.3»: as publicações do usuário (SKC), com o ano do artigo no apelido
+  { chave: String.raw`[Ff]igs?\.\s*`, grupo: '.', ler: doApelido(/^(?:\d{4}[a-z]?, )?fig\. (\d+)\.(\d+)([a-z]?)$/, true), nome: (g, x) => `fig. ${g}.${x}` },
+  { chave: String.raw`[Ff]igs?\.\s*`, grupo: null, ler: doApelido(/^(?:\d{4}[a-z]?, )?fig\. (\d+)([a-z]?)$/, false), nome: (_, x) => `fig. ${x}` },
   { chave: String.raw`(?:[Nn]\s?[º°oᵒ]\s?[sˢ]?\.?|[Nn]os\.?|[Nn][uú]meros?|[Nn]um[ée]ros?|[Cc]at(?:al)?\.(?:\s*[Nn][º°oᵒ]\s?[sˢ]?\.?)?)\s*|^(?=\d+(?:\s*;\s*\d+){2})`, grupo: null, ler: doApelido(/^(\d+)([a-z]?)$/, false), nome: (_, x) => `nº ${x}`, daSecaoToda: true },
   { chave: String.raw`CAT\s?`, grupo: null, ler: doApelido(/^CAT(\d+)([a-z]?)$/, false), nome: (_, x) => `CAT${x}` },
 ]

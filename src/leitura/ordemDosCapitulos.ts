@@ -12,6 +12,9 @@
  *    primeiro passo seguinte (nunca no da seção de outro grupo; revisão da Tarefa 22, m3);
  * 2. as entradas do grupo (`author_group_item`, em ordem), menos as já postas;
  * 3. os dois se intercalam pela página (as seções mantêm a ordem delas, as entradas a delas; na mesma página, a seção antes).
+ * A peça que o próprio texto corrido lê, sem descrição de catálogo à parte (`lidaEm`: as publicações do usuário, a KATZ, parte do
+ * YAV), não é passo: aparece entre as figuras da seção que a lê, na mesma página do texto, como no § do GGG (pedido do usuário de
+ * 23/12/2026, 19:28). `lugaresDasLidas` diz onde.
  * Os trechos corridos e as notas fora de todo grupo vêm no fim, pela página. A legenda (`caption`) entra no passo da seção de
  * caminho igual ao dela; sem ele, no último passo de página ≤ a dela; sem esse, no primeiro.
  */
@@ -36,6 +39,10 @@ export interface EntradaDoCapitulo {
   pagina: number
   /** O apelido de catálogo («Gl. 12», «AI/Nr. 907»), para o título do passo; null sem ele. */
   apelido: string | null
+  /** Os trechos corridos que leem a peça (`passage_item 'describes'`), quando ela não tem descrição de catálogo à parte. */
+  lidaEm?: readonly string[]
+  /** O caminho de títulos da peça, sem a sigla (`item.heading_path`): entre os trechos que a leem, o da seção dela vem primeiro. */
+  caminho?: readonly string[]
 }
 
 export interface GrupoDoCapitulo {
@@ -106,6 +113,27 @@ export function chaveDaEntradaComSerie(serie: string, numero: number, sufixo: st
   return `${serie}${numero}${sufixo}`
 }
 
+/**
+ * Onde o texto lê cada peça sem passo próprio (`lidaEm`): o trecho da seção dela (o mesmo caminho de títulos) ou, sem ele, o
+ * primeiro na ordem de leitura. `porTrecho`: cada trecho → o índice do passo.
+ */
+export function lugaresDasLidas(livro: Pick<LivroParaOrdem, 'trechos' | 'entradas'>, passos: readonly PassoDaLeitura[], porTrecho: ReadonlyMap<string, number>): Map<string, string> {
+  const caminhos = new Map(livro.trechos.map((t) => [t.id, t.caminho.join(SEP)]))
+  const posicao = (id: string): [number, number] => {
+    const i = porTrecho.get(id)!
+    const p = passos[i]!
+    return [i, p.tipo === 'texto' ? p.trechos.indexOf(id) : 0]
+  }
+  const saida = new Map<string, string>()
+  for (const e of livro.entradas) {
+    const lidos = (e.lidaEm ?? []).filter((id) => porTrecho.has(id)).sort((a, b) => posicao(a)[0] - posicao(b)[0] || posicao(a)[1] - posicao(b)[1])
+    const daSecao = e.caminho?.length ? lidos.find((id) => caminhos.get(id) === e.caminho!.join(SEP)) : undefined
+    const lugar = daSecao ?? lidos[0]
+    if (lugar) saida.set(e.itemId, lugar)
+  }
+  return saida
+}
+
 interface SecaoAberta {
   localizador: string
   corridos: string[]
@@ -121,7 +149,8 @@ type Item = { tipo: 'secao'; s: SecaoAberta } | { tipo: 'entrada'; e: EntradaDoC
 
 export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[] {
   const trechos = new Map(livro.trechos.map((t) => [t.id, t]))
-  const entradas = new Map(livro.entradas.map((e) => [e.itemId, e]))
+  // a peça lida no texto corrido fica na seção que a lê (se o trecho está no livro), e não num passo só dela
+  const entradas = new Map(livro.entradas.filter((e) => !e.lidaEm?.some((id) => trechos.has(id))).map((e) => [e.itemId, e]))
   const tops = livro.grupos.filter((g) => g.paiId === null).sort((a, b) => a.ordinal - b.ordinal)
   const filhos = (id: string) => livro.grupos.filter((g) => g.paiId === id).sort((a, b) => a.ordinal - b.ordinal)
   const nosSubgrupos = new Set(livro.grupos.filter((g) => g.paiId !== null).flatMap((g) => g.itens))

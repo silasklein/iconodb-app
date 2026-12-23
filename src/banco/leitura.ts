@@ -48,7 +48,7 @@ import { rotuloDoLivro } from '../leitura/rotulos'
 import { cabecalhosQueComecam, prefixoComum, trilhaDoPasso, type GrupoDaTrilha } from '../leitura/trilha'
 import { numeroComoImpresso } from '../ui/tituloDoGrupo'
 import { entradasDoMapa, MAPAS_DO_LIVRO } from '../leitura/mapasDoLivro'
-import { ordemDoLivroEmCapitulos, type EntradaDoCapitulo, type GrupoDoCapitulo, type TrechoDoCapitulo } from '../leitura/ordemDosCapitulos'
+import { chaveDaEntradaComSerie, lugaresDasLidas, ordemDoLivroEmCapitulos, type EntradaDoCapitulo, type GrupoDoCapitulo, type TrechoDoCapitulo } from '../leitura/ordemDosCapitulos'
 import {
   ordemDaObra,
   paginaDoLocator,
@@ -73,6 +73,11 @@ const cmpTexto = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 export const rotaDoTrecho = (sigla: string, id: string) => `/ler/${encodeURIComponent(sigla)}/trecho/${encodeURIComponent(id)}`
 export const rotaDaEntrada = (sigla: string, chave: string) => `/ler/${encodeURIComponent(sigla)}/entrada/${encodeURIComponent(chave)}`
 
+/** A rota da peça na leitura: o passo dela ou, na peça lida no texto corrido, o trecho que a lê. */
+const rotaDaPeca = (ordem: OrdemDaObra, itemId: string, i: number) => {
+  const trecho = ordem.trechoDaPeca.get(itemId)
+  return trecho !== undefined && ordem.passos[i]!.tipo === 'texto' ? rotaDoTrecho(ordem.sigla, trecho) : rotaDoPasso(ordem.sigla, ordem.passos[i]!)
+}
 const rotaDoPasso = (sigla: string, p: PassoDaLeitura) => (p.tipo === 'texto' ? rotaDoTrecho(sigla, p.chave) : rotaDaEntrada(sigla, p.chave))
 
 /**
@@ -120,8 +125,12 @@ interface OrdemDaObra {
   porTrecho: Map<string, number>
   /** A chave da entrada («95a») → o índice do passo. */
   porEntrada: Map<string, number>
-  /** O item da entrada → o índice do passo. */
+  /** O item da entrada → o índice do passo; a peça lida no texto corrido, o da seção que a lê. */
   porItem: Map<string, number>
+  /** A peça sem passo próprio → o trecho da seção que a lê (`lugaresDasLidas`); vazio fora do livro em capítulos. */
+  trechoDaPeca: Map<string, string>
+  /** O mesmo, pela chave da entrada (o endereço que a peça tinha). */
+  trechoDaEntrada: Map<string, string>
   /** Os grupos da obra (todos os volumes). */
   grupos: Map<string, GrupoParaOrdem>
   /**
@@ -333,6 +342,8 @@ async function lerOrdem(pub: PublicacaoAberta): Promise<OrdemDaObra> {
     grupos,
     parteDaLegenda,
     temEbw,
+    trechoDaPeca: new Map(),
+    trechoDaEntrada: new Map(),
     capitulos: false,
     colunaDoCaminho: await colunaDoCaminho(esq),
   }
@@ -363,18 +374,27 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
   const [volumes, caminho] = await Promise.all([volumesDaObra(esq, sigla), colunaDoCaminho(esq)])
   const volume = volumes[0]?.volume ?? ''
   const deslocamentos = volumes[0]?.deslocamentos ?? []
-  const [trechosL, entradasL, gruposL, trechosDosGrupos, itensDosGrupos] = await Promise.all([
+  const comCaminho = await temColuna(esq, 'item', 'heading_path')
+  const [trechosL, entradasL, lidasL, gruposL, trechosDosGrupos, itensDosGrupos] = await Promise.all([
     executar<L>(
       `SELECT p.id, p.kind, p.locator, p.page, ${caminho} AS heading_path FROM ${esq}.passage p
        WHERE p.publication = $sigla AND p.kind IN ('running_text', 'footnote', 'caption')`,
       { $sigla: sigla },
     ),
     executar<L>(
-      `SELECT i.id, i.number, i.suffix, i.series, coalesce(i.text_page, 0) AS pagina,
+      `SELECT i.id, i.number, i.suffix, i.series, coalesce(i.text_page, 0) AS pagina, ${comCaminho ? 'i.heading_path' : 'NULL'} AS heading_path,
          (SELECT a.alias FROM ${esq}.item_alias a WHERE a.item_id = i.id AND a.kind = 'catalogo' ORDER BY a.alias LIMIT 1) AS apelido
        FROM ${esq}.item i WHERE i.publication = $sigla AND (i.kind = 'catalog' OR EXISTS (
          SELECT 1 FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
          WHERE pi.item_id = i.id AND pi.role = 'describes' AND p.kind = 'catalog_description'))`,
+      { $sigla: sigla },
+    ),
+    // as peças de catálogo que o texto corrido lê, sem descrição de catálogo à parte
+    executar<L>(
+      `SELECT pi.item_id, pi.passage_id FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id JOIN ${esq}.item i ON i.id = pi.item_id
+       WHERE pi.role = 'describes' AND p.kind = 'running_text' AND i.kind = 'catalog' AND i.publication = $sigla AND NOT EXISTS (
+         SELECT 1 FROM ${esq}.passage_item x JOIN ${esq}.passage d ON d.id = x.passage_id
+         WHERE x.item_id = i.id AND x.role = 'describes' AND d.kind = 'catalog_description')`,
       { $sigla: sigla },
     ),
     executar<L>(`SELECT id, parent_id, ordinal, intro_passage_id, volume FROM ${esq}.author_group WHERE publication = $sigla`, { $sigla: sigla }),
@@ -395,6 +415,8 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     pagina: paginaImpressa(n(l.page), deslocamentos) ?? 0,
     caminho: caminhoDoTrecho(l.heading_path, sigla) ?? [],
   }))
+  const lidaEm = new Map<string, string[]>()
+  for (const l of lidasL) lidaEm.set(s(l.item_id)!, [...(lidaEm.get(s(l.item_id)!) ?? []), s(l.passage_id)!])
   const entradas: EntradaDoCapitulo[] = entradasL.map((l) => ({
     itemId: s(l.id)!,
     numero: n(l.number) ?? 0,
@@ -402,6 +424,8 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     serie: s(l.series) ?? '',
     pagina: paginaImpressa(n(l.pagina), deslocamentos) ?? 0,
     apelido: s(l.apelido),
+    lidaEm: lidaEm.get(s(l.id)!) ?? [],
+    caminho: caminhoDoTrecho(l.heading_path, sigla) ?? [],
   }))
   const grupos: GrupoDoCapitulo[] = gruposL.map((l) => ({
     id: s(l.id)!,
@@ -412,6 +436,19 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     volume: s(l.volume) ?? '',
   }))
   const passos = ordemDoLivroEmCapitulos({ volume, trechos, entradas, grupos, lingua: linguaDaObra(sigla) })
+  const mapas = indices(passos)
+  // a peça lida no texto: o endereço de entrada dela (um link guardado) e o «No livro» levam ao trecho que a lê
+  const trechoDaPeca = lugaresDasLidas({ trechos, entradas }, passos, mapas.porTrecho)
+  const trechoDaEntrada = new Map<string, string>()
+  for (const e of entradas) {
+    const i = mapas.porTrecho.get(trechoDaPeca.get(e.itemId) ?? '')
+    if (i === undefined || mapas.porItem.has(e.itemId)) continue
+    mapas.porItem.set(e.itemId, i)
+    const chave = chaveDaEntradaComSerie(e.serie, e.numero, e.sufixo)
+    if (mapas.porEntrada.has(chave)) continue
+    mapas.porEntrada.set(chave, i)
+    trechoDaEntrada.set(chave, trechoDaPeca.get(e.itemId)!)
+  }
   const gruposParaOrdem = new Map<string, GrupoParaOrdem>(
     gruposL.map((l) => {
       const paiId = s(l.parent_id)
@@ -424,7 +461,9 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     esquema: esq,
     volumes,
     passos,
-    ...indices(passos),
+    ...mapas,
+    trechoDaPeca,
+    trechoDaEntrada,
     grupos: gruposParaOrdem,
     parteDaLegenda: new Map(),
     temEbw: false,
@@ -697,6 +736,8 @@ export async function passoDaLeitura(sigla: string, alvo: { trecho: string } | {
   const p = ordem.passos[i]!
   const esq = ordem.esquema
   const obra = rotuloDoVolume(sigla, p.volume)
+  // o endereço de entrada da peça que o texto corrido lê: a seção, no trecho que a lê
+  const trechoAlvo = 'trecho' in alvo ? alvo.trecho : p.tipo === 'texto' ? (ordem.trechoDaEntrada.get(alvo.entrada) ?? null) : null
 
   // o 1º passo do mesmo bloco (texto) ou da 1ª entrada do mesmo grupo (entrada), no mesmo volume
   const mesmoConjunto = (q: PassoDaLeitura) =>
@@ -732,7 +773,7 @@ export async function passoDaLeitura(sigla: string, alvo: { trecho: string } | {
     referencias: corpo.referencias,
     posicao: { n: p.posicao.n, total: p.posicao.total, de },
     inicio: inicio ? rotaDoPasso(sigla, inicio) : null,
-    alvo: 'trecho' in alvo ? alvo.trecho : null,
+    alvo: trechoAlvo,
     anterior,
     seguinte,
     secao: corpo.secao ?? null,
@@ -961,7 +1002,7 @@ export async function lugarNoLivroEmCapitulos(itemId: string): Promise<LugarNoLi
       if (abaixo < 0) continue
       i = abaixo
     }
-    return { sigla: pub.sigla, rota: rotaDoPasso(pub.sigla, ordem.passos[i]!), trilha: comCabecalhosLigados((await lugarDoPasso(ordem, i)).trilha) }
+    return { sigla: pub.sigla, rota: rotaDaPeca(ordem, itemId, i), trilha: comCabecalhosLigados((await lugarDoPasso(ordem, i)).trilha) }
   }
   return null
 }
@@ -1127,7 +1168,7 @@ export async function passoDoItem(itemId: string): Promise<string | null> {
   for (const pub of await publicacoesDeLeitura()) {
     const ordem = await ordemGuardada(pub.sigla)
     const i = ordem?.porItem.get(itemId)
-    if (ordem && i !== undefined) return rotaDoPasso(pub.sigla, ordem.passos[i]!)
+    if (ordem && i !== undefined) return rotaDaPeca(ordem, itemId, i)
   }
   return null
 }
@@ -1371,11 +1412,12 @@ async function rotaDaRemissao(ordem: OrdemDaObra, alvo: string, trecho: string |
 
 /** A seção do passo de texto `i` do livro em capítulos (veja `SecaoDetalhe`). */
 /** As peças que os trechos `trechos` do livro em capítulos citam, com os apelidos com que ele as cita (`linksDaSecao`). */
-export async function referenciasDosTrechos(esq: string, trechos: readonly string[]): Promise<ReferenciaDaSecao[]> {
+export async function referenciasDosTrechos(esq: string, trechos: readonly string[], comAsLidas = false): Promise<ReferenciaDaSecao[]> {
   const mencoes = await executar<L>(
     `SELECT pi.item_id, i.number, i.suffix, i.series, json_group_array(DISTINCT pi.passage_id) AS trechos
      FROM ${esq}.passage_item pi JOIN ${esq}.item i ON i.id = pi.item_id
-     WHERE pi.role = 'mentions' AND pi.passage_id IN ${EM_IDS} GROUP BY pi.item_id`,
+     WHERE (pi.role = 'mentions'${comAsLidas ? ` OR (pi.role = 'describes' AND i.kind = 'catalog' AND EXISTS (SELECT 1 FROM ${esq}.passage p WHERE p.id = pi.passage_id AND p.kind = 'running_text'))` : ''})
+       AND pi.passage_id IN ${EM_IDS} GROUP BY pi.item_id`,
     { $ids: ids(trechos) },
   )
   const itens = mencoes.map((l) => s(l.item_id)!)
@@ -1416,7 +1458,8 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
   const [kinds, trechos, referencias, refs, grupo, anterior, seguinte] = await Promise.all([
     executar<L>(`SELECT id, kind FROM ${esq}.passage WHERE id IN ${EM_IDS}`, { $ids: ids(p.trechos) }),
     trechosDoLivro(esq, ordem.sigla, p.trechos, impressa),
-    referenciasDosTrechos(esq, p.trechos),
+    // as peças que a seção lê entram com as que ela cita: a figura e o texto dela na mesma página
+    referenciasDosTrechos(esq, p.trechos, true),
     executar<L>(`SELECT passage_id, raw, target_volume, target_page, target_passage FROM ${esq}.passage_ref WHERE passage_id IN ${EM_IDS} ORDER BY id`, {
       $ids: ids(p.trechos),
     }),
