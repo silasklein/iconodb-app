@@ -84,15 +84,6 @@
   }
 }
 /* o link de um intervalo no texto: o ícone pequeno diz que abre mais de uma peça */
-.link-intervalo {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: inherit;
-  cursor: pointer;
-}
 .link-intervalo-icone {
   margin-left: 0.28em;
   width: 0.72em;

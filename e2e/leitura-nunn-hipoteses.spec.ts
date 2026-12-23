@@ -73,7 +73,7 @@ test('a seção K2.B.III.2: as citações marcadas no alemão, a prévia com mou
   await expect(marcas.first()).toHaveCSS('text-decoration-style', 'dotted')
   await expect(de.getByRole('link', { name: /^vgl\. Musterglyptik ?, hipótese: iconográfico, provável$/ })).toBeVisible()
   // as menções do livro e a remissão continuam links, em negrito
-  await expect(de.getByRole('link', { name: 'Tf. 9,1' })).toHaveCSS('font-weight', '600')
+  await expect(de.getByRole('button', { name: 'Ver as peças de TESTEN: Tf. 9,1–2 (2 peças)' })).toHaveCSS('font-weight', '600')
   await expect(de.getByRole('link', { name: 'Autorin 2021, 6' })).toHaveAttribute('href', '#/paragrafo/TESTEG/2')
   await semRolagemHorizontal(page)
   // o português não muda (no computador, ao lado)

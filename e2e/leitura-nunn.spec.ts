@@ -43,7 +43,7 @@ test('a seção (tela 1): a trilha, o título e o da seção, a meta, os links d
 
   // a menção do próprio livro em negrito; a chamada da nota em <sup> leva à nota, que volta à chamada
   const pt = portugues(page)
-  const tf = pt.getByRole('link', { name: 'Tf. 9,1' })
+  const tf = pt.getByRole('button', { name: 'Ver as peças de TESTEN: Tf. 9,1–2 (2 peças)' })
   await expect(tf).toHaveCSS('font-weight', '600')
   await expect(pt.getByRole('link', { name: 'Autorin 2021, 6' })).toHaveAttribute('href', '#/paragrafo/TESTEG/2')
   await pt.getByRole('link', { name: 'nota 1', exact: true }).click()
@@ -59,8 +59,9 @@ test('a seção (tela 1): a trilha, o título e o da seção, a meta, os links d
   await page.getByRole('navigation', { name: 'Passos vizinhos' }).getByRole('link', { name: 'Anterior: B. III. 2' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kap. 2 · B. III. 2')
 
-  // o link da menção abre a peça
-  await portugues(page).getByRole('link', { name: 'Tf. 9,1' }).click()
+  // o intervalo abre a folha com as peças dele, e a figura abre a peça
+  await portugues(page).getByRole('button', { name: 'Ver as peças de TESTEN: Tf. 9,1–2 (2 peças)' }).click()
+  await page.getByRole('dialog', { name: 'TESTEN: Tf. 9,1–2' }).getByRole('link').first().click()
   await expect(page).toHaveURL(/#\/item\//)
 })
 

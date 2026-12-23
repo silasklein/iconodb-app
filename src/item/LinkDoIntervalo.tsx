@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useHref } from 'react-router'
 import { pecasEntre, resumosDosObjetos } from '../banco/consultas'
 import { useCarregar } from '../ui/useCarregar'
 import { FolhaDePecas, type PecaDaFolha } from './FolhaDePecas'
@@ -6,18 +7,22 @@ import type { IntervaloDePecas } from './intervalos'
 
 /**
  * O intervalo citado no texto de um livro («437–441»): um link só, com o ícone que diz que abre mais de uma peça, e a folha com
- * todas elas (passo 2 do plano geral, 23/12/2026). `data-b`: a posição no texto, para a seleção das hipóteses (src/hipoteses).
+ * todas elas (passo 2 do plano geral, 23/12/2026). É um `<a>` que faz de botão, e não um `<button>`: este não corre na linha do
+ * texto (a quebra vinha antes dele, e o «(» ficava sozinho no fim da linha), e aquele abre a primeira peça noutra aba (Ctrl/⌘).
+ * `data-b`: a posição no texto, para a seleção das hipóteses (src/hipoteses).
  */
 export function LinkDoIntervalo({ texto, rotulo, intervalo, className, b }: { texto: string; rotulo: string; intervalo: IntervaloDePecas; className: string; b?: number }) {
   const [aberta, setAberta] = useState(false)
-  const botao = useRef<HTMLButtonElement>(null)
+  const botao = useRef<HTMLAnchorElement>(null)
+  const primeira = useHref(`/item/${encodeURIComponent(intervalo.pecas[0]!.objeto)}`)
   // o ícone não se separa do último número quando a linha quebra
   const corte = Math.max(0, texto.length - (/\S+$/u.exec(texto)?.[0].length ?? 0))
   return (
     <>
-      <button
+      <a
         ref={botao}
-        type="button"
+        href={primeira}
+        role="button"
         className={`${className} link-intervalo`}
         aria-haspopup="dialog"
         aria-expanded={aberta}
@@ -26,6 +31,13 @@ export function LinkDoIntervalo({ texto, rotulo, intervalo, className, b }: { te
         data-b-fim={b === undefined ? undefined : b + texto.length}
         onClick={(e) => {
           e.stopPropagation()
+          if (e.metaKey || e.ctrlKey || e.shiftKey) return
+          e.preventDefault()
+          setAberta(true)
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== ' ') return
+          e.preventDefault()
           setAberta(true)
         }}
       >
@@ -36,7 +48,7 @@ export function LinkDoIntervalo({ texto, rotulo, intervalo, className, b }: { te
             <path d="M0 0h5v5H0zM7 0h5v5H7zM0 7h5v5H0zM7 7h5v5H7z" />
           </svg>
         </span>
-      </button>
+      </a>
       {aberta && <FolhaDoTexto intervalo={intervalo} aoFechar={() => setAberta(false)} devolverFoco={() => botao.current} />}
     </>
   )

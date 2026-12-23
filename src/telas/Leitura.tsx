@@ -131,6 +131,9 @@ export function Leitura() {
   )
 }
 
+/** Quantas figuras a faixa do celular mostra antes de «Mostrar todas». */
+const FIGURAS_NA_FAIXA = 24
+
 /** Os trechos (e os campos do catálogo) que o passo mostra. */
 const trechosDoPasso = (p: PassoDetalhe): string[] => (p.secao ? [...p.secao.trechos, ...p.secao.legendas, ...p.secao.notas] : p.linhas).map((t) => t.id)
 
@@ -254,7 +257,8 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
     : 1 + p.linhas.length + p.linhas.filter((l) => l.mapa).length + p.linhas.filter((l) => l.cabecalhos).length
   const meta = metaDoPasso(p)
   const entrada = p.tipo === 'entrada'
-  const limite = computador ? FIGURAS_NUMA_LINHA : undefined
+  // a faixa do celular rola de lado: um passo que cita o catálogo inteiro («CAT1–118») não carrega as 118 miniaturas de uma vez
+  const limite = computador ? FIGURAS_NUMA_LINHA : FIGURAS_NA_FAIXA
 
   return (
     <div className="paragrafo ler-pagina" ref={raiz}>
