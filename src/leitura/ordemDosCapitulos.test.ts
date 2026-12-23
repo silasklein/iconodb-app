@@ -80,6 +80,9 @@ describe('ordemDoLivroEmCapitulos', () => {
       ['CS47', 'II'],
     ])
     expect(tituloDaSecao('II-K4.3.3', ['CHAPTER 4: A CLAY SHRINE MODEL'], 'en')).toBe('Cap. 4 · 3. 3')
+    // o título sem número no livro: o código nosso («x11») não aparece, e a página diz onde é
+    expect(tituloDaSecao('K5.x11.x5', [], 'fr', 183)).toBe('Cap. 5 · p. 183')
+    expect(tituloDaSecao('K2.B.III.1.a.x1', [], 'fr', 40)).toBe('Cap. 2 · B. III. 1. a · p. 40')
     expect(tituloDaSecao('I-CAT1.1A', ['CATALOGUE 1: THE CULT STANDS', 'TYPE 1A'], 'en')).toBe('CATALOGUE 1: THE CULT STANDS · 1A')
   })
 })

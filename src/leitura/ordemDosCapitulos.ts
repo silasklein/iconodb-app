@@ -74,10 +74,12 @@ export const abreviaturaDoCapitulo = (lingua: string): string => (lingua === 'de
 /**
  * O título do passo do livro em capítulos (decisão 110: q1 A, q8 «Kap.»): «Kap. 2 · B. III. 2» (o localizador `K2.B.III.2`),
  * «Kap. 2» (o texto do capítulo antes da 1ª seção), «Kap. 4 · Typ 16a», «Anhang · Tell X» (o sítio, último título do caminho),
- * «Einleitung · A» (o capítulo sem número: o 1º título do caminho).
+ * «Einleitung · A» (o capítulo sem número: o 1º título do caminho). O título que o livro não numera tem no localizador um código
+ * nosso («K5.x11.x5», quase toda a MAQ II), que não aparece: no lugar dele, a página («Cap. 5 · p. 183»; 23/12/2026).
  */
-export function tituloDaSecao(localizador: string, caminho: readonly string[], lingua: string = 'de'): string {
-  const [comVolume, ...resto] = localizador.split('.')
+export function tituloDaSecao(localizador: string, caminho: readonly string[], lingua: string = 'de', pagina: number | null = null): string {
+  const [comVolume, ...todas] = localizador.split('.')
+  const resto = todas.filter((p) => !/^x\d+$/.test(p))
   // o livro de vários volumes leva o volume na frente do capítulo («II-K4.3» = vol. II, cap. 4, seção 3; o YAV)
   const cabeca = (comVolume ?? '').replace(/^[IVXLC]+-/, '')
   const partes = resto.map((p) => (/^Typ\d/.test(p) ? `Typ ${p.slice(3)}` : p)).join('. ')
@@ -87,7 +89,8 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   }
   const m = /^K(\d+)$/.exec(cabeca ?? '')
   const capitulo = m ? `${abreviaturaDoCapitulo(lingua)} ${m[1]}` : (caminho[0] ?? cabeca ?? localizador)
-  return partes ? `${capitulo} · ${partes}` : capitulo
+  const onde = resto.length < todas.length && pagina !== null ? `p. ${pagina}` : ''
+  return [capitulo, partes, onde].filter(Boolean).join(' · ')
 }
 
 /** A chave (e o endereço) do passo de uma entrada com série: ('G', 13, 'a') → 'G13a'. */
@@ -236,7 +239,7 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
       rotulo: s.localizador.split('.')[0]!.replace(/^[IVXLC]+-/, '') === 'ANH' ? 'apendice' : 'secao',
       posicao: { n: irmas.indexOf(s) + 1, total: irmas.length },
       localizador: s.localizador,
-      titulo: tituloDaSecao(s.localizador, s.caminho, livro.lingua),
+      titulo: tituloDaSecao(s.localizador, s.caminho, livro.lingua, s.pagina),
       caminho: s.caminho,
       ultimaPagina: s.ultima,
     }
