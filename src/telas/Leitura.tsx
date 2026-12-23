@@ -61,6 +61,7 @@ const DO_BLOCO: Record<TipoDeTexto, string> = {
   panorama: 'do panorama do período',
   grupo: 'da introdução do grupo',
   subcolecao: 'da introdução da subcoleção',
+  capitulo: 'do capítulo',
   secao: 'da seção',
   apendice: 'do apêndice',
 }

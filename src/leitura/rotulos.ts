@@ -9,6 +9,7 @@ export const ROTULO_DO_TIPO: Record<TipoDeTexto | 'entrada' | 'nota', string> = 
   panorama: 'Panorama do período',
   grupo: 'Introdução do grupo',
   subcolecao: 'Introdução da subcoleção',
+  capitulo: 'Capítulo',
   secao: 'Seção',
   apendice: 'Apêndice',
   entrada: 'Entrada do catálogo',

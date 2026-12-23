@@ -11,7 +11,8 @@
  *    do livro, no primeiro trecho fora da seção do bloco (passo 5d do plano geral, 23/12/2026): «3. Akzente …» e
  *    «V. Biblische Bezüge» não são da última subcoleção. A seção do bloco de um grupo é o caminho do começo dele; a do bloco
  *    aberto por essa saída, o capítulo («V. Biblische Bezüge»). A legenda não corta (na página, ela vem depois do texto);
- * 3. o grupo do bloco: entre os grupos que começam no trecho, o primeiro que tem entradas, ou o primeiro deles; o bloco
+ * 3. o grupo do bloco: entre os grupos que começam no trecho, o primeiro que tem entradas, ou o último deles (o mais
+ *    interno: o capítulo «III.B», a seção «1.» e a «1.1» começam no mesmo trecho); o bloco
  *    aberto pelo corte do catálogo ou pela saída da seção fica sem grupo;
  * 4. a intercalação: cada entrada puxa o bloco do seu grupo (ou, sem ele, o do pai) e todos os anteriores ainda não
  *    emitidos; sem bloco, ou com ele já emitido, a entrada fica no lugar dela. No fim, os blocos que sobraram;
@@ -19,7 +20,7 @@
  */
 
 /** Os tipos do passo de texto; 'secao' e 'apendice' são do livro em capítulos (src/leitura/ordemDosCapitulos.ts). */
-export type TipoDeTexto = 'introducao-geral' | 'panorama' | 'grupo' | 'subcolecao' | 'secao' | 'apendice'
+export type TipoDeTexto = 'introducao-geral' | 'panorama' | 'grupo' | 'subcolecao' | 'capitulo' | 'secao' | 'apendice'
 
 export interface TrechoParaOrdem {
   id: string
@@ -153,6 +154,8 @@ export function ordemDoVolume(v: VolumeParaOrdem): PassoDaLeitura[] {
   const entradasPorGrupo = new Map<string | null, number>()
   for (const e of entradas) entradasPorGrupo.set(e.grupo, (entradasPorGrupo.get(e.grupo) ?? 0) + 1)
   const paiDe = new Map(v.grupos.map((g) => [g.id, g.paiId]))
+  // os grupos de cima com entradas, deles ou das subcoleções
+  const comEntradas = new Set([...entradasPorGrupo.keys()].flatMap((id) => (id === null ? [] : [paiDe.get(id) ?? id])))
 
   // os grupos que começam em cada trecho, na ordem dada
   const comecamEm = new Map<string, GrupoParaOrdem[]>()
@@ -175,7 +178,7 @@ export function ordemDoVolume(v: VolumeParaOrdem): PassoDaLeitura[] {
       anterior !== null && contarAte(paginasDeEntrada, anterior.pagina, false) < contarAte(paginasDeEntrada, t.pagina, true)
     const saida = foraDaSecao(t, blocos[blocos.length - 1]?.secao ?? null)
     if (anterior === null || comecam || corte || saida) {
-      const grupo = comecam ? (comecam.find((g) => (entradasPorGrupo.get(g.id) ?? 0) > 0) ?? comecam[0]!) : null
+      const grupo = comecam ? (comecam.find((g) => (entradasPorGrupo.get(g.id) ?? 0) > 0) ?? comecam[comecam.length - 1]!) : null
       for (const g of comecam ?? []) blocoDoGrupo.set(g.id, blocos.length)
       const caminho = t.caminho?.length ? t.caminho : null
       const secao = grupo ? caminho : saida ? (caminho?.slice(0, NIVEIS_DO_CAPITULO) ?? null) : null
@@ -187,10 +190,16 @@ export function ordemDoVolume(v: VolumeParaOrdem): PassoDaLeitura[] {
   // 5–6. os passos de cada bloco, com o rótulo e a posição dentro do bloco
   const passosDoBloco = (k: number): PassoDaLeitura[] => {
     const b = blocos[k]!
+    // o grupo sem entradas (nem ele, nem o de cima, nem as subcoleções) é um capítulo de texto do livro, ou uma seção dele
+    const deTexto = b.grupo !== null && !comEntradas.has(b.grupo.paiId ?? b.grupo.id)
     const rotulo: TipoDeTexto = b.grupo
       ? b.grupo.paiId !== null
-        ? 'subcolecao'
-        : 'grupo'
+        ? deTexto
+          ? 'secao'
+          : 'subcolecao'
+        : deTexto
+          ? 'capitulo'
+          : 'grupo'
       : b.trechos[0]!.kind === 'running_text'
         ? 'introducao-geral'
         : 'panorama'

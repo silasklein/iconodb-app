@@ -15,6 +15,7 @@ import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
 import { numeroPtBr, textoDeObjetos as objetos } from '../ui/numero'
+import { CapituloDeTexto } from './CapituloDeTexto'
 import { GrupoDividido } from './GrupoDividido'
 import { Subcolecao } from './Subcolecao'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
@@ -93,6 +94,9 @@ function GrupoDoPacote({ id }: { id: string }) {
     )
   }
 
+  // O capítulo de texto do livro de catálogo, e a seção dele (o IPIAO; 23/12/2026): uma página só, nos dois tamanhos.
+  if (g.texto) return <CapituloDeTexto key={g.id} g={g} />
+
   // Uma subcoleção (schema 9) tem a sua página; a `key` zera o estado (a introdução aberta) ao ir à vizinha.
   if (g.pai) return <Subcolecao key={g.id} g={g} pai={g.pai} />
 
@@ -139,7 +143,7 @@ function GrupoDoPacote({ id }: { id: string }) {
         )}
 
         <main className="grupo-apresentacao">
-          <span className="grupo-etiqueta">{livro ? rotuloDoCapitulo(rotuloObra, g.numero) : g.publicacao === 'CSSL' ? `Sítio · ${rotuloObra}` : [g.periodo, `Grupo ${g.ordinal}`, rotuloObra].filter(Boolean).join(' · ')}</span>
+          <span className="grupo-etiqueta">{livro ? rotuloDoCapitulo(rotuloObra, g.numero) : g.publicacao === 'CSSL' ? `Sítio · ${rotuloObra}` : [g.periodo, g.numero ? null : `Grupo ${g.ordinal}`, rotuloObra].filter(Boolean).join(' · ')}</span>
           <div className="grupo-titulo">
             <h1>{tituloDoGrupo(g).texto}</h1>
             <span className="grupo-filete" aria-hidden="true" />

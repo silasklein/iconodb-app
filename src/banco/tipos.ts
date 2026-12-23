@@ -431,6 +431,8 @@ export interface Grupo {
   subcolecoes: number
   /** Os §§ do grupo no livro em parágrafos (o capítulo conta os das seções); null fora dele. */
   paragrafos: IntervaloDeParagrafos | null
+  /** Capítulo de texto de um livro de catálogo (o IPIAO): as páginas e quantas peças cita. Ausente no grupo com entradas. */
+  texto?: CapituloDeTexto
   /** O grupo é de um livro em capítulos (a Nunn; Tarefa 24a): as Coleções o mostram como capítulo, seção ou bloco do catálogo. */
   emCapitulos?: true
 }
@@ -445,6 +447,8 @@ export interface SubcolecaoResumo {
   objetos: number
   /** Os §§ da seção (o livro em parágrafos); null fora dele. */
   paragrafos: IntervaloDeParagrafos | null
+  /** A seção de um capítulo de texto (o IPIAO). */
+  texto?: CapituloDeTexto
 }
 
 export interface TextoDaIntroducao {
@@ -468,11 +472,20 @@ export interface AbbildungDoGrupo {
   lang?: string
 }
 
+/** O capítulo de texto de um livro de catálogo (o IPIAO: «I. Datação», «V. Referências bíblicas»): sem entradas próprias, com as páginas e as peças que cita. */
+export interface CapituloDeTexto {
+  paginas: { de: number; ate: number } | null
+  /** Quantas peças o texto dele (e o das seções) cita. */
+  citadas: number
+}
+
 export interface GrupoDetalhe extends Omit<Grupo, 'subcolecoes'> {
   /** Os trechos da introdução, em ordem; vazio = sem introdução. */
   introducao: TextoDaIntroducao[]
   /** As peças (no livro em capítulos, sem as Abbildungen, que vêm em `abbildungen`). */
   itens: ObjetoResumo[]
+  /** As peças que o capítulo de texto cita (o IPIAO), na ordem do texto; ausente fora dele. */
+  citadas?: ObjetoResumo[]
   /** As Abbildungen do capítulo ou da seção do livro em capítulos, à parte das peças (Tarefa 25b da Nunn); [] ou ausente fora dele. */
   abbildungen?: AbbildungDoGrupo[]
   /** As subcoleções do grupo, em ordem (vazio numa subcoleção e num pacote 5–8). */
