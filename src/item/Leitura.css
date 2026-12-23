@@ -92,6 +92,23 @@
   }
 }
 
+/* Vários parágrafos do mesmo texto sobre a peça (23/12/2026): a fonte uma vez só, e o parágrafo seguinte junto do primeiro. */
+.leitura-continua > .leitura-corpo {
+  grid-column: 2;
+}
+.leitura-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.leitura-grupo .leitura + .leitura {
+  margin-top: 12px;
+}
+.leitura-grupo > .ler-tudo-botao {
+  align-self: flex-start;
+  margin-left: 68px;
+}
+
 @media (min-width: 768px) {
   .leitura {
     grid-template-columns: 72px minmax(0, 1fr);

@@ -20,7 +20,10 @@ import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
 import { CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
 import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
-import { Leitura, type Idioma } from '../item/Leitura'
+import { ALTURA_DO_COMECO, Leitura, type Idioma } from '../item/Leitura'
+import { gruposDasLeituras } from '../item/gruposDasLeituras'
+import { PUBLICACOES_SKC } from '../leitura/rotulos'
+import { LerTudo } from '../ui/LerTudo'
 import { ProvedorDeCitacoes, useCitacoesDosTrechos, useComCitacoes } from '../item/CitacoesNoTexto'
 import { CitadaEm } from '../item/CitadaEm'
 import { semCruzar } from '../item/intervalos'
@@ -832,31 +835,53 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         {d.leituras.length === 0 && figuras.length === 0 && pecasDoCapitulo.length === 0 && vozes.length === 0 && cargaDaCssl.fase !== 'carregando' && (
           <p className="item-sem-leitura">Nenhuma fonte tem texto sobre este objeto.</p>
         )}
-        {d.leituras.map((l, i) => (
-          <Leitura
-            key={l.passagemId}
-            fonte={l.fonte}
-            publicacao={l.publicacao}
-            texto={l.texto}
-            original={l.original}
-            lingua={l.lingua}
-            termos={l.termos}
-            links={linksPorLeitura[i]}
-            idioma={idioma}
-            hipoteseAtiva={aberta}
-            aoAbrirHipotese={lembrarGatilho}
-            ancoras={ancorasDaLeitura[i]!}
-            ancorasDoOriginal={ancorasSkc[i]!.de}
-            trechoId={l.passagemId}
-            resumoDaHipotese={resumoDaHipotese}
-            depois={
-              <>
-                {juntoDaLeitura.has(l.passagemId) && <VozDaPecaDoCapitulo item={juntoDaLeitura.get(l.passagemId)!} fechada junto />}
-                {i === d.leituras.length - 1 && citadaEm}
-              </>
-            }
-          />
-        ))}
+        {gruposDasLeituras(d.leituras).map((grupo) => {
+          const umaLeitura = (i: number, junto: boolean, depois: ReactNode) => {
+            const l = d.leituras[i]!
+            return (
+              <Leitura
+                key={l.passagemId}
+                fonte={l.fonte}
+                publicacao={l.publicacao}
+                texto={l.texto}
+                original={l.original}
+                lingua={l.lingua}
+                termos={l.termos}
+                links={linksPorLeitura[i]}
+                idioma={idioma}
+                hipoteseAtiva={aberta}
+                aoAbrirHipotese={lembrarGatilho}
+                ancoras={ancorasDaLeitura[i]!}
+                ancorasDoOriginal={ancorasSkc[i]!.de}
+                trechoId={l.passagemId}
+                resumoDaHipotese={resumoDaHipotese}
+                continua={i !== grupo[0]}
+                semCorte={junto}
+                depois={depois}
+              />
+            )
+          }
+          const ultima = grupo[grupo.length - 1]!
+          const itemJunto = juntoDaLeitura.get(d.leituras[ultima]!.passagemId)
+          const depois = (
+            <>
+              {itemJunto && <VozDaPecaDoCapitulo item={itemJunto} fechada junto />}
+              {ultima === d.leituras.length - 1 && citadaEm}
+            </>
+          )
+          if (grupo.length === 1) return umaLeitura(ultima, false, depois)
+          // vários parágrafos do mesmo texto: uma leitura só, com um «Ler tudo» só (23/12/2026)
+          return (
+            <div className="leitura-grupo" key={d.leituras[grupo[0]!]!.passagemId}>
+              <LerTudo altura={ALTURA_DO_COMECO} ativo={!computador} aberto={aberta !== null && grupo.some((i) => [...ancorasDaLeitura[i]!, ...ancorasSkc[i]!.de].some((x) => x.hipoteseId === aberta))}>
+                {grupo.map((i) => umaLeitura(i, true, undefined))}
+              </LerTudo>
+              <div className="leitura leitura-continua">
+                <div className="leitura-corpo">{depois}</div>
+              </div>
+            </div>
+          )
+        })}
         {figuras.map((f) => {
           const campo = soFigura ? null : campoDoCredito(d.catalogo, f)
           const lugar = d.noLivro.find((l) => l.publicacao === f.publicacao && l.emParagrafos)
@@ -872,7 +897,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         })}
         {/* A peça do catálogo da Nunn: as seções que a discutem (29/11/2026), depois da descrição do catálogo, se houver. */}
         {pecasDoCapitulo.filter((p) => ![...juntoDaLeitura.values()].includes(p)).map((p) => (
-          <VozDaPecaDoCapitulo key={p.id} item={p} fechada={discutidaFechada} />
+          <VozDaPecaDoCapitulo key={p.id} item={p} fechada={discutidaFechada} temLeitura={d.leituras.some((l) => l.itemId === p.id)} />
         ))}
         {d.leituras.length === 0 && citadaEm}
         <LeiturasDosLivros numeros={livrosLigados} itens={itensDosLivros} idioma={idioma} semAviso hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
@@ -1141,6 +1166,9 @@ function textoDasImagens(livro: number, doUsuario: readonly ImagemDoUsuario[]): 
   return `${livro + doUsuario.length} · ${livro ? `${livro} do livro; ` : ''}${skc}`
 }
 
+/** De quem é o sítio: as publicações do usuário (KLEIN) nomeiam a peça pelo registro da CSSL, e o achado dela é o da CSSL. */
+const fonteDoSitio = (publicacao: string): string => (publicacao === PUBLICACOES_SKC ? 'CSSL' : publicacao)
+
 /**
  * O sítio na ficha (Tarefa 12): o nome de agora (corrigido, ou o do sítio que a pessoa escolheu para o objeto), com "no livro:
  * …" quando ela trocou, a marca "excluído" se o sítio escolhido foi excluído, e o botão que abre "Sítio deste objeto".
@@ -1184,7 +1212,7 @@ function SitioDaFicha({ d, figura = null, daCssl = [] }: { d: ItemDetalhe; figur
         {s.marca && <span className="marca-excluido">{s.marca}</span>}
         {s.trocado && <small className="item-ficha-no-livro">no livro: {d.sitio?.nome ?? 'sem sítio'}</small>}
         {/* A fonte do sítio (pedido do usuário, 29/11): o livro do item que deu o sítio; o sítio escolhido pela pessoa, não. */}
-        {d.sitio && s.id && !s.trocado && <MarcaDaFonte texto={d.itens.find((i) => i.id === d.sitio!.itemId)?.publicacao ?? d.itens[0]?.publicacao ?? ''} />}
+        {d.sitio && s.id && !s.trocado && <MarcaDaFonte texto={fonteDoSitio(d.itens.find((i) => i.id === d.sitio!.itemId)?.publicacao ?? d.itens[0]?.publicacao ?? '')} />}
         {/* O achado «do texto» (decisão 90.1) é do sítio do livro: com o sítio trocado pela pessoa, a marca sai. */}
         {d.sitio && !s.trocado && <MarcaDoTexto sitio={d.sitio} figura={figura} />}
       </span>

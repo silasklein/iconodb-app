@@ -8,7 +8,9 @@ import { Colecoes } from '../telas/Colecoes'
 import { todosEventos } from '../usuario/armazem'
 import { estadoAtual, registrar } from '../usuario/estado'
 import { lerColecao } from './modelo'
+import type { Grupo } from '../banco/tipos'
 import { criarColecao, excluirColecao } from './operacoes'
+import { PainelSkc } from './PainelSkc'
 
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
 
@@ -156,5 +158,29 @@ describe('a aba SKC das Coleções: meus objetos e minhas coleções', () => {
     abrir()
     expect(within(regiao('Meus objetos')).getByRole('link', { name: /Novo objeto/ })).toHaveAttribute('href', '/objeto/novo')
     expect(within(regiao('Minhas coleções')).getByRole('button', { name: 'Criar coleção' })).toBeInTheDocument()
+  })
+})
+
+describe('minhas publicações (23/12/2026)', () => {
+  const grupo = (id: string, titulo: string, objetos: number) => ({ id, publicacao: 'KLEIN', volume: '', titulo, tituloDe: titulo, numero: null, objetos, subcolecoes: 0 }) as unknown as Grupo
+  it('entre os objetos e as coleções, da mais nova à mais antiga, com o título original e o número de peças', () => {
+    render(
+      <MemoryRouter>
+        <PainelSkc publicacoes={[grupo('GR-T-01', '2020a. Um artigo de teste', 1), grupo('GR-T-02', '2026a. A Test Chapter', 4)]} />
+      </MemoryRouter>,
+    )
+    const links = within(regiao('Minhas publicações')).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['2026a. A Test Chapter4 peças', '2020a. Um artigo de teste1 peça'])
+    expect(links[0]).toHaveAttribute('href', '/grupo/GR-T-02')
+    expect(regiao('Meus objetos').compareDocumentPosition(regiao('Minhas publicações')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(regiao('Minhas publicações').compareDocumentPosition(regiao('Minhas coleções')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+  it('sem publicações no pacote, a seção não aparece', () => {
+    render(
+      <MemoryRouter>
+        <PainelSkc />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('region', { name: 'Minhas publicações' })).toBeNull()
   })
 })

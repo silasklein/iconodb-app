@@ -59,6 +59,10 @@ interface Props {
    * prévia fica sem essa linha.
    */
   resumoDaHipotese?: (id: string) => ResumoDaHipotese | null
+  /** Outro parágrafo da mesma leitura (a peça lida em vários parágrafos do texto): a fonte já está no primeiro, e não se repete. */
+  continua?: boolean
+  /** Quem a põe já corta o texto comprido (as leituras de vários parágrafos, no celular). */
+  semCorte?: boolean
   /** Embaixo do texto, na mesma leitura («Discutida em N seções» do mesmo livro, no celular). */
   depois?: ReactNode
   /** As âncoras das hipóteses SKC no ORIGINAL (`lingua: "de"`), desenhadas quando o original está à vista. */
@@ -71,7 +75,7 @@ interface Props {
  * abrem o painel (`?hipotese=<id>`, trocando a entrada do histórico), e citações e números
  * levam à obra e ao item. Em alemão (`idioma="de"`), só o original, sem marcas.
  */
-export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTrecho, termos, ancoras, links = SEM_LINKS, idioma = 'pt', hipoteseAtiva = null, aoAbrirHipotese, trechoId, ancorasDoOriginal = SEM_ANCORAS, resumoDaHipotese, depois }: Props) {
+export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTrecho, termos, ancoras, links = SEM_LINKS, idioma = 'pt', hipoteseAtiva = null, aoAbrirHipotese, trechoId, ancorasDoOriginal = SEM_ANCORAS, resumoDaHipotese, depois, continua = false, semCorte = false }: Props) {
   const { sigla, resto } = partesDaFonte(fonte, publicacao)
   const celular = useBreakpoint() === 'celular'
   const lingua = linguaDoTrecho ?? linguaDaObra(publicacao)
@@ -96,8 +100,8 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
   const comLetra = (emPortugues ? letra.pt : letra.original).length > 0
 
   return (
-    <div className="leitura">
-      <div className="leitura-fonte" data-testid="leitura-fonte">
+    <div className={continua ? 'leitura leitura-continua' : 'leitura'}>
+      <div className={continua ? 'leitura-fonte so-leitor' : 'leitura-fonte'} data-testid="leitura-fonte">
         <span className="leitura-sigla">{sigla}</span>
         {resto && <span className="leitura-numero">{resto}</span>}
       </div>
@@ -106,7 +110,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
         {/* No celular, um texto comprido começa cortado (22/12/2026); uma hipótese aberta que está nele o abre inteiro. */}
         <LerTudo
           altura={ALTURA_DO_COMECO}
-          ativo={celular}
+          ativo={celular && !semCorte}
           aberto={hipoteseAtiva !== null && [...ancoras, ...ancorasDoOriginal].some((x) => x.hipoteseId === hipoteseAtiva)}
         >
           {emPortugues ? (
@@ -150,7 +154,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
 }
 
 /** O começo de uma leitura comprida no celular: umas dez linhas (16 px × 1,55). */
-const ALTURA_DO_COMECO = 248
+export const ALTURA_DO_COMECO = 248
 
 /** O tamanho da peça no texto guardado (as peças, juntas, recompõem o texto). */
 const tamanho = (p: Peca) => (p.tipo === 'ancora' ? p.partes.reduce((n, x) => n + x.texto.length, 0) : p.texto.length)
@@ -190,7 +194,7 @@ function PecaDoTexto({
     case 'texto':
       return (
         <span data-b={b}>
-          <Pedaco texto={peca.texto} b={b} />
+          <Pedaco texto={peca.texto} b={b} chamadas />
         </span>
       )
     case 'termo':

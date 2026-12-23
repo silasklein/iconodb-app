@@ -4,7 +4,7 @@
  * texto simples (o título da peça, a frase de «Citada em») usa `Italico`. As aspas do original ficam no texto, escondidas: as
  * posições das hipóteses contam com elas (src/hipoteses/selecao.ts). Num pacote sem a lista, o texto fica como está.
  */
-import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, Fragment, isValidElement, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { aoReabrir, executar } from '../banco/cliente'
 import { tabelaDoComum } from '../banco/consultas'
 import { listaDeItalico, trechosEmItalico, type ListaDeItalico, type TrechoEmItalico } from './italico'
@@ -120,11 +120,37 @@ function partes(texto: string, b: number, trechos: readonly TrechoEmItalico[]): 
   return <>{saida}</>
 }
 
-/** A peça do texto que começa em `b`. `mostrado`: o que aparece no lugar dela (a forma em uso de um termo): vai inteiro. */
-export function Pedaco({ texto, b, mostrado }: { texto: string; b: number; mostrado?: string }) {
+/**
+ * A peça do texto que começa em `b`. `mostrado`: o que aparece no lugar dela (a forma em uso de um termo): vai inteiro. `chamadas`:
+ * as chamadas de nota em `<sup>` (o texto da página da peça; na leitura do livro elas são links).
+ */
+export function Pedaco({ texto, b, mostrado, chamadas = false }: { texto: string; b: number; mostrado?: string; chamadas?: boolean }) {
   const trechos = useContext(Contexto)
   if (mostrado !== undefined && mostrado !== texto) return trechos.some((t) => t.inicio <= b && t.fim >= b + texto.length) ? <i>{mostrado}</i> : <>{mostrado}</>
-  return <>{trechos.length === 0 ? texto : partes(texto, b, trechos)}</>
+  const desenhado = trechos.length === 0 ? texto : partes(texto, b, trechos)
+  return <>{chamadas ? comChamadas(desenhado) : desenhado}</>
+}
+
+const SOBRESCRITOS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
+
+/**
+ * As chamadas de nota («visual⁵⁷») como na leitura do livro: os algarismos comuns num `<sup>` (23/12/2026). O texto guardado tem os
+ * sobrescritos, que muitas fontes desenham soltos («⁵ ⁷»); são tantos caracteres quantos eles, e as posições não mudam.
+ */
+function comChamadas(no: ReactNode): ReactNode {
+  if (typeof no !== 'string' || !/[⁰¹²³⁴⁵⁶⁷⁸⁹]/u.test(no)) {
+    if (isValidElement<{ children?: ReactNode }>(no) && no.type === Fragment && Array.isArray(no.props.children)) return no.props.children.map((f, i) => <Fragment key={i}>{comChamadas(f)}</Fragment>)
+    return no
+  }
+  return no.split(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/u).map((p, i) =>
+    i % 2 ? (
+      <sup key={i} className="chamada-de-nota">
+        {[...p].map((c) => SOBRESCRITOS.indexOf(c)).join('')}
+      </sup>
+    ) : (
+      p
+    ),
+  )
 }
 
 /** Um texto simples em português: o título da peça, o tipo no cartão. */

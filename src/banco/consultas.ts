@@ -1884,6 +1884,9 @@ export const temElementosNosFragmentos = () => temColunaDosNomes('elementos')
 /** O pacote tem os títulos como verbetes (`nome_na_inscricao.titulos`)? */
 export const temTitulosComoVerbetes = () => temColunaDosNomes('titulos')
 
+/** O pacote tem as palavras das traduções das inscrições (`palavra_na_inscricao`: «filha», «servo»; 23/12/2026)? */
+export const temPalavrasNasInscricoes = () => temTabelaDaCssl('palavra_na_inscricao')
+
 /** Os itens (todas as ligações dos registros da CSSL) com um nome que os verbetes alcançam; [] sem a camada dos nomes. */
 export async function itensDosNomes(glIds: readonly string[]): Promise<string[]> {
   if (glIds.length === 0 || !(await temNomesNoPacote())) return []
@@ -1898,7 +1901,14 @@ export async function itensDosNomes(glIds: readonly string[]): Promise<string[]>
          ${(await temTitulosComoVerbetes()) ? `OR EXISTS (SELECT 1 FROM json_each(coalesce(ni.titulos, '[]')) t WHERE t.value IN (SELECT value FROM json_each($ids)))` : ''}`,
     { $ids: JSON.stringify(glIds) },
   )
-  return linhas.map((l) => s(l.item_id)!).filter(Boolean)
+  const dasPalavras = (await temPalavrasNasInscricoes())
+    ? await executar<L>(
+        `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.palavra_na_inscricao p JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = p.uuid
+          WHERE p.gl_id IN (SELECT value FROM json_each($ids))`,
+        { $ids: JSON.stringify(glIds) },
+      )
+    : []
+  return [...new Set([...linhas, ...dasPalavras].map((l) => s(l.item_id)!).filter(Boolean))]
 }
 
 /** O que o formulário da inscrição de um objeto SKC escolhe: os nomes pessoais, os títulos e os elementos teofóricos do glossário. */
@@ -2587,7 +2597,13 @@ export async function verbete(glId: string): Promise<Verbete | null> {
              ${(await temTitulosComoVerbetes()) ? `OR EXISTS (SELECT 1 FROM json_each(coalesce(ni.titulos, '[]')) t WHERE t.value = $id)` : ''}`,
         { $id: glId },
       )
-      return linhas.map((x) => s(x.item_id))
+      const dasPalavras = (await temPalavrasNasInscricoes())
+        ? await executar<L>(
+            `SELECT DISTINCT l.item_id FROM ${ESQUEMA_DA_CSSL}.palavra_na_inscricao p JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = p.uuid WHERE p.gl_id = $id`,
+            { $id: glId },
+          )
+        : []
+      return [...new Set([...linhas, ...dasPalavras].map((x) => s(x.item_id)))]
     })(),
   ])
   const itens = [...hipoteses.map((h) => h.alvo.itemId), ...noSitio.map((x) => s(x.item_id)), ...daCssl.map((x) => s(x.item_id)), ...doNome].filter(

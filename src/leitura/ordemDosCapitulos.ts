@@ -78,6 +78,9 @@ export const abreviaturaDoCapitulo = (lingua: string): string => (lingua === 'de
  * nosso («K5.x11.x5», quase toda a MAQ II), que não aparece: no lugar dele, a página («Cap. 5 · p. 183»; 23/12/2026).
  */
 export function tituloDaSecao(localizador: string, caminho: readonly string[], lingua: string = 'de', pagina: number | null = null): string {
+  // as publicações do usuário (KLEIN): cada uma é um capítulo, com o ano e a letra («KC2026a.11.5.1» → «2026a · § 11.5.1»)
+  const publicacao = /^KC(\d{4}[a-z]?)(?:\.(.+))?$/.exec(localizador)
+  if (publicacao) return [publicacao[1], publicacao[2] ? `§ ${publicacao[2]}` : pagina !== null ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   const [comVolume, ...todas] = localizador.split('.')
   const resto = todas.filter((p) => !/^x\d+$/.test(p))
   // o livro de vários volumes leva o volume na frente do capítulo («II-K4.3» = vol. II, cap. 4, seção 3; o YAV)

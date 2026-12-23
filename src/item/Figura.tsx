@@ -281,7 +281,7 @@ function VozDaFiguraDoCapitulo({ item, credito, fechada }: { item: ItemDaFonte; 
  * «Discutida em N seções» à direita, com a frase de cada seção e o link a ela. Nas peças com descrição no catálogo, vem
  * depois da descrição.
  */
-export function VozDaPecaDoCapitulo({ item, fechada = false, junto = false }: { item: ItemDaFonte; fechada?: boolean; /** Dentro da leitura do mesmo livro (no celular, 22/12/2026): só a linha «Discutida em», sem repetir a sigla. */ junto?: boolean }) {
+export function VozDaPecaDoCapitulo({ item, fechada = false, junto = false, temLeitura = false }: { item: ItemDaFonte; fechada?: boolean; /** O livro já lê a peça, em cima: sem outra seção que a cite, nada (em vez da frase). */ temLeitura?: boolean; /** Dentro da leitura do mesmo livro (no celular, 22/12/2026): só a linha «Discutida em», sem repetir a sigla. */ junto?: boolean }) {
   const carga = useCarregar(() => secoesQueCitam(item.id), item.id)
   const livro = rotuloDoLivro(item.publicacao)
   const numero = item.origem.startsWith(`${livro} `) ? item.origem.slice(livro.length + 1) : item.origem
@@ -295,6 +295,7 @@ export function VozDaPecaDoCapitulo({ item, fechada = false, junto = false }: { 
         </div>
       </OrigemDosLinks>
     ) : null
+  if (temLeitura && carga.fase === 'ok' && carga.dados.length === 0) return null
   return (
     <OrigemDosLinks rotulo={item.origem}>
       <div className="leitura figura-voz" role="group" aria-label={`${item.origem}: discutida no texto`}>
