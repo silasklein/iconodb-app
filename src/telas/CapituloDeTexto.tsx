@@ -13,6 +13,7 @@ import { comModificador, temEntradaAnterior } from '../ui/useVoltar'
 import { LerNoCapitulo, textoDasPaginas, textoDePecas } from './LivroEmCapitulos'
 import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
 import { chaveDaObra, rotuloDaObra, tituloDoGrupo } from './obras'
+import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
 import { TrechoDaIntroducao } from './TrechosDaIntroducao'
 import './Grupo.css'
 import './Subcolecao.css'
@@ -37,7 +38,7 @@ export function CapituloDeTexto({ g }: { g: GrupoDetalhe }) {
   const titulo = pai ? rotuloDaSubcolecao(g.numero, g.titulo) : tituloDoGrupo(g).texto
   const estado = estadoDoGrupo(g.id, titulo, `${location.pathname}${location.search}`, pai !== null)
   const lista = g.citadas ?? []
-  const [primeiro] = g.introducao
+  const primeiro = comecoDaIntroducao(g.introducao)
 
   // vinda do capítulo, o link dele volta no histórico (como na subcoleção: sem laço no Voltar)
   const passos = pai ? passosAtePai(location.state, pai.id) : null

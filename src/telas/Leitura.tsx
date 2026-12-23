@@ -17,6 +17,7 @@ import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
 import { linksDaSecao } from '../leitura/linksDaSecao'
+import { linksDasObras } from '../leitura/listaDeLiteratura'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { paragrafosDaLeitura } from '../leitura/viradaDePagina'
 import { comLinhasDoLivro } from '../ui/linhasDoLivro'
@@ -479,7 +480,7 @@ function LinhaNaLingua({
   const texto = lingua === 'de' || semTraducao ? l.texto : l.portugues!
   const termos: readonly Termo[] = lingua === 'pt' && !semTraducao ? l.termos : NENHUM
   const comCitacoes = useComCitacoes()
-  const links = useMemo(() => comCitacoes(l.id, texto, linksDaLinha(texto, termos, referencias, sigla, volume)), [comCitacoes, l.id, texto, termos, referencias, sigla, volume])
+  const links = useMemo(() => comCitacoes(l.id, texto, l.obras ? linksDasObras(texto, l.obras) : linksDaLinha(texto, termos, referencias, sigla, volume)), [comCitacoes, l.id, l.obras, texto, termos, referencias, sigla, volume])
   const pecas = useMemo(() => pecasDoParagrafo(texto, { termos, links }), [texto, termos, links])
   const mapa = l.rotulo === 'Mapa'
   let pos = 0

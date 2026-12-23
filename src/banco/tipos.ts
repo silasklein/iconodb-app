@@ -812,7 +812,10 @@ export interface LinhaDaLeitura {
   estado: EstadoDaTraducao | null
   desatualizada: boolean
   /** O caminho de títulos do trecho (`TrechoDaFonte.caminho`; q6 da decisão 93); ausente ou null sem ele. */
+  /** O caminho de títulos do trecho (`TrechoDaFonte.caminho`; q6 da decisão 93); ausente ou null sem ele. */
   caminho?: string[] | null
+  /** As obras da lista «Literatur» (`src/leitura/listaDeLiteratura.ts`); ausente nos outros trechos. */
+  obras?: { bruto: string; bibId: string }[]
   /**
    * Só na legenda (`caption`, a linha «Mapa»): as entradas do catálogo (itemIds) cujos sítios o mapa do app mostra sob a linha,
    * as da parte do livro que a legenda abre (desenho «O IPIAO lido no formato do §», § 9).

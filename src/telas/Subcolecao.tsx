@@ -12,6 +12,7 @@ import { comModificador, temEntradaAnterior } from '../ui/useVoltar'
 import { numeroPtBr, textoDeObjetos as objetos } from '../ui/numero'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { caminhoNoGrupo, rotuloDaObra, tituloDoGrupo } from './obras'
+import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
 import { LerOsParagrafos, ParagrafosDaSecao, textoDeFiguras, textoDoIntervalo, tituloDaSecao } from './LivroEmParagrafos'
 import { AbbildungenDoGrupo, LerNoCapitulo, textoDaSubcolecaoAberta, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
@@ -161,7 +162,7 @@ function Introducao({ grupoId, numero, trechos }: { grupoId: string; numero: str
   const idRotulo = useId()
   const idTexto = useId()
   const leitura = useRotaDaLeitura(passoDoGrupo, grupoId)
-  const [primeiro] = trechos
+  const primeiro = comecoDaIntroducao(trechos)
   const lerNoLivro = leitura && <BotaoDaLeitura para={leitura} rotulo="Ler no livro" cheio />
   if (!primeiro) return lerNoLivro ? <div className="leitura-botoes subcolecao-botoes-sozinhos">{lerNoLivro}</div> : null
   return (
