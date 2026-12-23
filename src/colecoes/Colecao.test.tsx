@@ -65,7 +65,7 @@ describe('uma coleção SKC abre como grupo', () => {
 
   it('no celular tem Voltar às coleções e a lupa; no computador, a trilha', async () => {
     const { id } = await abrir('Voltar e trilha')
-    expect(screen.getByRole('link', { name: 'Voltar às coleções' })).toHaveAttribute('href', '#/colecoes')
+    expect(screen.getByRole('link', { name: 'Voltar às coleções' })).toHaveAttribute('href', '#/colecoes?obra=SKC')
     expect(screen.getByRole('link', { name: 'Buscar' })).toHaveAttribute('href', '#/busca')
     void id
   })
@@ -73,7 +73,7 @@ describe('uma coleção SKC abre como grupo', () => {
     instalarMatchMedia(1280)
     await abrir('Só a trilha')
     const trilha = screen.getByRole('navigation', { name: 'Trilha' })
-    expect(within(trilha).getByRole('link', { name: 'Coleções' })).toHaveAttribute('href', '/colecoes')
+    expect(within(trilha).getByRole('link', { name: 'Coleções' })).toHaveAttribute('href', '/colecoes?obra=SKC')
     expect(trilha).toHaveTextContent('SKC')
   })
 
@@ -94,7 +94,7 @@ describe('uma coleção SKC abre como grupo', () => {
   it('uma coleção que não existe avisa e leva às coleções', async () => {
     renderizarRota('/grupo/CO-naoexiste-1')
     expect(await screen.findByRole('status')).toHaveTextContent('Coleção não encontrada')
-    expect(screen.getByRole('link', { name: 'Ver as coleções' })).toHaveAttribute('href', '/colecoes')
+    expect(screen.getByRole('link', { name: 'Ver as coleções' })).toHaveAttribute('href', '/colecoes?obra=SKC')
   })
 
   it('sem objetos: estado vazio que diz como adicionar', async () => {

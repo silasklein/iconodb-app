@@ -207,7 +207,7 @@ test('o Voltar sempre chega ao Início: a seção aberta de um objeto, o capítu
   await entrar(page)
   // Início → Coleções → grupo → subcoleção → objeto → a subcoleção pelo caminho → o grupo de cima
   await page.getByRole('link', { name: /^Coleções/ }).first().click()
-  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: 'TESTE I', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: /^TESTE I / }).click()
   await page.getByRole('link', { name: /Animais de teste e figuras de prova/ }).click()
   await page.getByRole('region', { name: 'Subcoleções' }).getByRole('link', { name: /^1\.2–1\.3 / }).click()
   await page.getByRole('region', { name: 'Objetos da subcoleção' }).getByRole('link').first().click()

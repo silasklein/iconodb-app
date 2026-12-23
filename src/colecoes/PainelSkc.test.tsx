@@ -14,7 +14,7 @@ import { PainelSkc } from './PainelSkc'
 
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
 
-function abrir(url = '/colecoes') {
+function abrir(url = '/colecoes?obra=SKC') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <Colecoes />

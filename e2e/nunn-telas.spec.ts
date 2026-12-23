@@ -71,10 +71,10 @@ test('a figura (tela 3): «TESTEN Tf. 9,1», «Discutida em 2 seções» com o l
 test('as Coleções (tela 5 e 5b): os capítulos, «Ler o livro», o capítulo com o catálogo e o bloco com «Ler o bloco»', async ({ page }) => {
   await entrar(page)
   await page.goto('#/colecoes')
-  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: 'TESTEN', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: /^TESTEN / }).click()
   const cap3 = page.getByRole('link', { name: /3\. A glíptica-modelo/ })
-  await expect(cap3).toContainText('4 peças · 3 seções · catálogo Gl. 12–13a')
-  await expect(page.getByRole('link', { name: /Apêndice: sítios-modelo/ })).toContainText('2 sítios · pp. 208–209')
+  await expect(cap3).toContainText('4 peças')
+  await expect(page.getByRole('link', { name: /Apêndice: sítios-modelo/ })).toContainText('pp. 208–209')
   await expect(page.getByRole('link', { name: 'Ler o livro' })).toBeVisible()
   await semRolagemHorizontal(page, 'a aba da TESTEN')
 
@@ -98,9 +98,9 @@ test('as Coleções (tela 5 e 5b): os capítulos, «Ler o livro», o capítulo c
 test('as Abbildungen (Tarefa 25b): fora das peças, no bloco «Abbildungen» do capítulo e da seção, e a página com «TESTEN Abb. 1»', async ({ page }) => {
   await entrar(page)
   await page.goto('#/colecoes')
-  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: 'TESTEN', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: /^TESTEN / }).click()
   const cap2 = page.getByRole('link', { name: /2\. As terracotas-modelo/ })
-  await expect(cap2).toContainText('2 figuras · 2 seções · pp. 40–49')
+  await expect(cap2).toContainText('2 peças')
   await cap2.click()
   await expect(page.getByRole('heading', { level: 1, name: '2. As terracotas-modelo' })).toBeVisible()
   const pecas = page.getByRole('region', { name: 'Peças do capítulo' })
@@ -135,7 +135,7 @@ test('as Abbildungen (Tarefa 25b): fora das peças, no bloco «Abbildungen» do 
 test('o capítulo sem seções (o Apêndice; revisão, I1): pelo cartão da aba, a página do capítulo nos dois tamanhos', async ({ page }) => {
   await entrar(page)
   await page.goto('#/colecoes')
-  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: 'TESTEN', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: /^TESTEN / }).click()
   await page.getByRole('link', { name: /Apêndice: sítios-modelo/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Apêndice: sítios-modelo' })).toBeVisible()
   await expect(page.locator('.grupo-etiqueta')).toHaveText('TESTEN')

@@ -123,7 +123,7 @@ test('criar um objeto SKC com imagem: provisório sem internet, confirmado ao si
   await expect(page.getByRole('link', { name: /CA00005 · SKC/ }).first()).toBeVisible()
   await page.goto('#/busca?q=SKC%201')
   await expect(page.getByRole('link', { name: /CA00005 · SKC/ }).first()).toBeVisible()
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   const meus = page.getByRole('region', { name: 'Meus objetos' })
   await expect(meus.getByRole('link', { name: /CA00005/ })).toBeVisible()
   await expect(meus.getByRole('link', { name: /CA00005/ })).toContainText('SKC: 1')

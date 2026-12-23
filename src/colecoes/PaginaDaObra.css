@@ -1,0 +1,240 @@
+/* A página de uma obra: no computador, a obra à esquerda (fica à vista) e os capítulos à direita; no celular, em sequência. */
+.obra-cabeca {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 4px 24px 26px;
+}
+.obra-capa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 230px;
+}
+.obra-identidade h1 {
+  margin: 0;
+  font-size: 42px;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.obra-titulo {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.obra-autores {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--secundario);
+}
+.obra-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.icon-button.obra-ler {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  background: var(--texto);
+  color: var(--fundo);
+}
+.obra-volumes {
+  display: flex;
+  gap: 6px;
+}
+.obra-volumes a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 48px;
+  box-sizing: border-box;
+  border: 1px solid var(--controle);
+  border-radius: 6px;
+  color: var(--texto);
+  font-size: 16px;
+  text-decoration: none;
+}
+.obra-volumes a[aria-current='page'] {
+  border-color: var(--texto);
+  background: var(--texto);
+  color: var(--fundo);
+  font-weight: 600;
+}
+
+.obra-capitulos {
+  padding: 0 24px 40px;
+}
+.obra-capitulos h2 {
+  margin: 28px 0 10px;
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.obra-capitulos h2:first-child {
+  margin-top: 0;
+}
+.obra-grupos {
+  border-top: 2px solid var(--texto);
+}
+.obra-grupo {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  border-bottom: 1px solid var(--filete);
+  color: var(--texto);
+  text-decoration: none;
+}
+.obra-grupo-capa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88px;
+  box-sizing: border-box;
+  padding: 7px 0;
+}
+.obra-grupo-sem-figura {
+  font-size: 22px;
+  color: var(--secundario);
+}
+.obra-grupo-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 0;
+}
+.obra-grupo-nome {
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.obra-grupo-n {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--secundario);
+  font-variant-numeric: tabular-nums;
+}
+.obra-sitios .obra-grupo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.obra-sitios .obra-grupo-texto {
+  min-height: var(--alvo-toque);
+  justify-content: center;
+}
+@media (hover: hover) {
+  .obra-grupo:hover .obra-grupo-nome {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (min-width: 768px) {
+  .obra-pagina {
+    display: grid;
+    grid-template-columns: minmax(240px, 25%) minmax(0, 1fr);
+    align-items: start;
+  }
+  .obra-cabeca {
+    position: sticky;
+    top: 0;
+    gap: 22px;
+    padding: 24px 32px 32px 48px;
+  }
+  .obra-trilha {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--alvo-mouse);
+    margin-left: -5px;
+    font-size: 14px;
+    color: var(--secundario);
+    text-decoration: none;
+  }
+  .obra-trilha:hover {
+    color: var(--texto);
+  }
+  .obra-capa {
+    height: 220px;
+    justify-content: flex-start;
+  }
+  .obra-identidade h1 {
+    font-size: 48px;
+  }
+  .obra-acoes {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 10px 14px;
+  }
+  .obra-volumes {
+    gap: 4px;
+  }
+  .obra-volumes a {
+    min-width: 38px;
+    height: 48px;
+  }
+  .obra-corpo {
+    min-height: calc(100dvh - var(--barra-superior));
+    box-sizing: border-box;
+    padding-top: 32px;
+    border-left: 1px solid var(--filete);
+  }
+  .obra-capitulos {
+    padding: 0 48px 64px 40px;
+  }
+  .obra-capitulos h2 {
+    margin: 40px 0 14px;
+    font-size: 22px;
+  }
+  .obra-grupos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 26px 16px;
+    padding-top: 16px;
+  }
+  .obra-grupo {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    border-bottom: 0;
+  }
+  .obra-grupo-capa {
+    height: 168px;
+    padding: 12px;
+    border: 1px solid var(--filete);
+  }
+  .obra-grupo-texto {
+    padding: 0;
+  }
+  .obra-grupo-nome {
+    font-size: 16px;
+  }
+  .obra-sitios .obra-grupos {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0 28px;
+    padding-top: 0;
+  }
+  .obra-sitios .obra-grupo {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid var(--filete);
+  }
+  .obra-sitios .obra-grupo-capa {
+    height: 68px;
+    padding: 6px 0;
+    border: 0;
+  }
+  .obra-sitios .obra-grupo-nome {
+    font-size: 15px;
+  }
+}

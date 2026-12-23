@@ -201,11 +201,11 @@ export function NovoObjeto() {
     document.title = 'Novo objeto · IconoDB'
   }, [])
 
-  const aoVoltar = useVoltar('#/colecoes')
+  const aoVoltar = useVoltar('#/colecoes?obra=SKC')
   const f = form.ficha
   const botoes = (pe: boolean) => (
     <div className={pe ? 'novo-acoes-pe' : 'novo-acoes-topo'}>
-      <Link to="/colecoes" className="form-botao" onClick={aoVoltar}>
+      <Link to="/colecoes?obra=SKC" className="form-botao" onClick={aoVoltar}>
         Cancelar
       </Link>
       <button type="submit" className="form-botao form-botao-forte" aria-busy={salvando || undefined}>
@@ -421,7 +421,7 @@ export function NovoObjeto() {
     const numero = numeracao.porId.get(criado)?.numero
     return (
       <div className={`novo-objeto${computador ? ' novo-objeto-pc' : ''}`}>
-        <TopoDoCelular voltar={{ href: '#/colecoes', rotulo: 'Fechar (o rascunho fica guardado)' }} busca={false} />
+        <TopoDoCelular voltar={{ href: '#/colecoes?obra=SKC', rotulo: 'Fechar (o rascunho fica guardado)' }} busca={false} />
         <form onSubmit={(e) => void salvar(e)} noValidate aria-labelledby="novo-titulo">
           <header className="novo-cabecalho">
             <h1 id="novo-titulo">
@@ -466,12 +466,12 @@ export function NovoObjeto() {
 
   return (
     <div className={`novo-objeto${computador ? ' novo-objeto-pc' : ''}`}>
-      <TopoDoCelular voltar={{ href: '#/colecoes', rotulo: 'Fechar (o rascunho fica guardado)' }} busca={false} />
+      <TopoDoCelular voltar={{ href: '#/colecoes?obra=SKC', rotulo: 'Fechar (o rascunho fica guardado)' }} busca={false} />
       <form onSubmit={(e) => void salvar(e)} noValidate aria-labelledby="novo-titulo">
         <header className="novo-cabecalho">
           {computador && (
             <nav aria-label="Caminho" className="novo-caminho">
-              <Link to="/colecoes">Coleções · SKC · Meus objetos</Link>
+              <Link to="/colecoes?obra=SKC">Coleções · SKC · Meus objetos</Link>
             </nav>
           )}
           <div className="novo-cabecalho-linha">

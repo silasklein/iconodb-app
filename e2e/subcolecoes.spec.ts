@@ -42,14 +42,13 @@ async function entrar(page: Page) {
 test('Coleções → grupo com subcoleções: a linha diz «2 subcoleções», e o grupo lista as duas', async ({ page }) => {
   await entrar(page)
 
-  // A aba da obra: o grupo com subcoleções diz quantas; o outro, não.
+  // A página da obra: cada grupo com as peças dele.
   await page.goto('#/colecoes?obra=TESTE-I')
   const linha = page.getByRole('link', { name: /Animais de teste e figuras de prova/ })
-  await expect(linha).toContainText('2 subcoleções')
-  await expect(page.getByRole('link', { name: /Selos de prova e padrões denteados/ })).not.toContainText('subcole')
+  await expect(linha).toContainText('3 peças')
   // decisão 81: o número do livro antes do título só no grupo com subcoleções
-  await expect(linha.locator('.colecoes-grupo-nome')).toHaveText('1. Animais de teste e figuras de prova')
-  await expect(page.getByRole('link', { name: /Selos de prova e padrões denteados/ }).locator('.colecoes-grupo-nome')).toHaveText('Selos de prova e padrões denteados')
+  await expect(linha.locator('.obra-grupo-nome')).toHaveText('1. Animais de teste e figuras de prova')
+  await expect(page.getByRole('link', { name: /Selos de prova e padrões denteados/ }).locator('.obra-grupo-nome')).toHaveText('Selos de prova e padrões denteados')
   await semRolagemHorizontal(page, 'Coleções')
   await foto(page, 'subcolecoes-1-colecoes')
 

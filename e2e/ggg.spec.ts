@@ -27,16 +27,17 @@ async function noCaminhoDaSecao(page: Page) {
   else await expect(page.getByText('TESTEG · Seção 1')).toBeVisible()
 }
 
-test('Coleções: a aba do livro, o capítulo com «Ler o capítulo», a seção com «Ler a seção» e os §§ em sequência', async ({ page }) => {
+test('Coleções: a Estante, a página do livro, o capítulo com «Ler o capítulo», a seção com «Ler a seção» e os §§ em sequência', async ({ page }) => {
   await entrar(page)
   await page.goto('#/colecoes')
   const abas = page.getByRole('navigation', { name: 'Obras' })
-  // a tradução (TESTEGEN) não é aba; o livro em capítulos (TESTEN, pacote 12) vem depois do livro em parágrafos
-  await expect(abas.getByRole('link')).toHaveText(['SKC', 'TESTE I', 'TESTEG', 'TESTEN'])
-  await abas.getByRole('link', { name: 'TESTEG' }).click()
+  // a tradução (TESTEGEN) não é obra da Estante; o livro em capítulos (TESTEN, pacote 12) vem depois do livro em parágrafos
+  await expect(abas.locator('.estante-sigla')).toHaveText(['SKC', 'TESTE I', 'TESTEG', 'TESTEN'])
+  await semRolagemHorizontal(page, 'a Estante')
+  await abas.getByRole('link', { name: /^TESTEG / }).click()
   const capitulo = page.getByRole('link', { name: /I\. Época de teste e imagens de prova/ })
-  await expect(capitulo).toContainText('3 figuras · 1 seção · §§ 1–3')
-  await semRolagemHorizontal(page, 'a aba do livro')
+  await expect(capitulo).toContainText('3 peças')
+  await semRolagemHorizontal(page, 'a página do livro')
   await capitulo.click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'I. Época de teste e imagens de prova' })).toBeVisible()

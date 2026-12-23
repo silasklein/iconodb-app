@@ -1,0 +1,90 @@
+/* A Estante: uma parede de quadros brancos com um fio entre eles. No celular, dois por linha, de borda a borda. */
+.estante {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 2px solid var(--texto);
+}
+.estante-obra {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 14px 16px 14px;
+  border-bottom: 1px solid var(--filete);
+  color: var(--texto);
+  text-decoration: none;
+}
+.estante-obra:nth-child(odd) {
+  border-right: 1px solid var(--filete);
+}
+.estante-capa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 148px;
+  margin-bottom: 12px;
+}
+.estante-capa .miniatura-imagem {
+  transition: transform 0.18s ease-out;
+}
+.estante-sigla {
+  font-family: var(--fonte-titulo);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.estante-apoio {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--secundario);
+}
+.estante-apoio .codigo {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.estante-obra:focus-visible {
+  position: relative;
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .estante-obra:hover .miniatura-imagem {
+    transform: scale(1.04);
+  }
+  .estante-obra:hover .estante-sigla {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .estante-capa .miniatura-imagem {
+    transition: none;
+  }
+}
+@media (min-width: 768px) {
+  .estante {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    margin: 0 48px 64px;
+    padding: 0 1px 1px 0;
+  }
+  .estante-obra,
+  .estante-obra:nth-child(odd) {
+    margin: 0 -1px -1px 0;
+    border: 1px solid var(--filete);
+    border-top-width: 0;
+  }
+  .estante-capa {
+    height: 176px;
+  }
+}
+@media (min-width: 1200px) {
+  .estante {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}

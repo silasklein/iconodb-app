@@ -94,9 +94,9 @@ test('entrar, preparar, consultar e, sem internet, abrir de novo', async ({ page
   await page.goto('#/colecoes')
   await semRolagemHorizontal(page, 'Coleções')
   // pacote 11: o livro em parágrafos (TESTEG) é outra aba; esta é a do TESTE I
-  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: 'TESTE I', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: /^TESTE I / }).click()
   await semRolagemHorizontal(page, 'Coleções de uma obra')
-  await page.locator('a.colecoes-grupo').first().click()
+  await page.locator('a.obra-grupo').first().click()
   const grade = page.getByRole('region', { name: 'Objetos do grupo' })
   await expect(grade.getByRole('link', { name: /CA0000/ }).first()).toBeVisible()
   await semRolagemHorizontal(page, 'Grupo')

@@ -82,6 +82,15 @@ const GLIFOS = {
       <rect x="13" y="13" width="7" height="7" />
     </>
   ),
+  /** Os períodos das obras (Coleções): uma linha por obra, quanto dela é de cada período (23/12/2026). */
+  periodos: (
+    <>
+      <path d="M5 20v-5" />
+      <path d="M10 20V8" />
+      <path d="M15 20V4" />
+      <path d="M20 20v-8" />
+    </>
+  ),
   /** Glossário: o dicionário fechado, com o A (PC-*). */
   glossario: (
     <>

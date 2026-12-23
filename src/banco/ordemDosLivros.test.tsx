@@ -41,13 +41,13 @@ describe('a ordem dos livros (catálogos, livros em parágrafos, traduções)', 
     expect((await publicacoesAbertas()).map((p) => p.sigla)).toEqual(['TESTE', 'TESTEG', 'TESTEGEN'])
   })
 
-  it('as abas das Coleções: SKC, o catálogo, o livro em parágrafos', async () => {
+  it('a Estante das Coleções: SKC, o catálogo, o livro em parágrafos', async () => {
     render(
       <MemoryRouter initialEntries={['/colecoes']}>
         <Colecoes />
       </MemoryRouter>,
     )
-    const abas = screen.getByRole('navigation', { name: 'Obras' })
+    const abas = await screen.findByRole('navigation', { name: 'Obras' })
     await waitFor(() => expect(within(abas).getAllByRole('link')).toHaveLength(3))
     expect(within(abas).getAllByRole('link').map((a) => a.textContent)).toEqual([expect.stringContaining('SKC'), expect.stringContaining('TESTE I'), expect.stringContaining('TESTEG')])
   })

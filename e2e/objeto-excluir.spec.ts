@@ -143,7 +143,7 @@ test('excluir o objeto SKC: a confirmação no lugar, o aviso, o que some e o qu
   await foto(page, 'excluir-objeto-3-depois', aviso)
 
   // 5. O objeto some de Meus objetos, da coleção e da busca; a nota fica em Minhas notas com o alvo «(excluído)».
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   const meus = page.getByRole('region', { name: 'Meus objetos' })
   await expect(meus.getByRole('link', { name: /Novo objeto/ })).toBeVisible()
   await expect(meus).not.toContainText('CA00005')
@@ -171,7 +171,7 @@ test('excluir o objeto SKC: a confirmação no lugar, o aviso, o que some e o qu
   await expect(page.getByRole('button', { name: 'Excluir o objeto' })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Objeto excluído.' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Leituras' })).toContainText('Nota sintética sobre o selo.')
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   await expect(page.getByRole('region', { name: 'Meus objetos' }).getByRole('link', { name: /CA00005/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Selos de excluir/ })).toContainText('1')
 

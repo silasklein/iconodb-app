@@ -108,7 +108,7 @@ test('E-16: erro do Dropbox sem texto técnico na tela, com «Copiar detalhes»;
 
   // No computador, o mesmo botão no painel preso ao ícone da barra (m-7): o texto técnico fica fora da tela, e o aviso aparece no painel.
   if (!celular(page)) {
-    await page.goto('#/colecoes')
+    await page.goto('#/colecoes?obra=SKC')
     await page.locator('button[aria-haspopup="dialog"][aria-keyshortcuts]').click()
     const painel = page.getByRole('dialog', { name: 'Sincronização · Dropbox' })
     await expect(painel).toBeVisible()

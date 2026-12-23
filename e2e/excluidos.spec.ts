@@ -113,7 +113,7 @@ test('Excluídos: a lista por tipo, a aprovação antes de restaurar, Cancelar n
   await novaColecao(page, 'Coleção de teste para excluir')
 
   // 2. Excluir a coleção pela página dela.
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   await page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Coleção de teste para excluir/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Coleção de teste para excluir' })).toBeVisible()
   await page.getByRole('button', { name: 'Excluir coleção' }).click()
@@ -218,7 +218,7 @@ test('Excluídos: a lista por tipo, a aprovação antes de restaurar, Cancelar n
   await expect(page).toHaveURL(new RegExp(`${endereco.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))
   await expect(page.getByRole('button', { name: 'Excluir o objeto' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Leituras' })).toContainText('Nota sintética sobre o selo.')
-  await page.goto('#/colecoes')
+  await page.goto('#/colecoes?obra=SKC')
   await expect(page.getByRole('region', { name: 'Minhas coleções' }).getByRole('link', { name: /Selos para comparar/ })).toContainText('1')
 
   // 9. Restaurar o resto, cada um com a sua aprovação; vazia, a tela diz que não há nada.

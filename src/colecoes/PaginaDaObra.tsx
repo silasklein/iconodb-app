@@ -1,0 +1,159 @@
+import { Fragment, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { estadoDoGrupo } from '../app/origem'
+import { primeiraPecaDaCssl, type Grupo } from '../banco/consultas'
+import { obrasDeLeitura } from '../banco/leitura'
+import { caminhoDoParagrafo } from '../banco/paragrafos'
+import { textoDasPaginas, textoDePecas, pecasDe, useResumoDosCapitulos } from '../telas/LivroEmCapitulos'
+import { textoDoIntervalo } from '../telas/LivroEmParagrafos'
+import { tituloDoGrupo } from '../telas/obras'
+import { Icon } from '../ui/Icon'
+import { Miniatura } from '../ui/Miniatura'
+import { useBreakpoint } from '../ui/useBreakpoint'
+import { useCarregar } from '../ui/useCarregar'
+import { caminhoDaObra, type Obra, type ObraNaTela } from './obrasNaTela'
+import '../ui/Tooltip.css'
+import '../ui/IconButton.css'
+import './PaginaDaObra.css'
+
+/**
+ * A página de uma obra nas Coleções (o desenho «depois do clique», aprovado em 23/12/2026, 17:44): o desenho da obra, a sigla, o
+ * título publicado, os autores e o ano, o livro aberto (ler), os volumes, e os capítulos com uma imagem cada.
+ */
+export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; volumes: readonly Obra[]; children: ReactNode }) {
+  const computador = useBreakpoint() === 'computador'
+  const ler = useLerAObra(obra)
+  const { ficha } = obra
+  const autores = [ficha?.autores.join('; '), obra.chave === 'CSSL' ? obra.apoio.replace(/^Selos, /, '') : null, obra.ano].filter(Boolean).join(' · ')
+  return (
+    <div className="obra-pagina">
+      <header className="obra-cabeca">
+        {computador && (
+          <Link className="obra-trilha hit" to="/colecoes">
+            <Icon name="voltar" size={18} />
+            Coleções
+          </Link>
+        )}
+        <div className="obra-capa" aria-hidden="true">
+          {obra.capa && <Miniatura caminho={obra.capa} alt="" />}
+        </div>
+        <div className="obra-identidade">
+          <h1>{obra.rotulo}</h1>
+          {ficha?.titulo && (
+            <p className="obra-titulo" lang={ficha.lingua}>
+              {semQuebraNosSinais(ficha.titulo)}
+            </p>
+          )}
+          {autores && <p className="obra-autores">{autores}</p>}
+        </div>
+        {(ler || volumes.length > 1) && (
+          <div className="obra-acoes">
+            {ler && (
+              <Link className="icon-button obra-ler tip-start" to={ler.para} state={ler.estado} aria-label={ler.rotulo} data-tip="Ler o livro">
+                <Icon name="livro" size={24} />
+              </Link>
+            )}
+            {volumes.length > 1 && (
+              <nav className="obra-volumes" aria-label="Volumes">
+                {volumes.map((v) => (
+                  <Link key={v.chave} to={caminhoDaObra(v.chave)} replace aria-label={v.rotulo} aria-current={v.chave === obra.chave ? 'page' : undefined}>
+                    {v.volume}
+                  </Link>
+                ))}
+              </nav>
+            )}
+          </div>
+        )}
+      </header>
+      <div className="obra-corpo">{children}</div>
+    </div>
+  )
+}
+
+/** O espaço francês antes de «:» e de «»», e depois de «: a linha não quebra nele. */
+const semQuebraNosSinais = (t: string) => t.replace(/ ([»:;?!])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
+
+interface Leitura {
+  para: string
+  rotulo: string
+  estado?: unknown
+}
+
+/**
+ * «Ler o livro»: o 1º passo da leitura do volume, o 1º § do livro em parágrafos, ou a 1ª peça da CSSL (as setas dela seguem de sítio
+ * em sítio). Sem «Continuar» (pedido do usuário de 18/12/2026, 12:39). Fora das obras de leitura, nada.
+ */
+function useLerAObra(obra: ObraNaTela): Leitura | null {
+  const [g] = obra.grupos
+  const carga = useCarregar(async (): Promise<Leitura | null> => {
+    if (!g || g.publicacao === 'KLEIN') return null
+    if (obra.chave === 'CSSL') {
+      const p = await primeiraPecaDaCssl()
+      return p
+        ? {
+            para: `/item/${encodeURIComponent(p.numero)}`,
+            rotulo: 'Ler o livro: uma peça por vez, de sítio em sítio',
+            estado: estadoDoGrupo(p.grupoId, p.titulo, `/grupo/${encodeURIComponent(p.grupoId)}`),
+          }
+        : null
+    }
+    const paragrafos = obra.grupos.flatMap((x) => (x.paragrafos ? [x.paragrafos.primeiro] : []))
+    if (paragrafos.length > 0) return { para: caminhoDoParagrafo(g.publicacao, Math.min(...paragrafos)), rotulo: 'Ler o livro' }
+    const doVolume = (await obrasDeLeitura()).find((o) => o.sigla === g.publicacao)?.volumes.find((v) => v.volume === g.volume)
+    return doVolume ? { para: doVolume.primeiro, rotulo: 'Ler o livro' } : null
+  }, `${obra.chave}|${obra.grupos.length}`)
+  return carga.fase === 'ok' ? carga.dados : null
+}
+
+const SEM_PERIODO = 'Sem período'
+
+/**
+ * Os grupos da obra de catálogo por período, na ordem do livro. O livro em parágrafos ou em capítulos e a CSSL ficam numa seção só,
+ * sem título: o capítulo já é a época (Tarefa 26, tela 3).
+ */
+function porPeriodo(lista: readonly Grupo[]): { periodo: string | null; grupos: Grupo[] }[] {
+  if (lista.some((g) => g.paragrafos || g.emCapitulos || g.publicacao === 'CSSL') || lista.every((g) => g.periodo === null)) return [{ periodo: null, grupos: [...lista] }]
+  const secoes = new Map<string, Grupo[]>()
+  for (const g of lista) {
+    const periodo = g.periodo ?? SEM_PERIODO
+    secoes.set(periodo, [...(secoes.get(periodo) ?? []), g])
+  }
+  return [...secoes].map(([periodo, grupos]) => ({ periodo, grupos }))
+}
+
+/** Os capítulos (ou grupos) da obra, cada um com uma imagem dele; a CSSL, os sítios em linhas (são mais de duzentos). */
+export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
+  const computador = useBreakpoint() === 'computador'
+  const resumo = useResumoDosCapitulos(obra.grupos.some((g) => g.emCapitulos) ? obra.grupos[0]!.publicacao : '')
+  const cssl = obra.chave === 'CSSL'
+  const contagem = (g: Grupo): string => {
+    const r = resumo.get(g.id)
+    if (r) return pecasDe(r) > 0 ? textoDePecas(pecasDe(r)) : r.paginas ? textoDasPaginas(r.paginas) : ''
+    if (g.objetos > 0 || !g.paragrafos) return g.emCapitulos ? '' : textoDePecas(g.objetos)
+    return textoDoIntervalo(g.paragrafos)
+  }
+  return (
+    <section className={cssl ? 'obra-capitulos obra-sitios' : 'obra-capitulos'} aria-label={cssl ? `Sítios de ${obra.rotulo}` : `Capítulos de ${obra.rotulo}`}>
+      {porPeriodo(obra.grupos).map((p) => (
+        <Fragment key={p.periodo ?? ''}>
+          {p.periodo !== null && <h2>{p.periodo}</h2>}
+          <div className="obra-grupos">
+            {p.grupos.map((g) => (
+              <Link key={g.id} className="obra-grupo" to={`/grupo/${encodeURIComponent(g.id)}`}>
+                {(!cssl || computador) && (
+                  <span className="obra-grupo-capa" aria-hidden="true">
+                    {g.capa ? <Miniatura caminho={g.capa.miniatura} alt="" /> : <span className="obra-grupo-sem-figura">§</span>}
+                  </span>
+                )}
+                <span className="obra-grupo-texto">
+                  <span className="obra-grupo-nome">{tituloDoGrupo(g).texto}</span>
+                  <span className="obra-grupo-n">{contagem(g)}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </Fragment>
+      ))}
+    </section>
+  )
+}
