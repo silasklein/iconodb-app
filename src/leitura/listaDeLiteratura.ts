@@ -1,0 +1,30 @@
+/**
+ * As listas «Literatur» que abrem os capítulos e as seções do IPIAO (trechos `PA-IPIAO-<página>-lit-<n>`; aprovado em 23/12/2026):
+ * cada obra da lista abre a página dela na Bibliografia, e o resumo de um capítulo é o começo do texto, não a lista.
+ */
+import type { LinkNoTexto } from '../item/trechos'
+
+/** Uma obra citada na lista, como impressa, na ordem do livro. */
+export interface ObraDaLista {
+  bruto: string
+  bibId: string
+}
+
+export const ehListaDeLiteratura = (trechoId: string): boolean => /-lit-\d+$/.test(trechoId)
+
+/** O trecho que resume a introdução: o primeiro que não é uma lista (ou a lista, quando só há ela). */
+export const comecoDaIntroducao = <T extends { id: string }>(trechos: readonly T[]): T | undefined => trechos.find((t) => !ehListaDeLiteratura(t.id)) ?? trechos[0]
+
+/** Os links das obras no texto da lista, o original ou o português: as citações vêm na ordem, e cada uma se procura depois da anterior. */
+export function linksDasObras(texto: string, obras: readonly ObraDaLista[]): LinkNoTexto[] {
+  const links: LinkNoTexto[] = []
+  let desde = 0
+  for (const { bruto, bibId } of obras) {
+    const citacao = bruto.split(/\s*:/)[0]!
+    const inicio = texto.indexOf(citacao, desde)
+    if (inicio < 0) continue
+    desde = inicio + citacao.length
+    links.push({ inicio, fim: desde, destino: `/obra/${encodeURIComponent(bibId)}`, rotulo: `Abrir ${citacao} na bibliografia` })
+  }
+  return links
+}

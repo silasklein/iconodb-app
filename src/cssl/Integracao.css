@@ -101,6 +101,9 @@
 .cssl-citadas .cssl-fontes-titulo {
   margin-bottom: 12px;
 }
+.cssl-citadas .bibliografia-obra > .bibliografia-chicago {
+  color: var(--secundario);
+}
 .cssl-fontes-titulo {
   margin: 0 0 4px;
   font-size: 13px;

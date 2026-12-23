@@ -1,0 +1,36 @@
+import { comecoDaIntroducao, ehListaDeLiteratura, linksDasObras } from './listaDeLiteratura'
+
+it('a lista é o trecho com «-lit-» no id', () => {
+  expect(ehListaDeLiteratura('PA-TESTE-I.S.11-lit-1')).toBe(true)
+  expect(ehListaDeLiteratura('PA-TESTE-I.S.11-txt-1')).toBe(false)
+})
+
+it('o resumo é o primeiro trecho que não é a lista; só com a lista, ela', () => {
+  const lista = { id: 'PA-TESTE-I.S.11-lit-1' }
+  const texto = { id: 'PA-TESTE-I.S.11-ovw-1' }
+  expect(comecoDaIntroducao([lista, texto])).toBe(texto)
+  expect(comecoDaIntroducao([lista])).toBe(lista)
+  expect(comecoDaIntroducao([])).toBeUndefined()
+})
+
+describe('os links das obras', () => {
+  const obras = [
+    { bruto: 'Fulano ²1965', bibId: 'BIB-000001' },
+    { bruto: '1965a', bibId: 'BIB-000002' },
+    { bruto: 'Beltrano 1990: 295-548', bibId: 'BIB-000003' },
+  ]
+  it('ligam o autor e o ano, sem as páginas, no original e no português', () => {
+    for (const texto of ['Literatur: Fulano ²1965; 1965a; vgl. Beltrano 1990: 295-548.', 'Literatura: Fulano ²1965; 1965a; cf. Beltrano 1990: 295-548.']) {
+      expect(linksDasObras(texto, obras).map((l) => [texto.slice(l.inicio, l.fim), l.destino])).toEqual([
+        ['Fulano ²1965', '/obra/BIB-000001'],
+        ['1965a', '/obra/BIB-000002'],
+        ['Beltrano 1990', '/obra/BIB-000003'],
+      ])
+    }
+  })
+  it('a obra repetida liga as duas vezes; a que não está no texto não liga nada', () => {
+    const texto = 'Literatura: Fulano 1965; Beltrano 1990; Fulano 1965.'
+    const f = { bruto: 'Fulano 1965', bibId: 'BIB-000001' }
+    expect(linksDasObras(texto, [f, { bruto: 'Sicrano 1970', bibId: 'BIB-000009' }, f]).map((l) => l.inicio)).toEqual([12, 40])
+  })
+})

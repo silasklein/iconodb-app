@@ -7,6 +7,7 @@
  * (`livrosEmParagrafos`) e não é tradução (`publication.translation_of`). Os trechos do volume são os de locator `<vol>.S.<p>`
  * e kind `running_text`, `period_overview` ou `caption`; as entradas, as do catálogo do volume.
  */
+import { ehListaDeLiteratura } from '../leitura/listaDeLiteratura'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
 import { linguaDaObra } from './linguas'
 import {
@@ -516,6 +517,10 @@ const SQL_TRECHOS = (esq: string, caminho = 'NULL') => `
   SELECT p.id, p.kind, p.ordinal, p.text, p.translation_state, p.translation_stale, r.texto, r.termos, ${caminho} AS heading_path
   FROM ${esq}.passage p LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id WHERE p.id IN ${EM_IDS}`
 
+/** As obras das listas «Literatur», na ordem do livro. */
+const SQL_OBRAS_DAS_LISTAS = (esq: string) => `
+  SELECT passage_id, raw, bib_entry_id FROM ${esq}.bib_ref WHERE passage_id IN ${EM_IDS} AND bib_entry_id IS NOT NULL ORDER BY id`
+
 const SQL_DESCRICOES = (esq: string) => `
   SELECT p.id, p.kind, p.ordinal, p.text, p.translation_state, p.translation_stale, r.texto, r.termos
   FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
@@ -528,9 +533,14 @@ const porOrdinal = (a: L, b: L) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0) || 
 async function linhasDoTexto(ordem: OrdemDaObra, trechos: readonly string[]): Promise<LinhaDaLeitura[]> {
   const linhas = await executar<L>(SQL_TRECHOS(ordem.esquema, ordem.colunaDoCaminho), { $ids: ids(trechos) })
   const porId = new Map(linhas.map((l) => [s(l.id)!, l]))
+  const listas = trechos.filter(ehListaDeLiteratura)
+  const citadas = listas.length > 0 ? await executar<L>(SQL_OBRAS_DAS_LISTAS(ordem.esquema), { $ids: ids(listas) }) : []
   return trechos.flatMap((id) => {
     const l = porId.get(id)
-    return l ? [linhaDoTrecho(l, l.kind === 'caption' ? ROTULO_DA_LEGENDA : null, ordem.sigla)] : []
+    if (!l) return []
+    const linha = linhaDoTrecho(l, l.kind === 'caption' ? ROTULO_DA_LEGENDA : null, ordem.sigla)
+    const obras = citadas.flatMap((c) => (s(c.passage_id) === id ? [{ bruto: s(c.raw)!, bibId: s(c.bib_entry_id)! }] : []))
+    return [obras.length > 0 ? { ...linha, obras } : linha]
   })
 }
 

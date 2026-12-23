@@ -18,6 +18,7 @@ import { numeroPtBr, textoDeObjetos as objetos } from '../ui/numero'
 import { CapituloDeTexto } from './CapituloDeTexto'
 import { GrupoDividido } from './GrupoDividido'
 import { Subcolecao } from './Subcolecao'
+import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
 import { caminhoNoGrupo, chaveDaObra, rotuloDaObra, rotuloDaSubcolecao, tituloDoGrupo } from './obras'
 import { LerOsParagrafos, numeroDaSecao, rotuloDaSecaoNaLista, rotuloDoCapitulo, textoDeFiguras, textoDoIntervalo } from './LivroEmParagrafos'
@@ -219,14 +220,14 @@ function GrupoDoPacote({ id }: { id: string }) {
 }
 
 /**
- * A introdução: o resumo é o primeiro trecho; «Ler a introdução» abre todos, um parágrafo cada (schema 9: os trechos de
+ * A introdução: o resumo é o primeiro trecho do texto (não a lista «Literatur»); «Ler a introdução» abre todos, um parágrafo cada (schema 9: os trechos de
  * `author_group_passage`; antes, só o `intro_passage_id`). Sem trechos, nem resumo nem botão.
  * Ao lado, «Ler no livro» (Tarefa 5 da leitura, desenho 3) abre o 1º passo do grupo na leitura da obra de catálogo; ele
  * aparece também no grupo sem introdução, quando o grupo tem passo.
  */
 function Introducao({ g, lendo, aoAlternar }: { g: GrupoDetalhe; lendo: boolean; aoAlternar: () => void }) {
   const leitura = useRotaDaLeitura(passoDoGrupo, g.id)
-  const [primeiro] = g.introducao
+  const primeiro = comecoDaIntroducao(g.introducao)
   if (!primeiro && !leitura) return null
   return (
     <>
