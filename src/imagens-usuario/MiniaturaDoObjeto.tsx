@@ -1,12 +1,13 @@
 /**
  * A miniatura de um objeto nas grades (grupo, busca, coleções, sugestões). A ordem das imagens escolhida pela pessoa
  * (27/11/2026) vem primeiro: a primeira dela é a capa. Sem ordem, "Usar como principal" (decisão 33): se o objeto tem uma
- * imagem do usuário marcada como principal, ela é a capa; senão, a miniatura do livro.
+ * imagem do usuário marcada como principal, ela é a capa; senão, a miniatura do livro. A peça lida numa publicação do próprio
+ * usuário mostra o desenho do artigo (23/12/2026), até ele escolher outro lugar para esse desenho.
  */
 import { useCallback } from 'react'
 import { useEstado, type Estado } from '../usuario/estado'
 import { Miniatura, MSG_IMAGEM_OFFLINE } from '../ui/Miniatura'
-import { useCapaDaOrdem } from './ordem'
+import { capaDaMinhaPublicacao, useCapaDaOrdem } from './ordem'
 import { principalDoObjeto } from './registro'
 import { useUrlDoUsuario } from './urls'
 
@@ -23,6 +24,8 @@ interface Props {
 export function MiniaturaDoObjeto({ numero, caminho, alt, semFigura = false }: Props) {
   const principal = useEstado(useCallback((e: Estado) => principalDoObjeto(e, numero), [numero]))
   const capa = useCapaDaOrdem(numero)
+  const doMeuArtigo = useEstado(useCallback((e: Estado) => capaDaMinhaPublicacao(e, numero, caminho), [numero, caminho]))
+  if (doMeuArtigo) return <Miniatura caminho={caminho} alt={alt} />
   if (capa === undefined) return <span className="miniatura-aviso" aria-hidden="true" />
   if (capa?.tipo === 'usuario') return <MiniaturaDoUsuario id={capa.id} alt={alt} />
   if (capa?.tipo === 'pacote') return <Miniatura caminho={capa.caminho} alt={alt} />

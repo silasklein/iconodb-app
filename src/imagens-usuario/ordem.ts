@@ -9,7 +9,9 @@
  *   op "excluir": volta à ordem padrão (a das regras: o desenho primeiro, depois as da CSSL, depois as do usuário).
  *
  * Na tela, as imagens da lista vêm primeiro, na ordem dela; as que a lista não tem (uma imagem nova, um pacote novo) vêm
- * depois, na ordem padrão. Um id da lista que o objeto não tem mais é ignorado.
+ * depois, na ordem padrão. Um id da lista que o objeto não tem mais é ignorado. A exceção são as imagens das publicações do
+ * próprio usuário (regra dele de 23/12/2026: a peça abre sempre no desenho do artigo dele): enquanto a lista não as tem, elas
+ * vêm antes dela; depois que ele as põe num lugar, vale o lugar.
  *
  * As imagens removidas (pedido do usuário de 05/12/2026: muitos objetos têm o mesmo desenho duas vezes, o da CSSL e o do
  * IPIAO, e a pessoa decide depois qual fica): o campo `ocultas` do mesmo registro, a lista dos ids que não aparecem no
@@ -19,6 +21,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { miniaturaDaImagemDoLivro } from '../banco/consultas'
 import { miniaturaDaImagemDaCssl } from '../cssl/consultas'
+import { eImagemDasMinhasPublicacoes } from '../cssl/ordem'
 import { estadoAtual, registrarVarios, useEstado } from '../usuario/estado'
 import type { Estado } from '../usuario/fusao'
 import { imagensDoObjeto } from './registro'
@@ -78,7 +81,9 @@ export function aplicarOrdem<T extends { id: string; ordinal: number }>(imagens:
   })
   const escolhidas = imagens.filter((i) => posicao.has(i.id)).sort((a, b) => posicao.get(a.id)! - posicao.get(b.id)!)
   const resto = imagens.filter((i) => !posicao.has(i.id))
-  return [...escolhidas, ...resto].map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
+  // a publicação do usuário que chegou depois da escolha (a primeira da ordem padrão é o desenho dela; src/cssl/ordem.ts)
+  const minhas = imagens[0] && eImagemDasMinhasPublicacoes(imagens[0]) && !posicao.has(imagens[0].id) ? resto.filter(eImagemDasMinhasPublicacoes) : []
+  return [...minhas, ...escolhidas, ...resto.filter((i) => !minhas.includes(i))].map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
 }
 
 /**
@@ -158,6 +163,15 @@ export function primeiraDaOrdem(estado: Estado, alvo: string): string | null {
   const vivas = new Set(imagensDoObjeto(estado, alvo).map((i) => i.id))
   const fora = new Set(ocultasDoObjeto(estado, alvo))
   return ordem.find((id) => !fora.has(id) && (!id.startsWith('IM-') || vivas.has(id))) ?? null
+}
+
+/**
+ * A miniatura `caminho` (a de sempre) é a de uma publicação do usuário, e a ordem que ele escolheu ainda não tem imagem dela:
+ * a capa é essa, como na página da peça (`aplicarOrdem`).
+ */
+export function capaDaMinhaPublicacao(estado: Estado, alvo: string, caminho: string | null): boolean {
+  if (!caminho || !/(?:^|\/)imagens\/KLEIN\//.test(caminho)) return false
+  return !(ordemDoObjeto(estado, alvo) ?? []).some((id) => eImagemDasMinhasPublicacoes({ id }))
 }
 
 /**
