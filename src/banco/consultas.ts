@@ -281,6 +281,16 @@ function tipoCurto(texto: string | null): string | null {
   return primeira.replace(/\.$/, '').trim() || null
 }
 
+/**
+ * O nome das peças dos catálogos de modelos (`object_title`, plano 4 de 23/12/2026): a classe do livro se repete em dezenas de
+ * peças («Modelos de naos, Tipo 5…»), e o título diz o que a peça é e de onde vem. Vazio num pacote sem a tabela.
+ */
+async function titulosDasPecas(numeros: readonly string[]): Promise<Map<string, string>> {
+  if (numeros.length === 0 || !(await tabelaDoComum('object_title'))) return new Map()
+  const linhas = await executar<L>(`SELECT object_id, pt FROM main.object_title WHERE object_id IN ${EM_IDS}`, { $ids: ids(numeros) })
+  return new Map(linhas.map((l) => [s(l.object_id)!, s(l.pt)!]))
+}
+
 /** Ordem das fontes: publicação na ordem de `publicacoesAbertas()` (catálogos, livros em parágrafos, traduções), catálogo antes das figuras, número, sufixo. */
 async function comparadorDeFonte(): Promise<(a: L, b: L) => number> {
   const ordemPub = new Map((await publicacoesAbertas()).map((p, i) => [p.sigla, i]))
@@ -710,6 +720,7 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
     linhas.sort(await comparadorDeFonte())
   }
   const [numeros, emCapitulos] = await Promise.all([numerosDosItens(linhas.map((l) => s(l.id)!)), livrosEmCapitulos()])
+  const titulos = await titulosDasPecas([...new Set(numeros.values())])
   const vistos = new Set<string>()
   const resumos: ObjetoResumo[] = []
   /** O índice do resumo cujo achado «do texto» é de um livro em capítulos → o localizador da afirmação. */
@@ -725,7 +736,8 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
       numero,
       itemId: s(l.id)!,
       origem: origemDe(l),
-      tipo: tipoCurto(s(l.campo5)),
+      tipo: titulos.get(numero) ?? tipoCurto(s(l.campo5)),
+      ...(titulos.has(numero) ? { nomeada: true as const } : {}),
       sitio: Array.isArray(achado) ? s(achado[0]) : null,
       sitioId: Array.isArray(achado) ? s(achado[1]) : null,
       miniatura: s(l.thumb_path),
@@ -2150,12 +2162,14 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     campo(6) || dimensoes
       ? {
           texto: campo(6)?.literal ?? null,
+          ...(campo(6)?.texto ? { portugues: campo(6)!.texto! } : {}),
           valores: json<{ dim?: unknown; value_cm?: unknown; qualifier?: unknown }[]>(dimensoes?.value, []).map(
             (d): Medida => ({ dim: s(d.dim) ?? '', cm: n(d.value_cm), qualificador: s(d.qualifier) }),
           ),
         }
       : null
   const descricao = campo(5) ? (campo(5)!.texto ?? campo(5)!.literal) : null
+  const titulo = (await titulosDasPecas([m.numero])).get(m.numero)
 
   datacoes.sort((x, y) => porItem(x, y, 'subject_id') || (n(x.id) ?? 0) - (n(y.id) ?? 0))
   imagens.sort((x, y) => porItem(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
@@ -2250,6 +2264,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     origem: origemDe(m.itens[0]!),
     tipo: tipoCurto(descricao),
     descricao,
+    ...(titulo ? { titulo } : {}),
     datacoes: datacoes.map(
       (l): Datacao => ({
         itemId: s(l.subject_id)!,

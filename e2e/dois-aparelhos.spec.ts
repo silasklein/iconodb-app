@@ -558,7 +558,8 @@ test('Foco 4: os dois criam um objeto CA sem internet e consolidam ao mesmo temp
     await B.page.goto(urlDeB.slice(urlDeB.indexOf('#')))
     await expect(cabecaB).toContainText('CA00006', { timeout: 30_000 })
     await expect(cabecaB).not.toContainText('provisório')
-    await expect(B.page.getByRole('status').filter({ hasText: 'Era CA00005 quando foi salvo; outro aparelho deu esse número a outro objeto antes. O número agora é CA00006.' })).toBeVisible()
+    await B.page.getByRole('button', { name: 'Sobre o número' }).click()
+    await expect(B.page.getByText('Era CA00005 quando foi salvo; outro aparelho deu esse número a outro objeto antes. O número agora é CA00006.')).toBeVisible()
     await foto(B.page, '7-b-numero-mudou')
     await semRolagemHorizontal(B.page, 'objeto com número trocado em B')
     for (const x of [A, B]) {

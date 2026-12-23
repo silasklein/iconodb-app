@@ -1,4 +1,4 @@
-import { comoVoltar, comVoltar, encurtarRotulo, indiceNoHistorico, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem, voltarPara } from './voltar'
+import { comVoltar, encurtarRotulo, indiceNoHistorico, lerVoltar, passosAteAOrigem, rotuloDoIconeDeVoltar, voltarDaOrigem, voltarPara } from './voltar'
 import { estadoDoGrupo } from './origem'
 import { estadoDoResultado } from '../busca/url'
 
@@ -67,17 +67,18 @@ describe('comVoltar', () => {
   })
 })
 
-describe('comoVoltar: no histórico só quando a entrada anterior é a origem', () => {
-  it('com a posição: anterior = origem → histórico; senão, o caminho', () => {
-    expect(comoVoltar({ rotulo: 'B', caminho: '/b', indice: 4 }, 5, true)).toBe('historico')
-    expect(comoVoltar({ rotulo: 'B', caminho: '/b', indice: 4 }, 7, true)).toBe('caminho')
-    expect(comoVoltar({ rotulo: 'B', caminho: '/b', indice: 4 }, 4, true)).toBe('caminho')
+describe('passosAteAOrigem: volta no histórico até a origem, e nunca empilha', () => {
+  it('com a posição: direto à origem, com ou sem telas no meio; a posição que não ficou para trás não vale', () => {
+    expect(passosAteAOrigem({ rotulo: 'B', caminho: '/b', indice: 4 }, 5, true)).toBe(-1)
+    expect(passosAteAOrigem({ rotulo: 'B', caminho: '/b', indice: 4 }, 7, true)).toBe(-3)
+    expect(passosAteAOrigem({ rotulo: 'B', caminho: '/b', indice: 4 }, 4, true)).toBeNull()
+    expect(passosAteAOrigem({ rotulo: 'B', caminho: '/b', indice: 3 }, 0, false)).toBeNull()
   })
   it('sem a posição (ou sem a de agora): o voltar de sempre, se há entrada anterior', () => {
-    expect(comoVoltar({ rotulo: 'B', caminho: '/b' }, 5, true)).toBe('historico')
-    expect(comoVoltar({ rotulo: 'B', caminho: '/b' }, 0, false)).toBe('caminho')
-    expect(comoVoltar({ rotulo: 'B', caminho: '/b', indice: 1 }, null, true)).toBe('historico')
-    expect(comoVoltar({ rotulo: 'B', caminho: '/b', indice: 1 }, null, false)).toBe('caminho')
+    expect(passosAteAOrigem({ rotulo: 'B', caminho: '/b' }, 5, true)).toBe(-1)
+    expect(passosAteAOrigem({ rotulo: 'B', caminho: '/b' }, 0, false)).toBeNull()
+    expect(passosAteAOrigem({ rotulo: 'B', caminho: '/b', indice: 1 }, null, true)).toBe(-1)
+    expect(passosAteAOrigem({ rotulo: 'B', caminho: '/b', indice: 1 }, null, false)).toBeNull()
   })
 })
 

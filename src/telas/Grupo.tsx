@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
-import { estadoDoGrupo, estadoVindoDoPai } from '../app/origem'
+import { estadoDoGrupo, estadoVindoDoPai, type EstadoVindoDoGrupo } from '../app/origem'
 import { grupo, type GrupoDetalhe, type SubcolecaoResumo } from '../banco/consultas'
 import { passoDoGrupo } from '../banco/leitura'
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
@@ -37,6 +37,25 @@ export function Grupo() {
   const { id = '' } = useParams()
   // `/grupo/CO-…` é uma coleção SKC do usuário (Tarefa 7): a mesma rota, outra tela. Os ids do pacote nunca começam por CO-.
   return id.startsWith('CO-') ? <Colecao id={id} /> : <GrupoDoPacote id={id} />
+}
+
+/**
+ * A capa do grupo: a imagem inteira, no centro do espaço dela, que abre a peça que mostra (como a do Início; pedido do usuário
+ * de 23/12/2026: no celular ela saía pela direita da tela e não se tocava nela). A figura que não é peça (mapa, planta) fica só
+ * como imagem.
+ */
+function CapaDoGrupo({ g, estado }: { g: GrupoDetalhe; estado: EstadoVindoDoGrupo }) {
+  if (!g.capa) return null
+  const imagem = <ImagemDeCapa caminho={g.capa.miniatura} />
+  return g.capa.peca && g.capa.item ? (
+    <Link className="grupo-capa grupo-capa-link" to={`/item/${encodeURIComponent(g.capa.item)}`} state={estado} aria-label="Abrir a peça da imagem">
+      {imagem}
+    </Link>
+  ) : (
+    <div className="grupo-capa" aria-hidden="true">
+      {imagem}
+    </div>
+  )
 }
 
 function GrupoDoPacote({ id }: { id: string }) {
@@ -105,9 +124,7 @@ function GrupoDoPacote({ id }: { id: string }) {
   return (
     <div className="grupo">
       <div className="grupo-alto">
-        <div className="grupo-capa" aria-hidden="true">
-          <ImagemDeCapa caminho={g.capa?.miniatura ?? null} />
-        </div>
+        <CapaDoGrupo g={g} estado={estado} />
 
         <TopoDoCelular voltar={{ href: `#${caminhoDasColecoes}`, rotulo: 'Voltar às coleções' }} />
         {computador && (
@@ -282,9 +299,7 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
   return (
     <div className="grupo">
       <div className="grupo-alto">
-        <div className="grupo-capa" aria-hidden="true">
-          <ImagemDeCapa caminho={g.capa?.miniatura ?? null} />
-        </div>
+        <CapaDoGrupo g={g} estado={estado} />
         <TopoDoCelular voltar={{ href: `#${caminhoDasColecoes}`, rotulo: 'Voltar às coleções' }} />
         {computador && (
           <nav aria-label="Trilha" className="grupo-trilha">

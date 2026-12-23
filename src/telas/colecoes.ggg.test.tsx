@@ -132,11 +132,12 @@ describe('o livro em parágrafos nas Coleções (Tarefa 26)', () => {
       expect(screen.getByRole('heading', { level: 2, name: /^Todas as figuras/ })).toBeInTheDocument()
     })
 
-    it('a seção: «‹ capítulo», o rótulo, «Ler a seção», «§§ desta seção» e as figuras', async () => {
+    it('a seção: o caminho, «Ler a seção», «§§ desta seção» e as figuras', async () => {
       abrir('/grupo/GR-TESTEG-01-01')
       expect(await screen.findByRole('heading', { level: 1, name: '1. Selos de prova da fase de teste' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /I\. Época de teste e imagens de prova/ })).toHaveAttribute('href', '/grupo/GR-TESTEG-01')
-      expect(screen.getByText('TESTEG · Seção 1')).toBeInTheDocument()
+      // o caminho numa linha só (23/12/2026)
+      expect(document.querySelector('.subcolecao-caminho')).toHaveTextContent('TESTEG › I. Época de teste e imagens de prova')
       expect(screen.getByText('3 figuras · §§ 2–3')).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Ler a seção' })).toHaveAttribute('href', '/paragrafo/TESTEG/2')
       const paragrafos = screen.getByRole('list', { name: '§§ desta seção' })

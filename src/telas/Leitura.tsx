@@ -37,6 +37,8 @@ import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
+import { temQuadro } from '../ui/quadro'
+import { TextoComQuadro } from '../ui/Quadro'
 import { useCarregar } from '../ui/useCarregar'
 import { pecasDoParagrafo } from './textoDoParagrafo'
 import './Leitura.css'
@@ -458,6 +460,12 @@ function LinhaNaLingua({
   const pecas = useMemo(() => pecasDoParagrafo(texto, { termos, links }), [texto, termos, links])
   const mapa = l.rotulo === 'Mapa'
   let pos = 0
+  const comInicio = pecas.map((peca) => {
+    const inicio = pos
+    pos += peca.texto.length
+    return [peca, inicio] as const
+  })
+  const desenhar = (peca: (typeof pecas)[number], inicio: number) => <PecaNaLinha key={inicio} peca={peca} link={peca.tipo === 'link' ? links.find((k) => k.inicio <= inicio && inicio < k.fim) : undefined} />
   return (
     <div className={`ler-linha${mapa ? ' ler-linha-mapa' : ''}${alvo ? ' ler-linha-alvo' : ''}`} data-trecho={l.id} tabIndex={alvo ? -1 : undefined}>
       {l.rotulo && !mapa && (
@@ -481,11 +489,8 @@ function LinhaNaLingua({
             Mapa
           </span>
         )}
-        {pecas.map((peca, i) => {
-          const inicio = pos
-          pos += peca.texto.length
-          return <PecaNaLinha key={i} peca={peca} link={peca.tipo === 'link' ? links.find((k) => k.inicio <= inicio && inicio < k.fim) : undefined} />
-        })}
+        {/* as tabelas do livro (KATZ, MAQ, YAV), em colunas (23/12/2026) */}
+        {temQuadro(texto) ? <TextoComQuadro pecas={comInicio} desenhar={desenhar} /> : comInicio.map(([peca, inicio]) => desenhar(peca, inicio))}
         {/* as medidas da entrada da Nunn: a escala da prancha, à parte, no português (tela 1b) */}
         {lingua === 'pt' && l.escala && (
           <>

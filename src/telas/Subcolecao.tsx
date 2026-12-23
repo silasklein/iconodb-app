@@ -6,13 +6,15 @@ import type { GrupoDetalhe, SubcolecaoResumo, TextoDaIntroducao } from '../banco
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
+import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { comModificador, temEntradaAnterior } from '../ui/useVoltar'
 import { numeroPtBr, textoDeObjetos as objetos } from '../ui/numero'
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { caminhoNoGrupo, rotuloDaObra, tituloDoGrupo } from './obras'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
-import { LerOsParagrafos, ParagrafosDaSecao, rotuloDaSecao, textoDeFiguras, textoDoIntervalo, tituloDaSecao } from './LivroEmParagrafos'
-import { AbbildungenDoGrupo, LerNoCapitulo, rotuloDaSubcolecaoNoLivro, textoDaSubcolecaoAberta, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
+import { LerOsParagrafos, ParagrafosDaSecao, textoDeFiguras, textoDoIntervalo, tituloDaSecao } from './LivroEmParagrafos'
+import { AbbildungenDoGrupo, LerNoCapitulo, textoDaSubcolecaoAberta, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
 import './Grupo.css'
 import './Subcolecao.css'
 
@@ -25,9 +27,10 @@ interface Props {
 }
 
 /**
- * A página da subcoleção (schema 9; quadro «Subcolecao» do canvas das subcoleções): o link de volta ao grupo de cima,
- * o rótulo (obra · período · número), o título, «N objetos · subcoleção n de total», a caixa da introdução, a grade
- * e, no pé, a anterior e a próxima. Os cartões levam a subcoleção como contexto (`origem.subcolecao`).
+ * A página da subcoleção (schema 9; quadro «Subcolecao» do canvas das subcoleções): o topo do celular (Voltar à tela de antes,
+ * lupa e Menu), o link do grupo de cima, o rótulo (obra · período · número), o título, «N objetos · subcoleção n de total», a
+ * caixa da introdução, a grade e, no pé, a anterior e a próxima, que trocam a entrada do histórico (como no objeto, R20).
+ * Os cartões levam a subcoleção como contexto (`origem.subcolecao`).
  */
 export function Subcolecao({ g, pai }: Props) {
   const computador = useBreakpoint() === 'computador'
@@ -36,15 +39,16 @@ export function Subcolecao({ g, pai }: Props) {
   const caminho = `/grupo/${encodeURIComponent(g.id)}`
   const estado = estadoDoGrupo(g.id, g.titulo, caminho, true)
 
-  // Vinda do grupo (pela lista ou andando pelas vizinhas), o «‹ grupo» volta no histórico os passos dados: o grupo
-  // reaparece como estava e o «Voltar às coleções» dele não cai de novo aqui. Sem a marca, empilha o grupo (link direto).
+  // Vinda do grupo, o link do grupo de cima volta no histórico: o grupo reaparece como estava, e o voltar dele não cai de novo
+  // aqui. Sem a marca (de um objeto, da busca), ele abre o grupo por cima; o voltar das duas telas é o do histórico, sem laço
+  // (relato do usuário, 23/12/2026: antes o único voltar daqui abria o grupo, e o do grupo tornava aqui, sem fim).
   const passos = passosAtePai(location.state, pai.id)
   const aoVoltar = (e: MouseEvent<HTMLAnchorElement>) => {
     if (passos === null || e.defaultPrevented || comModificador(e) || !temEntradaAnterior(location)) return
     e.preventDefault()
     void navegar(-passos)
   }
-  const estadoDaVizinha = passos === null ? undefined : estadoVindoDoPai(pai.id, passos + 1)
+  const estadoDaVizinha = passos === null ? undefined : estadoVindoDoPai(pai.id, passos)
 
   // O bloco do catálogo ou a seção do livro em capítulos (a Nunn; Tarefa 24a, tela 5b): o resumo dele (só esse livro o pede).
   const resumo = useResumoDosCapitulos(g.emCapitulos ? g.publicacao : '').get(g.id)
@@ -55,18 +59,23 @@ export function Subcolecao({ g, pai }: Props) {
   // A seção do livro em parágrafos (Tarefa 26, tela 3): «Ler a seção», «§§ desta seção» e as figuras, no lugar da introdução.
   const livro = g.paragrafos
   const obra = rotuloDaObra(g.publicacao, g.volume)
+  // o fim do caminho: o bloco do catálogo (a Nunn) ou o número da subcoleção (o IPIAO); nas outras, o número já está no título
+  const noCaminho = g.emCapitulos ? (resumo?.cabecalho?.texto ?? null) : livro ? null : g.numero
 
   return (
     <div className="subcolecao">
+      <TopoDoCelular voltar={{ href: `#/grupo/${encodeURIComponent(pai.id)}` }} />
       <main className="subcolecao-corpo">
         <div className="subcolecao-alto">
-          <Link className="subcolecao-volta" to={`/grupo/${encodeURIComponent(pai.id)}`} onClick={aoVoltar}>
-            <span aria-hidden="true">‹</span>
-            {tituloDoGrupo(pai).texto}
-          </Link>
-          <span className="subcolecao-etiqueta">
-            {g.emCapitulos ? rotuloDaSubcolecaoNoLivro(g.publicacao, pai.numero, resumo) : livro ? rotuloDaSecao(obra, g.numero) : [obra, g.periodo, g.numero].filter(Boolean).join(' · ')}
-          </span>
+          {/* o caminho numa linha só (pedido do usuário, 23/12/2026): «MAQ II › Pranchas anexas, I a VI» */}
+          <p className="subcolecao-caminho">
+            <span className="subcolecao-etiqueta">{g.emCapitulos ? rotuloDoLivro(g.publicacao) : livro ? obra : [obra, g.periodo].filter(Boolean).join(' · ')}</span>
+            {' › '}
+            <Link className="subcolecao-pai" to={`/grupo/${encodeURIComponent(pai.id)}`} onClick={aoVoltar}>
+              {tituloDoGrupo(pai).texto}
+            </Link>
+            {noCaminho && ` › ${noCaminho}`}
+          </p>
           <h1>{g.emCapitulos ? tituloNaLista({ numero: g.numero ?? '', titulo: g.titulo }) : livro ? tituloDaSecao(g) : g.titulo}</h1>
           <span className="subcolecao-contagem">
             {g.emCapitulos
@@ -115,6 +124,7 @@ export function Subcolecao({ g, pai }: Props) {
             <Link
               className="subcolecao-anterior"
               to={`/grupo/${encodeURIComponent(g.anterior.id)}`}
+              replace
               state={estadoDaVizinha}
               aria-label={`Subcoleção anterior: ${rotuloDaVizinha(g.anterior)}`}
             >
@@ -126,6 +136,7 @@ export function Subcolecao({ g, pai }: Props) {
             <Link
               className="subcolecao-proxima"
               to={`/grupo/${encodeURIComponent(g.proxima.id)}`}
+              replace
               state={estadoDaVizinha}
               aria-label={`Próxima subcoleção: ${rotuloDaVizinha(g.proxima)}`}
             >

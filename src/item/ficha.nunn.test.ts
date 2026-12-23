@@ -57,6 +57,7 @@ describe('medidasDoCapitulo', () => {
   })
   it('o resto como impresso, sem ponto final', () => {
     expect(medidasDoCapitulo('Maße?', true)).toEqual({ medida: 'Maße?', escala: null })
+    expect(medidasDoCapitulo('Pres. A. 14,5 (prancha pouco acima de 2:1)', false)).toEqual({ medida: 'Pres. A. 14,5', escala: '(prancha pouco acima de 2:1)' })
     expect(medidasDoCapitulo('erh. H. 14,5', false)).toEqual({ medida: 'erh. H. 14,5', escala: null })
   })
 })

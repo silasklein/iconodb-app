@@ -87,10 +87,13 @@ export function comVoltar(state: unknown, voltar: VoltarDaOrigem | null): unknow
 export const rotuloDoIconeDeVoltar = (v: Pick<VoltarDaOrigem, 'rotulo'>) => `Voltar (${v.rotulo})`
 
 /**
- * Voltar no histórico ou ir ao caminho? Com a posição da origem, só se a entrada anterior é ela (`atual - 1`); sem a
- * posição (a origem de uma lista, os testes), vale o voltar de sempre: há entrada anterior do app.
+ * Quantas entradas voltar no histórico até a origem (negativo), ou null quando não há como: aí se vai ao caminho dela,
+ * TROCANDO a entrada. Um voltar nunca empilha uma tela: empilhar fazia laço (a origem reaparecia na frente do objeto, o Voltar
+ * dela caía no objeto, e o do objeto nela, sem nunca chegar ao Início; relato do usuário, 23/12/2026).
+ * Com a posição da origem, vai-se direto a ela, mesmo que haja outras telas no meio (o objeto aberto de outro objeto leva a
+ * origem adiante); sem a posição (a origem de uma lista, os testes), vale o voltar de sempre: a entrada anterior do app.
  */
-export function comoVoltar(v: VoltarDaOrigem, atual: number | null, temAnterior: boolean): 'historico' | 'caminho' {
-  if (v.indice !== undefined && atual !== null) return atual - 1 === v.indice ? 'historico' : 'caminho'
-  return temAnterior ? 'historico' : 'caminho'
+export function passosAteAOrigem(v: VoltarDaOrigem, atual: number | null, temAnterior: boolean): number | null {
+  if (v.indice !== undefined && atual !== null) return v.indice < atual ? v.indice - atual : null
+  return temAnterior ? -1 : null
 }

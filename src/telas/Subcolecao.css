@@ -15,23 +15,26 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px 24px 0;
+  padding: 0 24px;
 }
-.subcolecao-volta {
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  gap: 0.3em; /* o espaço depois do «‹» (aria-hidden): num flex, o espaço dentro do span some */
-  min-height: var(--alvo-toque);
-  font-size: 15px;
-  color: var(--texto);
-  text-decoration: none;
+/* o grupo de cima, como caminho (o voltar é o do topo) */
+.subcolecao-caminho {
+  margin: 0;
+  padding: 11px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--secundario);
   overflow-wrap: anywhere;
 }
-.subcolecao-volta:hover {
+.subcolecao-pai {
+  padding: 12px 0; /* o alvo de toque, sem mudar a altura da linha */
+  color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--controle);
   text-underline-offset: 3px;
+}
+.subcolecao-pai:hover {
+  color: var(--texto);
 }
 .subcolecao-etiqueta {
   font-size: 12px;
@@ -168,7 +171,7 @@
     gap: 14px;
     padding: 20px 48px 0;
   }
-  .subcolecao-volta {
+  .subcolecao-pai {
     min-height: var(--alvo-mouse);
   }
   .subcolecao-alto h1 {

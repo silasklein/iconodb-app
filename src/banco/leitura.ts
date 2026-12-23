@@ -545,14 +545,11 @@ const SO_NUMEROS = /^[\d\s,.xX×]+$/
  * português (revisão da Tarefa 23, menor 1). Nas outras séries, sem unidade.
  */
 function medidasDaEntrada(linha: LinhaDaLeitura, emCentimetros: boolean): LinhaDaLeitura {
-  const { medida, escala } = escalaDasMedidas(linha.texto)
-  const portugues =
-    linha.portugues !== null
-      ? escalaDasMedidas(linha.portugues).medida
-      : SO_NUMEROS.test(medida)
-        ? `${medidaEmPortugues(medida)}${emCentimetros ? ' cm' : ''}`
-        : null
-  return { ...linha, texto: medida, portugues, escala }
+  const original = escalaDasMedidas(linha.texto)
+  const traduzida = linha.portugues !== null ? escalaDasMedidas(linha.portugues) : null
+  const { medida, escala } = traduzida ?? original
+  const portugues = SO_NUMEROS.test(medida) ? `${medidaEmPortugues(medida)}${emCentimetros ? ' cm' : ''}` : (traduzida?.medida ?? null)
+  return { ...linha, texto: original.medida, portugues, escala }
 }
 
 /** As figuras que estes trechos citam (`passage_item 'mentions'`), menos as de `fora`, uma por objeto, na ordem das fontes. */

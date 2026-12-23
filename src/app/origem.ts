@@ -16,9 +16,8 @@ export const estadoDoGrupo = (id: string, titulo: string, caminho: string, subco
 })
 
 /**
- * O que a lista «Subcoleções» do grupo passa à subcoleção (`passos: 1`), e as vizinhas repassam com `passos + 1`:
- * quantas entradas o «‹ grupo» da subcoleção volta no histórico para reencontrar o grupo `subDoPai` como estava
- * (sem empilhar o grupo de novo, o que faria laço com o «Voltar às coleções» dele).
+ * O que a lista «Subcoleções» do grupo passa à subcoleção (`passos: 1`), e as vizinhas repassam igual (elas trocam a entrada):
+ * quantas entradas o link do grupo de cima volta no histórico para reencontrar o grupo `subDoPai` como estava.
  */
 export interface EstadoVindoDoPai {
   subDoPai: string

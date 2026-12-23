@@ -176,6 +176,8 @@ export interface Medida {
 export interface Medidas {
   /** Campo 6, como impresso. */
   texto: string | null
+  /** O português do campo 6 («A. 8; L. 6,3»), quando há. */
+  portugues?: string
   valores: Medida[]
 }
 
@@ -310,6 +312,8 @@ export interface ItemDetalhe {
   tipo: string | null
   /** Campo 5 inteiro (português quando há). */
   descricao: string | null
+  /** O nome da peça (`object_title`, plano 4): «Edícula de Idalion A». Ausente quando o pacote não o tem: vale a descrição. */
+  titulo?: string
   datacoes: Datacao[]
   sitio: SitioDoItem | null
   medidas: Medidas | null
@@ -350,6 +354,8 @@ export interface ObjetoResumo {
   itemId: string
   origem: string
   tipo: string | null
+  /** O `tipo` é o nome da peça (`object_title`, plano 4), com o lugar e o número: no cartão ele aparece inteiro. */
+  nomeada?: true
   /** O nome do sítio como o livro (ou a ficha SKC) o tem; as telas mostram o nome de agora (src/sitios/doUsuario.ts). */
   sitio: string | null
   /** O id do sítio (`<SIGLA>-<n>` do livro, ou `SI-…` numa ficha SKC); null sem sítio. */

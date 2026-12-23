@@ -1,0 +1,100 @@
+/*
+ * O quadro dentro do texto (plano 4, 23/12/2026). São <span> com papéis de tabela porque o texto do trecho é um <p> (ou o
+ * <span> de uma nota), onde uma <table> não entra; o desenho é o das fichas: filetes finos, sem caixas.
+ */
+.quadro-linha {
+  display: block;
+}
+.quadro-linha + .quadro-caixa,
+.quadro-caixa + .quadro-linha,
+.quadro-caixa + .quadro-caixa {
+  margin-top: 6px;
+}
+.quadro-caixa {
+  display: block;
+  overflow-x: auto;
+}
+.quadro {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375em;
+  line-height: 1.45;
+}
+.quadro-tr {
+  display: table-row;
+}
+.quadro-td,
+.quadro-th {
+  display: table-cell;
+  padding: 5px 12px 5px 0;
+  border-top: 1px solid var(--filete);
+  text-align: left;
+  vertical-align: top;
+}
+.quadro-th {
+  border-top: 0;
+  font-weight: 600;
+}
+.quadro-td:last-child,
+.quadro-th:last-child {
+  padding-right: 0;
+}
+/* o nº da linha (ou o nome da coluna da esquerda): em cinza, sem quebrar quando é curto */
+.quadro-rotulo {
+  color: var(--secundario);
+}
+.quadro-2 .quadro-rotulo,
+.quadro-3 .quadro-rotulo {
+  white-space: nowrap;
+}
+.quadro-rotulos-compridos .quadro-rotulo {
+  width: 38%;
+  white-space: normal;
+}
+.quadro-2 .quadro-td {
+  overflow-wrap: anywhere;
+}
+/* quatro colunas ou mais: as células não se espremem no celular; a caixa rola de lado */
+.quadro-4 .quadro-td + .quadro-td,
+.quadro-5 .quadro-td + .quadro-td,
+.quadro-6 .quadro-td + .quadro-td,
+.quadro-7 .quadro-td + .quadro-td,
+.quadro-8 .quadro-td + .quadro-td,
+.quadro-9 .quadro-td + .quadro-td {
+  min-width: 58px;
+}
+/* cinco colunas ou mais: a letra um pouco menor, para as seis colunas da MAQ caberem na ficha do computador sem rolar */
+.quadro-5,
+.quadro-6,
+.quadro-7,
+.quadro-8,
+.quadro-9 {
+  font-size: 0.875em;
+}
+.quadro-5 :is(.quadro-td, .quadro-th),
+.quadro-6 :is(.quadro-td, .quadro-th),
+.quadro-7 :is(.quadro-td, .quadro-th),
+.quadro-8 :is(.quadro-td, .quadro-th),
+.quadro-9 :is(.quadro-td, .quadro-th) {
+  padding-right: 10px;
+}
+.quadro-5 :is(.quadro-td, .quadro-th):last-child,
+.quadro-6 :is(.quadro-td, .quadro-th):last-child,
+.quadro-7 :is(.quadro-td, .quadro-th):last-child,
+.quadro-8 :is(.quadro-td, .quadro-th):last-child,
+.quadro-9 :is(.quadro-td, .quadro-th):last-child {
+  padding-right: 0;
+}
+/* só números e sinais: a coluna fica na largura do que traz (tem de vir depois das regras por nº de colunas) */
+.quadro.quadro-de-numeros .quadro-td + .quadro-td {
+  min-width: 0;
+}
+.quadro.quadro-de-numeros :is(.quadro-td, .quadro-th):not(:last-child) {
+  padding-right: 8px;
+}
+/* há coluna escondida à direita: a borda se esfuma até se rolar ao fim */
+.quadro-continua {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}

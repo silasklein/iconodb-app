@@ -67,6 +67,9 @@ describe('Grupo', () => {
     expect(within(contagens).getByText('Hipóteses').nextElementSibling).toHaveTextContent(String(g.hipoteses))
     await waitFor(() => expect(document.querySelector('.grupo-capa img')).toHaveAttribute('src', `blob:${g.capa!.miniatura}`))
     expect(urlImagem).toHaveBeenCalledWith(g.capa!.miniatura)
+    // a capa abre a peça que mostra (pedido do usuário, 23/12/2026)
+    expect(g.capa!.peca).toBe(true)
+    expect(screen.getByRole('link', { name: 'Abrir a peça da imagem' })).toHaveAttribute('href', `/item/${encodeURIComponent(g.capa!.item!)}`)
     expect(screen.getByRole('button', { name: 'Ler a introdução' })).toHaveAttribute('aria-expanded', 'false')
   })
 

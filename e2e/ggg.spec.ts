@@ -21,6 +21,12 @@ async function entrar(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })).toBeVisible()
 }
 
+/** A seção aberta: no computador, o rótulo dela no grupo dividido; no celular, o caminho numa linha (23/12/2026). */
+async function noCaminhoDaSecao(page: Page) {
+  if (celular(page)) await expect(page.locator('.subcolecao-caminho')).toHaveText('TESTEG › I. Época de teste e imagens de prova')
+  else await expect(page.getByText('TESTEG · Seção 1')).toBeVisible()
+}
+
 test('Coleções: a aba do livro, o capítulo com «Ler o capítulo», a seção com «Ler a seção» e os §§ em sequência', async ({ page }) => {
   await entrar(page)
   await page.goto('#/colecoes')
@@ -41,7 +47,7 @@ test('Coleções: a aba do livro, o capítulo com «Ler o capítulo», a seção
 
   // a seção: no computador, escolhida na lista ao lado; no celular, a página dela
   await page.getByRole(celular(page) ? 'region' : 'navigation', { name: 'Seções' }).getByRole('link', { name: /Selos de prova da fase de teste/ }).click()
-  await expect(page.getByText('TESTEG · Seção 1')).toBeVisible()
+  await noCaminhoDaSecao(page)
   const paragrafos = page.getByRole('list', { name: '§§ desta seção' })
   await expect(paragrafos.getByRole('link')).toHaveCount(2)
   await expect(paragrafos.getByRole('link').first()).toContainText('Dois selos de prova de Maḥteṣ Teste')
@@ -139,7 +145,7 @@ test('«No livro» do objeto em dois livros: as duas linhas, cada uma com o nome
   await page.getByRole('button', { name: 'Imagem seguinte' }).click()
   await expect(page.locator('.imagem-item-credito')).toHaveText(/^TESTEG: 1b · /)
   await linhas.nth(1).getByRole('link', { name: '1. Selos de prova da fase de teste' }).click()
-  await expect(page.getByText('TESTEG · Seção 1')).toBeVisible()
+  await noCaminhoDaSecao(page)
 })
 
 test('o § 2: a chamada da nota 2 leva à nota, e a figura citada na nota é um link', async ({ page }) => {

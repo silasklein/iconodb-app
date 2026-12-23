@@ -14,6 +14,8 @@ import { useFormasDoPacote } from '../glossario/formasDoPacote'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { IconButton } from '../ui/IconButton'
+import { temQuadro } from '../ui/quadro'
+import { TextoComQuadro } from '../ui/Quadro'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
@@ -494,25 +496,26 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   })
   if (texto === null)
     return <Tag className={`${classe} paragrafo-falta`}>{nota ? 'Sem inglês para esta nota.' : 'Sem inglês para este trecho.'}</Tag>
+  const desenhar = (peca: PecaDoParagrafo, i: number) => (
+    <PecaNoTexto
+      key={i}
+      peca={peca}
+      chave={`${t.id}|${lingua}|${i}`}
+      lingua={lingua}
+      cartao={cartao}
+      saltos={saltos}
+      ancora={ancoras[i]}
+      proprios={links !== undefined}
+      emSup={chamadaEmSup}
+      b={inicios[i]!}
+      hipoteses={hipoteses}
+    />
+  )
   return (
     <Tag className={citacoes.length > 0 ? `${classe} com-hipoteses` : classe} lang={semTraducao ? original : lang}>
       {semTraducao && <small className="paragrafo-sem-traducao" lang="pt-BR">sem tradução ainda; o original: </small>}
       {antes}
-      {pecas.map((peca, i) => (
-        <PecaNoTexto
-          key={i}
-          peca={peca}
-          chave={`${t.id}|${lingua}|${i}`}
-          lingua={lingua}
-          cartao={cartao}
-          saltos={saltos}
-          ancora={ancoras[i]}
-          proprios={links !== undefined}
-          emSup={chamadaEmSup}
-          b={inicios[i]!}
-          hipoteses={hipoteses}
-        />
-      ))}
+      {temQuadro(texto) ? <TextoComQuadro pecas={pecas.map((peca, i) => [{ ...peca, i }, inicios[i]!] as const)} desenhar={(peca) => desenhar(peca, peca.i)} /> : pecas.map(desenhar)}
     </Tag>
   )
 }

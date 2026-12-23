@@ -14,8 +14,9 @@
   text-decoration: none;
   white-space: nowrap;
 }
+/* um véu da cor do texto: vale na tela clara e na ficha escura (onde o cinza-claro da superfície apagava o rótulo) */
 .ler-no-livro:hover {
-  background: var(--superficie);
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
 }
 .ler-no-livro svg {
   flex: none;

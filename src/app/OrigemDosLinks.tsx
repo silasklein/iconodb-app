@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { comModificador, temEntradaAnterior } from '../ui/useVoltar'
-import { comoVoltar, comVoltar, indiceNoHistorico, voltarPara, type VoltarDaOrigem } from './voltar'
+import { comVoltar, indiceNoHistorico, passosAteAOrigem, voltarPara, type VoltarDaOrigem } from './voltar'
 
 const Contexto = createContext<VoltarDaOrigem | null>(null)
 
@@ -40,8 +40,8 @@ export function LinkComOrigem(props: ComponentProps<typeof Link>) {
 }
 
 /**
- * O clique do «‹ …» do objeto: volta no histórico quando a entrada anterior é a origem (a tela reaparece como estava);
- * senão vai ao caminho dela. Clique com modificador abre o `href` como o navegador quiser.
+ * O clique do «‹ …» do objeto: volta no histórico até a origem (a tela reaparece como estava); se ela não está no histórico, vai
+ * ao caminho dela trocando a entrada (`passosAteAOrigem`). Clique com modificador abre o `href` como o navegador quiser.
  */
 export function useAoVoltarParaOrigem(v: VoltarDaOrigem | null): (e: MouseEvent<HTMLAnchorElement>) => void {
   const navegar = useNavigate()
@@ -50,10 +50,9 @@ export function useAoVoltarParaOrigem(v: VoltarDaOrigem | null): (e: MouseEvent<
     (e) => {
       if (!v || e.defaultPrevented || comModificador(e)) return
       e.preventDefault()
-      if (comoVoltar(v, indiceNoHistorico(), temEntradaAnterior(location)) === 'historico') void navegar(-1)
-      // sem a origem logo atrás: empilha a tela de origem (de propósito, ao contrário do `replace` de useIrParaTras: o objeto
-      // fica no histórico, sem apagar uma entrada que a pessoa ainda queira)
-      else void navegar(v.caminho)
+      const passos = passosAteAOrigem(v, indiceNoHistorico(), temEntradaAnterior(location))
+      if (passos !== null) void navegar(passos)
+      else void navegar(v.caminho, { replace: true })
     },
     [v, navegar, location],
   )

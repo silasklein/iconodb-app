@@ -407,6 +407,14 @@ const GLIFOS = {
   ),
   /** Limites das regiões: o polígono tracejado (SitiosMapa, PC-SitiosMapa). */
   limites: <path d="M4 5l7-1.5 9 3-1.5 9.5L10 20l-6-3.5z" strokeDasharray="2.5 2.5" />,
+  /** A explicação de um dado, que abre e fecha ali mesmo: por que o número de um objeto SKC mudou (ObjetoSKC, 23/12/2026). */
+  explicacao: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5" />
+      <path d="M12 7.6v.3" />
+    </>
+  ),
   /** Aviso de erro em campo (NovoSitio). */
   aviso: (
     <>

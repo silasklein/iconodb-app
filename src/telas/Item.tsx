@@ -1087,7 +1087,7 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
       : // a peça só da CSSL: o identificador vem uma vez, pelo `CsslNaCabeca` (com o DOI)
         textoDosNumerosNasFontes([...d.itens.filter((i) => i.publicacao !== 'CSSL').map((i) => i.referencia), ...(outros.fase === 'ok' ? outros.dados : [])], skcLigados, numeracao)
   const rotuloDaFigura = soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero
-  const titulo = daNunn ? rotuloDaFigura : (d.descricao ?? d.tipo ?? rotuloDaFigura)
+  const titulo = daNunn ? rotuloDaFigura : (d.titulo ?? d.descricao ?? d.tipo ?? rotuloDaFigura)
   // A peça só da CSSL tem por título só o tipo («Escaraboide»): embaixo, o motivo principal, a 1ª hipótese iconográfica
   // (auditoria de UI de 04/12/2026, O-6), com o sinal da dúvida (22/12/2026). Sem hipótese iconográfica, nada.
   const soCssl = d.itens.every((i) => i.publicacao === 'CSSL') && daCssl.length > 0
@@ -1254,7 +1254,7 @@ function Ficha({
           chave: c.unidade,
           texto,
           marca: marcaDoItem(c.itemId),
-          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(c.literal)}</span>,
+          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt && !(categoria === 6 && c.termos.length === 0) ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(texto)}</span>,
           fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO) },
         }
       })
@@ -1320,7 +1320,7 @@ function Ficha({
   // as medidas: no livro em capítulos, com a escala da prancha; senão o campo 6, ou as das afirmações
   const medidas: ValorDoLivro[] =
     capitulos && d.medidas?.texto
-      ? [{ chave: 'medidas', texto: null, marca: siglaPrincipal, conteudo: <MedidasDoCapitulo literal={d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} /> }]
+      ? [{ chave: 'medidas', texto: null, marca: siglaPrincipal, conteudo: <MedidasDoCapitulo texto={(idioma === 'pt' ? d.medidas.portugues : null) ?? d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} /> }]
       : doCampo(6).length > 0
         ? doCampo(6)
         : d.medidas?.texto
@@ -1383,9 +1383,9 @@ function Ficha({
   )
 }
 
-/** As medidas do livro em capítulos (telas 2 e 3 da Nunn): em português quando são só números, e a escala da prancha em cinza. */
-function MedidasDoCapitulo({ literal, emCentimetros }: { literal: string; emCentimetros: boolean }) {
-  const { medida, escala } = medidasDoCapitulo(literal, emCentimetros)
+/** As medidas do livro em capítulos (telas 2 e 3 da Nunn): a tradução delas, se houver, e a escala da prancha em cinza. */
+function MedidasDoCapitulo({ texto, emCentimetros }: { texto: string; emCentimetros: boolean }) {
+  const { medida, escala } = medidasDoCapitulo(texto, emCentimetros)
   return (
     <>
       {medida}

@@ -9,6 +9,7 @@ import { registrarVarios } from '../usuario/estado'
 import { Icon } from '../ui/Icon'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
+import { useIrParaTras, useVoltar } from '../ui/useVoltar'
 import type { Json } from '../usuario/eventos'
 import { useLido } from '../usuario/useLido'
 import { lerDoZotero, NAO_RECONHECIDO, type FormatoDoZotero } from './colar'
@@ -332,6 +333,9 @@ function TelaDaObra({ editando, comeco, excecoes = [], publicada }: Props) {
 
   const paginaDaObra = editando ? `/obra/${encodeURIComponent(publicada?.pagina ?? editando.id)}` : null
   const destinoDeVolta = volta ?? paginaDaObra ?? '/bibliografia'
+  // fechar e cancelar voltam à tela de antes (nunca empilham o destino: o Voltar dele cairia de novo no formulário)
+  const irParaTras = useIrParaTras(`#${destinoDeVolta}`)
+  const aoVoltar = useVoltar(`#${destinoDeVolta}`)
   const rotuloDeVolta = volta ? (citacao ? 'Voltar à citação' : 'Voltar') : editando ? 'Voltar à obra' : 'Voltar à bibliografia'
 
   const focarErro = (campo: string) => {
@@ -376,7 +380,7 @@ function TelaDaObra({ editando, comeco, excecoes = [], publicada }: Props) {
 
   const fechar = () => {
     ;(document.activeElement as HTMLElement | null)?.blur()
-    void navegar(destinoDeVolta)
+    irParaTras()
   }
 
   const teclar = (e: KeyboardEvent<HTMLFormElement>) => {
@@ -398,7 +402,7 @@ function TelaDaObra({ editando, comeco, excecoes = [], publicada }: Props) {
     if (salvandoAgora.current) return
     if (!citacao) {
       apagarRascunho()
-      void navegar(`/obra/${encodeURIComponent(p.obra.id)}`)
+      void navegar(`/obra/${encodeURIComponent(p.obra.id)}`, { replace: true })
       return
     }
     salvandoAgora.current = true
@@ -487,7 +491,9 @@ function TelaDaObra({ editando, comeco, excecoes = [], publicada }: Props) {
         <header className="novo-cabecalho nova-obra-cabecalho">
           {computador && (
             <nav aria-label="Caminho" className="novo-caminho">
-              <Link to={destinoDeVolta}>‹ {rotuloDeVolta}</Link>
+              <Link to={destinoDeVolta} onClick={aoVoltar}>
+                ‹ {rotuloDeVolta}
+              </Link>
             </nav>
           )}
           <div className="nova-obra-titulo">
@@ -746,7 +752,14 @@ function TelaDaObra({ editando, comeco, excecoes = [], publicada }: Props) {
                 <Icon name="confirmar" size={18} />
                 {rotuloDoBotao}
               </button>
-              <Link className="form-botao" to={destinoDeVolta} onClick={apagarRascunho}>
+              <Link
+                className="form-botao"
+                to={destinoDeVolta}
+                onClick={(e) => {
+                  apagarRascunho()
+                  aoVoltar(e)
+                }}
+              >
                 Cancelar
               </Link>
             </div>
