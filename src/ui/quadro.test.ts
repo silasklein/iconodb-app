@@ -35,6 +35,19 @@ describe('o quadro dentro do texto', () => {
     ])
   })
 
+  it('as células separadas por barra (KATZ, YAV): duas linhas seguidas são um quadro; a barra solta é texto', () => {
+    const t = 'Tabela 7.4\nTipo | Locus 12 | Total\nBL1 | 1 | 34\nTotal | 5 | \nNota: a | b.'
+    expect(temQuadro(t)).toBe(true)
+    expect(blocosDoTexto(texto(t)).map(lido)).toEqual([
+      'Tabela 7.4',
+      { cab: null, linhas: [['Tipo', 'Locus 12', 'Total'], ['BL1', '1', '34'], ['Total', '5', ''], ['Nota: a', 'b.']], colunas: 3 },
+    ])
+    expect(temQuadro('uma frase | com barra\ne outra linha')).toBe(false)
+    expect(temQuadro('a | b\nc | d')).toBe(false)
+    expect(blocosDoTexto(texto('uma frase | com barra\ne outra')).map(lido)).toEqual(['uma frase | com barra', 'e outra'])
+    for (const [i, b] of blocosDoTexto(texto(t)).entries()) for (const f of b.tipo === 'linha' ? b.fatias : b.linhas.flat(2)) expect(t.slice(f.b, f.b + f.peca.texto.length), String(i)).toBe(f.peca.texto)
+  })
+
   it('cada pedaço sabe onde começa no texto guardado, e o termo não se parte', () => {
     const guardado = 'l. 1\tum leão aqui\nl. 2\tfim'
     const pecas: [P, number][] = [

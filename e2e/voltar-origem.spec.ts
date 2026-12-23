@@ -152,7 +152,7 @@ test('link direto (sem origem no app): o objeto fica como sempre, sem «‹ …�
   await nova.close()
 })
 
-test('a origem atrás no histórico: recarregar e «→» ainda voltam por ele; com outra entrada no meio, vai ao caminho', async ({ page }) => {
+test('a origem atrás no histórico: recarregar e «→» ainda voltam por ele; com outra entrada no meio, volta por cima dela', async ({ page }) => {
   await entrar(page)
   // O verbete aberto pelo app (o `goto` de um endereço não passa pelo roteador e deixa a entrada sem posição): assim o «‹»
   // compara a posição da origem com a de agora, em vez do voltar de sempre.
@@ -192,14 +192,39 @@ test('a origem atrás no histórico: recarregar e «→» ainda voltam por ele; 
   await expect.poll(() => rolagem(page)).toBe(antes)
   expect(await page.evaluate(() => history.length), 'voltou no histórico, sem empilhar').toBe(entradas + 1)
 
-  // Outra entrada entre a origem e o objeto (a posição de agora não é a seguinte à do verbete): o «‹» vai ao caminho.
+  // Outra entrada entre a origem e o objeto: o «‹» volta as duas, sem empilhar o verbete (empilhar fazia laço, 23/12/2026).
   await abrir()
   await page.evaluate(() => history.pushState({ ...history.state, idx: (history.state as { idx: number }).idx + 1 }, '', location.href))
   const depois = await page.evaluate(() => history.length)
   await volta().click()
   await expect(page).toHaveURL(/#\/verbete\/GL-900001$/)
   await expect(page.locator('.detalhe-titulo').first()).toHaveText(nome)
-  expect(await page.evaluate(() => history.length), 'empilhou o verbete').toBe(depois + 1)
+  expect(await page.evaluate(() => history.length), 'não empilhou o verbete').toBe(depois)
+})
+
+test('o Voltar sempre chega ao Início: a seção aberta de um objeto, o capítulo dela e de volta (celular)', async ({ page }) => {
+  test.skip(!celular(page), 'o topo com o Voltar é do celular')
+  await entrar(page)
+  // Início → Coleções → grupo → subcoleção → objeto → a subcoleção pelo caminho → o grupo de cima
+  await page.getByRole('link', { name: /^Coleções/ }).first().click()
+  await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: 'TESTE I', exact: true }).click()
+  await page.getByRole('link', { name: /Animais de teste e figuras de prova/ }).click()
+  await page.getByRole('region', { name: 'Subcoleções' }).getByRole('link', { name: /^1\.2–1\.3 / }).click()
+  await page.getByRole('region', { name: 'Objetos da subcoleção' }).getByRole('link').first().click()
+  await expect(page.getByTestId('item-cabeca')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Posição no grupo' }).getByRole('link').first().click()
+  await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01-02$/)
+  await page.getByRole('link', { name: '1. Animais de teste e figuras de prova', exact: true }).click()
+  await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01$/)
+  const inicio = page.getByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })
+  const vistas: string[] = []
+  for (let i = 0; i < 12 && !(await inicio.isVisible()); i++) {
+    const antes = page.url()
+    vistas.push(antes.replace(/^.*#/, ''))
+    await page.locator('.topo-celular a').first().click()
+    await expect.poll(async () => page.url() !== antes || (await inicio.isVisible())).toBe(true)
+  }
+  await expect(inicio, `o caminho: ${vistas.join(' → ')}`).toBeVisible()
 })
 
 test('o cartão de um ponto no mapa dos Sítios: o objeto mostra «‹ Sítios» e volta ao mapa', async ({ page }) => {

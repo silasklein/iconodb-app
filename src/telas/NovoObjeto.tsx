@@ -15,6 +15,7 @@ import { eSitioNovoEscolhido, nomeDoSitioNovoEscolhido, useEscolhaDeSitio } from
 import { Icon } from '../ui/Icon'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
+import { useVoltar } from '../ui/useVoltar'
 import '../objetos-skc/Formulario.css'
 import './NovoObjeto.css'
 
@@ -200,10 +201,11 @@ export function NovoObjeto() {
     document.title = 'Novo objeto · IconoDB'
   }, [])
 
+  const aoVoltar = useVoltar('#/colecoes')
   const f = form.ficha
   const botoes = (pe: boolean) => (
     <div className={pe ? 'novo-acoes-pe' : 'novo-acoes-topo'}>
-      <Link to="/colecoes" className="form-botao">
+      <Link to="/colecoes" className="form-botao" onClick={aoVoltar}>
         Cancelar
       </Link>
       <button type="submit" className="form-botao form-botao-forte" aria-busy={salvando || undefined}>

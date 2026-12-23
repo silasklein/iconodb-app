@@ -197,14 +197,14 @@ describe('ObjetoSKC pelo Item', () => {
     await waitFor(() => expect(screen.getByTestId('objeto-cabeca')).not.toHaveTextContent(/provisório/))
   })
 
-  it('decisão 38: sob o número, "números nas fontes" com o SKC, Nr. (provisório até confirmar); a origem SKC continua sob a marca SKC', async () => {
+  it('decisão 38: ao lado do número, "números nas fontes" com o SKC, Nr. (provisório até confirmar); a origem fica embaixo do título', async () => {
     const id = await objeto({ periodo: 'CA', titulo: 'Cabeça de maça. Cobre.', obraRotulo: 'Artigo 2025', pagina: '12', figura: '3' })
     abrir(`/item/${id}`)
     const cabeca = await screen.findByTestId('objeto-cabeca')
     const fontes = await within(cabeca).findByTestId('numeros-nas-fontes')
     expect(fontes).toHaveTextContent(/^SKC: 1 \(provisório\)$/)
-    // A ordem: o número, a linha das fontes, depois "SKC · origem".
-    expect(cabeca.textContent).toMatch(/CA00005.*SKC: 1.*SKC.*Artigo 2025, p\. 12, fig\. 3/)
+    // A ordem: o número e as fontes numa linha, o título, a origem.
+    expect(cabeca.textContent).toMatch(/CA00005.*SKC: 1.*Cabeça de maça.*Artigo 2025, p\. 12, fig\. 3/)
     await act(() => unirConfirmadosGuardados({ [id]: 'CA00005', [`SKC:${id}`]: '1' }))
     await waitFor(() => expect(within(screen.getByTestId('objeto-cabeca')).getByTestId('numeros-nas-fontes')).toHaveTextContent(/^SKC: 1$/))
   })
@@ -213,7 +213,15 @@ describe('ObjetoSKC pelo Item', () => {
     await objeto({ periodo: 'CA', titulo: 'outro' })
     await objeto({ periodo: 'BA', pedidoNrSkc: '1', titulo: 'meu' })
     abrir('/item/BA00003')
-    expect(await screen.findByText(/Era SKC: 1 quando foi salvo/)).toHaveTextContent('Agora é SKC: 2')
+    // atrás do ícone (23/12/2026): não toma espaço da imagem, e o toque o conta
+    const aviso = await screen.findByText(/Era SKC: 1 quando foi salvo/)
+    expect(aviso).toHaveTextContent('Agora é SKC: 2')
+    expect(aviso).not.toBeVisible()
+    const botao = screen.getByRole('button', { name: 'Sobre o número' })
+    expect(botao).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(botao)
+    expect(aviso).toBeVisible()
+    expect(botao).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('decisão 48: o número que um livro tomou: o aviso diz qual era e o novo (provisório; depois, definitivo), sem o aviso de "outro aparelho"', async () => {

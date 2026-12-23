@@ -49,10 +49,11 @@ describe('Subcolecao', () => {
   it('o link de volta leva ao grupo de cima, com o título dele e o número do livro (decisão 81)', async () => {
     abrir()
     expect(await screen.findByRole('heading', { level: 1, name: 'Figuras de prova e sinais de teste' })).toBeInTheDocument()
-    // o «‹» se vê, mas fica fora do nome acessível
+    // sem «‹»: o voltar é o do topo do celular, que torna à tela de antes (23/12/2026)
     const volta = screen.getByRole('link', { name: '1. Animais de teste e figuras de prova' })
-    expect(volta).toHaveTextContent(/^‹\s*1\. Animais de teste e figuras de prova$/)
-    expect(volta.querySelector('[aria-hidden="true"]')).toHaveTextContent('‹')
+    expect(volta).toHaveTextContent(/^1\. Animais de teste e figuras de prova$/)
+    expect(screen.getByRole('link', { name: 'Voltar' })).toHaveAttribute('href', '#/grupo/GR-TESTE-I-01')
+    expect(screen.getByRole('button', { name: 'Abrir o menu' })).toBeInTheDocument()
     expect(volta).toHaveAttribute('href', '/grupo/GR-TESTE-I-01')
     // o título da subcoleção não muda: o número dela fica à parte, no rótulo
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Figuras de prova e sinais de teste$/)
@@ -176,13 +177,15 @@ describe('Subcolecao', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Coleções' })).toBeInTheDocument()
   })
 
-  it('sem ter vindo do grupo (link direto), o «‹» empilha o grupo, e o voltar dele torna à subcoleção', async () => {
+  it('sem ter vindo do grupo (de um objeto, da busca), o link abre o grupo; o voltar dele torna à subcoleção, e o dela à tela de antes: sem laço', async () => {
     abrir('GR-TESTE-I-01-02', ['/colecoes'])
     await userEvent.click(await screen.findByRole('link', { name: '1. Animais de teste e figuras de prova' }))
     expect(await screen.findByRole('group', { name: 'O que há no grupo' })).toBeInTheDocument()
     expect(screen.getByTestId('onde')).toHaveTextContent('/grupo/GR-TESTE-I-01')
     await userEvent.click(screen.getByRole('link', { name: 'Voltar às coleções' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Figuras de prova e sinais de teste' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Coleções' })).toBeInTheDocument()
   })
 
   it('um grupo de cima continua na tela do grupo', async () => {

@@ -12,13 +12,13 @@
   color: var(--texto);
 }
 
-/* A capa do primeiro grupo, cortada no canto superior direito. */
+/* A capa, inteira e no centro, entre o cabeçalho e o título (23/12/2026: antes saía pela direita da tela). */
 .inicio-capa {
   position: absolute;
-  top: 56px;
-  right: -40px;
-  width: 300px;
-  height: 220px;
+  top: 64px;
+  left: 24px;
+  right: 24px;
+  height: 212px;
   overflow: hidden;
 }
 .inicio-capa-link {
@@ -29,10 +29,10 @@
   outline-offset: 4px;
 }
 .inicio-capa .imagem-capa {
-  width: 300px;
-  height: 220px;
-  object-fit: cover;
-  object-position: 60% 55%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
 }
 
 .inicio-topo {

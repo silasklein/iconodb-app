@@ -2,17 +2,6 @@
 .objeto-cabeca {
   gap: 8px;
 }
-.objeto-numero {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 30px;
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  line-height: 1.1;
-}
 .objeto-marca {
   padding: 2px 7px;
   border: 1px solid var(--controle);
@@ -29,23 +18,31 @@
   font-size: 12px;
   font-weight: 500;
 }
-/* "Números nas fontes" (decisão 38), logo abaixo do número grande. */
-.objeto-fontes {
+/* a linha do número, como na peça dos livros; o ícone conta por que o número mudou, sem tirar espaço da imagem (23/12/2026) */
+.objeto-rotulo {
+  align-items: center;
+  gap: 0 12px;
+  min-height: 24px;
+}
+.objeto-explicar {
+  margin: -10px 0 -10px -12px; /* o alvo de toque inteiro, sem aumentar a linha */
+  color: var(--secundario);
+}
+.objeto-explicacao {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--secundario);
+}
+.objeto-explicacao p {
+  margin: 0;
+}
+.objeto-explicacao p + p {
+  margin-top: 6px;
+}
+.objeto-origem {
   margin: 0;
   font-size: 13px;
-  line-height: 1.4;
-  color: var(--secundario);
-  overflow-wrap: anywhere;
-}
-.objeto-cabeca .item-rotulo {
-  align-items: center;
-  gap: 4px 10px;
-}
-.objeto-cabeca .item-origem {
-  font-size: 13px;
-}
-.objeto-cabeca h1 {
-  margin-top: 8px;
+  line-height: 1.45;
 }
 .objeto-aviso {
   margin: 0 24px 16px;
@@ -57,9 +54,6 @@
 }
 .objeto-aviso[hidden] {
   display: none;
-}
-.objeto-cabeca .objeto-aviso {
-  margin: 4px 0 0;
 }
 .objeto-nota {
   margin: 0;
@@ -293,9 +287,6 @@
   .objeto-excluir {
     margin-left: 0;
     margin-right: 0;
-  }
-  .objeto-numero {
-    font-size: 36px;
   }
   .objeto-aviso,
   .objeto-ligacoes,

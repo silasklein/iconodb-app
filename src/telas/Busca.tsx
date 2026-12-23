@@ -30,6 +30,7 @@ import { BotaoDoMenu } from '../ui/BotaoDoMenu'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { useBreakpoint } from '../ui/useBreakpoint'
+import { useVoltar } from '../ui/useVoltar'
 import { useCarregar } from '../ui/useCarregar'
 import { buscarNaCssl, type AchadoCssl } from '../cssl/consultas'
 import { AchadosDaCssl } from '../cssl/AchadosDaCssl'
@@ -102,6 +103,7 @@ export function Busca() {
   const { pathname, search } = useLocation()
   const navegar = useNavigate()
   const computador = useBreakpoint() === 'computador'
+  const aoVoltar = useVoltar('#/')
   const atual = useMemo(() => lerParametros(params), [params])
   const { q, escopo, filtros } = atual
 
@@ -282,7 +284,7 @@ export function Busca() {
 
         {!computador && (
           <div className="busca-cabecalho">
-            <IconButton icon="voltar" label="Voltar" href="#/" tipPosition="start" />
+            <IconButton icon="voltar" label="Voltar" href="#/" onClick={aoVoltar} tipPosition="start" />
             <span className="busca-cabecalho-acoes">
               {estado.fase === 'ok' && resultado!.facetas.length > 0 && (
                 <IconButton

@@ -584,26 +584,69 @@ function Seta({ icon, destino, rotulo, atalho, dica, estado, inicio = false }: {
 
 function Cabeca({ o, info, membros, focarPeriodo = false }: { o: ReturnType<typeof lerObjeto>; info: NumeroDoObjeto | undefined; membros: readonly string[]; focarPeriodo?: boolean }) {
   const origem = textoDaOrigem(o)
+  const explicacoes = info ? explicacoesDoNumero(info) : []
+  const [explicando, setExplicando] = useState(false)
+  const idExplicacao = useId()
   return (
     <div className="item-cabeca objeto-cabeca" data-testid="objeto-cabeca">
-      <p className="objeto-numero codigo">
-        {info?.numero ?? (info?.situacao === 'rascunho' || !info ? 'Sem número' : 'calculando…')}
+      {/* Uma linha só, como na peça dos livros (pedido do usuário, 23/12/2026): o número, os números nas fontes e, quando o número
+          tem história (provisório, trocado), o ícone que a conta. Sem número ainda, a marca SKC. */}
+      <div className="item-rotulo objeto-rotulo">
+        <span className="item-numero codigo">{info?.numero ?? (info?.situacao === 'rascunho' || !info ? 'Sem número' : 'calculando…')}</span>
         {info?.situacao === 'provisorio' && <span className="objeto-marca">provisório</span>}
         {info?.situacao === 'rascunho' && <span className="objeto-marca">rascunho</span>}
-      </p>
-      {info?.numero && <NumerosNasFontes membros={membros} />}
-      <p className="item-rotulo">
-        <span className="objeto-skc-marca">SKC</span>
-        {origem && <span className="item-origem">{origem}</span>}
-      </p>
+        {info?.numero ? <NumerosNasFontes membros={membros} /> : <span className="objeto-skc-marca">SKC</span>}
+        {explicacoes.length > 0 && (
+          <button
+            type="button"
+            className="icon-button tip-start objeto-explicar"
+            aria-label="Sobre o número"
+            aria-expanded={explicando}
+            aria-controls={idExplicacao}
+            data-tip="Sobre o número"
+            onClick={() => setExplicando((x) => !x)}
+          >
+            <Icon name="explicacao" size={16} />
+          </button>
+        )}
+      </div>
+      {explicacoes.length > 0 && (
+        <div id={idExplicacao} className="objeto-explicacao" hidden={!explicando}>
+          {explicacoes.map((t) => (
+            <p key={t}>{t}</p>
+          ))}
+        </div>
+      )}
       <h1>{tituloDe(o)}</h1>
-      <EstadoDoNumero id={o.id} info={info} focarPeriodo={focarPeriodo} />
+      {origem && <p className="item-origem objeto-origem">{origem}</p>}
+      {info?.situacao === 'rascunho' && <DarONumero id={o.id} focarPeriodo={focarPeriodo} />}
     </div>
   )
 }
 
+/** O que o número conta, atrás do ícone: provisório, trocado (por outro aparelho ou por um livro), o SKC, Nr. trocado. */
+function explicacoesDoNumero(info: NumeroDoObjeto): string[] {
+  if (info.situacao === 'rascunho') return []
+  const novo =
+    info.numero === null
+      ? 'ele ainda não tem outro.'
+      : info.situacao === 'confirmado'
+        ? `ele ganhou ${info.numero}, que é definitivo.`
+        : `ele ganhou ${info.numero} (provisório até a próxima sincronização).`
+  return [
+    info.situacao === 'provisorio' ? 'Número provisório: fica definitivo na próxima sincronização.' : null,
+    info.mudou && !info.numeroTomadoPeloLivro ? `Era ${info.pedido} quando foi salvo; outro aparelho deu esse número a outro objeto antes. O número agora é ${info.numero}.` : null,
+    info.mudouNrSkc && info.pedidoNrSkc !== null && info.nrSkc !== null
+      ? `Era ${textoDoNrSkc(info.pedidoNrSkc)} quando foi salvo; outro aparelho criou um objeto antes. Agora é ${textoDoNrSkc(info.nrSkc)}.`
+      : null,
+    // Decisão 48: o livro fica com o número; o objeto ganha o seguinte, definitivo na consolidação (a testemunha nova).
+    info.numeroTomadoPeloLivro ? `O número que este objeto tinha, ${info.numeroTomadoPeloLivro}, agora é de um objeto de livro; ${novo}` : null,
+    info.conflitoNrSkc ? 'O número SKC que este objeto tinha ficou com outro objeto; ele ganhou outro.' : null,
+  ].filter((t) => t !== null)
+}
+
 /**
- * "Números nas fontes" (decisão 38), logo abaixo do número do sistema: as referências dos livros ligados (na ordem das
+ * "Números nas fontes" (decisão 38), ao lado do número do sistema: as referências dos livros ligados (na ordem das
  * fontes) e o SKC, Nr. de cada objeto SKC do grupo, no formato da decisão 39. Sem ligação, só "SKC: 12". Espera as referências dos livros
  * (para a linha não mudar de tamanho duas vezes); se a consulta falhar, mostra o que tem.
  */
@@ -615,80 +658,49 @@ function NumerosNasFontes({ membros }: { membros: readonly string[] }) {
   const texto = textoDosNumerosNasFontes(carga.fase === 'ok' ? carga.dados : [], membros, numeracao)
   if (!texto) return null
   return (
-    <p className="objeto-fontes" data-testid="numeros-nas-fontes">
+    <span className="item-origem" data-testid="numeros-nas-fontes">
       {texto}
-    </p>
+    </span>
   )
 }
 
-/** O que o número diz: provisório, mudou (aviso), conflito, ou o rascunho sem período (com a escolha). */
-function EstadoDoNumero({ id, info, focarPeriodo = false }: { id: string; info: NumeroDoObjeto | undefined; focarPeriodo?: boolean }) {
+/** O rascunho sem período ainda não tem número: a escolha do período, que o dá. */
+function DarONumero({ id, focarPeriodo = false }: { id: string; focarPeriodo?: boolean }) {
   const [periodo, setPeriodo] = useState<CodigoDePeriodo | null>(null)
   const escolha = useRef<ManejoDoPeriodo>(null)
   // «Escolher o período» da Revisão: o foco vai à escolha do período, que é o que falta.
-  const rascunho = info?.situacao === 'rascunho'
   useEffect(() => {
-    if (focarPeriodo && rascunho) escolha.current?.focar()
-  }, [focarPeriodo, rascunho])
+    if (focarPeriodo) escolha.current?.focar()
+  }, [focarPeriodo])
   const [erro, setErro] = useState<string | null>(null)
   const [dando, setDando] = useState(false)
   const idErro = useId()
-  if (!info) return null
-  if (info.situacao === 'rascunho') {
-    const dar = async (e: FormEvent) => {
-      e.preventDefault()
-      if (!periodo) return setErro('Escolha o período para dar o número.')
-      setDando(true)
-      try {
-        await escolherPeriodo(id, periodo)
-      } catch {
-        setErro('Não foi possível guardar o período; tente de novo.')
-      } finally {
-        setDando(false)
-      }
+  const dar = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!periodo) return setErro('Escolha o período para dar o número.')
+    setDando(true)
+    try {
+      await escolherPeriodo(id, periodo)
+    } catch {
+      setErro('Não foi possível guardar o período; tente de novo.')
+    } finally {
+      setDando(false)
     }
-    return (
-      <form className="objeto-rascunho" onSubmit={(e) => void dar(e)} aria-label="Dar o número">
-        <p className="objeto-nota">Rascunho sem número: fica na Revisão até ganhar período. Datação em faixa: escolha o período mais antigo.</p>
-        <EscolhaDoPeriodo ref={escolha} valor={periodo} naoSei={false} comNaoSei={false} aoEscolher={(p) => { setPeriodo(p); setErro(null) }} invalido={!!erro} descritoPor={erro ? idErro : undefined} />
-        {erro && (
-          <p id={idErro} className="form-erro" role="alert">
-            <Icon name="aviso" size={16} />
-            {erro}
-          </p>
-        )}
-        <button type="submit" className="objeto-botao" aria-busy={dando || undefined}>
-          Dar o número
-        </button>
-      </form>
-    )
   }
   return (
-    <>
-      {info.situacao === 'provisorio' && <p className="objeto-nota">Número provisório: fica definitivo na próxima sincronização.</p>}
-      {info.mudou && !info.numeroTomadoPeloLivro && (
-        <p className="objeto-aviso" role="status">
-          Era {info.pedido} quando foi salvo; outro aparelho deu esse número a outro objeto antes. O número agora é {info.numero}.
+    <form className="objeto-rascunho" onSubmit={(e) => void dar(e)} aria-label="Dar o número">
+      <p className="objeto-nota">Rascunho sem número: fica na Revisão até ganhar período. Datação em faixa: escolha o período mais antigo.</p>
+      <EscolhaDoPeriodo ref={escolha} valor={periodo} naoSei={false} comNaoSei={false} aoEscolher={(p) => { setPeriodo(p); setErro(null) }} invalido={!!erro} descritoPor={erro ? idErro : undefined} />
+      {erro && (
+        <p id={idErro} className="form-erro" role="alert">
+          <Icon name="aviso" size={16} />
+          {erro}
         </p>
       )}
-      {info.mudouNrSkc && info.pedidoNrSkc !== null && info.nrSkc !== null && (
-        <p className="objeto-aviso" role="status">
-          Era {textoDoNrSkc(info.pedidoNrSkc)} quando foi salvo; outro aparelho criou um objeto antes. Agora é {textoDoNrSkc(info.nrSkc)}.
-        </p>
-      )}
-      {info.numeroTomadoPeloLivro && (
-        // Decisão 48: o livro fica com o número; o objeto ganha o seguinte, definitivo na consolidação (a testemunha nova).
-        <p className="objeto-aviso">
-          O número que este objeto tinha, {info.numeroTomadoPeloLivro}, agora é de um objeto de livro;{' '}
-          {info.numero === null
-            ? 'ele ainda não tem outro.'
-            : info.situacao === 'confirmado'
-              ? `ele ganhou ${info.numero}, que é definitivo.`
-              : `ele ganhou ${info.numero} (provisório até a próxima sincronização).`}
-        </p>
-      )}
-      {info.conflitoNrSkc && <p className="objeto-aviso">O número SKC que este objeto tinha ficou com outro objeto; ele ganhou outro.</p>}
-    </>
+      <button type="submit" className="objeto-botao" aria-busy={dando || undefined}>
+        Dar o número
+      </button>
+    </form>
   )
 }
 

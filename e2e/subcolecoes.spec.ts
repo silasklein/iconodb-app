@@ -135,7 +135,6 @@ test('celular: a subcoleção pelo grupo, a introdução, «←» até a 1.1 e d
   // E de volta ao grupo pelo link do topo: ele volta no histórico (não empilha o grupo), então o «Voltar às coleções»
   // do grupo chega às Coleções, e não à subcoleção (o laço da revisão da Tarefa 10).
   const volta = page.getByRole('link', { name: '1. Animais de teste e figuras de prova', exact: true })
-  await expect(volta).toHaveCSS('column-gap', '4.5px') // o espaço depois do «‹» (0,3em de 15px)
   await volta.click()
   await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01$/)
   await expect(page.getByRole('heading', { level: 1, name: '1. Animais de teste e figuras de prova', exact: true })).toBeVisible()

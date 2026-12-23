@@ -4,6 +4,7 @@ import { normalizarForma } from '../glossario/modelo'
 import { lerLatitude, lerLongitude } from '../telas/coordenada'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
+import { useIrParaTras } from '../ui/useVoltar'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { AvisoDeSitioParecido } from './AvisoDeSitioParecido'
 import { aoColarCoordenada, lerCamposDeCoordenada, resolverTextoDeCoordenada } from './CorrigirSitio'
@@ -160,9 +161,11 @@ export function NovoSitio() {
     } else setErro({ texto: r.erro, campo })
   }
 
+  // volta à tela de antes (nunca empilha o destino: o Voltar dele cairia de novo aqui)
+  const irParaTras = useIrParaTras(r.para ? `#/item/${encodeURIComponent(r.para)}` : '#/sitios')
   const fechar = () => {
     ;(document.activeElement as HTMLElement | null)?.blur()
-    void navegar(atual.current.para ? `/item/${encodeURIComponent(atual.current.para)}` : '/sitios')
+    irParaTras()
   }
 
   const registrar = async (e?: FormEvent) => {
