@@ -5,7 +5,7 @@
  * sítios. A aba lista os capítulos com «Ler o livro»; o capítulo tem «Ler o capítulo»; o bloco aberto, «Ler o bloco». Tudo
  * inventado (repositório público).
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from '../banco/cliente'
@@ -109,9 +109,11 @@ describe('o livro em capítulos nas Coleções (Tarefa 24a da Nunn)', () => {
       expect(screen.queryByRole('region', { name: 'Peças do capítulo' })).toBeNull()
     })
 
-    it('o bloco aberto: «TESTEN · Kap. 3 · C. Catálogo-modelo», o título, a linha, «Ler o bloco» e «Peças do bloco»', async () => {
+    it('o bloco aberto: o caminho, o título, a linha, «Ler o bloco» e «Peças do bloco»', async () => {
       abrir(nome === 'computador' ? '/grupo/GR-TESTEN-02?sub=GR-TESTEN-02-03' : '/grupo/GR-TESTEN-02-03')
-      expect(await screen.findByText('TESTEN · Kap. 3 · C. Catálogo-modelo')).toBeInTheDocument()
+      if (nome === 'computador') expect(await screen.findByText('TESTEN · Kap. 3 · C. Catálogo-modelo')).toBeInTheDocument()
+      // no celular, o caminho numa linha só (23/12/2026)
+      else await waitFor(() => expect(document.querySelector('.subcolecao-caminho')).toHaveTextContent('TESTEN › 3. A glíptica-modelo › C. Catálogo-modelo'))
       expect(screen.getByText('A. I. 1. O primeiro grupo-modelo', { selector: 'h1, h2' })).toBeInTheDocument()
       expect(screen.getByText('3 peças · Gl. 12–13a · 1 sem figura no livro')).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Ler o bloco' })).toHaveAttribute('href', rotaDaEntrada('TESTEN', 'G12'))
