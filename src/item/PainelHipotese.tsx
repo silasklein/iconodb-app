@@ -29,6 +29,7 @@ import {
   temAncora,
 } from './rotulos'
 import { TextoComTermos } from './Secoes'
+import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import type { VerbeteDoTrecho } from './trechos'
 import './PainelHipotese.css'
 
@@ -205,7 +206,7 @@ function OQueAFonteDiz({ h }: { h: Hipotese }) {
     return fraseDaHipotese(carga.dados, {
       citacaoInicio: h.citacaoInicio,
       citacaoFim: h.citacaoFim,
-      ancora: a && a.metodo === 'termo' && a.unidade === h.passagemId && a.inicio !== null && a.fim !== null ? { inicio: a.inicio, fim: a.fim } : null,
+      ancora: a && (a.metodo === 'termo' || a.metodo === 'frase') && (a.unidade === h.passagemId || h.passagemId === null) && a.inicio !== null && a.fim !== null ? { inicio: a.inicio, fim: a.fim } : null,
     })
   }, [carga, h])
   const destaque = useMemo(() => new Set(h.termos.map((t) => t.glId)), [h])
@@ -252,7 +253,15 @@ function Conteudo({
   const lista: VerbeteDoTrecho[] = verbetes.map((v) => ({ ...v, texto: formas.get(v.glId) ?? v.texto }))
   for (const t of h.termos) if (!lista.some((v) => v.glId === t.glId)) lista.push({ glId: t.glId, texto: formas.get(t.glId) ?? t.pt ?? t.de ?? t.glId })
   const linhas: [string, ReactNode][] = []
-  if (h.citacao) linhas.push(['Fonte', <span lang={h.linguaDaCitacao ?? 'de'}>{`»${h.citacao}«`}</span>])
+  // a citação no português primeiro, e a da fonte logo abaixo (plano 5, 23/12/2026)
+  if (h.citacao)
+    linhas.push([
+      'Fonte',
+      <>
+        {h.citacaoPt && <CitacaoEmPortugues texto={h.citacaoPt} className="painel-hipotese-citacao-pt" />}
+        <span className={h.citacaoPt ? 'painel-hipotese-citacao-original' : undefined} lang={h.linguaDaCitacao ?? 'de'}>{`»${h.citacao}«`}</span>
+      </>,
+    ])
   if (h.autores.length > 0) linhas.push(['Autores', autores(h.autores)])
   if (h.locator) linhas.push(['Origem', formatarLocalizador(h.locator)])
   linhas.push(['Sobre', <Sobre h={h} regiaoAcesa={regiaoAcesa} />])
@@ -314,6 +323,18 @@ function Conteudo({
       <NivelDaHipotese h={doPacote} />
       <PosicaoNaHipotese hipotese={h.id} />
     </>
+  )
+}
+
+/** A citação de uma hipótese no português, com as palavras estrangeiras em itálico, como no texto. */
+export function CitacaoEmPortugues({ texto, className }: { texto: string; className: string }) {
+  const comAspas = `“${texto}”`
+  return (
+    <span className={className} lang="pt-BR">
+      <TextoEmItalico texto={comAspas}>
+        <Pedaco texto={comAspas} b={0} />
+      </TextoEmItalico>
+    </span>
   )
 }
 

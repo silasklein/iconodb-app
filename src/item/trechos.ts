@@ -1,4 +1,5 @@
 import type { Ancora, Leitura, Modalidade, Nivel, Termo } from '../banco/tipos'
+import { marcaEFrase } from '../banco/marcas'
 import { juntarPontas, type IntervaloDePecas } from './intervalos'
 import { mapaDeCodepoints, paraUtf16 } from './offsets'
 
@@ -17,7 +18,8 @@ export interface LinkNoTexto {
 
 export type ParteDaAncora = { tipo: 'texto'; texto: string } | { tipo: 'termo'; texto: string; glId: string }
 
-export type Peca =
+export type Peca = { /** Dentro da citação da hipótese aberta (`Entrada.frase`). */ acesa?: true } & PecaDoTexto
+type PecaDoTexto =
   | { tipo: 'texto'; texto: string }
   | { tipo: 'termo'; texto: string; glId: string }
   | { tipo: 'link'; texto: string; destino: string; rotulo: string; intervalo?: IntervaloDePecas }
@@ -116,6 +118,8 @@ interface Entrada {
   ancoras?: readonly Ancora[]
   /** Já em UTF-16 (achados no próprio texto). */
   links?: readonly LinkNoTexto[]
+  /** A citação inteira da hipótese aberta (code points): as peças dentro dela vêm com `acesa` (plano 5, 23/12/2026). */
+  frase?: { inicio: number; fim: number } | null
 }
 
 interface Span<T> {
@@ -141,7 +145,7 @@ interface Span<T> {
  * mapa do texto inteiro. Trechos vazios ou invertidos somem; os que passam do fim são cortados.
  * As peças, juntas, sempre recompõem o texto, e nenhuma é vazia.
  */
-export function montarTrechos(texto: string, { termos = [], ancoras = [], links = [] }: Entrada): Peca[] {
+export function montarTrechos(texto: string, { termos = [], ancoras = [], links = [], frase = null }: Entrada): Peca[] {
   const mapa = mapaDeCodepoints(texto)
   const doBanco = <T extends { inicio: number; fim: number }>(lista: readonly T[]): Span<T>[] =>
     lista
@@ -155,8 +159,10 @@ export function montarTrechos(texto: string, { termos = [], ancoras = [], links 
     .filter((s) => Number.isFinite(s.a) && Number.isFinite(s.b) && s.a < s.b)
     .sort((x, y) => x.a - y.a || x.i - y.i)
 
+  const [sFrase] = frase ? doBanco([frase]) : []
+
   const cortes = new Set<number>([0, texto.length])
-  for (const s of [...uAncoras, ...sTermos, ...sLinks]) {
+  for (const s of [...uAncoras, ...sTermos, ...sLinks, ...(sFrase ? [sFrase] : [])]) {
     cortes.add(s.a)
     cortes.add(s.b)
   }
@@ -172,18 +178,23 @@ export function montarTrechos(texto: string, { termos = [], ancoras = [], links 
     const uniao = uAncoras.find(cobre)
     const termo = sTermos.find(cobre)
 
-    if (uniao) {
-      juntarNaAncora(pecas, estado, uniao.membros, termo, pedaco)
+    const acesa = sFrase !== undefined && cobre(sFrase)
+
+    // o link de uma peça ou de uma obra não some dentro de uma frase inteira marcada: a marca se parte em volta dele
+    if (uniao && !(sLinks.some(cobre) && uniao.membros.every((m) => marcaEFrase(m.dado)))) {
+      const peca = juntarNaAncora(pecas, estado, uniao.membros, termo, pedaco)
+      if (acesa) (peca as Peca).acesa = true
       continue
     }
 
     const link = termo ? undefined : sLinks.find(cobre)
-    const chave = termo ? `t:${termo.i}` : link ? `l:${link.i}` : 'x'
+    const chave = `${termo ? `t:${termo.i}` : link ? `l:${link.i}` : 'x'}${acesa ? '|f' : ''}`
+    const marca = acesa ? { acesa: true as const } : {}
     const ultima = pecas[pecas.length - 1]
     if (ultima && ultima.tipo !== 'ancora' && chave === estado.chave) ultima.texto += pedaco
-    else if (termo) pecas.push({ tipo: 'termo', texto: pedaco, glId: termo.dado.glId })
-    else if (link) pecas.push({ tipo: 'link', texto: pedaco, destino: link.dado.destino, rotulo: link.dado.rotulo, ...(link.dado.intervalo ? { intervalo: link.dado.intervalo } : {}) })
-    else pecas.push({ tipo: 'texto', texto: pedaco })
+    else if (termo) pecas.push({ tipo: 'termo', texto: pedaco, glId: termo.dado.glId, ...marca })
+    else if (link) pecas.push({ tipo: 'link', texto: pedaco, destino: link.dado.destino, rotulo: link.dado.rotulo, ...(link.dado.intervalo ? { intervalo: link.dado.intervalo } : {}), ...marca })
+    else pecas.push({ tipo: 'texto', texto: pedaco, ...marca })
     estado.chave = chave
   }
   return pecas

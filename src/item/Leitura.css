@@ -70,6 +70,12 @@
   text-decoration-color: var(--texto);
   text-underline-offset: 4px;
 }
+/* A citação inteira da hipótese aberta (plano 5): um fundo de apoio em volta da palavra marcada. */
+.frase-acesa {
+  background: color-mix(in srgb, var(--texto) 18%, transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 .leitura-texto .ancora-ativa {
   background: var(--texto);
   color: var(--fundo);

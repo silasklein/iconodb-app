@@ -41,12 +41,14 @@ export interface Termo {
   fim: number
 }
 
-/** Uma hipótese marcada no texto português (só as ancoradas por termo). */
+/** Uma hipótese marcada no texto português: `inicio` e `fim` são o que fica sublinhado. */
 export interface Ancora {
   hipoteseId: string
   glId: string
   inicio: number
   fim: number
+  /** A citação inteira no português (acesa quando a hipótese está aberta); ausente nos pacotes de antes do plano 5. */
+  frase?: { inicio: number; fim: number }
   /** Null só numa hipótese SKC sem nível (ou sem certeza): nada é inventado no lugar. */
   nivel: Nivel | null
   modalidade: Modalidade | null
@@ -220,7 +222,11 @@ export interface Autor {
 
 export interface AncoraDaHipotese {
   unidade: string
-  metodo: 'termo' | 'sem_termo' | 'termo_ausente'
+  /**
+   * `frase` (plano 5, 23/12/2026): `inicio` e `fim` são a citação inteira no português, achada palavra a palavra contra o
+   * original; `termo` (os pacotes de antes): só a palavra do verbete.
+   */
+  metodo: 'termo' | 'frase' | 'sem_termo' | 'termo_ausente'
   glId: string | null
   inicio: number | null
   fim: number | null
@@ -240,6 +246,8 @@ export interface Hipotese {
   passagemId: string | null
   /** Recorte literal (na língua do livro) que sustenta a hipótese. */
   citacao: string | null
+  /** A mesma citação no português (plano 5); null quando o pacote só sabe onde está a palavra, ou não há tradução. */
+  citacaoPt?: string | null
   /**
    * A língua da citação: a da descrição da CSSL (`de`, `en`, `fr`), ou, nos livros, a do trecho quando não é o alemão (a MAQ,
    * `fr`; a KATZ, `en`; 10/12/2026). Ausente: alemão.

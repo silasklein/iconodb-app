@@ -214,6 +214,15 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+.painel-hipotese-citacao-pt {
+  display: block;
+}
+/* A citação como a fonte a imprime, embaixo da do português: a mesma letra, mais clara. */
+.painel-hipotese-citacao-original {
+  display: block;
+  margin-top: 4px;
+  color: var(--secundario);
+}
 .painel-hipotese-dados a {
   color: inherit;
   text-decoration-color: var(--controle);

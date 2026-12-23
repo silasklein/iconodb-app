@@ -1,3 +1,4 @@
+import { CitacaoEmPortugues } from '../item/PainelHipotese'
 import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
@@ -299,7 +300,9 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
             <>
               <span className="codigo">{h.alvo.numero ?? '—'}</span>
               <span className="hipotese-textos">
-                {h.citacao ? (
+                {h.citacaoPt ? (
+                  <CitacaoEmPortugues texto={h.citacaoPt} className="hipotese-citacao" />
+                ) : h.citacao ? (
                   <span className="hipotese-citacao" lang={h.linguaDaCitacao ?? 'de'}>{`»${h.citacao}«`}</span>
                 ) : (
                   <span className="hipotese-citacao">{nomeDaHipotese(h, formas)}</span>

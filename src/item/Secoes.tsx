@@ -1,6 +1,6 @@
 import { Fragment, useId, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import type { CampoDoCatalogo, Hipotese, ItemDetalhe, Nivel } from '../banco/tipos'
+import type { Ancora, CampoDoCatalogo, Hipotese, ItemDetalhe, Nivel } from '../banco/tipos'
 import { formatarLocalizador } from '../banco/referencias'
 import { NIVEIS } from '../banco/tipos'
 import { Icon } from '../ui/Icon'
@@ -19,7 +19,7 @@ import { useComCitacoes, useComTodasAsCitacoes } from './CitacoesNoTexto'
 import { LinkDoIntervalo } from './LinkDoIntervalo'
 import { ajustarDica } from './posicaoDaDica'
 import { LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora } from './rotulos'
-import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto } from './trechos'
+import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto, type Peca, type PecaDeAncora } from './trechos'
 import { LINGUA_PADRAO } from '../banco/linguas'
 import './Secoes.css'
 
@@ -463,6 +463,7 @@ export function TextoComTermos({
   citacoesClaras = false,
   destaque,
   portugues = false,
+  marcas,
 }: {
   texto: string
   termos: CampoDoCatalogo['termos']
@@ -473,6 +474,8 @@ export function TextoComTermos({
   destaque?: ReadonlySet<string>
   /** O texto é português: as palavras estrangeiras vão em itálico (src/texto/italico.ts). */
   portugues?: boolean
+  /** As hipóteses marcadas no texto (a descrição da CSSL; plano 5): `frase` é a citação inteira da que está aberta. */
+  marcas?: { ancoras: readonly Ancora[]; frase: { inicio: number; fim: number } | null; desenhar: (peca: PecaDeAncora, b: number) => ReactNode }
 }) {
   // Como na Leitura: o termo inteiro aparece com a forma em uso do usuário (Tarefa 11); aqui não há posições a guardar.
   const formas = useFormasEmUso()
@@ -481,9 +484,17 @@ export function TextoComTermos({
   let b = 0
   return (
     <TextoEmItalico texto={portugues ? texto : null}>
-      {montarTrechos(texto, { termos, links }).map((p, i) => {
+      {montarTrechos(texto, { termos, links, ancoras: marcas?.ancoras, frase: marcas?.frase }).map((p, i) => {
         const inicio = b
         b += p.tipo === 'ancora' ? p.partes.reduce((n, x) => n + x.texto.length, 0) : p.texto.length
+        const no = desenharPeca(p, i, inicio)
+        return p.acesa ? <span key={i} className="frase-acesa">{no}</span> : no
+      })}
+    </TextoEmItalico>
+  )
+
+  function desenharPeca(p: Peca, i: number, inicio: number): ReactNode {
+        if (p.tipo === 'ancora' && marcas) return <Fragment key={i}>{marcas.desenhar(p as PecaDeAncora, inicio)}</Fragment>
         if (p.tipo === 'link' && p.intervalo) return <LinkDoIntervalo key={i} className="item-ficha-link" texto={p.texto} rotulo={p.rotulo} intervalo={p.intervalo} />
         if (p.tipo === 'link')
           return p.destino.startsWith('/') ? (
@@ -514,9 +525,7 @@ export function TextoComTermos({
             <Pedaco texto={p.texto} b={inicio} mostrado={mostrado} />
           </Link>
         )
-      })}
-    </TextoEmItalico>
-  )
+  }
 }
 
 const GRAU = { strict: 'estrito', comparable: 'comparável' } as const
