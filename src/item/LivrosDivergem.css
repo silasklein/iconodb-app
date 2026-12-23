@@ -1,0 +1,45 @@
+/* «Os livros divergem» (23/12/2026): o ícone à esquerda e uma linha por livro, antes das leituras. */
+.divergem {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--filete-fino);
+}
+.divergem > svg {
+  flex: none;
+  margin-top: 10px;
+}
+.divergem ul {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.divergem a {
+  display: block;
+  min-height: 44px;
+  padding: 10px 0;
+  box-sizing: border-box;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.divergem-livro {
+  margin-right: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.divergem a:hover .divergem-texto,
+.divergem a:focus-visible .divergem-texto {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (min-width: 1024px) {
+  .divergem {
+    padding-top: 12px;
+    border-top: 1px solid var(--filete-fino);
+  }
+}

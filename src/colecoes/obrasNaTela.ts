@@ -1,11 +1,12 @@
 /**
  * As obras das Coleções, na ordem em que o app as mostra (a Estante e os Períodos; aprovado pelo usuário em 23/12/2026, 17:44):
- * SKC primeiro, com o mesmo peso das outras; depois os livros, os volumes de uma obra em sequência; a CSSL por último.
+ * SKC primeiro, com o mesmo peso das outras; depois os livros, um quadro por livro (`livrosDasObras`; o volume escolhe-se na página
+ * dele: pedido de 23/12/2026, 22:03); a CSSL por último.
  */
 import { useMemo } from 'react'
 import { fichasDasObras, sobrenomes, type FichaDaObra } from '../banco/fichasDasObras'
 import type { Grupo } from '../banco/tipos'
-import { PUBLICACOES_SKC } from '../leitura/rotulos'
+import { livroDaPublicacao, PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotulos'
 import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
 import { periodoDoNumero } from '../sitios/periodos'
 import { chaveDaObra, rotuloDaObra } from '../telas/obras'
@@ -31,7 +32,8 @@ export interface ObraNaTela extends Obra {
   capa: string | null
   /** Embaixo da sigla: «Schroer, Keel»; na CSSL, «Selos, 247 sítios»; na SKC, «Meus». */
   apoio: string
-  ano: number | null
+  /** «2010»; no livro de vários volumes, do primeiro ao último: «2005–2018». */
+  ano: string | null
   pecas: number
   periodos: ReadonlyMap<CodigoDePeriodo, number>
 }
@@ -66,6 +68,34 @@ export function obrasDosGrupos(todos: readonly Grupo[]): { obras: Obra[]; public
   return { obras: naOrdem([...obras.values()]), publicacoes }
 }
 
+/**
+ * Os livros da Estante e dos Períodos: os volumes de um livro (o IPIAO, a MAQ, a YAV) num quadro só, com a capa do primeiro, os
+ * autores de todos e os anos do primeiro ao último. O link abre o primeiro volume, com os outros no seletor da página.
+ */
+export function livrosDasObras(obras: readonly ObraNaTela[]): ObraNaTela[] {
+  const livros = new Map<string, ObraNaTela[]>()
+  for (const o of obras) {
+    const livro = livroDaPublicacao(o.sigla)
+    livros.set(livro, [...(livros.get(livro) ?? []), o])
+  }
+  return [...livros].map(([livro, volumes]) => {
+    const [primeiro] = volumes
+    if (volumes.length === 1) return primeiro!
+    const anos = [...new Set(volumes.flatMap((v) => (v.ano === null ? [] : [v.ano])))].sort()
+    const contas = primeiro!.ficha?.livro
+    return {
+      ...primeiro!,
+      chave: livro,
+      rotulo: rotuloDoLivro(livro),
+      capa: volumes.find((v) => v.capa)?.capa ?? null,
+      apoio: sobrenomes([...new Set(volumes.flatMap((v) => v.ficha?.autores ?? []))]),
+      ano: anos.length > 1 ? `${anos[0]}–${anos[anos.length - 1]}` : (anos[0] ?? null),
+      pecas: contas?.pecas ?? 0,
+      periodos: contas?.periodos ?? new Map(),
+    }
+  })
+}
+
 const capaDosGrupos = (grupos: readonly Grupo[]) => grupos.find((g) => g.capa)?.capa?.miniatura ?? null
 
 /**
@@ -89,7 +119,7 @@ export function useObrasNaTela(dosGrupos: readonly Obra[] | null, publicacoes: r
         // a capa escolhida; sem ela (pacote de antes), a da primeira peça, só depois de saber que não há escolhida
         capa: ficha ? (ficha.capa ?? capaDosGrupos(o.grupos)) : null,
         apoio: cssl ? `Selos, ${numeroPtBr(sitios)} ${sitios === 1 ? 'sítio' : 'sítios'}` : sobrenomes(ficha?.autores ?? []),
-        ano: ficha?.ano ?? null,
+        ano: ficha?.ano ? String(ficha.ano) : null,
         pecas: ficha?.pecas ?? 0,
         periodos: ficha?.periodos ?? new Map(),
       }

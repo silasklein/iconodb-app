@@ -15,7 +15,8 @@ import { csslDosItens, metaDaCssl, type RegistroCssl } from '../cssl/consultas'
 import { imagensComCssl } from '../cssl/ordem'
 // A seção «CSSL» separada (SecaoCssl.tsx) ficou sem uso na fase 1 da integração (decisão 4 do usuário, 29/11: o arquivo fica):
 // a descrição é uma voz, os dados vão à cabeça e à ficha, a bibliografia e o crédito à Bibliografia.
-import { VozDaCssl } from '../cssl/VozDaCssl'
+import { marcaEFrase } from '../banco/marcas'
+import { ancorasDaVoz, VozDaCssl } from '../cssl/VozDaCssl'
 import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
 import { CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
 import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
@@ -33,6 +34,7 @@ import { trechosEmUtf16 } from '../item/offsets'
 import { comCitacoesDePecas } from '../banco/citacoesDePecas'
 import { PainelHipotese, type OrdemNoTexto } from '../item/PainelHipotese'
 import { LARGURA_DO_PAINEL_LATERAL } from '../item/CascaDoPainel'
+import { LivrosDivergem } from '../item/LivrosDivergem'
 import { caminhoNoLivroEmTexto, NoLivro } from '../item/NoLivro'
 import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
@@ -432,7 +434,11 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const imagemAtual = useRef<string | null>(null)
 
   // A ordem das hipóteses no texto (âncoras, leitura por leitura, com as SKC), para "[" e "]".
-  const noTexto = useMemo(() => [...new Set(ancorasDaLeitura.flatMap((as) => as.map((a) => a.hipoteseId)))], [ancorasDaLeitura])
+  // As da descrição da CSSL vêm depois das dos livros, como na página (plano 5, 23/12/2026).
+  const noTexto = useMemo(
+    () => [...new Set([...ancorasDaLeitura, ...(idioma === 'pt' ? vozes.map((v) => ancorasDaVoz(v, todas, aberta)) : [])].flatMap((as) => as.map((a) => a.hipoteseId)))],
+    [ancorasDaLeitura, vozes, todas, aberta, idioma],
+  )
   const ordem: OrdemNoTexto | null = useMemo(() => {
     const i = aberta ? noTexto.indexOf(aberta) : -1
     if (i < 0) return null
@@ -448,7 +454,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
     () =>
       d.leituras.map((l, i): LinkNoTexto[] => {
         if (l.texto === null) return []
-        const ocupados = trechosEmUtf16(l.texto, [...l.termos, ...ancorasDaLeitura[i]!])
+        const ocupados = trechosEmUtf16(l.texto, [...l.termos, ...ancorasDaLeitura[i]!.filter((a) => !marcaEFrase(a))])
         const doTexto = acharLinks(l.texto, ocupados, { fonte: l.fonte, itemId: l.itemId, bibliografia, remissoes: d.relacoes.remissoes })
         const deste = referencias.fase === 'ok' ? referencias.dados.filter((r) => r.trechos?.includes(l.passagemId)) : []
         const doLivro = deste.length > 0 ? linksDaSecao(l.texto, deste, [], { trechoId: l.passagemId, obra: l.fonte.replace(/\s+[A-Z]*\d\S*$/, '') }) : []
@@ -832,6 +838,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       )}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} compacto={!computador} />
       <section className="item-leituras" aria-label="Leituras">
+        {!abb && <LivrosDivergem itens={d.itens.map((i) => i.id)} origens={origensDosItens} rotulo={d.itens[0]?.origem ?? d.numero} />}
         {/* A frase só quando nem a CSSL tem descrição, e só depois de ler a CSSL (auditoria de 29/11/2026, C-1). */}
         {d.leituras.length === 0 && figuras.length === 0 && pecasDoCapitulo.length === 0 && vozes.length === 0 && cargaDaCssl.fase !== 'carregando' && (
           <p className="item-sem-leitura">Nenhuma fonte tem texto sobre este objeto.</p>
@@ -904,7 +911,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         <LeiturasDosLivros numeros={livrosLigados} itens={itensDosLivros} idioma={idioma} semAviso hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
         {/* A descrição da CSSL: uma voz como as dos livros, depois delas (auditoria de 29/11/2026, 3.2). */}
         {vozes.map((v) => (
-          <VozDaCssl key={v.registros[0]!.uuid} voz={v} idioma={idioma} />
+          <VozDaCssl key={v.registros[0]!.uuid} voz={v} idioma={idioma} hipoteses={todas} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} resumoDaHipotese={resumoDaHipotese} />
         ))}
         {skcLigados.map((id) => (
           <LeituraSkc key={id} id={id} numero={numeracao.porId.get(id)?.numero ?? 'sem número'} ligada hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />

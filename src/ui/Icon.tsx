@@ -295,6 +295,16 @@ const GLIFOS = {
       <rect x="13.5" y="5" width="7" height="14" />
     </>
   ),
+  /** «Os livros divergem»: um caminho que se abre em dois (a página da peça). */
+  divergem: (
+    <>
+      <path d="M12 20v-7" />
+      <path d="M12 13L5 6" />
+      <path d="M12 13l7-7" />
+      <path d="M5 10.5V6h4.5" />
+      <path d="M14.5 6H19v4.5" />
+    </>
+  ),
   /** Só as diferenças na comparação (Comparar). */
   diferencas: (
     <>

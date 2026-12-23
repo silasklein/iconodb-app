@@ -174,7 +174,7 @@ describe('ordemDoVolume', () => {
     expect(passo(ps, 'PA-TESTE-I.S.5-ovw-1')).toMatchObject({ grupo: 'GR-TESTE-I-04-01', rotulo: 'subcolecao' })
   })
 
-  it('dois grupos com o mesmo começo e nenhum com entradas: o bloco fica com o primeiro', () => {
+  it('dois grupos com o mesmo começo e nenhum com entradas (o capítulo e a primeira seção dele): o bloco fica com o último, o de dentro', () => {
     const t5 = trecho('I', 5, 'period_overview')
     const v: VolumeParaOrdem = {
       volume: 'I',
@@ -182,7 +182,30 @@ describe('ordemDoVolume', () => {
       entradas: [],
       grupos: [grupo('GR-TESTE-I-04', null, t5.id), grupo('GR-TESTE-I-04-01', 'GR-TESTE-I-04', t5.id)],
     }
-    expect(ordemDoVolume(v)).toMatchObject([{ chave: t5.id, grupo: 'GR-TESTE-I-04', rotulo: 'grupo' }])
+    expect(ordemDoVolume(v)).toMatchObject([{ chave: t5.id, grupo: 'GR-TESTE-I-04-01', rotulo: 'secao' }])
+  })
+
+  it('os capítulos de texto (sem entradas) são «capítulo» e «seção»; o tema com entradas continua «grupo» e «subcoleção» (o IPIAO, 23/12/2026)', () => {
+    const datacao = trecho('I', 5, 'period_overview')
+    const tema = trecho('I', 6, 'period_overview')
+    const doTema = trecho('I', 7, 'period_overview')
+    const biblia = trecho('I', 8, 'period_overview')
+    const secao = trecho('I', 9, 'period_overview')
+    const v: VolumeParaOrdem = {
+      volume: 'I',
+      trechos: [datacao, tema, doTema, biblia, secao],
+      entradas: [entrada(1, 20, 'GR-TESTE-I-02-01')],
+      grupos: [
+        grupo('GR-TESTE-I-C01', null, datacao.id),
+        grupo('GR-TESTE-I-02', null, tema.id),
+        grupo('GR-TESTE-I-02-01', 'GR-TESTE-I-02', doTema.id),
+        grupo('GR-TESTE-I-C02', null, biblia.id),
+        grupo('GR-TESTE-I-C02-01', 'GR-TESTE-I-C02', secao.id),
+      ],
+    }
+    const passos = ordemDoVolume(v)
+    const rotulo = (t: TrechoParaOrdem) => (passo(passos, t.id) as Extract<PassoDaLeitura, { tipo: 'texto' }>).rotulo
+    expect([datacao, tema, doTema, biblia, secao].map(rotulo)).toEqual(['capitulo', 'grupo', 'subcolecao', 'capitulo', 'secao'])
   })
 
   it('grupo de cima sem texto, com subcoleções e uma entrada direto nele: a entrada vem depois do bloco da subcoleção anterior no catálogo, e nenhuma sai da ordem', () => {

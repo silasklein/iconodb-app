@@ -18,6 +18,9 @@ export interface GrupoComTitulo {
 /** O texto já começa pelo número («1. Testtiere …», o título alemão do livro): não repete. */
 const comecaPeloNumero = (texto: string, numero: string) => new RegExp(`^${numero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[.\\s]`).test(texto)
 
+/** O capítulo com número romano («I», «III.A»; o IPIAO): leva o número sempre, com ou sem seções. */
+const CAPITULO_ROMANO = /^[IVXLC]+(\.[A-Z])?$/
+
 /** O capítulo que o livro numera por escrito («Capítulo 1: A história…», «Chapter One: Introduction»): o número não se repete antes. */
 const CAPITULO_POR_ESCRITO = /^(capítulo|chapter|chapitre|kapitel)\s/i
 
@@ -34,7 +37,7 @@ export function tituloDoGrupo(g: GrupoComTitulo, idioma: 'pt' | 'de' = 'pt', lin
   const titulo = idioma === 'de' ? g.tituloDe : g.titulo
   const quantas = typeof g.subcolecoes === 'number' ? g.subcolecoes : (g.subcolecoes?.length ?? 0)
   const numero = g.numero?.trim().replace(/\.$/, '')
-  const texto = !g.paiId && quantas > 0 && numero && !comecaPeloNumero(titulo, numero) && !CAPITULO_POR_ESCRITO.test(titulo) ? `${numero}. ${titulo}` : titulo
+  const texto = !g.paiId && numero && (quantas > 0 || CAPITULO_ROMANO.test(numero)) && !comecaPeloNumero(titulo, numero) && !CAPITULO_POR_ESCRITO.test(titulo) ? `${numero}${numero.includes('.') ? '' : '.'} ${titulo}` : titulo
   // `idioma` 'de' é «o original» (a chave de sempre); `lingua`, a língua dele (o francês da MAQ, o inglês da KATZ)
   return idioma === 'de' ? { texto, lang: lingua } : { texto }
 }

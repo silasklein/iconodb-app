@@ -60,7 +60,7 @@ describe('Grupo', () => {
     // com subcoleções, o número do livro antes do título (decisão 81)
     expect(await screen.findByRole('heading', { level: 1, name: `${g.numero}. ${g.titulo}` })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^1\. Animais de teste e figuras de prova$/)
-    expect(screen.getByText(`${g.periodo} · Grupo ${g.ordinal} · ${g.publicacao} ${g.volume}`)).toBeInTheDocument()
+    expect(screen.getByText(`${g.periodo} · ${g.publicacao} ${g.volume}`)).toBeInTheDocument()
     const contagens = screen.getByRole('group', { name: 'O que há no grupo' })
     expect(within(contagens).getByText('Objetos').nextElementSibling).toHaveTextContent(String(g.objetos))
     expect(within(contagens).getByText('Imagens').nextElementSibling).toHaveTextContent(String(g.imagens))

@@ -80,7 +80,9 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
   const celular = useBreakpoint() === 'celular'
   const lingua = linguaDoTrecho ?? linguaDaObra(publicacao)
   const emPortugues = idioma === 'pt' && texto !== null
-  const pecas = useMemo(() => (texto === null ? [] : montarTrechos(texto, { termos, ancoras, links })), [texto, termos, ancoras, links])
+  // a citação inteira da hipótese aberta fica acesa em volta da palavra marcada (plano 5)
+  const frase = useMemo(() => fraseAcesa(ancoras, hipoteseAtiva), [ancoras, hipoteseAtiva])
+  const pecas = useMemo(() => (texto === null ? [] : montarTrechos(texto, { termos, ancoras, links, frase })), [texto, termos, ancoras, links, frase])
   // A forma em uso do usuário (Tarefa 11) aparece no lugar do termo só quando o trecho é o termo INTEIRO e está como o pacote
   // o escreve (`exibirTermo`: nada de flexões, nada de verbete com `pt_text`); senão o texto fica e a forma vai na dica. É só o
   // que se vê: o texto guardado, as posições (`data-b`, `data-b-fim`) e o registro do texto não mudam.
@@ -160,7 +162,7 @@ export const ALTURA_DO_COMECO = 248
 const tamanho = (p: Peca) => (p.tipo === 'ancora' ? p.partes.reduce((n, x) => n + x.texto.length, 0) : p.texto.length)
 
 /** Cada peça com onde ela começa no texto guardado (UTF-16). */
-function comInicios(pecas: readonly Peca[]): [Peca, number][] {
+export function comInicios(pecas: readonly Peca[]): [Peca, number][] {
   let b = 0
   return pecas.map((p) => {
     const inicio = b
@@ -174,7 +176,20 @@ function comInicios(pecas: readonly Peca[]): [Peca, number][] {
  * (indivisíveis): a seleção vira posições do texto guardado mesmo que o que aparece numa peça seja outro (a forma em uso
  * de um termo, Tarefa 11; revisão 1 da Tarefa 10, I7). Ver src/hipoteses/selecao.ts.
  */
-function PecaDoTexto({
+export function PecaDoTexto(props: Parameters<typeof PecaSemRealce>[0]) {
+  return props.peca.acesa ? (
+    <span className="frase-acesa">
+      <PecaSemRealce {...props} />
+    </span>
+  ) : (
+    <PecaSemRealce {...props} />
+  )
+}
+
+/** A citação inteira da hipótese aberta, quando ela está neste texto. */
+export const fraseAcesa = (ancoras: readonly Ancora[], ativa: string | null) => (ativa === null ? null : (ancoras.find((a) => a.hipoteseId === ativa)?.frase ?? null))
+
+function PecaSemRealce({
   peca,
   b,
   ativa,

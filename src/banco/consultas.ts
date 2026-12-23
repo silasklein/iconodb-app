@@ -18,13 +18,14 @@ import { desenhoMaiorPrimeiro } from '../item/desenhoMaior'
 import { tradicaoValida } from '../sitios/modelo'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../ui/tituloDoGrupo'
 import type { GrafiaDoPacote, ParSugerido } from '../sitios/resolucao'
+import { capitulosDeTexto, type TextoDoGrupo } from './capitulosDeTexto'
 import { maisCerta, motivosPrincipais } from './certeza'
+import { ancorasNoTexto } from './marcas'
 import { dentroDe, numeroELetra, semRepetir, type PecaDoIntervalo } from '../item/intervalos'
 import { correcoesEmUtf16, dividirEmFrases, fraseDoTrechoQueCita, numeroDoParagrafo } from './paragrafos'
 import {
   NIVEIS,
   type AbbildungDoGrupo,
-  type Ancora,
   type CampoDoCatalogo,
   type Certeza,
   type CorrecaoDeLeitura,
@@ -949,6 +950,9 @@ const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = fa
     ${daCssl ? 'NULL' : `(SELECT pl.language FROM ${esq}.passage pl WHERE pl.id = h.passage_id)`} AS lingua_do_trecho,
     ${daCssl ? NUMERO_DA_HIPOTESE_DA_CSSL : 'om.object_id'} AS alvo_numero, ${daCssl ? ITEM_DA_HIPOTESE_DA_CSSL : ALVO_ITEM} AS alvo_item,
     a.unit_id, a.gl_id, a.pt_start, a.pt_end, a.metodo,
+    CASE WHEN a.metodo = 'frase' THEN substr(${daCssl
+      ? `(SELECT t.texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = h.uuid AND t.campo = 'iconografia')`
+      : `(SELECT r.texto FROM ${esq}.unit_pt_render r WHERE r.unit_id = a.unit_id)`}, a.pt_start + 1, a.pt_end - a.pt_start) END AS citacao_pt,
     (SELECT json_group_array(json_array(x.glossary_id, x.pt, x.de)) FROM (
        SELECT ht.glossary_id, coalesce(g.pt_text, g.pt) AS pt, g.de
        FROM ${esq}.hypothesis_term ht LEFT JOIN main.glossary_entry g ON g.id = ht.glossary_id
@@ -982,6 +986,7 @@ function hipoteseDe(l: L): Hipotese {
     locator: s(l.locator),
     passagemId: s(l.passage_id),
     citacao: s(l.quote),
+    citacaoPt: s(l.citacao_pt),
     ...(s(l.lingua_citacao) ? { linguaDaCitacao: s(l.lingua_citacao) } : linguaDaCitacaoDoLivro(l)),
     citacaoInicio: n(l.quote_start),
     citacaoFim: n(l.quote_end),
@@ -998,7 +1003,7 @@ function hipoteseDe(l: L): Hipotese {
     verificacao: s(l.verification) as Hipotese['verificacao'],
     religiosidade: s(l.religiosity) as Hipotese['religiosidade'],
     ancora: l.metodo
-      ? { unidade: s(l.unit_id)!, metodo: s(l.metodo) as 'termo', glId: s(l.gl_id), inicio: n(l.pt_start), fim: n(l.pt_end) }
+      ? { unidade: s(l.unit_id)!, metodo: s(l.metodo) as 'termo' | 'frase', glId: s(l.gl_id), inicio: n(l.pt_start), fim: n(l.pt_end) }
       : null,
   }
 }
@@ -1560,6 +1565,9 @@ const SQL_HIPOTESES_POR_GRUPO = (esq: string) => `
     JOIN ${esq}.author_group_item gi ON gi.item_id = ${ALVO_ITEM}
   GROUP BY gi.group_id`
 
+/** O que as telas mostram do capítulo de texto (sem a lista das peças). */
+const resumoDoTexto = (t: TextoDoGrupo | undefined) => (t ? { texto: { paginas: t.paginas, citadas: t.citadas } } : {})
+
 function grupoDe(l: L): Grupo {
   const capa = json<[string, string | null, number?, string?] | null>(l.capa, null)
   return {
@@ -1647,9 +1655,26 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
   const onde = `($pub IS NULL OR g.publication = $pub)${sub ? ' AND g.parent_id IS NULL' : ''}`
   const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, onde, sub, capitulos.has(sigla)), { $pub: publicacao ?? null })
-  const [doLivro, emCapitulos] = await Promise.all([paragrafosDosGrupos(linhas.map((l) => s(l.id)!)), livrosEmCapitulos()])
+  const [doLivro, emCapitulos, textos] = await Promise.all([
+    paragrafosDosGrupos(linhas.map((l) => s(l.id)!)),
+    livrosEmCapitulos(),
+    sub ? capitulosDeTexto(capitulos) : Promise.resolve(new Map<string, TextoDoGrupo>()),
+  ])
+  // o capítulo de texto não tem peça própria: a imagem dele é a da primeira peça que cita
+  const primeiras = new Map((await resumosDosItens([...new Set([...textos.values()].flatMap((t) => t.itens.slice(0, 1)))], 'dada')).map((r) => [r.itemId, r]))
   const doPacote = linhas
-    .map((l) => ({ ...grupoDe(l), paragrafos: intervaloDe(doLivro.get(s(l.id)!)?.todos), ...(emCapitulos.has(s(l.publication)!) ? { emCapitulos: true as const } : {}) }))
+    .map((l) => {
+      const g = grupoDe(l)
+      const t = textos.get(g.id)
+      const peca = t?.itens[0] ? primeiras.get(t.itens[0]) : undefined
+      return {
+        ...g,
+        ...(peca?.miniatura && !g.capa ? { capa: { miniatura: peca.miniatura, display_mode: peca.display_mode, peca: true, item: peca.itemId } } : {}),
+        ...resumoDoTexto(t),
+        paragrafos: intervaloDe(doLivro.get(g.id)?.todos),
+        ...(emCapitulos.has(g.publicacao) ? { emCapitulos: true as const } : {}),
+      }
+    })
     .sort(
       (x, y) =>
         (ordemPub.get(x.publicacao) ?? 99) - (ordemPub.get(y.publicacao) ?? 99) ||
@@ -1758,10 +1783,11 @@ async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
               FROM ${esq}.author_group g WHERE g.parent_id = $pai`,
     { $pai: pai },
   )
-  const doLivro = await paragrafosDosGrupos(linhas.map((l) => s(l.id)!))
+  const [doLivro, textos] = await Promise.all([paragrafosDosGrupos(linhas.map((l) => s(l.id)!)), capitulosDeTexto(capitulos, linhas.map((l) => s(l.id)!))])
   return linhas
     .sort((x, y) => (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
     .map((l) => ({
+      ...resumoDoTexto(textos.get(s(l.id)!)),
       id: s(l.id)!,
       numero: s(l.numero) ?? '',
       titulo: s(l.title_pt) ?? s(l.title_de)!,
@@ -1783,6 +1809,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
   const g = { ...grupoDe(l), paragrafos: intervaloDe(doLivro?.todos), ...(capitulos ? { emCapitulos: true as const } : {}) }
   const proprios = [...(doLivro?.proprios ?? [])].sort((x, y) => x - y)
   const esquema = (await publicacoesAbertas()).find((p) => p.sigla === g.publicacao)?.esquema
+  const texto = sub && g.objetos === 0 && !g.paragrafos && !capitulos ? (await capitulosDeTexto(emCapitulos, [id])).get(id) : undefined
   const [introducao, itens, subcolecoes, irmas, paiL, frases, abbildungen] = await Promise.all([
     trechosDaIntroducao(id),
     itensDoGrupo(id).then((lista) => resumosDosItens(lista, 'dada')),
@@ -1798,6 +1825,8 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
   const i = irmas.findIndex((x) => x.id === id)
   return {
     ...g,
+    ...resumoDoTexto(texto),
+    ...(texto ? { citadas: await resumosDosItens(texto.itens, 'dada') } : {}),
     introducao,
     itens,
     subcolecoes,
@@ -2187,10 +2216,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
 
   const leituras: Leitura[] = passagens.map((l) => {
     const unidade = s(l.id)!
-    const ancoras: Ancora[] = todas
-      .filter((h) => h.ancora?.unidade === unidade && h.ancora.metodo === 'termo' && h.ancora.inicio !== null && h.ancora.fim !== null)
-      .map((h) => ({ hipoteseId: h.id, glId: h.ancora!.glId!, inicio: h.ancora!.inicio!, fim: h.ancora!.fim!, nivel: h.nivel, modalidade: h.modalidade }))
-      .sort((x, y) => x.inicio - y.inicio || x.fim - y.fim)
+    const doTrecho = termos(l.termos)
     return {
       fonte: origemPorItem.get(s(l.item_id)!)!,
       publicacao: s(l.publication)!,
@@ -2200,8 +2226,8 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
       original: s(l.text) ?? '',
       // a língua do trecho (`passage.language`); sem ela, a da obra (src/banco/linguas.ts)
       lingua: s(l.language) ? normalizarLingua(l.language) : linguaDaObra(s(l.publication)),
-      termos: termos(l.termos),
-      ancoras,
+      termos: doTrecho,
+      ancoras: ancorasNoTexto(todas, unidade, doTrecho),
       estado: s(l.translation_state) as Leitura['estado'],
       desatualizada: b(l.translation_stale),
     }

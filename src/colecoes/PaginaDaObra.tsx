@@ -4,9 +4,11 @@ import { estadoDoGrupo } from '../app/origem'
 import { primeiraPecaDaCssl, type Grupo } from '../banco/consultas'
 import { obrasDeLeitura } from '../banco/leitura'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
+import { volumeNoLivro } from '../leitura/rotulos'
 import { textoDasPaginas, textoDePecas, pecasDe, useResumoDosCapitulos } from '../telas/LivroEmCapitulos'
 import { textoDoIntervalo } from '../telas/LivroEmParagrafos'
 import { tituloDoGrupo } from '../telas/obras'
+import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
 import { Icon } from '../ui/Icon'
 import { Miniatura } from '../ui/Miniatura'
 import { useBreakpoint } from '../ui/useBreakpoint'
@@ -57,7 +59,7 @@ export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; vo
               <nav className="obra-volumes" aria-label="Volumes">
                 {volumes.map((v) => (
                   <Link key={v.chave} to={caminhoDaObra(v.chave)} replace aria-label={v.rotulo} aria-current={v.chave === obra.chave ? 'page' : undefined}>
-                    {v.volume}
+                    {volumeNoLivro(v.sigla, v.volume)}
                   </Link>
                 ))}
               </nav>
@@ -113,12 +115,15 @@ const SEM_PERIODO = 'Sem período'
  */
 function porPeriodo(lista: readonly Grupo[]): { periodo: string | null; grupos: Grupo[] }[] {
   if (lista.some((g) => g.paragrafos || g.emCapitulos || g.publicacao === 'CSSL') || lista.every((g) => g.periodo === null)) return [{ periodo: null, grupos: [...lista] }]
-  const secoes = new Map<string, Grupo[]>()
+  // em sequência: o período que volta (o IPIAO IV: os temas por fase, e então as referências bíblicas da época toda) abre outra seção
+  const secoes: { periodo: string; grupos: Grupo[] }[] = []
   for (const g of lista) {
     const periodo = g.periodo ?? SEM_PERIODO
-    secoes.set(periodo, [...(secoes.get(periodo) ?? []), g])
+    const ultima = secoes[secoes.length - 1]
+    if (ultima?.periodo === periodo) ultima.grupos.push(g)
+    else secoes.push({ periodo, grupos: [g] })
   }
-  return [...secoes].map(([periodo, grupos]) => ({ periodo, grupos }))
+  return secoes
 }
 
 /** Os capítulos (ou grupos) da obra, cada um com uma imagem dele; a CSSL, os sítios em linhas (são mais de duzentos). */
@@ -126,7 +131,11 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
   const computador = useBreakpoint() === 'computador'
   const resumo = useResumoDosCapitulos(obra.grupos.some((g) => g.emCapitulos) ? obra.grupos[0]!.publicacao : '')
   const cssl = obra.chave === 'CSSL'
+  // com os capítulos de texto (o IPIAO), a lista é o sumário do livro: todo título leva o número dele («1. Animais»)
+  const sumario = obra.grupos.some((g) => g.texto)
+  const nome = (g: Grupo) => (sumario ? rotuloDaSubcolecao(g.numero, g.titulo) : tituloDoGrupo(g).texto)
   const contagem = (g: Grupo): string => {
+    if (g.texto) return g.texto.paginas ? textoDasPaginas(g.texto.paginas) : ''
     const r = resumo.get(g.id)
     if (r) return pecasDe(r) > 0 ? textoDePecas(pecasDe(r)) : r.paginas ? textoDasPaginas(r.paginas) : ''
     if (g.objetos > 0 || !g.paragrafos) return g.emCapitulos ? '' : textoDePecas(g.objetos)
@@ -135,7 +144,7 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
   return (
     <section className={cssl ? 'obra-capitulos obra-sitios' : 'obra-capitulos'} aria-label={cssl ? `Sítios de ${obra.rotulo}` : `Capítulos de ${obra.rotulo}`}>
       {porPeriodo(obra.grupos).map((p) => (
-        <Fragment key={p.periodo ?? ''}>
+        <Fragment key={p.grupos[0]!.id}>
           {p.periodo !== null && <h2>{p.periodo}</h2>}
           <div className="obra-grupos">
             {p.grupos.map((g) => (
@@ -146,7 +155,7 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
                   </span>
                 )}
                 <span className="obra-grupo-texto">
-                  <span className="obra-grupo-nome">{tituloDoGrupo(g).texto}</span>
+                  <span className="obra-grupo-nome">{nome(g)}</span>
                   <span className="obra-grupo-n">{contagem(g)}</span>
                 </span>
               </Link>

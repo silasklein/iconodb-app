@@ -2,11 +2,11 @@ import { useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import { grupos } from '../banco/consultas'
 import { Estante } from '../colecoes/Estante'
-import { OBRA_SKC, obrasDosGrupos, useObrasNaTela } from '../colecoes/obrasNaTela'
+import { livrosDasObras, OBRA_SKC, obrasDosGrupos, useObrasNaTela } from '../colecoes/obrasNaTela'
 import { CapitulosDaObra, PaginaDaObra } from '../colecoes/PaginaDaObra'
 import { PainelSkc } from '../colecoes/PainelSkc'
 import { Periodos } from '../colecoes/Periodos'
-import { PUBLICACOES_SKC } from '../leitura/rotulos'
+import { livroDaPublicacao, PUBLICACOES_SKC } from '../leitura/rotulos'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { IconButton } from '../ui/IconButton'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
@@ -16,7 +16,7 @@ import './Colecoes.css'
 const NADA = { obras: null, publicacoes: [] }
 
 /**
- * Coleções (aprovado pelo usuário em 23/12/2026, 17:44): a Estante, um desenho a traço por obra; atrás do ícone, os Períodos
+ * Coleções (aprovado pelo usuário em 23/12/2026, 17:44): a Estante, um desenho a traço por livro; atrás do ícone, os Períodos
  * (`?vista=periodos`). O clique numa obra (`?obra=…`) abre a página dela, com os capítulos; a da SKC, com os objetos, as publicações e
  * as coleções do usuário. Antes eram abas numa linha só: no celular apareciam quatro das quatorze.
  */
@@ -34,7 +34,7 @@ export function Colecoes() {
   const erro = carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />
 
   if (obra) {
-    const volumes = obra.volume ? doPacote!.filter((o) => o.sigla === obra.sigla) : []
+    const volumes = obra.chave === OBRA_SKC ? [] : doPacote!.filter((o) => livroDaPublicacao(o.sigla) === livroDaPublicacao(obra.sigla))
     return (
       <div className="colecoes">
         <TopoDoCelular voltar={{ href: '#/colecoes', rotulo: 'Voltar às coleções' }} />
@@ -48,7 +48,8 @@ export function Colecoes() {
     )
   }
 
-  const naTela = doPacote && [skc, ...doPacote]
+  // um quadro por livro; o volume escolhe-se na página dele (pedido do usuário, 23/12/2026, 22:03)
+  const naTela = doPacote && [skc, ...livrosDasObras(doPacote)]
   return (
     <div className="colecoes">
       <TopoDoCelular voltar={{ href: '#/' }} />

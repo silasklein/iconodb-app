@@ -9,6 +9,7 @@ export const ROTULO_DO_TIPO: Record<TipoDeTexto | 'entrada' | 'nota', string> = 
   panorama: 'Panorama do período',
   grupo: 'Introdução do grupo',
   subcolecao: 'Introdução da subcoleção',
+  capitulo: 'Capítulo',
   secao: 'Seção',
   apendice: 'Apêndice',
   entrada: 'Entrada do catálogo',
@@ -41,3 +42,12 @@ const NOME_DO_LIVRO: Record<string, string> = { NUNN: 'Nunn', MAQII: 'MAQ II', K
 export const PUBLICACOES_SKC = 'KLEIN'
 
 export const rotuloDoLivro = (sigla: string): string => NOME_DO_LIVRO[sigla] ?? sigla
+
+/**
+ * O livro de que uma publicação do pacote é um volume (pedido do usuário, 23/12/2026, 22:03): o MAQ II (Muller 2016) tem banco
+ * próprio, mas nas Coleções é o segundo volume da MAQ. As outras são o seu próprio livro.
+ */
+const VOLUME_DE: Record<string, { livro: string; volume: string }> = { MAQ: { livro: 'MAQ', volume: 'I' }, MAQII: { livro: 'MAQ', volume: 'II' } }
+export const livroDaPublicacao = (sigla: string): string => VOLUME_DE[sigla]?.livro ?? sigla
+/** O número do volume no seletor da página da obra: «I», «II». */
+export const volumeNoLivro = (sigla: string, volume: string): string => volume || (VOLUME_DE[sigla]?.volume ?? '')

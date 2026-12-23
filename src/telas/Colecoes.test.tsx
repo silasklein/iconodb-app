@@ -214,14 +214,22 @@ describe('Coleções: a capa escolhida e os volumes (banco mudado no teste)', ()
 
   it('a capa da tabela do pacote aparece na Estante e na página da obra', async () => {
     abrir()
-    await waitFor(() => expect(screen.getByRole('link', { name: /TESTE I\b(?!I)/ }).querySelector('img')).toHaveAttribute('src', 'blob:imagens/CAPAS/TESTE-I/thumb-1.webp'))
+    await waitFor(() => expect(screen.getByRole('link', { name: /^TESTE / }).querySelector('img')).toHaveAttribute('src', 'blob:imagens/CAPAS/TESTE-I/thumb-1.webp'))
     cleanup()
     abrir('/colecoes?obra=TESTE-I')
     await waitFor(() => expect(document.querySelector('.obra-capa img')).toHaveAttribute('src', 'blob:imagens/CAPAS/TESTE-I/thumb-1.webp'))
   })
 
-  it('a obra de dois volumes: um quadro para cada um, e na página o seletor I | II', async () => {
-    abrir('/colecoes?obra=TESTE-I')
+  it('o livro de dois volumes: um quadro só nas duas vistas (pedido de 23/12/2026, 22:03); na página dele, o seletor I | II', async () => {
+    abrir('/colecoes?vista=periodos')
+    const linhas = within(await screen.findByRole('navigation', { name: 'Obras por período' }))
+    expect(linhas.getAllByRole('link', { name: /^TESTE[ ,]/ })).toHaveLength(1)
+    cleanup()
+    abrir()
+    const obras = within(await screen.findByRole('navigation', { name: 'Obras' }))
+    expect(obras.getAllByRole('link').map((l) => l.querySelector('.estante-sigla')?.textContent)).toEqual(['SKC', 'TESTE', 'TESTEG', 'TESTEN'])
+    await userEvent.click(obras.getByRole('link', { name: /^TESTE / }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'TESTE I' })).toBeInTheDocument()
     const volumes = within(await screen.findByRole('navigation', { name: 'Volumes' }))
     expect(volumes.getAllByRole('link').map((v) => v.textContent)).toEqual(['I', 'II'])
     expect(volumes.getByRole('link', { name: 'TESTE I' })).toHaveAttribute('aria-current', 'page')
