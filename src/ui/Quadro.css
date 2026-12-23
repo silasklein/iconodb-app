@@ -64,3 +64,25 @@
 .quadro-9 .quadro-td + .quadro-td {
   min-width: 58px;
 }
+/* cinco colunas ou mais: a letra um pouco menor, para as seis colunas da MAQ caberem na ficha do computador sem rolar */
+.quadro-5,
+.quadro-6,
+.quadro-7,
+.quadro-8,
+.quadro-9 {
+  font-size: 0.875em;
+}
+.quadro-5 :is(.quadro-td, .quadro-th),
+.quadro-6 :is(.quadro-td, .quadro-th),
+.quadro-7 :is(.quadro-td, .quadro-th),
+.quadro-8 :is(.quadro-td, .quadro-th),
+.quadro-9 :is(.quadro-td, .quadro-th) {
+  padding-right: 10px;
+}
+.quadro-5 :is(.quadro-td, .quadro-th):last-child,
+.quadro-6 :is(.quadro-td, .quadro-th):last-child,
+.quadro-7 :is(.quadro-td, .quadro-th):last-child,
+.quadro-8 :is(.quadro-td, .quadro-th):last-child,
+.quadro-9 :is(.quadro-td, .quadro-th):last-child {
+  padding-right: 0;
+}
