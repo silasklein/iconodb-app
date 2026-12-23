@@ -6,10 +6,13 @@
  * Por volume:
  * 1. os trechos na ordem (página, running_text < period_overview < caption, ordinal); as entradas na ordem do catálogo
  *    (página, número, letra, id);
- * 2. os blocos de texto: abre-se um no primeiro trecho, em todo trecho que é o começo de algum grupo e em todo trecho
- *    separado do anterior por uma página de entrada estritamente no meio (o corte pelo catálogo);
+ * 2. os blocos de texto: abre-se um no primeiro trecho, em todo trecho que é o começo de algum grupo, em todo trecho
+ *    separado do anterior por uma página de entrada estritamente no meio (o corte pelo catálogo) e, com o caminho de títulos
+ *    do livro, no primeiro trecho fora da seção do bloco (passo 5d do plano geral, 23/12/2026): «3. Akzente …» e
+ *    «V. Biblische Bezüge» não são da última subcoleção. A seção do bloco de um grupo é o caminho do começo dele; a do bloco
+ *    aberto por essa saída, o capítulo («V. Biblische Bezüge»). A legenda não corta (na página, ela vem depois do texto);
  * 3. o grupo do bloco: entre os grupos que começam no trecho, o primeiro que tem entradas, ou o primeiro deles; o bloco
- *    aberto pelo corte do catálogo fica sem grupo;
+ *    aberto pelo corte do catálogo ou pela saída da seção fica sem grupo;
  * 4. a intercalação: cada entrada puxa o bloco do seu grupo (ou, sem ele, o do pai) e todos os anteriores ainda não
  *    emitidos; sem bloco, ou com ele já emitido, a entrada fica no lugar dela. No fim, os blocos que sobraram;
  * 5. cada bloco vira um passo por página impressa (a do locator), com os trechos consecutivos da mesma página juntos.
@@ -26,6 +29,8 @@ export interface TrechoParaOrdem {
   /** `<vol>.S.<p>`: dá a página impressa do passo. */
   locator: string
   ordinal: number
+  /** O caminho de títulos do livro onde o trecho começa (época, capítulo, seção…); sem ele, o trecho não corta bloco. */
+  caminho?: readonly string[]
 }
 
 export interface EntradaParaOrdem {
@@ -130,7 +135,16 @@ function contarAte(ordenados: readonly number[], x: number, estrito: boolean): n
 interface Bloco {
   grupo: GrupoParaOrdem | null
   trechos: TrechoParaOrdem[]
+  /** A seção do livro que o bloco não ultrapassa; null no bloco que só acaba num grupo ou no catálogo. */
+  secao: readonly string[] | null
 }
+
+/** A época e o capítulo («Die Mittelbronzezeit», «V. Biblische Bezüge»). */
+const NIVEIS_DO_CAPITULO = 2
+
+/** O trecho está fora da seção: ela não é o começo do caminho dele. */
+const foraDaSecao = (t: TrechoParaOrdem, secao: readonly string[] | null) =>
+  secao !== null && t.kind !== 'caption' && !!t.caminho?.length && secao.some((titulo, i) => t.caminho![i] !== titulo)
 
 export function ordemDoVolume(v: VolumeParaOrdem): PassoDaLeitura[] {
   const trechos = [...v.trechos].sort(cmpTrecho)
@@ -159,10 +173,13 @@ export function ordemDoVolume(v: VolumeParaOrdem): PassoDaLeitura[] {
     // uma página de entrada estritamente entre a do trecho anterior e a deste
     const corte =
       anterior !== null && contarAte(paginasDeEntrada, anterior.pagina, false) < contarAte(paginasDeEntrada, t.pagina, true)
-    if (anterior === null || comecam || corte) {
+    const saida = foraDaSecao(t, blocos[blocos.length - 1]?.secao ?? null)
+    if (anterior === null || comecam || corte || saida) {
       const grupo = comecam ? (comecam.find((g) => (entradasPorGrupo.get(g.id) ?? 0) > 0) ?? comecam[0]!) : null
       for (const g of comecam ?? []) blocoDoGrupo.set(g.id, blocos.length)
-      blocos.push({ grupo, trechos: [] })
+      const caminho = t.caminho?.length ? t.caminho : null
+      const secao = grupo ? caminho : saida ? (caminho?.slice(0, NIVEIS_DO_CAPITULO) ?? null) : null
+      blocos.push({ grupo, trechos: [], secao })
     }
     blocos[blocos.length - 1]!.trechos.push(t)
   })

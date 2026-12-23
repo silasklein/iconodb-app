@@ -29,6 +29,8 @@ export interface CitacaoDePeca {
   livro: string
   /** As peças, sem repetir o objeto, com o número delas lá («178», «CAT28», «Tf. 65,266»). */
   pecas: PecaDoIntervalo[]
+  /** O número que o próprio livro imprime errado («Tf. 58,176», que é a Tf. 57,176): o texto fica, e o link vai à peça certa. */
+  erroDoLivro?: boolean
 }
 
 /** «IPIAO II: 442» → «442»; «Nunn Tf. 9,1» → «Tf. 9,1»; «YAV I CAT28» → «CAT28». */
@@ -40,7 +42,7 @@ const itensDe = (l: L): string[] => JSON.parse(s(l.itens) ?? '[]') as string[]
 export async function citacoesDosTrechos(unidades: readonly string[]): Promise<Map<string, CitacaoDePeca[]>> {
   const saida = new Map<string, CitacaoDePeca[]>()
   if (unidades.length === 0 || !(await tabelaDoComum('citacao_de_peca'))) return saida
-  const linhas = await executar<L>(`SELECT unidade, para, antes, trecho, itens FROM main.citacao_de_peca WHERE unidade IN ${EM_IDS} ORDER BY unidade, versao, ordinal`, { $ids: ids(unidades) })
+  const linhas = await executar<L>(`SELECT unidade, de, para, antes, trecho, itens FROM main.citacao_de_peca WHERE unidade IN ${EM_IDS} ORDER BY unidade, versao, ordinal`, { $ids: ids(unidades) })
   if (linhas.length === 0) return saida
   const itens = [...new Set(linhas.flatMap(itensDe))]
   const [objetos, origens] = await Promise.all([numerosDosItens(itens), origensDosItens(itens)])
@@ -50,7 +52,7 @@ export async function citacoesDosTrechos(unidades: readonly string[]): Promise<M
     if (pecas.length === 0) continue
     const unidade = s(l.unidade)!
     const lista = saida.get(unidade) ?? []
-    lista.push({ antes: s(l.antes)!, trecho: s(l.trecho)!, livro: rotuloDoLivro(s(l.para)!), pecas })
+    lista.push({ antes: s(l.antes)!, trecho: s(l.trecho)!, livro: rotuloDoLivro(s(l.para)!), pecas, ...(s(l.de) === s(l.para) ? { erroDoLivro: true } : {}) })
     saida.set(unidade, lista)
   }
   return saida
@@ -67,7 +69,7 @@ export function comCitacoesDePecas(texto: string, links: readonly LinkNoTexto[],
       const fim = inicio + c.trecho.length
       // «n° 17» não é o começo de «n° 178»; o que outra versão da citação já ligou não se repete
       if (/[\p{L}\p{Nd}]/u.test(texto[fim] ?? '') || novas.some((x) => inicio < x.fim && x.inicio < fim)) continue
-      const titulo = `${c.livro}: ${comTracoCurto(c.trecho)}`
+      const titulo = c.erroDoLivro ? `${c.livro}: ${c.pecas[0]!.rotulo} (o livro imprime ${comTracoCurto(c.trecho)})` : `${c.livro}: ${comTracoCurto(c.trecho)}`
       novas.push(
         c.pecas.length > 1
           ? { ...linkDoIntervalo(inicio, fim, { titulo, pecas: c.pecas }), deFora: true }
@@ -147,7 +149,7 @@ export async function lugaresQueCitam(objeto: string, itens: readonly string[]):
   const deFora = new Map<string, L[]>()
   if (comTabela)
     for (const l of await executar<L>(
-      `SELECT c.unidade, c.versao, c.de, c.antes, c.trecho FROM main.citacao_de_peca c WHERE EXISTS (SELECT 1 FROM json_each(c.itens) j WHERE j.value IN ${EM_IDS}) ORDER BY c.unidade, c.versao DESC, c.ordinal`,
+      `SELECT c.unidade, c.versao, c.de, c.antes, c.trecho FROM main.citacao_de_peca c WHERE c.de <> c.para AND EXISTS (SELECT 1 FROM json_each(c.itens) j WHERE j.value IN ${EM_IDS}) ORDER BY c.unidade, c.versao DESC, c.ordinal`,
       { $ids: ids(itens) },
     )) {
       const lista = deFora.get(s(l.de)!) ?? []

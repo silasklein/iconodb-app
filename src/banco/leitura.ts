@@ -245,12 +245,12 @@ function paginaImpressa(textPage: number | null, deslocamentos: readonly [number
 async function lerOrdem(pub: PublicacaoAberta): Promise<OrdemDaObra> {
   if ((await livrosEmCapitulos()).has(pub.sigla)) return lerOrdemDosCapitulos(pub)
   const { esquema: esq, sigla } = pub
-  const sub = await temSubcolecoes()
+  const [sub, coluna] = await Promise.all([temSubcolecoes(), colunaDoCaminho(esq)])
   const [volumes, trechosL, entradasL, gruposDosItensL, gruposL] = await Promise.all([
     volumesDaObra(esq, sigla),
     executar<L>(
-      `SELECT id, kind, page, locator, ordinal FROM ${esq}.passage
-       WHERE publication = $sigla AND kind IN (${KINDS_DA_LEITURA.map((k) => `'${k}'`).join(', ')}) AND locator GLOB '*.S.*'`,
+      `SELECT p.id, p.kind, p.page, p.locator, p.ordinal, ${coluna} AS heading_path FROM ${esq}.passage p
+       WHERE p.publication = $sigla AND p.kind IN (${KINDS_DA_LEITURA.map((k) => `'${k}'`).join(', ')}) AND p.locator GLOB '*.S.*'`,
       { $sigla: sigla },
     ),
     executar<L>(
@@ -311,6 +311,7 @@ async function lerOrdem(pub: PublicacaoAberta): Promise<OrdemDaObra> {
         pagina: n(l.page) ?? paginaDoLocator(s(l.locator)!)!,
         locator: s(l.locator)!,
         ordinal: n(l.ordinal) ?? 0,
+        caminho: caminhoDoTrecho(l.heading_path, sigla) ?? [],
       }))
     const entradas: EntradaParaOrdem[] = entradasL
       .filter((l) => s(l.volume) === volume)
@@ -345,7 +346,7 @@ async function lerOrdem(pub: PublicacaoAberta): Promise<OrdemDaObra> {
     trechoDaPeca: new Map(),
     trechoDaEntrada: new Map(),
     capitulos: false,
-    colunaDoCaminho: await colunaDoCaminho(esq),
+    colunaDoCaminho: coluna,
   }
 }
 

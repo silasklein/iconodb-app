@@ -405,3 +405,55 @@ describe('partesDoVolume', () => {
     for (const parte of partesDoVolume(v)) expect(blocosDoCorte).toContain(parte.trechos[0])
   })
 })
+
+describe('o bloco acaba onde a seção do livro acaba (passo 5d)', () => {
+  const EPOCA = 'TESTE Época'
+  const com = (t: TrechoParaOrdem, ...titulos: string[]): TrechoParaOrdem => ({ ...t, caminho: [EPOCA, ...titulos] })
+  const IV = 'IV. Temas TESTE'
+  const V = 'V. Referências TESTE'
+  /** Dois grupos (a subcoleção 1.1 é a última), «2. Balanço» no mesmo capítulo e o capítulo V, com o catálogo depois de tudo. */
+  function volume(semCaminho = false): VolumeParaOrdem {
+    const trechos = [
+      com(trecho('II', 10, 'period_overview'), 'I. Datação TESTE'),
+      com(trecho('II', 11, 'period_overview'), 'III. Horizontes TESTE'),
+      com(trecho('II', 20, 'period_overview'), IV),
+      com(trecho('II', 21, 'period_overview'), IV, '1. Tradições', '1.1 Figuras'),
+      com(trecho('II', 22, 'period_overview'), IV, '1. Tradições', '1.1 Figuras'),
+      com(trecho('II', 23, 'period_overview'), IV, '2. Balanço'),
+      com(trecho('II', 24, 'period_overview'), V),
+      com(trecho('II', 25, 'period_overview'), V, '1. Primeira referência'),
+    ]
+    return {
+      volume: 'II',
+      trechos: semCaminho ? trechos.map(({ caminho: _, ...t }) => t) : trechos,
+      entradas: [entrada(1, 40, 'G-01'), entrada(2, 41, 'G-01-01'), entrada(3, 42, 'G-01-01')],
+      grupos: [grupo('G-01', null, trechos[2]!.id), grupo('G-01-01', 'G-01', trechos[3]!.id)],
+    }
+  }
+  const resumo = (ps: PassoDaLeitura[]) =>
+    ps.map((p) => (p.tipo === 'texto' ? `p. ${p.pagina} ${p.rotulo} ${p.posicao.n}/${p.posicao.total}` : p.chave))
+
+  it('a conclusão do capítulo e o capítulo seguinte não ficam na última subcoleção', () => {
+    expect(resumo(ordemDoVolume(volume()))).toEqual([
+      'p. 10 panorama 1/2',
+      'p. 11 panorama 2/2',
+      'p. 20 grupo 1/1',
+      '1',
+      'p. 21 subcolecao 1/2',
+      'p. 22 subcolecao 2/2',
+      '2',
+      '3',
+      'p. 23 panorama 1/1',
+      'p. 24 panorama 1/2',
+      'p. 25 panorama 2/2',
+    ])
+  })
+  it('sem o caminho de títulos (pacote antigo), tudo como antes', () => {
+    expect(resumo(ordemDoVolume(volume(true)))).toContain('p. 25 subcolecao 5/5')
+  })
+  it('a legenda, que na página vem depois do texto, não corta o bloco', () => {
+    const v = volume()
+    v.trechos.push(com(trecho('II', 21, 'caption'), 'III. Horizontes TESTE'))
+    expect(resumo(ordemDoVolume(v)).filter((x) => x.includes('subcolecao'))).toEqual(['p. 21 subcolecao 1/2', 'p. 22 subcolecao 2/2'])
+  })
+})
