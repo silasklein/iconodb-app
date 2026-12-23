@@ -18,18 +18,20 @@
   padding: 0 24px;
 }
 /* o grupo de cima, como caminho (o voltar é o do topo) */
-.subcolecao-pai {
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  min-height: var(--alvo-toque);
+.subcolecao-caminho {
+  margin: 0;
+  padding: 11px 0 0;
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 1.45;
   color: var(--secundario);
+  overflow-wrap: anywhere;
+}
+.subcolecao-pai {
+  padding: 12px 0; /* o alvo de toque, sem mudar a altura da linha */
+  color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--controle);
   text-underline-offset: 3px;
-  overflow-wrap: anywhere;
 }
 .subcolecao-pai:hover {
   color: var(--texto);

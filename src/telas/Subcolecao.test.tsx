@@ -62,11 +62,11 @@ describe('Subcolecao', () => {
     expect(screen.queryByRole('region', { name: 'Subcoleções' })).not.toBeInTheDocument()
   })
 
-  it('o rótulo: a obra, o período e o número', async () => {
+  it('o caminho numa linha: a obra e o período, o grupo de cima e o número', async () => {
     abrir()
     await screen.findByRole('heading', { level: 1 })
-    const rotulo = screen.getByText('TESTE I · Calcolítico (fase de teste) · 1.2–1.3')
-    expect(rotulo).toHaveClass('subcolecao-etiqueta')
+    const caminho = screen.getByText('TESTE I · Calcolítico (fase de teste)').parentElement!
+    expect(caminho).toHaveTextContent('TESTE I · Calcolítico (fase de teste) › 1. Animais de teste e figuras de prova › 1.2–1.3')
   })
 
   it('«1 objeto · subcoleção 2 de 2»', async () => {

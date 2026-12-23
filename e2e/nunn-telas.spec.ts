@@ -87,7 +87,8 @@ test('as Coleções (tela 5 e 5b): os capítulos, «Ler o livro», o capítulo c
   await semRolagemHorizontal(page, 'o capítulo 3')
 
   await page.getByRole('link', { name: 'A. I. 1. O primeiro grupo-modelo, 3 peças' }).click()
-  await expect(page.getByText('TESTEN · Kap. 3 · C. Catálogo-modelo')).toBeVisible()
+  if (celular(page)) await expect(page.locator('.subcolecao-caminho')).toHaveText('TESTEN › 3. A glíptica-modelo › C. Catálogo-modelo')
+  else await expect(page.getByText('TESTEN · Kap. 3 · C. Catálogo-modelo')).toBeVisible()
   await expect(page.getByText('3 peças · Gl. 12–13a · 1 sem figura no livro')).toBeVisible()
   await semRolagemHorizontal(page, 'o bloco A. I. 1')
   await page.getByRole('link', { name: 'Ler o bloco' }).click()

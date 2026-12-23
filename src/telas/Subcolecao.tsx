@@ -10,10 +10,11 @@ import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { comModificador, temEntradaAnterior } from '../ui/useVoltar'
 import { numeroPtBr, textoDeObjetos as objetos } from '../ui/numero'
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { caminhoNoGrupo, rotuloDaObra, tituloDoGrupo } from './obras'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
-import { LerOsParagrafos, ParagrafosDaSecao, rotuloDaSecao, textoDeFiguras, textoDoIntervalo, tituloDaSecao } from './LivroEmParagrafos'
-import { AbbildungenDoGrupo, LerNoCapitulo, rotuloDaSubcolecaoNoLivro, textoDaSubcolecaoAberta, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
+import { LerOsParagrafos, ParagrafosDaSecao, textoDeFiguras, textoDoIntervalo, tituloDaSecao } from './LivroEmParagrafos'
+import { AbbildungenDoGrupo, LerNoCapitulo, textoDaSubcolecaoAberta, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
 import './Grupo.css'
 import './Subcolecao.css'
 
@@ -58,18 +59,23 @@ export function Subcolecao({ g, pai }: Props) {
   // A seção do livro em parágrafos (Tarefa 26, tela 3): «Ler a seção», «§§ desta seção» e as figuras, no lugar da introdução.
   const livro = g.paragrafos
   const obra = rotuloDaObra(g.publicacao, g.volume)
+  // o fim do caminho: o bloco do catálogo (a Nunn) ou o número da subcoleção (o IPIAO); nas outras, o número já está no título
+  const noCaminho = g.emCapitulos ? (resumo?.cabecalho?.texto ?? null) : livro ? null : g.numero
 
   return (
     <div className="subcolecao">
       <TopoDoCelular voltar={{ href: `#/grupo/${encodeURIComponent(pai.id)}` }} />
       <main className="subcolecao-corpo">
         <div className="subcolecao-alto">
-          <Link className="subcolecao-pai" to={`/grupo/${encodeURIComponent(pai.id)}`} onClick={aoVoltar}>
-            {tituloDoGrupo(pai).texto}
-          </Link>
-          <span className="subcolecao-etiqueta">
-            {g.emCapitulos ? rotuloDaSubcolecaoNoLivro(g.publicacao, pai.numero, resumo) : livro ? rotuloDaSecao(obra, g.numero) : [obra, g.periodo, g.numero].filter(Boolean).join(' · ')}
-          </span>
+          {/* o caminho numa linha só (pedido do usuário, 23/12/2026): «MAQ II › Pranchas anexas, I a VI» */}
+          <p className="subcolecao-caminho">
+            <span className="subcolecao-etiqueta">{g.emCapitulos ? rotuloDoLivro(g.publicacao) : livro ? obra : [obra, g.periodo].filter(Boolean).join(' · ')}</span>
+            {' › '}
+            <Link className="subcolecao-pai" to={`/grupo/${encodeURIComponent(pai.id)}`} onClick={aoVoltar}>
+              {tituloDoGrupo(pai).texto}
+            </Link>
+            {noCaminho && ` › ${noCaminho}`}
+          </p>
           <h1>{g.emCapitulos ? tituloNaLista({ numero: g.numero ?? '', titulo: g.titulo }) : livro ? tituloDaSecao(g) : g.titulo}</h1>
           <span className="subcolecao-contagem">
             {g.emCapitulos

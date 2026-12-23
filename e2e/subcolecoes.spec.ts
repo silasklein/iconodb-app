@@ -99,7 +99,7 @@ test('celular: a subcoleção pelo grupo, a introdução, «←» até a 1.1 e d
   await page.getByRole('region', { name: 'Subcoleções' }).getByRole('link', { name: /^1\.2–1\.3 / }).click()
   await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01-02$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Figuras de prova e sinais de teste' })).toBeVisible()
-  await expect(page.getByText('TESTE I · Calcolítico (fase de teste) · 1.2–1.3')).toBeVisible()
+  await expect(page.locator('.subcolecao-caminho')).toHaveText('TESTE I · Calcolítico (fase de teste) › 1. Animais de teste e figuras de prova › 1.2–1.3')
   await expect(page.getByText('1 objeto · subcoleção 2 de 2')).toBeVisible()
   await expect(page.getByRole('main')).toHaveCount(1)
   await semRolagemHorizontal(page, 'Subcoleção')
