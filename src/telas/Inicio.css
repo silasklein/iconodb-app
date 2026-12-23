@@ -12,10 +12,11 @@
   color: var(--texto);
 }
 
-/* A capa, inteira e no centro, entre o cabeçalho e o título (23/12/2026: antes saía pela direita da tela). */
+/* A capa, inteira e no centro, entre o cabeçalho e o título (23/12/2026: antes saía pela direita da tela). Ela começa 2 px
+   depois do cabeçalho, que tem 44 px e o recuo da barra de estado. */
 .inicio-capa {
   position: absolute;
-  top: 64px;
+  top: calc(max(18px, env(safe-area-inset-top)) + 46px);
   left: 24px;
   right: 24px;
   height: 212px;
@@ -53,11 +54,11 @@
   flex-direction: column;
   justify-content: flex-end;
   gap: 22px;
-  /* O espaço da capa, que é absoluta: ela termina 276 px abaixo do topo da tela (56 + 220). O topo
-     do conteúdo começa depois do cabeçalho (>= 62 px), então 224 px de folga o deixam em >= 286 px:
-     o título nunca fica sobre a imagem. Em telas altas (>= 844 px) o conteúdo ainda desce até o pé,
-     como no desenho; nas baixas, a tela rola. */
-  padding: 224px 24px max(28px, env(safe-area-inset-bottom));
+  /* O espaço da capa (2 + 212 px, e 10 de folga) é margem, não recuo: com recuo este bloco, transparente, ficava por cima da
+     capa e recebia o toque no lugar dela (iPhone, 23/12/2026). Em telas altas o conteúdo ainda desce até o pé, como no desenho;
+     nas baixas, a tela rola. */
+  margin-top: 224px;
+  padding: 0 24px max(28px, env(safe-area-inset-bottom));
 }
 .inicio-titulo {
   display: flex;
@@ -137,6 +138,7 @@
     justify-content: flex-end;
     gap: 28px;
     max-width: 600px;
+    margin-top: 0;
     padding: 24px 0 64px;
   }
   .inicio-capa {
