@@ -344,7 +344,8 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const fonteDaImagem = useMemo(() => {
     if (new Set(d.itens.map((i) => i.publicacao)).size < 2) return undefined
     const origens = new Map(d.itens.map((i) => [i.id, i.origem]))
-    return (itemId: string, imagemId?: string) => (imagemId?.startsWith('CSSL-') ? null : (origens.get(itemId) ?? null))
+    // a das publicações do usuário também não: o crédito já começa por «SKC 2026a, fig. 11.5»
+    return (itemId: string, imagemId?: string) => (imagemId && /^(?:CSSL|IMG-KLEIN)-/.test(imagemId) ? null : (origens.get(itemId) ?? null))
   }, [d.itens])
   // A ordem escolhida pela pessoa (27/11/2026): com ela, o item abre na primeira (a principal não manda mais).
   const ordemDasImagens = useOrdenarAsImagens({ alvo: d.numero, numero: d.numero, imagens: imagensNaOrdemPadrao, computador, fonteDaImagem })

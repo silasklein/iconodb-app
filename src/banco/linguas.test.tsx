@@ -83,6 +83,7 @@ describe('as peças puras da língua do original', () => {
 
   it('o título da legenda sem o rótulo impresso: «Abb.» da Nunn, «Pl.» da MAQ e «Fig.» da KATZ', () => {
     expect(tituloDaLegenda('Abb. 1: Molde de uma terracota')).toBe('Molde de uma terracota')
+    expect(tituloDaLegenda('Mapa 11.1 Distribuição de teste')).toBe('Distribuição de teste')
     expect(tituloDaLegenda('Pl. XVIII — Assur, temple d’Ishtar')).toBe('Assur, temple d’Ishtar')
     expect(tituloDaLegenda('Fig. 1.1. Sites where shrine models were found')).toBe('Sites where shrine models were found')
     // a legenda em linhas (passo 4, 23/12/2026): o título, sem as partes nem os créditos; a prancha com fotos numeradas, inteira

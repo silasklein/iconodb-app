@@ -68,6 +68,22 @@ describe('imagensComCssl', () => {
     const r = imagensComCssl([livro('IMG-IPIAO-0315-1', 'traco', 1)], [registro([cssl(1, 'desenho')]), registro([])])
     expect(r.map((i) => i.id)).toEqual(['IMG-IPIAO-0315-1', 'CSSL-U-1'])
   })
+  it('a publicação do usuário (23/12/2026): o desenho do artigo primeiro, a figura composta depois, e só então os outros livros e a CSSL', () => {
+    const revisado = cssl(1, 'desenho', '© CSSL VII · CSSL, Megiddo 207 · CC BY-NC-ND 4.0')
+    const r = imagensComCssl(
+      [livro('IMG-GGG-0294-1', 'traco', 1), livro('IMG-IPIAO-0315-1', 'traco', 2), livro('IMG-KLEIN-2026a-f11.3-1', 'traco', 3), livro('IMG-KLEIN-2026a-f11.3-2', 'tons', 4)],
+      [registro([revisado, cssl(2, 'foto')])],
+    )
+    expect(r.map((i) => [i.id, i.ordinal])).toEqual([['IMG-KLEIN-2026a-f11.3-1', 1], ['IMG-KLEIN-2026a-f11.3-2', 2], ['CSSL-U-1', 3], ['IMG-IPIAO-0315-1', 4], ['CSSL-U-2', 5]])
+  })
+  it('a publicação do usuário sem CSSL e com outro livro: a dela também vem antes', () => {
+    const r = imagensComCssl([livro('IMG-GGG-0294-1', 'traco', 1), livro('IMG-KLEIN-2026a-f11.5-1', 'traco', 2)], [])
+    expect(r.map((i) => i.id)).toEqual(['IMG-KLEIN-2026a-f11.5-1', 'IMG-GGG-0294-1'])
+  })
+  it('a publicação do usuário sem desenho da peça: vale a ordem de sempre', () => {
+    const r = imagensComCssl([livro('IMG-IPIAO-0315-1', 'traco', 1), livro('IMG-KLEIN-2026a-f11.5-1', 'tons', 2)], [registro([cssl(1, 'desenho')])])
+    expect(r.map((i) => i.id)).toEqual(['IMG-IPIAO-0315-1', 'IMG-KLEIN-2026a-f11.5-1', 'CSSL-U-1'])
+  })
   it('eImagemDoGgg', () => {
     expect(eImagemDoGgg({ id: 'IMG-GGG-0163a-1' })).toBe(true)
     expect(eImagemDoGgg({ id: 'IMG-GGIG-0163a-1' })).toBe(true)

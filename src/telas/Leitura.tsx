@@ -284,7 +284,8 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
               <span className={`ler-tipo${entrada ? ' ler-tipo-entrada' : ''}`}>{ROTULO_DO_TIPO[p.rotuloDoTipo]}</span>
             </div>
             {/* o título da seção abaixo do título do passo (decisão 110, q1 A) */}
-            {p.subtitulo && (
+            {/* «2026a · Resumo» já diz o título da seção: não se repete embaixo */}
+            {p.subtitulo && !p.titulo.endsWith(` · ${p.subtitulo.texto}`) && (
               <p className="ler-subtitulo" lang={p.subtitulo.lang}>
                 {p.subtitulo.texto}
               </p>

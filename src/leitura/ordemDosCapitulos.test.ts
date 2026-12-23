@@ -84,6 +84,8 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(tituloDaSecao('K5.x11.x5', [], 'fr', 183)).toBe('Cap. 5 · p. 183')
     // as publicações do usuário: o ano com a letra, e a seção como impressa (23/12/2026)
     expect(tituloDaSecao('KC2026a.11.5.1', ['2026a', '11.5.1 Teste'], 'en')).toBe('2026a · § 11.5.1')
+    expect(tituloDaSecao('KC2026a.resumo', ['2026a', 'Abstract'], 'en', 285)).toBe('2026a · Resumo')
+    expect(tituloDaSecao('KC2020a.x3', ['2020a', 'Teste'], 'pt', 41)).toBe('2020a · p. 41')
     expect(tituloDaSecao('KC2020c', ['2020c'], 'pt', 12)).toBe('2020c · p. 12')
     expect(tituloDaSecao('K2.B.III.1.a.x1', [], 'fr', 40)).toBe('Cap. 2 · B. III. 1. a · p. 40')
     expect(tituloDaSecao('I-CAT1.1A', ['CATALOGUE 1: THE CULT STANDS', 'TYPE 1A'], 'en')).toBe('CATALOGUE 1: THE CULT STANDS · 1A')
