@@ -18,9 +18,14 @@
   display: flex;
   flex-shrink: 0;
 }
+.folha-pecas-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
 .folha-pecas-quantas {
-  margin-left: 4px;
-  font-weight: 400;
+  font-size: 16px;
   color: var(--secundario-consulta);
   font-variant-numeric: tabular-nums;
 }

@@ -66,6 +66,12 @@ export function linkDoIntervalo(inicio: number, fim: number, intervalo: Interval
   return { inicio, fim, destino: `${ROTA_DO_OBJETO}${encodeURIComponent(intervalo.pecas[0]!.objeto)}`, rotulo: `Ver as peças de ${intervalo.titulo}${quantas}`, intervalo }
 }
 
+/** Os links de `mais` que não cruzam nenhum de `links` nem um trecho ocupado (termo ou âncora), junto deles, na ordem do texto. */
+export function semCruzar(links: readonly LinkNoTexto[], mais: readonly LinkNoTexto[], ocupados: readonly { inicio: number; fim: number }[] = []): LinkNoTexto[] {
+  const tomados = [...ocupados, ...links]
+  return [...links, ...mais.filter((l) => tomados.every((o) => l.fim <= o.inicio || l.inicio >= o.fim))].sort((a, b) => a.inicio - b.inicio)
+}
+
 const SO_O_TRACO = new RegExp(String.raw`^\s*${TRACO_DE_INTERVALO}\s*$`)
 
 /** «CSSL Azor 6» e «6–8» → «CSSL Azor 6–8»; «Abrir BM00218, IPIAO II: 275» → «IPIAO II: 275–276». */

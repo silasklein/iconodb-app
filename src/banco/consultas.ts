@@ -275,6 +275,13 @@ function origemDe(l: L): string {
   return formatarReferencias([referenciaDe(l)])
 }
 
+/** O rótulo de cada item na fonte («IPIAO II: 442», «Nunn Tf. 9,1»), em qualquer publicação aberta. */
+export async function origensDosItens(itens: readonly string[]): Promise<Map<string, string>> {
+  if (itens.length === 0) return new Map()
+  const linhas = await comApelidos(await linhasPorPublicacao(SQL_ITEM, { $ids: ids(itens) }))
+  return new Map(linhas.map((l) => [s(l.id)!, origemDe(l)]))
+}
+
 /** Tipo curto: a primeira frase do campo 5, sem o ponto final. */
 function tipoCurto(texto: string | null): string | null {
   if (!texto) return null
@@ -2479,7 +2486,7 @@ export async function redirecionamentos(): Promise<
 }
 
 /** A tabela existe no comum.sqlite? (As do schema 8 faltam num pacote 5–7: quem lê dá a lista vazia, F11.) Uma vez por pacote. */
-function tabelaDoComum(nome: string): Promise<boolean> {
+export function tabelaDoComum(nome: string): Promise<boolean> {
   return doEsquema(`comum|${nome}`, async () => {
     const [t] = await executar<L>("SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = $nome", { $nome: nome })
     return !!n(t?.n)

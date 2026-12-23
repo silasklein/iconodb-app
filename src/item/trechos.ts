@@ -11,6 +11,8 @@ export interface LinkNoTexto {
   rotulo: string
   /** O intervalo de peças («437–441»): o link abre a folha delas; `destino` é a primeira. */
   intervalo?: IntervaloDePecas
+  /** A peça é de outro livro («Muller 2002, nº 178»): o link não vai em negrito, como as menções do próprio livro. */
+  deFora?: true
 }
 
 export type ParteDaAncora = { tipo: 'texto'; texto: string } | { tipo: 'termo'; texto: string; glId: string }

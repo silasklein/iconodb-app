@@ -10,6 +10,7 @@ import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
+import { CitacoesNoTexto, useComCitacoes } from '../item/CitacoesNoTexto'
 import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
 import type { LinkNoTexto } from '../item/trechos'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
@@ -123,10 +124,15 @@ export function Leitura() {
   return (
     <OrigemDosLinks rotulo={p.titulo}>
       <TopoDoCelular voltar={voltar} />
-      <PaginaDaLeitura key={carga.dados.rota} p={p} rota={carga.dados.rota} />
+      <CitacoesNoTexto unidades={trechosDoPasso(p)}>
+        <PaginaDaLeitura key={carga.dados.rota} p={p} rota={carga.dados.rota} />
+      </CitacoesNoTexto>
     </OrigemDosLinks>
   )
 }
+
+/** Os trechos (e os campos do catálogo) que o passo mostra. */
+const trechosDoPasso = (p: PassoDetalhe): string[] => (p.secao ? [...p.secao.trechos, ...p.secao.legendas, ...p.secao.notas] : p.linhas).map((t) => t.id)
 
 /** A aba do celular fica a mesma de um passo ao outro (só nesta sessão). */
 let ultimaAba: Lingua = 'pt'
@@ -458,7 +464,8 @@ function LinhaNaLingua({
   const semTraducao = lingua === 'pt' && l.portugues === null
   const texto = lingua === 'de' || semTraducao ? l.texto : l.portugues!
   const termos: readonly Termo[] = lingua === 'pt' && !semTraducao ? l.termos : NENHUM
-  const links = useMemo(() => linksDaLinha(texto, termos, referencias, sigla, volume), [texto, termos, referencias, sigla, volume])
+  const comCitacoes = useComCitacoes()
+  const links = useMemo(() => comCitacoes(l.id, texto, linksDaLinha(texto, termos, referencias, sigla, volume)), [comCitacoes, l.id, texto, termos, referencias, sigla, volume])
   const pecas = useMemo(() => pecasDoParagrafo(texto, { termos, links }), [texto, termos, links])
   const mapa = l.rotulo === 'Mapa'
   let pos = 0

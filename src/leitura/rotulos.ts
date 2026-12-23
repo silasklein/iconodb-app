@@ -15,6 +15,20 @@ export const ROTULO_DO_TIPO: Record<TipoDeTexto | 'entrada' | 'nota', string> = 
   nota: 'Nota',
 }
 
+/** O nome de cada campo do catálogo, pela categoria dele. */
+export const ROTULO_DO_CAMPO: Record<number, string> = {
+  0: 'Aparato',
+  3: 'Sítio e achado',
+  4: 'Datação',
+  5: 'Descrição',
+  6: 'Medidas',
+  7: 'Acervo e publicação',
+  8: 'Paralelos',
+  9: 'Peso',
+  10: 'Estado de conservação',
+  11: 'Material',
+}
+
 /**
  * O nome do livro onde uma pessoa o lê (Tarefa 23 da Nunn): os títulos, a trilha e as linhas da fonte da leitura. A Nunn é
  * «Nunn», como nas telas aprovadas, não a sigla `NUNN`; o MAQ II (Muller 2016) é «MAQ II», com espaço (pedido do usuário,

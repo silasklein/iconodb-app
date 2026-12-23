@@ -21,8 +21,13 @@ import { CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, S
 import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { Leitura, type Idioma } from '../item/Leitura'
+import { ProvedorDeCitacoes, useCitacoesDosTrechos, useComCitacoes } from '../item/CitacoesNoTexto'
+import { CitadaEm } from '../item/CitadaEm'
+import { semCruzar } from '../item/intervalos'
 import { acharLinks } from '../item/links'
+import { linksDaSecao } from '../leitura/linksDaSecao'
 import { trechosEmUtf16 } from '../item/offsets'
+import { comCitacoesDePecas } from '../banco/citacoesDePecas'
 import { PainelHipotese, type OrdemNoTexto } from '../item/PainelHipotese'
 import { LARGURA_DO_PAINEL_LATERAL } from '../item/CascaDoPainel'
 import { caminhoNoLivroEmTexto, NoLivro } from '../item/NoLivro'
@@ -70,6 +75,7 @@ import { IconButton } from '../ui/IconButton'
 import { Motivos } from '../ui/Motivos'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint, useLarguraMinima } from '../ui/useBreakpoint'
+import { referenciasDasLeituras } from '../banco/leitura'
 import { useCarregar } from '../ui/useCarregar'
 import { useTema } from '../ui/useTema'
 import { AdicionarImagem, EditarImagem } from './AdicionarImagem'
@@ -429,14 +435,21 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   }, [aberta, noTexto])
 
   // Links do texto (R14): citações e números, achados na hora, fora dos trechos de termo e âncora.
+  // As citações às peças dos outros livros («Muller 2002, nº 178») vêm do banco (passo 2 do plano geral, 23/12/2026).
+  const citacoesDaPagina = useCitacoesDosTrechos([...d.leituras.map((l) => l.passagemId), ...d.catalogo.map((c) => c.unidade)], d.numero)
+  // as peças que as descrições dos livros em capítulos citam, cada uma do jeito do livro («nº 182», «CAT28»)
+  const referencias = useCarregar(() => referenciasDasLeituras(d.leituras), d.leituras.map((l) => l.passagemId).join('|'))
   const linksPorLeitura = useMemo(
     () =>
       d.leituras.map((l, i): LinkNoTexto[] => {
         if (l.texto === null) return []
         const ocupados = trechosEmUtf16(l.texto, [...l.termos, ...ancorasDaLeitura[i]!])
-        return acharLinks(l.texto, ocupados, { fonte: l.fonte, itemId: l.itemId, bibliografia, remissoes: d.relacoes.remissoes })
+        const doTexto = acharLinks(l.texto, ocupados, { fonte: l.fonte, itemId: l.itemId, bibliografia, remissoes: d.relacoes.remissoes })
+        const deste = referencias.fase === 'ok' ? referencias.dados.filter((r) => r.trechos?.includes(l.passagemId)) : []
+        const doLivro = deste.length > 0 ? linksDaSecao(l.texto, deste, [], { trechoId: l.passagemId, obra: l.fonte.replace(/\s+[A-Z]*\d\S*$/, '') }) : []
+        return comCitacoesDePecas(l.texto, semCruzar(doTexto, doLivro, ocupados), citacoesDaPagina.get(l.passagemId))
       }),
-    [d, ancorasDaLeitura, bibliografia],
+    [d, ancorasDaLeitura, bibliografia, citacoesDaPagina, referencias],
   )
 
   const irPara = useCallback(
@@ -790,8 +803,11 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   )
   const discutidaFechada = !computador && d.leituras.length + vozes.length + livrosLigados.length + skcLigados.length > 0
 
+  // «Citada em N lugares» (tela 4 do passo 2, 23/12/2026): embaixo da última leitura dos livros, ou sozinha, na peça sem texto.
+  const citadaEm = !abb && <CitadaEm objeto={d.numero} itens={d.itens.map((i) => i.id)} rotulo={d.itens[0]?.origem ?? d.numero} fechada={!computador} junto={d.leituras.length > 0} />
+
   const conteudo = (
-    <>
+    <ProvedorDeCitacoes value={citacoesDaPagina}>
       {ligadoDe && ligadoDe !== d.numero && (
         <p className="objeto-aviso" role="status">
           {ligadoDe} está ligado a {d.numero}: as leituras aparecem juntas aqui.
@@ -832,7 +848,12 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
             ancorasDoOriginal={ancorasSkc[i]!.de}
             trechoId={l.passagemId}
             resumoDaHipotese={resumoDaHipotese}
-            depois={juntoDaLeitura.has(l.passagemId) ? <VozDaPecaDoCapitulo item={juntoDaLeitura.get(l.passagemId)!} fechada junto /> : null}
+            depois={
+              <>
+                {juntoDaLeitura.has(l.passagemId) && <VozDaPecaDoCapitulo item={juntoDaLeitura.get(l.passagemId)!} fechada junto />}
+                {i === d.leituras.length - 1 && citadaEm}
+              </>
+            }
           />
         ))}
         {figuras.map((f) => {
@@ -852,6 +873,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         {pecasDoCapitulo.filter((p) => ![...juntoDaLeitura.values()].includes(p)).map((p) => (
           <VozDaPecaDoCapitulo key={p.id} item={p} fechada={discutidaFechada} />
         ))}
+        {d.leituras.length === 0 && citadaEm}
         <LeiturasDosLivros numeros={livrosLigados} itens={itensDosLivros} idioma={idioma} semAviso hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
         {/* A descrição da CSSL: uma voz como as dos livros, depois delas (auditoria de 29/11/2026, 3.2). */}
         {vozes.map((v) => (
@@ -925,7 +947,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         </Secao>
       </div>
       )}
-    </>
+    </ProvedorDeCitacoes>
   )
 
   const folhaDasColecoes = folhaDeColecao && (
@@ -1208,6 +1230,7 @@ function Ficha({
   daCssl?: readonly RegistroCssl[]
   idioma?: Idioma
 }) {
+  const comCitacoes = useComCitacoes()
   const vivos = useSitiosVivos()
   const [params] = useSearchParams()
   // guardado ao montar: a linha do sítio tira o `?corrigir=sitio` do endereço logo depois, e a folha dela não pode sumir
@@ -1254,7 +1277,7 @@ function Ficha({
           chave: c.unidade,
           texto,
           marca: marcaDoItem(c.itemId),
-          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt && !(categoria === 6 && c.termos.length === 0) ? <TextoComTermos texto={c.texto!} termos={c.termos} /> : semPonto(texto)}</span>,
+          conteudo: <span lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt && !(categoria === 6 && c.termos.length === 0) ? <TextoComTermos texto={c.texto!} termos={c.termos} links={comCitacoes(c.unidade, c.texto!, [])} /> : semPonto(texto)}</span>,
           fonte: { texto, termos: pt ? c.termos : [], lang: pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO) },
         }
       })

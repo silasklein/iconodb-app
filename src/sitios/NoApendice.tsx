@@ -11,6 +11,7 @@ import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { apendiceDosSitios } from '../banco/leitura'
 import type { SecaoDetalhe } from '../banco/tipos'
 import { BotaoDaLeitura } from '../leitura/LerNoLivro'
+import { CitacoesNoTexto } from '../item/CitacoesNoTexto'
 import { linksDaSecao } from '../leitura/linksDaSecao'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { Salto, saltosDasNotas, TextoNaLingua, useCartaoDoLido } from '../telas/Paragrafo'
@@ -34,7 +35,9 @@ export function NoApendice({ ids }: { ids: readonly string[] }) {
   return (
     <>
       {carga.dados.map((s) => (
-        <SecaoDoSitio key={`${s.sigla}|${s.localizador}`} secao={s} comCabecalho={porLivro.get(s.sigla)! > 1} />
+        <CitacoesNoTexto key={`${s.sigla}|${s.localizador}`} unidades={[...s.trechos, ...s.notas].map((t) => t.id)}>
+          <SecaoDoSitio secao={s} comCabecalho={porLivro.get(s.sigla)! > 1} />
+        </CitacoesNoTexto>
       ))}
     </>
   )

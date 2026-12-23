@@ -152,8 +152,8 @@ describe('acharLinks', () => {
     const t3 = 'a subjugação dos inimigos (141-142.638).'
     const r3 = [rem('CA00141', 'TESTE I: 141'), rem('CA00142', 'TESTE I: 142'), rem('CA00638', 'TESTE II: 638')]
     expect(acharLinks(t3, [], { ...fonte, remissoes: r3 }).map((l) => [recorte(t3, l), l.destino])).toEqual([
-      ['141', '/item/CA00141'],
-      ['142', '/item/CA00142'],
+      // o intervalo é um link só, que abre a folha com as peças dele (passo 2 do plano geral, 23/12/2026)
+      ['141-142', '/item/CA00141'],
       ['638', '/item/CA00638'],
     ])
   })
@@ -162,15 +162,15 @@ describe('acharLinks', () => {
     const fonte = { fonte: 'TESTE III: 565', itemId: 'TESTE-0565', bibliografia: [] }
     const t1 = 'um inimigo que jaz no chão (125.128.343\u2011344). Aqui o homem'
     const r1 = ['125', '128', '343', '344'].map((n) => rem(`CA00${n}`, `TESTE I: ${n}`))
-    expect(acharLinks(t1, [], { ...fonte, remissoes: r1 }).map((l) => recorte(t1, l))).toEqual(['125', '128', '343', '344'])
+    expect(acharLinks(t1, [], { ...fonte, remissoes: r1 }).map((l) => recorte(t1, l))).toEqual(['125', '128', '343\u2011344'])
     const t2 = 'não são abertas (cf. os grifos em 356). Atrás da esfinge'
     expect(acharLinks(t2, [], { ...fonte, remissoes: [rem('CA00356', 'TESTE II: 356')] }).map((l) => recorte(t2, l))).toEqual(['356'])
     const t3 = 'as asas (cf. dos grifos em 1378-1380). Acima'
     const r3 = [rem('CA01378', 'TESTE IV: 1378'), rem('CA01380', 'TESTE IV: 1380')]
-    expect(acharLinks(t3, [], { ...fonte, remissoes: r3 }).map((l) => recorte(t3, l))).toEqual(['1378', '1380'])
+    expect(acharLinks(t3, [], { ...fonte, remissoes: r3 }).map((l) => recorte(t3, l))).toEqual(['1378-1380'])
     const t5 = 'Os traços do rosto são femininos (575\u2011576). Na cabeça'
     const r5 = [rem('CA00575', 'TESTE III: 575'), rem('CA00576', 'TESTE III: 576')]
-    expect(acharLinks(t5, [], { ...fonte, remissoes: r5 }).map((l) => recorte(t5, l))).toEqual(['575', '576'])
+    expect(acharLinks(t5, [], { ...fonte, remissoes: r5 }).map((l) => recorte(t5, l))).toEqual(['575\u2011576'])
     // o número que o livro marca como remissão também na frase: «como em 218», «(275.316.330 e muitas outras)»
     const t6 = 'devem ser lidos, como em 218, como se fossem; reforçam a eficácia (275.316.330 e muitas outras).'
     const r6 = ['218', '275', '316', '330'].map((n) => rem(`CA00${n}`, `TESTE I: ${n}`))
@@ -234,5 +234,31 @@ describe('acharLinks: correções do matcher (correção 2)', () => {
     const [l, ...resto] = acharLinks(texto, [], { ...base, bibliografia: [], remissoes: [rem('CA00003', 'TESTE I: 3')] })
     expect(resto).toEqual([])
     expect(l!.inicio).toBe(texto.lastIndexOf('3'))
+  })
+})
+
+describe('os intervalos (passo 2 do plano geral, 23/12/2026)', () => {
+  const pecas = (obra: string, ns: number[]) => ns.map((n) => rem(`CA${n}`, `${obra}: ${n}`))
+  const ver = (texto: string, obra: string, ns: number[]) =>
+    acharLinks(texto, [], { fonte: `${obra}: 1`, itemId: 'T-1', bibliografia: [], remissoes: pecas(obra, ns) }).map((l) => [recorte(texto, l), l.intervalo?.pecas.map((p) => p.rotulo) ?? l.destino])
+
+  it('um link com as peças do meio; dentro da lista com pontos também', () => {
+    expect(ver('voam até o parceiro (437-440).', 'TESTE II', [437, 438, 439, 440])).toEqual([['437-440', ['437', '438', '439', '440']]])
+    expect(ver('gorro alto (425.437.439-440.458).', 'TESTE II', [425, 437, 439, 440, 458])).toEqual([
+      ['425', '/item/CA425'],
+      ['437', '/item/CA437'],
+      ['439-440', ['439', '440']],
+      ['458', '/item/CA458'],
+    ])
+  })
+  it('o fim abreviado; e não a medida nem os anos', () => {
+    expect(ver('(cf. 1378–80)', 'TESTE IV', [1378, 1379, 1380])).toEqual([['1378–80', ['1378', '1379', '1380']]])
+    expect(ver('(Muster 1990-1995: 12), altura 2-3,5 cm', 'TESTE I', [2, 3, 1990, 1995])).toEqual([])
+  })
+  it('o catálogo do próprio livro pelo nome: «Kat.-Nr. 92-93.95-97»', () => {
+    expect(ver('tipo semelhante a Kat.-Nr. 92-93.95-97; oferenda', 'TESTE', [92, 93, 95, 96, 97])).toEqual([
+      ['92-93', ['92', '93']],
+      ['95-97', ['95', '96', '97']],
+    ])
   })
 })

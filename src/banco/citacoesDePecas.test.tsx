@@ -1,0 +1,131 @@
+/**
+ * De um livro a outro e de volta (passo 2 do plano geral, 23/12/2026), sobre o pacote sintético com a tabela `citacao_de_peca`
+ * (iconodb/citacoes_de_pecas.py) criada aqui: o TESTEG cita peças do TESTE, e o TESTEN, uma do TESTEG. Tudo inventado.
+ */
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
+import { instalarMatchMedia } from '../test/larguraDeTela'
+import { renderizarRota } from '../test/renderizarRota'
+import { citacoesDosTrechos, comCitacoesDePecas, lugaresQueCitam, type CitacaoDePeca } from './citacoesDePecas'
+import { executar, usarMotor } from './cliente'
+import { numerosDosItens } from './consultas'
+
+vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
+
+const LINHAS = [
+  // «Dois selos … (Abb. 1a) e o seu verso»: faz as vezes de «Teste 2001: Nr. 1-2»
+  ['PA-TESTEG-§3-txt-1', 'original', 0, 'TESTEG', 'TESTE', 'aus ', 'Tell Achado Teste', '["TESTE-0001","TESTE-0002"]'],
+  ['PA-TESTEG-§3-txt-1', 'pt', 0, 'TESTEG', 'TESTE', 'de ', 'Tell Achado Teste', '["TESTE-0001","TESTE-0002"]'],
+  ['TESTEN-G0012#7', 'original', 0, 'TESTEN', 'TESTEG', 'Musterfrau, Musterstempel, 1990, ', 'Nr. 5', '["TESTEG-0002"]'],
+  ['PA-TESTEN-K3-nota-1', 'pt', 0, 'TESTEN', 'TESTEG', 'sem figura, ver ', 'Nr. 13a', '["TESTEG-0002","SEM-LIVRO-1"]'],
+]
+
+async function comTabela() {
+  const banco = await bancoDeTeste({ escrita: true })
+  usarMotor(banco)
+  await executar(`CREATE TABLE main.citacao_de_peca (unidade TEXT, versao TEXT, ordinal INTEGER, de TEXT, para TEXT, antes TEXT, trecho TEXT, itens TEXT)`)
+  for (const l of LINHAS) await executar('INSERT INTO main.citacao_de_peca VALUES ($a,$b,$c,$d,$e,$f,$g,$h)', { $a: l[0]!, $b: l[1]!, $c: l[2]!, $d: l[3]!, $e: l[4]!, $f: l[5]!, $g: l[6]!, $h: l[7]! })
+}
+const objetoDe = async (item: string) => (await numerosDosItens([item])).get(item)!
+
+describe('comCitacoesDePecas', () => {
+  const cit = (antes: string, trecho: string, objetos: string[]): CitacaoDePeca => ({ antes, trecho, livro: 'TESTE', pecas: objetos.map((o, i) => ({ objeto: o, rotulo: String(i) })) })
+  const ver = (texto: string, ls: ReturnType<typeof comCitacoesDePecas>) => ls.map((l) => [texto.slice(l.inicio, l.fim), l.destino, l.intervalo?.pecas.length ?? 1])
+
+  it('a obra continua a levar à obra, e o número, à peça; o intervalo abre todas', () => {
+    const texto = 'cf. Musterfrau 2002, nºs 178-182, e nota.'
+    const obra = { inicio: 4, fim: texto.indexOf(', e nota'), destino: '/obra/BIB-1', rotulo: 'Musterfrau 2002' }
+    expect(ver(texto, comCitacoesDePecas(texto, [obra], [cit('Musterfrau 2002, ', 'nºs 178-182', ['A', 'B', 'C'])]))).toEqual([
+      ['Musterfrau 2002', '/obra/BIB-1', 1],
+      ['nºs 178-182', '/item/A', 3],
+    ])
+  })
+  it('as duas versões da mesma citação não se repetem; «n° 17» não é o começo de «n° 178»; sem citação, nada muda', () => {
+    const texto = 'Musterfrau 2002, n° 178 e Musterfrau 2002, n° 17.'
+    const cs = [cit('Musterfrau 2002, ', 'n° 17', ['A']), cit('Musterfrau 2002, ', 'n° 178', ['B']), cit('Musterfrau 2002, ', 'n° 178', ['B'])]
+    expect(ver(texto, comCitacoesDePecas(texto, [], cs))).toEqual([
+      ['n° 178', '/item/B', 1],
+      ['n° 17', '/item/A', 1],
+    ])
+    expect(comCitacoesDePecas(texto, [], undefined)).toEqual([])
+  })
+})
+
+describe('num pacote sem a tabela', () => {
+  beforeAll(async () => usarMotor(await bancoDeTeste()))
+  afterAll(() => usarMotor(null))
+
+  it('nenhuma citação de fora; «Citada em» conta as menções do próprio catálogo, também dentro do intervalo', async () => {
+    expect(await citacoesDosTrechos(['PA-TESTEG-§3-txt-1'])).toEqual(new Map())
+    const lugares = await lugaresQueCitam(await objetoDe('TESTE-0002'), ['TESTE-0002'])
+    expect(lugares).toHaveLength(1)
+    const [l] = lugares
+    expect(l).toMatchObject({ titulo: 'TESTE I · p. 9', tipo: 'Introdução ao período', lingua: 'pt', sigla: 'TESTE' })
+    expect(l!.frase.slice(l!.destaque!.inicio, l!.destaque!.fim)).toBe('1–3')
+    expect(l!.rota).toMatch(/^\/ler\/TESTE\/trecho\//)
+  })
+  it('no livro em capítulos, só as descrições das outras peças (as seções estão em «Discutida em»)', async () => {
+    const lugares = await lugaresQueCitam(await objetoDe('TESTEN-T001'), ['TESTEN-T001'])
+    expect(lugares.map((l) => [l.titulo, l.tipo, l.frase.slice(l.destaque!.inicio, l.destaque!.fim)])).toEqual([['TESTEN Gl. 12', 'Descrição da peça', 'Tf. 9,1']])
+  })
+})
+
+describe('com as citações de um livro a outro', () => {
+  beforeAll(comTabela)
+  afterAll(() => usarMotor(null))
+  afterEach(() => instalarMatchMedia(375))
+
+  it('as peças citadas, com o número delas no livro citado; a que o pacote não tem fica de fora', async () => {
+    const m = await citacoesDosTrechos(['PA-TESTEG-§3-txt-1', 'PA-TESTEN-K3-nota-1'])
+    expect(m.get('PA-TESTEG-§3-txt-1')![0]).toEqual({
+      antes: 'aus ',
+      trecho: 'Tell Achado Teste',
+      livro: 'TESTE',
+      pecas: [
+        { objeto: await objetoDe('TESTE-0001'), rotulo: '1' },
+        { objeto: await objetoDe('TESTE-0002'), rotulo: '2' },
+      ],
+    })
+    expect(m.get('PA-TESTEN-K3-nota-1')![0]!.pecas).toEqual([{ objeto: await objetoDe('TESTEG-0002'), rotulo: '2' }])
+  })
+
+  it('«Citada em» traz os outros livros depois do dela: o §, o campo do catálogo (só a obra que a cita) e a nota da seção', async () => {
+    const doTeste = await lugaresQueCitam(await objetoDe('TESTE-0002'), ['TESTE-0002'])
+    expect(doTeste.map((l) => [l.titulo, l.tipo])).toEqual([
+      ['TESTE I · p. 9', 'Introdução ao período'],
+      ['TESTEG · § 3', 'Texto'],
+    ])
+    const daFigura = await lugaresQueCitam(await objetoDe('TESTEG-0002'), ['TESTEG-0002'])
+    expect(daFigura.map((l) => [l.titulo, l.tipo, l.lingua, l.frase.slice(l.destaque!.inicio, l.destaque!.fim)])).toEqual([
+      ['TESTEN Gl. 12', 'Acervo e publicação', 'original', 'Nr. 5'],
+      ['TESTEN · Kap. 3 · A', 'Nota', 'pt', 'Nr. 13a'],
+    ])
+  })
+
+  it('o que a própria peça diz de si não conta: a mesma peça nos dois livros', async () => {
+    const objeto = await objetoDe('TESTEG-0002')
+    expect((await lugaresQueCitam(objeto, ['TESTEG-0002', 'TESTEN-G0012'])).map((l) => l.titulo)).not.toContain('TESTEG · § 3')
+  })
+
+  it('no § do livro, a citação é um link só, que abre as peças do outro livro', async () => {
+    renderizarRota('/paragrafo/TESTEG/3')
+    const link = await screen.findByRole('button', { name: 'Ver as peças de TESTE: Tell Achado Teste (2 peças)' })
+    await userEvent.click(link)
+    const folha = await screen.findByRole('dialog', { name: 'TESTE: Tell Achado Teste' })
+    expect((await within(folha).findAllByRole('link')).map((a) => a.getAttribute('href'))).toEqual([`/item/${await objetoDe('TESTE-0001')}`, `/item/${await objetoDe('TESTE-0002')}`])
+  })
+
+  it('na página da peça, fechada no celular; tocar abre os lugares, com a citação destacada e o link ao lugar', async () => {
+    renderizarRota(`/item/${await objetoDe('TESTE-0002')}`)
+    const grupo = await screen.findByRole('group', { name: 'Onde a peça é citada' })
+    const abrir = within(grupo).getByRole('button', { name: 'Citada em 2 lugares' })
+    expect(within(grupo).queryByRole('list')).toBeNull()
+    await userEvent.click(abrir)
+    const lugares = within(grupo).getAllByRole('listitem')
+    expect(lugares).toHaveLength(2)
+    expect(lugares[0]).toHaveTextContent(/^TESTE I · p\. 9No Calcolítico .*\(1–3\)\.Introdução ao período$/)
+    expect(lugares[0]!.querySelector('.discutida-fig')).toHaveTextContent('1–3')
+    expect(within(lugares[1]!).getByRole('link')).toHaveAttribute('href', '/paragrafo/TESTEG/3')
+  })
+})

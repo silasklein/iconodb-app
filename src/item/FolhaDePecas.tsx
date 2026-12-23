@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import { substituirBandeja } from '../comparar/operacoes'
 import { textoDaSubstituicao } from '../comparar/textos'
+import { useBandeja } from '../comparar/useBandeja'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { Camada } from '../ui/Camada'
 import { IconButton } from '../ui/IconButton'
@@ -62,6 +63,7 @@ export function FolhaDePecas({ titulo, pecas, aoFechar, devolverFoco }: Props) {
   }, [falta, ate, pecas.length])
 
   const navegar = useNavigate()
+  const naBandeja = useBandeja().todos.length
   const [comparando, setComparando] = useState(false)
   const [falhou, setFalhou] = useState(false)
   const compararTodos = async () => {
@@ -104,13 +106,24 @@ export function FolhaDePecas({ titulo, pecas, aoFechar, devolverFoco }: Props) {
       <Camada variante={computador ? 'dialogo' : 'folha'} rotulo={titulo} aoFechar={aoFechar} devolverFoco={devolverFoco} prefixo="folha-citacao">
         <div className="folha-pecas">
           <div className="folha-citacao-topo">
-            <h2 className="folha-citacao-titulo">
-              {titulo} <span className="folha-pecas-quantas">{pecas.length}</span>
-            </h2>
+            <span className="folha-pecas-titulo">
+              <h2 className="folha-citacao-titulo">{titulo}</h2>
+              <span className="folha-pecas-quantas" aria-label={`${pecas.length} peças`}>
+                {pecas.length}
+              </span>
+            </span>
             <span className="folha-pecas-acoes">
               {!esperando && existentes.length > 1 && (
                 <span aria-busy={comparando || undefined}>
                   <IconButton icon="comparar" label="Comparar todos" onClick={() => void compararTodos()} />
+                  {/* o que o ícone faz, para o leitor de tela; na tela, é a mensagem de Comparar que diz o que entrou e saiu */}
+                  <span className="so-leitor">
+                    {existentes.length > 4
+                      ? 'Troca a comparação por estes objetos. Ela leva até 4: entram os 4 primeiros e o aviso diz quais ficaram de fora.'
+                      : naBandeja > 0
+                        ? 'Troca o que está na comparação por estes objetos. Dá para desfazer.'
+                        : 'Põe estes objetos na comparação.'}
+                  </span>
                 </span>
               )}
               <IconButton icon="fechar" label="Fechar a lista" shortcut="Escape" shortcutLabel="Esc" onClick={aoFechar} />

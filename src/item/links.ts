@@ -178,8 +178,11 @@ function numeroNaFrase(texto: string, inicio: number, fim: number): number {
   return PALAVRA_ANTES.test(antes) ? 0.5 : 0
 }
 
-/** Dois números com um traço no meio, sem outro algarismo colado («437-441», «1378-80»); não «2-3,5» nem «1990-1995:». */
-const INTERVALO = new RegExp(String.raw`(?<![\p{L}\p{N}]|\d[.,:])(\d{1,4}[a-z]?)\s*${TRACO_DE_INTERVALO}\s*(\d{1,4}[a-z]?)(?![\p{L}\p{Nd}]|[,:]\d)`, 'gu')
+/**
+ * Dois números com um traço no meio, sem outro algarismo colado («437-441», «1378-80»); não «2-3,5» nem «1990-1995:». O ponto antes
+ * é o da lista («(425.437.439-440)»), e quem diz se é uma remissão é a nota do primeiro número.
+ */
+const INTERVALO = new RegExp(String.raw`(?<![\p{L}\p{N}]|\d[,:])(\d{1,4}[a-z]?)\s*${TRACO_DE_INTERVALO}\s*(\d{1,4}[a-z]?)(?![\p{L}\p{Nd}]|[,:]\d)`, 'gu')
 
 /**
  * Os links do texto que o banco não grava como trechos (R14), achados na hora de desenhar:

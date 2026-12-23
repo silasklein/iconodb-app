@@ -102,7 +102,7 @@ describe('as citações das hipóteses na seção do livro em capítulos (segund
       // (a chamada em <sup>, com o número)
       expect(aVista(de)).toHaveTextContent('auf dem Schoß (Tf. 9,1-2); vgl. Musterglyptik Nr. 12 und Autorin 2021, 6.1Die Musterfiguren mit Kind fehlen im Hinterland; sie bleiben eine Gruppe der Musterküste.2Notas')
       expect(aVista(de)).toHaveTextContent('1Musterfrau 1995, 44. Die Farbe der Musterfigur ist heute verblasst.2Vgl.')
-      expect(within(de).getByRole('link', { name: 'Tf. 9,1' })).toHaveClass('paragrafo-fig-proprio')
+      expect(within(de).getByRole('button', { name: 'Ver as peças de TESTEN: Tf. 9,1–2 (2 peças)' })).toHaveClass('paragrafo-fig-proprio')
       expect(within(de).getByRole('link', { name: 'Nr. 12' })).toHaveClass('paragrafo-fig-proprio')
       expect(within(de).getByRole('link', { name: 'Autorin 2021, 6' })).toHaveAttribute('href', '/paragrafo/TESTEG/2')
       expect(within(de).getByRole('link', { name: 'nota 1' })).toBeInTheDocument()

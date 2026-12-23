@@ -43,7 +43,7 @@ export function linksDasFiguras(texto: string, referencias: readonly ReferenciaD
 export type PecaDoParagrafo =
   | { tipo: 'texto'; texto: string }
   | { tipo: 'termo'; texto: string; glId: string }
-  | { tipo: 'link'; texto: string; destino: string; rotulo?: string; intervalo?: IntervaloDePecas }
+  | { tipo: 'link'; texto: string; destino: string; rotulo?: string; intervalo?: IntervaloDePecas; deFora?: true }
   | { tipo: 'correcao'; texto: string; lido: string; regra: string; indice: number }
   | { tipo: 'chamada'; texto: string; numero: number }
   /**
@@ -136,7 +136,7 @@ export function pecasDoParagrafo(texto: string, { termos = [], links = [], corre
     else if (c) pecas.push({ tipo: 'correcao', texto: pedaco, lido: c.dado.lido, regra: c.dado.regra, indice: c.i })
     else if (n) pecas.push({ tipo: 'chamada', texto: pedaco, numero: n.dado.numero })
     else if (t) pecas.push({ tipo: 'termo', texto: pedaco, glId: t.dado.glId })
-    else if (l) pecas.push({ tipo: 'link', texto: pedaco, destino: l.dado.destino, ...(l.dado.intervalo ? { rotulo: l.dado.rotulo, intervalo: l.dado.intervalo } : {}) })
+    else if (l) pecas.push({ tipo: 'link', texto: pedaco, destino: l.dado.destino, ...(l.dado.intervalo ? { rotulo: l.dado.rotulo, intervalo: l.dado.intervalo } : {}), ...(l.dado.deFora ? { deFora: true as const } : {}) })
     else pecas.push({ tipo: 'texto', texto: pedaco })
     estado.chave = chave
   }

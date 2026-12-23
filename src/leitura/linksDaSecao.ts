@@ -151,7 +151,9 @@ const daSerie = (r: ReferenciaDaSecao, apelido: string) => SERIES.some((s) => s.
  */
 export function linksDaSecao(texto: string, referencias: readonly ReferenciaDaSecao[], remissoes: readonly RemissaoNoTexto[] = [], { trechoId, obra = '' }: { trechoId?: string; obra?: string } = {}): LinkNoTexto[] {
   if (texto === '') return []
-  const citadas = trechoId === undefined ? referencias : referencias.filter((r) => !r.trechos || r.trechos.includes(trechoId))
+  // a linha do sítio do Anhang («PA-…#3», src/sitios/apendice.ts) é do trecho dela
+  const trecho = trechoId?.replace(/#\d+$/, '')
+  const citadas = trecho === undefined ? referencias : referencias.filter((r) => !r.trechos || r.trechos.includes(trecho))
   const links: LinkNoTexto[] = SERIES.flatMap((s) => linksDaSerie(texto, s, s.daSecaoToda ? referencias : citadas, obra))
   const link = (inicio: number, fim: number, destino: string) => links.push({ inicio, fim, destino, rotulo: texto.slice(inicio, fim) })
 

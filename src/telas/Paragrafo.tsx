@@ -5,6 +5,7 @@ import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../
 import { paragrafo as consultarParagrafo } from '../banco/consultas'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
 import type { Ancora, CorrecaoDeLeitura, Hipotese, ParagrafoDetalhe, ReferenciaDoParagrafo, Termo, TrechoDoParagrafo } from '../banco/tipos'
+import { CitacoesNoTexto, useComCitacoes } from '../item/CitacoesNoTexto'
 import { AncoraNoTexto } from '../item/Leitura'
 import { nomeDaHipotese, type ResumoDaHipotese } from '../item/rotulos'
 import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
@@ -89,7 +90,9 @@ export function Paragrafo() {
   return (
     <OrigemDosLinks rotulo={`${p.sigla} § ${p.numero}`}>
       <TopoDoCelular voltar={voltar} />
-      <PaginaDoParagrafo key={`${p.sigla}|${p.numero}`} p={p} />
+      <CitacoesNoTexto unidades={[...p.trechos, ...p.notas].map((t) => t.id)}>
+        <PaginaDoParagrafo key={`${p.sigla}|${p.numero}`} p={p} />
+      </CitacoesNoTexto>
     </OrigemDosLinks>
   )
 }
@@ -478,9 +481,10 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   const termos: readonly Termo[] = lingua === 'pt' && !semTraducao ? t.termos : NENHUM
   // as citações ficam só na coluna do alemão (q8); o português (mesmo o original no lugar da tradução que falta) fica sem
   const citacoes: readonly Ancora[] = (lingua === 'de' && hipoteses?.ancoras.get(t.id)) || NENHUM
+  const comCitacoes = useComCitacoes()
   const pecas = useMemo(
-    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: links ? links(texto, t.id) : linksDasFiguras(texto, referencias, siglaDoTrecho(t.id)), correcoes, notas, ancoras: citacoes })),
-    [texto, termos, referencias, correcoes, notas, links, citacoes],
+    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: comCitacoes(t.id, texto, links ? links(texto, t.id) : linksDasFiguras(texto, referencias, siglaDoTrecho(t.id))), correcoes, notas, ancoras: citacoes })),
+    [texto, termos, referencias, correcoes, notas, links, citacoes, comCitacoes, t.id],
   )
   // onde cada peça começa no texto (o `data-b` das partes da âncora, como na leitura)
   const inicios = useMemo(() => {
@@ -564,9 +568,9 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
         <>{peca.texto}</>
       )
     case 'link':
-      if (peca.intervalo) return <LinkDoIntervalo className={`paragrafo-fig${proprios ? ' paragrafo-fig-proprio' : ''}`} texto={peca.texto} rotulo={peca.rotulo ?? peca.texto} intervalo={peca.intervalo} />
+      if (peca.intervalo) return <LinkDoIntervalo className={`paragrafo-fig${proprios && !peca.deFora ? ' paragrafo-fig-proprio' : ''}`} texto={peca.texto} rotulo={peca.rotulo ?? peca.texto} intervalo={peca.intervalo} />
       return (
-        <LinkComOrigem className={`paragrafo-fig${proprios && peca.destino.startsWith('/item/') ? ' paragrafo-fig-proprio' : ''}`} to={peca.destino}>
+        <LinkComOrigem className={`paragrafo-fig${proprios && !peca.deFora && peca.destino.startsWith('/item/') ? ' paragrafo-fig-proprio' : ''}`} to={peca.destino}>
           {peca.texto}
         </LinkComOrigem>
       )
