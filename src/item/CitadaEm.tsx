@@ -7,22 +7,14 @@ import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { lugaresQueCitam, type LugarQueCita } from '../banco/citacoesDePecas'
 import { linguaDaObra } from '../banco/linguas'
 import { useCarregar } from '../ui/useCarregar'
-import { Discutida } from './Figura'
+import { Discutida, FraseComDestaque } from './Figura'
 
 const quantosLugares = (n: number) => `${n} ${n === 1 ? 'lugar' : 'lugares'}`
 
 function Frase({ lugar: { frase, destaque, lingua, sigla } }: { lugar: LugarQueCita }) {
   return (
     <span className="discutida-frase" lang={lingua === 'pt' ? 'pt-BR' : linguaDaObra(sigla)}>
-      {destaque ? (
-        <>
-          {frase.slice(0, destaque.inicio)}
-          <span className="discutida-fig">{frase.slice(destaque.inicio, destaque.fim)}</span>
-          {frase.slice(destaque.fim)}
-        </>
-      ) : (
-        frase
-      )}
+      <FraseComDestaque frase={frase} destaque={destaque} portugues={lingua === 'pt'} />
     </span>
   )
 }

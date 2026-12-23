@@ -97,14 +97,14 @@ export function CampoDaCssl({ r, campo, idioma, fora }: { r: RegistroCssl; campo
     const c = pt ? recortar(pt.texto, fora, pt.termos, links?.pt) : recortar(r[campo]!, fora, [], links?.original)
     return (
       <span lang={pt ? 'pt-BR' : linguaDoCampo(r, campo)}>
-        <TextoComTermos texto={c.texto} termos={c.termos} links={c.links} />
+        <TextoComTermos texto={c.texto} termos={c.termos} links={c.links} portugues={!!pt} />
       </span>
     )
   }
   if (pt)
     return (
       <span lang="pt-BR">
-        <TextoComTermos texto={pt.texto} termos={pt.termos} links={links?.pt} />
+        <TextoComTermos texto={pt.texto} termos={pt.termos} links={links?.pt} portugues />
       </span>
     )
   return (
@@ -240,7 +240,7 @@ export function ValorComFontes({
             <span className="ficha-valor ficha-valor-do-livro">
               {corte ? (
                 <span lang={v.fonte!.lang}>
-                  <TextoComTermos texto={corte.texto} termos={corte.termos} />
+                  <TextoComTermos texto={corte.texto} termos={corte.termos} portugues={v.fonte!.lang === 'pt-BR'} />
                 </span>
               ) : (
                 v.conteudo

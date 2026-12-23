@@ -14,6 +14,7 @@ import { CitacoesNoTexto, useComCitacoes } from '../item/CitacoesNoTexto'
 import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
 import type { LinkNoTexto } from '../item/trechos'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
+import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
 import { linksDaSecao } from '../leitura/linksDaSecao'
 import { rotuloDoLivro } from '../leitura/rotulos'
@@ -478,7 +479,7 @@ function LinhaNaLingua({
     pos += peca.texto.length
     return [peca, inicio] as const
   })
-  const desenhar = (peca: (typeof pecas)[number], inicio: number) => <PecaNaLinha key={inicio} peca={peca} link={peca.tipo === 'link' ? links.find((k) => k.inicio <= inicio && inicio < k.fim) : undefined} />
+  const desenhar = (peca: (typeof pecas)[number], inicio: number) => <PecaNaLinha key={inicio} peca={peca} b={inicio} link={peca.tipo === 'link' ? links.find((k) => k.inicio <= inicio && inicio < k.fim) : undefined} />
   return (
     <div className={`ler-linha${mapa ? ' ler-linha-mapa' : ''}${alvo ? ' ler-linha-alvo' : ''}`} data-trecho={l.id} tabIndex={alvo ? -1 : undefined}>
       {l.rotulo && !mapa && (
@@ -503,7 +504,9 @@ function LinhaNaLingua({
           </span>
         )}
         {/* as tabelas do livro (KATZ, MAQ, YAV), em colunas (23/12/2026) */}
-        {temQuadro(texto) ? <TextoComQuadro pecas={comInicio} desenhar={desenhar} /> : comInicio.map(([peca, inicio]) => desenhar(peca, inicio))}
+        <TextoEmItalico texto={lingua === 'pt' && !semTraducao ? texto : null}>
+          {temQuadro(texto) ? <TextoComQuadro pecas={comInicio} desenhar={desenhar} /> : comInicio.map(([peca, inicio]) => desenhar(peca, inicio))}
+        </TextoEmItalico>
         {/* as medidas da entrada da Nunn: a escala da prancha, à parte, no português (tela 1b) */}
         {lingua === 'pt' && l.escala && (
           <>
@@ -518,7 +521,7 @@ function LinhaNaLingua({
   )
 }
 
-function PecaNaLinha({ peca, link }: { peca: ReturnType<typeof pecasDoParagrafo>[number]; link: LinkNoTexto | undefined }) {
+function PecaNaLinha({ peca, b, link }: { peca: ReturnType<typeof pecasDoParagrafo>[number]; /** Onde a peça começa no texto (UTF-16). */ b: number; link: LinkNoTexto | undefined }) {
   const formas = useFormasEmUso()
   const doPacote = useFormasDoPacote()
   switch (peca.tipo) {
@@ -526,7 +529,7 @@ function PecaNaLinha({ peca, link }: { peca: ReturnType<typeof pecasDoParagrafo>
       const { texto, nome } = exibirTermo(peca.texto, formas.get(peca.glId), doPacote?.get(peca.glId))
       return (
         <Link className="termo" to={`/verbete/${encodeURIComponent(peca.glId)}`} aria-label={nome ?? undefined}>
-          {texto}
+          <Pedaco texto={peca.texto} b={b} mostrado={texto} />
         </Link>
       )
     }
@@ -535,11 +538,11 @@ function PecaNaLinha({ peca, link }: { peca: ReturnType<typeof pecasDoParagrafo>
       return (
         // o nome acessível da remissão diz o objeto («Abrir CA00001, TESTE I: 1»); o da figura é o próprio texto
         <LinkComOrigem className="paragrafo-fig" to={peca.destino} aria-label={link && link.rotulo !== peca.texto ? link.rotulo : undefined}>
-          {peca.texto}
+          <Pedaco texto={peca.texto} b={b} />
         </LinkComOrigem>
       )
     default:
-      return <>{peca.texto}</>
+      return <Pedaco texto={peca.texto} b={b} />
   }
 }
 

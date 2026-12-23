@@ -43,7 +43,7 @@ export function VozDaCssl({ voz, idioma }: { voz: VozCssl; idioma: Idioma }) {
       <div className={`leitura-corpo${recolhida ? ' voz-cssl-recolhida' : ''}`} id={idDoTexto}>
         {pt ? (
           <p className="leitura-texto" lang="pt-BR">
-            <TextoComTermos texto={pt.texto} termos={pt.termos} links={r.links.iconografia?.pt} citacoesClaras />
+            <TextoComTermos texto={pt.texto} termos={pt.termos} links={r.links.iconografia?.pt} citacoesClaras portugues />
             {pt.desatualizada && <span className="leitura-aviso-junto"> (tradução de uma versão anterior do texto)</span>}
           </p>
         ) : (

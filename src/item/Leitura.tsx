@@ -17,6 +17,7 @@ import { temQuadro } from '../ui/quadro'
 import { TextoComQuadro } from '../ui/Quadro'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { partesDaFonte, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, type ResumoDaHipotese } from './rotulos'
+import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type ItemDaAncora, type LinkNoTexto, type ParteDaAncora, type Peca } from './trechos'
 import { linguaDaObra, nomeDaLingua } from '../banco/linguas'
 import './Leitura.css'
@@ -104,6 +105,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
         >
           {emPortugues ? (
             <p className="leitura-texto" lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
+              <TextoEmItalico texto={texto}>
               {temQuadro(texto) ? (
                 <TextoComQuadro
                   pecas={comInicios(pecas)}
@@ -114,6 +116,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
                   <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} exibir={exibir} resumoDaHipotese={resumoDaHipotese} />
                 ))
               )}
+              </TextoEmItalico>
             </p>
           ) : (
             // Sem âncoras, o original é um texto só: o próprio parágrafo diz que ele começa em 0 do texto guardado.
@@ -176,7 +179,11 @@ function PecaDoTexto({
 }) {
   switch (peca.tipo) {
     case 'texto':
-      return <span data-b={b}>{peca.texto}</span>
+      return (
+        <span data-b={b}>
+          <Pedaco texto={peca.texto} b={b} />
+        </span>
+      )
     case 'termo':
       return (
         <TermoNoTexto glId={peca.glId} guardado={peca.texto} b={b} exibir={exibir} />
@@ -185,7 +192,7 @@ function PecaDoTexto({
       if (peca.intervalo) return <LinkDoIntervalo className="link-texto" texto={peca.texto} rotulo={peca.rotulo} intervalo={peca.intervalo} b={b} />
       return (
         <Link className="link-texto" to={peca.destino} aria-label={peca.rotulo} data-b={b} data-b-fim={b + peca.texto.length}>
-          {peca.texto}
+          <Pedaco texto={peca.texto} b={b} />
         </Link>
       )
     case 'ancora':
@@ -247,7 +254,7 @@ function PartesDoTrecho({ partes, exibir }: { partes: readonly [ParteDaAncora, n
           <TermoMarcado key={i} glId={parte.glId} guardado={parte.texto} b={pb} exibir={exibir} />
         ) : (
           <span key={i} data-b={pb}>
-            {parte.texto}
+            <Pedaco texto={parte.texto} b={pb} />
           </span>
         ),
       )}
@@ -605,7 +612,7 @@ function TermoNoTexto({ glId, guardado, b, exibir }: PropsDoTermo) {
       data-b={b}
       data-b-fim={b + guardado.length}
     >
-      {texto}
+      <Pedaco texto={guardado} b={b} mostrado={texto} />
     </Link>
   )
 }
@@ -615,7 +622,7 @@ function TermoMarcado({ glId, guardado, b, exibir }: PropsDoTermo) {
   const { texto, dica, apoio } = exibir(glId, guardado, b)
   return (
     <span className={`termo-marcado${dica ? ' tip-start' : ''}`} data-verbete={glId} data-tip={dica ?? undefined} data-b={b} data-b-fim={b + guardado.length} onPointerEnter={dica ? (e) => ajustarDica(e.currentTarget) : undefined}>
-      {texto}
+      <Pedaco texto={guardado} b={b} mostrado={texto} />
       {apoio && <span className="so-leitor">{`, ${apoio}`}</span>}
     </span>
   )
