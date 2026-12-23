@@ -36,7 +36,7 @@
   /* Tipografia */
   /* «Noto Sans» depois da Geist: as letras que a Geist não tem (ꜣ ꜥ ḥ ḫ ṭ ṣ ʾ ʿ…) saem nela, e não numa fonte do sistema */
   --fonte-titulo: 'Rubik Hebraico', 'Plus Jakarta Sans', 'Noto Sans', system-ui, sans-serif;
-  --fonte-texto: 'Rubik Hebraico', 'Geist Sans', 'Geist', 'Noto Sans', system-ui, sans-serif;
+  --fonte-texto: 'Rubik Hebraico', 'Ordinais', 'Geist Sans', 'Geist', 'Noto Sans', system-ui, sans-serif;
   --fonte-codigo: 'Rubik Hebraico', 'Geist Mono', 'Noto Sans', ui-monospace, monospace;
   /* a transliteração inteira numa fonte só (19/12/2026) */
   --fonte-translit: 'Noto Sans', system-ui, sans-serif;

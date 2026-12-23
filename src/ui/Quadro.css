@@ -1,0 +1,59 @@
+/*
+ * O quadro dentro do texto (plano 4, 23/12/2026). São <span> com papéis de tabela porque o texto do trecho é um <p> (ou o
+ * <span> de uma nota), onde uma <table> não entra; o desenho é o das fichas: filetes finos, sem caixas.
+ */
+.quadro-linha {
+  display: block;
+}
+.quadro-linha + .quadro-caixa,
+.quadro-caixa + .quadro-linha,
+.quadro-caixa + .quadro-caixa {
+  margin-top: 6px;
+}
+.quadro-caixa {
+  display: block;
+  overflow-x: auto;
+}
+.quadro {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375em;
+  line-height: 1.45;
+}
+.quadro-tr {
+  display: table-row;
+}
+.quadro-td,
+.quadro-th {
+  display: table-cell;
+  padding: 5px 14px 5px 0;
+  border-top: 1px solid var(--filete);
+  text-align: left;
+  vertical-align: top;
+}
+.quadro-th {
+  border-top: 0;
+  font-weight: 600;
+}
+.quadro-td:last-child,
+.quadro-th:last-child {
+  padding-right: 0;
+}
+/* o nº da linha (ou o nome da coluna da esquerda): em cinza, sem quebrar quando é curto */
+.quadro-rotulo {
+  color: var(--secundario);
+}
+.quadro-2 .quadro-rotulo,
+.quadro-3 .quadro-rotulo {
+  white-space: nowrap;
+}
+/* quatro colunas ou mais: as células não se espremem no celular; a caixa rola de lado */
+.quadro-4 .quadro-td + .quadro-td,
+.quadro-5 .quadro-td + .quadro-td,
+.quadro-6 .quadro-td + .quadro-td,
+.quadro-7 .quadro-td + .quadro-td,
+.quadro-8 .quadro-td + .quadro-td,
+.quadro-9 .quadro-td + .quadro-td {
+  min-width: 84px;
+}

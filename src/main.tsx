@@ -10,6 +10,7 @@ import '@fontsource/noto-sans/400.css'
 import '@fontsource/noto-sans/400-italic.css'
 import '@fontsource/noto-sans-egyptian-hieroglyphs/egyptian-hieroglyphs-400.css'
 import './ui/hebraico.css'
+import './ui/ordinais.css'
 import './ui/tokens.css'
 
 import { StrictMode } from 'react'

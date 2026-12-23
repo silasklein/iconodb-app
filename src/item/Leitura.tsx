@@ -12,6 +12,8 @@ import { MarcadorDeNivel } from '../ui/MarcadorDeNivel'
 import { usePodePassarOMouse } from '../ui/usePodePassarOMouse'
 import { posicaoDaPrevia, type Retangulo } from './posicaoDaPrevia'
 import { LerTudo } from '../ui/LerTudo'
+import { temQuadro } from '../ui/quadro'
+import { TextoComQuadro } from '../ui/Quadro'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { partesDaFonte, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, type ResumoDaHipotese } from './rotulos'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type ItemDaAncora, type LinkNoTexto, type ParteDaAncora, type Peca } from './trechos'
@@ -101,16 +103,30 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
         >
           {emPortugues ? (
             <p className="leitura-texto" lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
-              {comInicios(pecas).map(([p, b], i) => (
-                <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} exibir={exibir} resumoDaHipotese={resumoDaHipotese} />
-              ))}
+              {temQuadro(texto) ? (
+                <TextoComQuadro
+                  pecas={comInicios(pecas)}
+                  desenhar={(p, b) => <PecaDoTexto peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} exibir={exibir} resumoDaHipotese={resumoDaHipotese} />}
+                />
+              ) : (
+                comInicios(pecas).map(([p, b], i) => (
+                  <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} exibir={exibir} resumoDaHipotese={resumoDaHipotese} />
+                ))
+              )}
             </p>
           ) : (
             // Sem âncoras, o original é um texto só: o próprio parágrafo diz que ele começa em 0 do texto guardado.
-            <p className="leitura-texto" lang={lingua} data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal ? undefined : 0}>
-              {pecasDoOriginal
-                ? comInicios(pecasDoOriginal).map(([p, b], i) => <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />)
-                : original}
+            <p className="leitura-texto" lang={lingua} data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal || temQuadro(original) ? undefined : 0}>
+              {temQuadro(original) ? (
+                <TextoComQuadro
+                  pecas={comInicios(pecasDoOriginal ?? [{ tipo: 'texto', texto: original }])}
+                  desenhar={(p, b) => <PecaDoTexto peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />}
+                />
+              ) : pecasDoOriginal ? (
+                comInicios(pecasDoOriginal).map(([p, b], i) => <PecaDoTexto key={i} peca={p} b={b} ativa={hipoteseAtiva} aoAbrir={aoAbrirHipotese} />)
+              ) : (
+                original
+              )}
             </p>
           )}
         </LerTudo>

@@ -1,0 +1,29 @@
+/*
+ * «ª» e «º» (plano 4, 23/12/2026). A Geist Sans desenha os dois iguais ao «a» e ao «o»: «1ª face» saía «1a face», e
+ * «nº», «no». A família «Ordinais» cobre só esses dois sinais (unicode-range), com a Plus Jakarta, a fonte dos títulos, e vem
+ * antes da Geist na pilha do texto (tokens.css).
+ */
+@font-face {
+  font-family: 'Ordinais';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+00AA, U+00BA;
+}
+@font-face {
+  font-family: 'Ordinais';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+00AA, U+00BA;
+}
+@font-face {
+  font-family: 'Ordinais';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+00AA, U+00BA;
+}
