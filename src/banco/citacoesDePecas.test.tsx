@@ -50,6 +50,14 @@ describe('comCitacoesDePecas', () => {
     ])
     expect(comCitacoesDePecas(texto, [], undefined)).toEqual([])
   })
+  it('o número que o próprio livro imprime errado fica no texto; o link do número errado dá lugar ao da peça certa, e diz qual é', () => {
+    const texto = 'duas cabras (Tf. 58,176) e outra'
+    const errado = { inicio: 13, fim: 23, destino: '/item/ERRADA', rotulo: 'TESTE: Tf. 58,176' }
+    const certa: CitacaoDePeca = { antes: '(', trecho: 'Tf. 58,176', livro: 'TESTE', pecas: [{ objeto: 'CERTA', rotulo: 'Tf. 57,176' }], erroDoLivro: true }
+    const links = comCitacoesDePecas(texto, [errado], [certa])
+    expect(ver(texto, links)).toEqual([['Tf. 58,176', '/item/CERTA', 1]])
+    expect(links[0]!.rotulo).toBe('Abrir CERTA, TESTE: Tf. 57,176 (o livro imprime Tf. 58,176)')
+  })
 })
 
 describe('num pacote sem a tabela', () => {
@@ -103,6 +111,13 @@ describe('com as citações de um livro a outro', () => {
     ])
   })
 
+  it('o número errado do próprio livro (de = para) não faz um lugar novo em «Citada em»: a seção já está em «Discutida em»', async () => {
+    const antes = (await lugaresQueCitam(await objetoDe('TESTEN-T001'), ['TESTEN-T001'])).length
+    await executar(`INSERT INTO main.citacao_de_peca VALUES ('PA-TESTEN-K3-nota-1','original',900,'TESTEN','TESTEN','','Nr. 99','["TESTEN-T001"]')`)
+    expect(await lugaresQueCitam(await objetoDe('TESTEN-T001'), ['TESTEN-T001'])).toHaveLength(antes)
+    expect((await citacoesDosTrechos(['PA-TESTEN-K3-nota-1'])).get('PA-TESTEN-K3-nota-1')!.find((c) => c.trecho === 'Nr. 99')!.erroDoLivro).toBe(true)
+    await executar(`DELETE FROM main.citacao_de_peca WHERE ordinal = 900`)
+  })
   it('o que a própria peça diz de si não conta: a mesma peça nos dois livros', async () => {
     const objeto = await objetoDe('TESTEG-0002')
     expect((await lugaresQueCitam(objeto, ['TESTEG-0002', 'TESTEN-G0012'])).map((l) => l.titulo)).not.toContain('TESTEG · § 3')
