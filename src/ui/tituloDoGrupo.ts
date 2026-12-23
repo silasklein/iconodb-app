@@ -18,6 +18,9 @@ export interface GrupoComTitulo {
 /** O texto já começa pelo número («1. Testtiere …», o título alemão do livro): não repete. */
 const comecaPeloNumero = (texto: string, numero: string) => new RegExp(`^${numero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[.\\s]`).test(texto)
 
+/** O capítulo que o livro numera por escrito («Capítulo 1: A história…», «Chapter One: Introduction»): o número não se repete antes. */
+const CAPITULO_POR_ESCRITO = /^(capítulo|chapter|chapitre|kapitel)\s/i
+
 /**
  * O título de um grupo de cima onde ele aparece: a linha das Coleções, o `h1` do grupo (nos dois tamanhos e no grupo
  * dividido), a «Posição no grupo» do objeto, o caminho do «No livro», o «‹ grupo» da subcoleção, a origem dos casos da
@@ -31,7 +34,7 @@ export function tituloDoGrupo(g: GrupoComTitulo, idioma: 'pt' | 'de' = 'pt', lin
   const titulo = idioma === 'de' ? g.tituloDe : g.titulo
   const quantas = typeof g.subcolecoes === 'number' ? g.subcolecoes : (g.subcolecoes?.length ?? 0)
   const numero = g.numero?.trim().replace(/\.$/, '')
-  const texto = !g.paiId && quantas > 0 && numero && !comecaPeloNumero(titulo, numero) ? `${numero}. ${titulo}` : titulo
+  const texto = !g.paiId && quantas > 0 && numero && !comecaPeloNumero(titulo, numero) && !CAPITULO_POR_ESCRITO.test(titulo) ? `${numero}. ${titulo}` : titulo
   // `idioma` 'de' é «o original» (a chave de sempre); `lingua`, a língua dele (o francês da MAQ, o inglês da KATZ)
   return idioma === 'de' ? { texto, lang: lingua } : { texto }
 }

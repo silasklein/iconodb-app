@@ -392,7 +392,7 @@ function ListaDoCapitulo({
           {titulo}
         </h2>
       </div>
-      <ul className="grupo-subcolecoes-lista">
+      <ul className={subcolecoes.some((s) => s.numero) ? 'grupo-subcolecoes-lista' : 'grupo-subcolecoes-lista lista-sem-numeros'}>
         {subcolecoes.map((s) => {
           const detalhe = detalheDaSubcolecao(resumo.get(s.id))
           return (

@@ -18,6 +18,8 @@ import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
 import { linksDaSecao } from '../leitura/linksDaSecao'
 import { rotuloDoLivro } from '../leitura/rotulos'
+import { paragrafosDaLeitura } from '../leitura/viradaDePagina'
+import { comLinhasDoLivro } from '../ui/linhasDoLivro'
 import { MapaDaLegenda } from '../leitura/MapaDaLegenda'
 import type { TipoDeTexto } from '../leitura/ordem'
 import { ROTULO_DO_TIPO } from '../leitura/rotulos'
@@ -487,7 +489,7 @@ function LinhaNaLingua({
           {l.rotulo}
         </span>
       )}
-      <p className="paragrafo-trecho" lang={semTraducao ? original : undefined}>
+      <p className={comLinhasDoLivro('paragrafo-trecho', l.id)} lang={semTraducao ? original : undefined}>
         {semTraducao && (
           <small className="paragrafo-sem-traducao" lang="pt-BR">
             sem tradução ainda; o original:{' '}
@@ -569,8 +571,8 @@ function CabecalhosDaLinha({ cabecalhos, lingua }: { cabecalhos: readonly { de: 
 // A seção do livro em capítulos (a Nunn; Tarefa 23 da Nunn, tela 1): as peças da página do § (src/telas/Paragrafo.tsx)
 // ---------------------------------------------------------------------------
 
-/** As linhas da grade da seção: o cabeçalho, um trecho por linha, uma por legenda, e o «Notas» e uma por nota. */
-const linhasDaSecao = (s: SecaoDetalhe) => 1 + s.trechos.length + s.legendas.length + (s.notas.length > 0 ? 1 + s.notas.length : 0)
+/** As linhas da grade da seção: o cabeçalho, um parágrafo por linha, uma por legenda, e o «Notas» e uma por nota. */
+const linhasDaSecao = (s: SecaoDetalhe) => 1 + paragrafosDaLeitura(s.trechos).length + s.legendas.length + (s.notas.length > 0 ? 1 + s.notas.length : 0)
 
 /** O rótulo da legenda de uma Abb. na seção. */
 const ROTULO_DA_LEGENDA = 'Legenda'
@@ -624,7 +626,9 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   const estilo: CSSProperties | undefined = computador ? { gridRow: `1 / span ${linhas}` } : undefined
   const comCabecalho = computador || lingua !== 'pt'
   const alvo = temAlvoNoMeio(p) ? p.alvo : null
-  const texto = (t: TrechoDoParagrafo, classe: string, nota = false) => (
+  const paragrafos = useMemo(() => paragrafosDaLeitura(secao.trechos), [secao.trechos])
+  // `nota`: numa linha de nota (sem chamadas nem saltos); `pedaco`: a parte de um parágrafo cortado pela virada da página
+  const texto = (t: TrechoDoParagrafo, classe: string, nota = false, pedaco = false) => (
     <TextoNaLingua
       t={t}
       lingua={lingua}
@@ -632,7 +636,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
       corrigido={corrigido}
       cartao={cartao}
       classe={classe}
-      nota={nota}
+      nota={nota || pedaco}
       notas={nota ? undefined : notas}
       saltos={nota ? undefined : saltos}
       links={links}
@@ -665,17 +669,36 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
           )}
         </div>
       )}
-      {secao.trechos.map((t) => (
-        <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
-          {texto(t, 'paragrafo-trecho')}
-        </div>
-      ))}
+      {paragrafos.map((partes) => {
+        const t = partes[0]!
+        if (partes.length === 1)
+          return (
+            <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
+              {texto(t, 'paragrafo-trecho')}
+            </div>
+          )
+        // o parágrafo que a virada da página corta: um só na leitura, cada trecho com o seu id (o alvo de um link é a parte dele)
+        return (
+          <div key={t.id} className="ler-linha">
+            <p className="paragrafo-trecho">
+              {partes.map((parte, i) => (
+                <Fragment key={parte.id}>
+                  {i > 0 && ' '}
+                  <span className={`ler-parte${parte.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={parte.id} tabIndex={parte.id === alvo ? -1 : undefined}>
+                    {texto(parte, 'ler-parte-texto', false, true)}
+                  </span>
+                </Fragment>
+              ))}
+            </p>
+          </div>
+        )
+      })}
       {secao.legendas.map((t) => (
         <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
           <span className="ler-rotulo" lang="pt-BR">
             {ROTULO_DA_LEGENDA}
           </span>
-          {texto(t, 'paragrafo-trecho')}
+          {texto(t, comLinhasDoLivro('paragrafo-trecho', t.id))}
         </div>
       ))}
       {secao.notas.length > 0 && (

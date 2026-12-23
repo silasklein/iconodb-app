@@ -1648,10 +1648,17 @@ async function itensDoGrupo(id: string): Promise<string[]> {
   return linhas.sort((x, y) => (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0)).map((l) => s(l.item_id)!)
 }
 
-/** O título da legenda sem o rótulo impresso: «Abb. 1: Molde de uma terracota» → «Molde de uma terracota». */
-export const tituloDaLegenda = (legenda: string): string =>
+/**
+ * O título da legenda sem o rótulo impresso: «Abb. 1: Molde de uma terracota» → «Molde de uma terracota». Da legenda em linhas, só
+ * a primeira: as partes («a: …») e os créditos ficam na página da figura (passo 4 do plano geral, 23/12/2026). A prancha que
+ * numera as suas fotos («1. …», na YAV) fica inteira, porque a primeira linha quase nada diz.
+ */
+export const tituloDaLegenda = (legenda: string): string => {
+  const [primeira = '', segunda = ''] = legenda.trim().split('\n')
+  const texto = segunda && !/^\s*\d+\s?\./.test(segunda) ? primeira : legenda
   // «Abb. 1:» (a Nunn), «Pl. I —» (a MAQ), «Fig. 1.1.» (a KATZ)
-  legenda.replace(/^\s*(?:Abb\.\s*\d+[a-z]?|Pl\.\s*[IVXLCDM\d]+[a-z]?|Fig\.\s*\d+(?:\.\d+)*[a-z]?)\s*[:.–—-]?\s*/, '').trim() || legenda.trim()
+  return texto.replace(/^\s*(?:Abb\.\s*\d+[a-z]?|Pl\.\s*[IVXLCDM\d]+[a-z]?|Fig\.\s*\d+(?:\.\d+)*[a-z]?)\s*[:.–—-]?\s*/, '').trim() || texto.trim()
+}
 
 /**
  * As Abbildungen do grupo do livro em capítulos (Tarefa 25b da Nunn; decisão 106): à parte das peças, na ordem do grupo, cada uma

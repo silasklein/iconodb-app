@@ -14,6 +14,7 @@ import { usePodePassarOMouse } from '../ui/usePodePassarOMouse'
 import { posicaoDaPrevia, type Retangulo } from './posicaoDaPrevia'
 import { LerTudo } from '../ui/LerTudo'
 import { temQuadro } from '../ui/quadro'
+import { comLinhasDoLivro } from '../ui/linhasDoLivro'
 import { TextoComQuadro } from '../ui/Quadro'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { partesDaFonte, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, type ResumoDaHipotese } from './rotulos'
@@ -109,7 +110,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
           aberto={hipoteseAtiva !== null && [...ancoras, ...ancorasDoOriginal].some((x) => x.hipoteseId === hipoteseAtiva)}
         >
           {emPortugues ? (
-            <p className="leitura-texto" lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
+            <p className={comLinhasDoLivro('leitura-texto', trechoId)} lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
               <TextoEmItalico texto={texto} doLivro={letra.pt}>
               {temQuadro(texto) ? (
                 <TextoComQuadro
@@ -125,7 +126,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
             </p>
           ) : (
             // Sem âncoras, o original é um texto só: o próprio parágrafo diz que ele começa em 0 do texto guardado.
-            <p className="leitura-texto" lang={lingua} data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal || temQuadro(original) ? undefined : 0}>
+            <p className={comLinhasDoLivro('leitura-texto', trechoId)} lang={lingua} data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'de' : undefined} data-b={pecasDoOriginal || temQuadro(original) ? undefined : 0}>
               {temQuadro(original) ? (
                 <TextoEmItalico texto={null} doLivro={letra.original}>
                   <TextoComQuadro

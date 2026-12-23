@@ -215,6 +215,13 @@
   font-size: 13px;
   white-space: nowrap;
 }
+/* as seções que o livro não numera (passo 4, 23/12/2026): sem a coluna do número */
+.lista-sem-numeros .grupo-subcolecao {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.lista-sem-numeros .grupo-subcolecao-numero {
+  display: none;
+}
 .grupo-subcolecao-titulo {
   min-width: 0;
   overflow-wrap: anywhere;
