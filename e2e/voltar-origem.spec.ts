@@ -212,7 +212,7 @@ test('o Voltar sempre chega ao Início: a seção aberta de um objeto, o capítu
   await page.getByRole('region', { name: 'Subcoleções' }).getByRole('link', { name: /^1\.2–1\.3 / }).click()
   await page.getByRole('region', { name: 'Objetos da subcoleção' }).getByRole('link').first().click()
   await expect(page.getByTestId('item-cabeca')).toBeVisible()
-  await page.getByRole('navigation', { name: 'Posição no grupo' }).getByRole('link').first().click()
+  await page.getByRole('navigation', { name: 'Posição na subcoleção' }).getByRole('link').first().click()
   await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01-02$/)
   await page.getByRole('link', { name: '1. Animais de teste e figuras de prova', exact: true }).click()
   await expect(page).toHaveURL(/#\/grupo\/GR-TESTE-I-01$/)

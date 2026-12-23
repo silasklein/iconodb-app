@@ -22,7 +22,9 @@ export type Bloco<P> = { tipo: 'linha'; fatias: Celula<P> } | { tipo: 'quadro'; 
 
 type PecaComTexto = { tipo: string; texto?: string }
 
-const barras = (linha: string) => linha.split('|').length - 1
+/** As barras de uma linha impressa de tabela; a linha comprida é de frase (a barra é um risco lido na página), e não conta. */
+const LINHA_DE_TABELA_ATE = 220
+const barras = (linha: string) => (linha.length > LINHA_DE_TABELA_ATE ? 0 : linha.split('|').length - 1)
 /** De cada linha, se ela é de um quadro com barras: com a vizinha de cima ou de baixo, e duas barras ou mais numa das duas. */
 function linhasComBarras(nDeBarras: readonly number[]): boolean[] {
   const par = (i: number, j: number) => (nDeBarras[i] ?? 0) > 0 && (nDeBarras[j] ?? 0) > 0 && Math.max(nDeBarras[i]!, nDeBarras[j]!) >= 2
@@ -48,7 +50,7 @@ export function blocosDoTexto<P extends PecaComTexto>(pecas: readonly (readonly 
       b += pedaco.length
     }
   }
-  const deBarras = linhasComBarras(cruas.map((l) => l.filter((p) => p.sep === 'barra').length))
+  const deBarras = linhasComBarras(cruas.map((l) => barras(l.map((p) => p.fatia.peca.texto ?? '').join(''))))
   // cada linha em células: a barra só separa nas linhas de um quadro com barras; nas outras é texto
   const linhas = cruas.map((l, i) => {
     const celulas: Celula<P>[] = [[]]
