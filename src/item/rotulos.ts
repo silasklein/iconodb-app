@@ -76,4 +76,4 @@ export const sobreDaHipotese = (h: Pick<Hipotese, 'alvo'>): string => h.alvo.rot
 
 /** A hipótese tem trecho marcado no texto português (âncora por termo)? */
 export const temAncora = (h: Pick<Hipotese, 'ancora'>): boolean =>
-  h.ancora !== null && h.ancora.metodo === 'termo' && h.ancora.inicio !== null && h.ancora.fim !== null
+  h.ancora !== null && (h.ancora.metodo === 'termo' || h.ancora.metodo === 'frase') && h.ancora.inicio !== null && h.ancora.fim !== null
