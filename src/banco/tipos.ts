@@ -176,6 +176,8 @@ export interface Medida {
 export interface Medidas {
   /** Campo 6, como impresso. */
   texto: string | null
+  /** O português do campo 6 («A. 8; L. 6,3»), quando há. */
+  portugues?: string
   valores: Medida[]
 }
 
@@ -310,6 +312,8 @@ export interface ItemDetalhe {
   tipo: string | null
   /** Campo 5 inteiro (português quando há). */
   descricao: string | null
+  /** O nome da peça (`object_title`, plano 4): «Edícula de Idalion A». Ausente quando o pacote não o tem: vale a descrição. */
+  titulo?: string
   datacoes: Datacao[]
   sitio: SitioDoItem | null
   medidas: Medidas | null
