@@ -199,6 +199,17 @@ export function linhasDaBibliografia(registros: readonly RegistroCssl[]): LinhaD
   return linhas
 }
 
+/**
+ * As obras citadas só nos textos dos registros («Baines 1985», na descrição), sem as que já estão na bibliografia da peça
+ * (`jaListadas`), uma vez cada (pedido do usuário, 23/12/2026, 22:28).
+ */
+export function obrasSoNosTextos(registros: readonly RegistroCssl[], jaListadas: ReadonlySet<string>): ObraCitadaCssl[] {
+  const naBibliografia = new Set([...jaListadas, ...registros.flatMap((r) => (r.obras ?? []).map((o) => o.bibId))])
+  const obras = new Map<string, ObraCitadaCssl>()
+  for (const o of registros.flatMap((r) => r.obrasNoTexto ?? [])) if (!naBibliografia.has(o.bibId) && !obras.has(o.bibId)) obras.set(o.bibId, o)
+  return [...obras.values()]
+}
+
 /** A obra citada da linha: a do link, ou a de citação curta que abre a linha (a mais longa, «Autor 1995» antes de «Autor 1995a»). */
 function obraDaParte(parte: string, obras: readonly ObraCitadaCssl[], doLink: string | null): ObraCitadaCssl | null {
   if (doLink) return obras.find((o) => o.bibId === doLink) ?? null

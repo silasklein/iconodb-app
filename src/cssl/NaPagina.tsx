@@ -9,7 +9,7 @@ import { useSitiosVivos } from '../sitios/doUsuario'
 import { htmlComItalico, TextoComTermos } from '../item/Secoes'
 import type { Idioma } from '../item/Leitura'
 import type { Termo } from '../banco/tipos'
-import type { MetaCssl, RegistroCssl } from './consultas'
+import type { MetaCssl, ObraCitadaCssl, RegistroCssl } from './consultas'
 import { cabeEm, frases, frasesRepetidas, linguaDoCampo, marcaDoRegistro, mesmoTexto, recortar, textoMostrado, type Trecho, type CampoDaFicha, type LinhaDaBibliografiaCssl } from './integracao'
 import './Integracao.css'
 
@@ -345,6 +345,31 @@ export function LinhaDaCssl({ linha, comChicago }: { linha: LinhaDaBibliografiaC
         <span className="bibliografia-chicago">{linha.chicagoHtml ? htmlComItalico(linha.chicagoHtml) : linha.chicago}</span>
       )}
     </>
+  )
+}
+
+/** As obras citadas no meio da descrição da CSSL, depois das publicações da peça: a citação leva à obra. */
+export function CitadasNaDescricao({ obras }: { obras: readonly ObraCitadaCssl[] }) {
+  const id = useId()
+  if (obras.length === 0) return null
+  return (
+    <section className="cssl-citadas" aria-labelledby={id}>
+      <h3 className="cssl-fontes-titulo" id={id}>
+        Citadas na descrição
+      </h3>
+      <ul className="bibliografia-item">
+        {obras.map((o) => (
+          <li key={o.bibId} className="bibliografia-obra" data-obra={o.bibId}>
+            <span className="bibliografia-linha">
+              <Link to={`/obra/${encodeURIComponent(o.bibId)}`} className="bibliografia-citacao">
+                {o.curta}
+              </Link>
+            </span>
+            {(o.chicagoHtml || o.chicago) && <span className="bibliografia-chicago">{o.chicagoHtml ? htmlComItalico(o.chicagoHtml) : o.chicago}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

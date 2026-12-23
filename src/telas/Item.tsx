@@ -18,8 +18,8 @@ import { imagensComCssl } from '../cssl/ordem'
 import { marcaEFrase } from '../banco/marcas'
 import { ancorasDaVoz, VozDaCssl } from '../cssl/VozDaCssl'
 import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
-import { CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
-import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
+import { CitadasNaDescricao, CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
+import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, obrasSoNosTextos, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { ALTURA_DO_COMECO, Leitura, type Idioma } from '../item/Leitura'
 import { gruposDasLeituras } from '../item/gruposDasLeituras'
@@ -333,6 +333,11 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         desenhar: (comChicago: boolean) => <LinhaDaCssl linha={linha} comChicago={comChicago} />,
       })),
     [daCssl],
+  )
+  // as obras citadas no meio da descrição da CSSL («Baines 1985»), que a bibliografia do registro não traz (23/12/2026)
+  const citadasNaDescricao = useMemo(
+    () => obrasSoNosTextos(daCssl, new Set([...bibliografia, ...citacoesDaCssl].flatMap((r) => (r.obraId ? [r.obraId] : [])))),
+    [daCssl, bibliografia, citacoesDaCssl],
   )
   const variasFontes = daCssl.length > 0 || new Set(d.itens.map((i) => i.publicacao)).size > 1
   const origemDoItem = useMemo(() => new Map(d.itens.map((i) => [i.id, i.origem] as const)), [d.itens])
@@ -972,11 +977,12 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         <Secao
           id="bibliografia"
           titulo="Bibliografia"
-          contagem={contarObras(bibliografia, citacoesDaCssl) || null}
+          contagem={contarObras(bibliografia, citacoesDaCssl) + citadasNaDescricao.length || null}
           aberta={!!secoes.bibliografia}
           aoAlternar={() => alternar('bibliografia')}
         >
           <BibliografiaDoObjeto referencias={bibliografia} outras={citacoesDaCssl} fonteDe={fonteDaCitacao} />
+          <CitadasNaDescricao obras={citadasNaDescricao} />
           {daCssl.length > 0 && cargaDaMeta.fase === 'ok' && cargaDaMeta.dados && <FontesELicencas meta={cargaDaMeta.dados} />}
         </Secao>
       </div>

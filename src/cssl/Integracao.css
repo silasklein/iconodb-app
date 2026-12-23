@@ -95,6 +95,12 @@
   padding-top: 12px;
   border-top: 1px solid var(--filete);
 }
+.cssl-citadas {
+  margin-top: 28px;
+}
+.cssl-citadas .cssl-fontes-titulo {
+  margin-bottom: 12px;
+}
 .cssl-fontes-titulo {
   margin: 0 0 4px;
   font-size: 13px;

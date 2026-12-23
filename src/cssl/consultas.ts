@@ -117,6 +117,8 @@ export interface RegistroCssl {
   imagens: ImagemCssl[]
   /** As obras citadas na bibliografia do registro, com a forma Chicago (vazio num pacote sem `cssl_obra_citada`). */
   obras?: ObraCitadaCssl[]
+  /** As obras citadas nos textos do registro (a descrição, o objeto, o contexto, a datação e o acervo), na ordem do texto (23/12/2026). */
+  obrasNoTexto?: ObraCitadaCssl[]
   /** A inscrição e os nomes pessoais dela (camada dos nomes); null sem inscrição ou num pacote sem as tabelas. */
   inscricao?: InscricaoCssl | null
 }
@@ -214,6 +216,20 @@ async function obrasCitadasDe(uuids: readonly string[]): Promise<L[]> {
   )
 }
 
+/** As obras a que os textos do registro levam (`cssl_remissao`, fora da bibliografia), uma vez cada, na ordem do texto. */
+async function obrasNosTextosDe(uuids: readonly string[]): Promise<L[]> {
+  if (!(await temTabelaDaCssl('cssl_remissao'))) return []
+  return executar<L>(
+    `SELECT x.uuid, x.bib_id, x.curta, NULL AS nota, b.chicago, b.chicago_html
+       FROM (SELECT uuid, substr(destino, 7) AS bib_id, substr(rotulo, 6) AS curta,
+                    min(CASE campo WHEN 'iconografia' THEN 0 WHEN 'objeto' THEN 1 WHEN 'contexto' THEN 2 WHEN 'datacao' THEN 3 ELSE 4 END * 1000000 + inicio) AS lugar
+               FROM ${ESQUEMA_DA_CSSL}.cssl_remissao
+              WHERE uuid IN ${EM_IDS} AND versao = 'original' AND campo <> 'bibliografia' AND destino LIKE '/obra/%' GROUP BY uuid, destino) x
+       JOIN main.bib_entry b ON b.id = x.bib_id ORDER BY x.uuid, x.lugar`,
+    { $ids: JSON.stringify(uuids) },
+  )
+}
+
 export interface MetaCssl {
   credito: string
   licencaDados: string
@@ -253,7 +269,7 @@ export async function metaDaCssl(): Promise<MetaCssl | null> {
 async function registros(uuids: readonly string[], ligacoes: Map<string, LigacaoCssl[]>): Promise<RegistroCssl[]> {
   if (uuids.length === 0) return []
   const $ids = JSON.stringify(uuids)
-  const [regs, imgs, pts, rems, obras, insc] = await Promise.all([
+  const [regs, imgs, pts, rems, obras, noTexto, insc] = await Promise.all([
     // com o número do sítio no cadastro (`cssl_sitio`; N-1 de 04/12/2026), quando o pacote tem a tabela
     temTabelaDaCssl('cssl_sitio').then((comSitios) =>
       executar<L>(
@@ -266,6 +282,7 @@ async function registros(uuids: readonly string[], ligacoes: Map<string, Ligacao
     executar<L>(`SELECT * FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt WHERE uuid IN ${EM_IDS}`, { $ids }),
     remissoesDe(uuids),
     obrasCitadasDe(uuids),
+    obrasNosTextosDe(uuids),
     inscricoesDe(uuids),
   ])
   return regs.map((r) => {
@@ -326,6 +343,9 @@ async function registros(uuids: readonly string[], ligacoes: Map<string, Ligacao
       obras: obras
         .filter((o) => o.uuid === uuid)
         .map((o) => ({ bibId: s(o.bib_id)!, curta: s(o.curta) ?? '', nota: s(o.nota), chicago: s(o.chicago), chicagoHtml: s(o.chicago_html) })),
+      obrasNoTexto: noTexto
+        .filter((o) => o.uuid === uuid)
+        .map((o) => ({ bibId: s(o.bib_id)!, curta: s(o.curta) ?? '', nota: null, chicago: s(o.chicago), chicagoHtml: s(o.chicago_html) })),
       inscricao: insc.get(uuid) ?? null,
     }
   })
