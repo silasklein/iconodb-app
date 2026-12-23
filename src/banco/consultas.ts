@@ -19,6 +19,7 @@ import { tradicaoValida } from '../sitios/modelo'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../ui/tituloDoGrupo'
 import type { GrafiaDoPacote, ParSugerido } from '../sitios/resolucao'
 import { maisCerta, motivosPrincipais } from './certeza'
+import { dentroDe, numeroELetra, semRepetir, type PecaDoIntervalo } from '../item/intervalos'
 import { correcoesEmUtf16, dividirEmFrases, fraseDoTrechoQueCita, numeroDoParagrafo } from './paragrafos'
 import {
   NIVEIS,
@@ -336,6 +337,52 @@ export async function numerosDosItens(itens: readonly string[]): Promise<Map<str
     for (const l of ls) mapa.set(s(l.item_id)!, s(l.objeto)!)
   }
   return mapa
+}
+
+/**
+ * As peças de um intervalo de que só se conhecem as pontas (a CSSL cita «Schroer 2008: Nr. 275–276», e o banco liga cada número à
+ * sua peça): a publicação em que as duas têm esses números, e as peças dela entre um e outro, na ordem do livro. No Corpus,
+ * os registros do mesmo sítio («Azor No. 6–8»). Sem publicação comum, só as pontas.
+ */
+export async function pecasEntre(de: PecaDoIntervalo, ate: PecaDoIntervalo): Promise<PecaDoIntervalo[]> {
+  const pontas = de.objeto === ate.objeto ? [de] : [de, ate]
+  const numero = (r: string) => numeroELetra(/(\d+\s*[a-z]?)\D*$/iu.exec(r)?.[1]?.replace(/\s/g, '') ?? '')
+  const a = numero(de.rotulo)
+  const b = numero(ate.rotulo)
+  if (!a || !b || b[0] < a[0] || b[0] - a[0] > 500) return pontas
+  const membros = await executar<L>(`SELECT object_id, item_id FROM main.object_member WHERE object_id IN ${EM_IDS}`, { $ids: ids([de.objeto, ate.objeto]) })
+  const doDe = new Set(membros.filter((l) => l.object_id === de.objeto).map((l) => s(l.item_id)!))
+  const doAte = new Set(membros.filter((l) => l.object_id === ate.objeto).map((l) => s(l.item_id)!))
+  for (const p of await publicacoesAbertas()) {
+    const ls = await executar<L>(`SELECT id, number, suffix FROM ${p.esquema}.item WHERE kind != 'intro_figure' AND number BETWEEN $a AND $b ORDER BY number, suffix, id`, { $a: a[0], $b: b[0] })
+    const x = (l: L): [number, string] => [n(l.number)!, s(l.suffix) ?? '']
+    const eAPonta = (l: L, itens: ReadonlySet<string>, p: readonly [number, string]) => itens.has(s(l.id)!) && x(l)[0] === p[0]
+    if (!ls.some((l) => eAPonta(l, doDe, a)) || !ls.some((l) => eAPonta(l, doAte, b))) continue
+    const dentro = ls.filter((l) => dentroDe(x(l), a, b))
+    const objetos = await numerosDosItens(dentro.map((l) => s(l.id)!))
+    return semRepetir(dentro.map((l) => ({ objeto: objetos.get(s(l.id)!)!, rotulo: `${x(l)[0]}${x(l)[1]}` })))
+  }
+  if (await temTabelaDaCssl('cssl_registro')) {
+    const pares = await executar<L>(
+      `SELECT DISTINCT r.identificador, g.objeto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid WHERE g.objeto IN ${EM_IDS}`,
+      { $ids: ids([de.objeto, ate.objeto]) },
+    )
+    const nome = (l: L) => /^(.*?)\s*(\d+)([a-z]?)$/iu.exec(s(l.identificador) ?? '')
+    const sitios = pares.filter((l) => l.objeto === de.objeto && Number(nome(l)?.[2]) === a[0]).map((l) => nome(l)![1]!)
+    const sitio = pares.find((l) => l.objeto === ate.objeto && Number(nome(l)?.[2]) === b[0] && sitios.includes(nome(l)![1]!))
+    if (sitio) {
+      const prefixo = nome(sitio)![1]!
+      const nomes = Array.from({ length: b[0] - a[0] + 1 }, (_, i) => `${prefixo} ${a[0] + i}`)
+      const ls = await executar<L>(
+        `SELECT r.identificador, g.objeto FROM ${ESQUEMA_DA_CSSL}.cssl_registro r JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao g ON g.uuid = r.uuid WHERE r.identificador IN ${EM_IDS} AND g.objeto IS NOT NULL`,
+        { $ids: ids(nomes) },
+      )
+      const objeto = new Map(ls.map((l) => [s(l.identificador)!, s(l.objeto)!]))
+      const achadas = semRepetir(nomes.flatMap((x) => (objeto.has(x) ? [{ objeto: objeto.get(x)!, rotulo: x }] : [])))
+      if (achadas.length > 1) return achadas
+    }
+  }
+  return pontas
 }
 
 const SQL_ITEM = (esq: string) => `

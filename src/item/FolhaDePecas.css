@@ -1,0 +1,99 @@
+/*
+ * A folha com as peças de um intervalo citado (passo 2 do plano geral, opção A aprovada em 23/12/2026): a figura primeiro. A
+ * camada (o fundo, a folha de baixo e o diálogo) é a das citações do usuário (`folha-citacao`, src/notas/Citacoes.css).
+ */
+@import '../notas/Citacoes.css';
+
+.folha-pecas-ancora {
+  display: contents;
+}
+.folha-citacao-dialogo:has(.folha-pecas) {
+  width: min(720px, calc(100vw - 48px));
+}
+.folha-pecas {
+  display: flex;
+  flex-direction: column;
+}
+.folha-pecas-acoes {
+  display: flex;
+  flex-shrink: 0;
+}
+.folha-pecas-quantas {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--secundario-consulta);
+  font-variant-numeric: tabular-nums;
+}
+.folha-pecas-apoio {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--secundario-consulta);
+}
+.folha-pecas-grade {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 18px 14px;
+}
+.folha-citacao-dialogo .folha-pecas-grade {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+.folha-pecas-peca {
+  display: flex;
+  flex-direction: column;
+  color: var(--texto-consulta);
+  text-decoration: none;
+}
+.folha-pecas-figura {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 5 / 4;
+  padding: 8px;
+  box-sizing: border-box;
+  background: #f2f2f2;
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+.folha-pecas-figura .miniatura-aviso {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.folha-pecas-numero {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.folha-pecas-citada {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secundario-consulta);
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .folha-pecas-peca:hover .folha-pecas-numero {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+/* o link de um intervalo no texto: o ícone pequeno diz que abre mais de uma peça */
+.link-intervalo {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.link-intervalo-icone {
+  margin-left: 0.28em;
+  width: 0.72em;
+  height: 0.72em;
+  vertical-align: -0.02em;
+}
+.link-intervalo-fim {
+  white-space: nowrap;
+}

@@ -7,6 +7,7 @@ import { caminhoDoParagrafo } from '../banco/paragrafos'
 import type { Ancora, CorrecaoDeLeitura, Hipotese, ParagrafoDetalhe, ReferenciaDoParagrafo, Termo, TrechoDoParagrafo } from '../banco/tipos'
 import { AncoraNoTexto } from '../item/Leitura'
 import { nomeDaHipotese, type ResumoDaHipotese } from '../item/rotulos'
+import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
 import type { LinkNoTexto } from '../item/trechos'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
@@ -449,7 +450,7 @@ interface PropsDoTexto {
    * Os links do texto (padrão: as referências às figuras do §, `linksDasFiguras`). A leitura da Nunn passa os dela
    * (`linksDaSecao`, Tarefa 23 da Nunn): a menção do próprio livro fica em negrito, como impressa.
    */
-  links?: (texto: string) => LinkNoTexto[]
+  links?: (texto: string, trechoId: string) => LinkNoTexto[]
   /** A chamada de nota em `<sup>` com o número (a Nunn, notas de 2–3 algarismos; tela 1), não os algarismos sobrescritos. */
   chamadaEmSup?: boolean
   /** No começo do parágrafo, antes do texto: a etiqueta da parte do sítio do Anhang («a · Localização»; Tarefa 24b da Nunn). */
@@ -465,6 +466,9 @@ interface PropsDoTexto {
   hipoteses?: HipotesesNoTexto | null
 }
 
+/** «GGG» de «PA-GGG-§18-txt-2»: nomeia a folha de um intervalo de figuras. */
+const siglaDoTrecho = (id: string) => /^PA-([^-]+)-/.exec(id)?.[1] ?? ''
+
 /** Um trecho (ou uma nota) numa língua, com os termos (no português), os links das figuras e, ligadas, as correções. */
 export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, classe, nota = false, notas = NENHUM, saltos, links, chamadaEmSup = false, antes, lang, hipoteses = null, original = 'de' }: PropsDoTexto) {
   const Tag = nota ? 'span' : 'p'
@@ -475,7 +479,7 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   // as citações ficam só na coluna do alemão (q8); o português (mesmo o original no lugar da tradução que falta) fica sem
   const citacoes: readonly Ancora[] = (lingua === 'de' && hipoteses?.ancoras.get(t.id)) || NENHUM
   const pecas = useMemo(
-    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: links ? links(texto) : linksDasFiguras(texto, referencias), correcoes, notas, ancoras: citacoes })),
+    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: links ? links(texto, t.id) : linksDasFiguras(texto, referencias, siglaDoTrecho(t.id)), correcoes, notas, ancoras: citacoes })),
     [texto, termos, referencias, correcoes, notas, links, citacoes],
   )
   // onde cada peça começa no texto (o `data-b` das partes da âncora, como na leitura)
@@ -560,6 +564,7 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
         <>{peca.texto}</>
       )
     case 'link':
+      if (peca.intervalo) return <LinkDoIntervalo className={`paragrafo-fig${proprios ? ' paragrafo-fig-proprio' : ''}`} texto={peca.texto} rotulo={peca.rotulo ?? peca.texto} intervalo={peca.intervalo} />
       return (
         <LinkComOrigem className={`paragrafo-fig${proprios && peca.destino.startsWith('/item/') ? ' paragrafo-fig-proprio' : ''}`} to={peca.destino}>
           {peca.texto}

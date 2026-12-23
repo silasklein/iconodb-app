@@ -1,4 +1,5 @@
 import type { Ancora, Leitura, Modalidade, Nivel, Termo } from '../banco/tipos'
+import { juntarPontas, type IntervaloDePecas } from './intervalos'
 import { mapaDeCodepoints, paraUtf16 } from './offsets'
 
 /** Um link achado no texto na hora de desenhar (citação → obra, número → item). Posições em UTF-16. */
@@ -8,6 +9,8 @@ export interface LinkNoTexto {
   destino: string
   /** Nome acessível do link (o texto visível é só "58" ou "Autor 1999"). */
   rotulo: string
+  /** O intervalo de peças («437–441»): o link abre a folha delas; `destino` é a primeira. */
+  intervalo?: IntervaloDePecas
 }
 
 export type ParteDaAncora = { tipo: 'texto'; texto: string } | { tipo: 'termo'; texto: string; glId: string }
@@ -15,7 +18,7 @@ export type ParteDaAncora = { tipo: 'texto'; texto: string } | { tipo: 'termo'; 
 export type Peca =
   | { tipo: 'texto'; texto: string }
   | { tipo: 'termo'; texto: string; glId: string }
-  | { tipo: 'link'; texto: string; destino: string; rotulo: string }
+  | { tipo: 'link'; texto: string; destino: string; rotulo: string; intervalo?: IntervaloDePecas }
   | {
       tipo: 'ancora'
       /** As hipóteses do trecho, na ordem do texto (cada uma uma vez). */
@@ -144,7 +147,8 @@ export function montarTrechos(texto: string, { termos = [], ancoras = [], links 
       .filter((s): s is Span<T> => s.a !== null && s.b !== null && s.a < s.b)
   const uAncoras = unirAncoras(doBanco(ancoras).sort((x, y) => x.a - y.a || x.i - y.i))
   const sTermos = doBanco(termos).sort((x, y) => x.a - y.a || x.i - y.i)
-  const sLinks = links
+  // as duas pontas de um intervalo de peças («Nr. 275–276», a CSSL) são um link só
+  const sLinks = juntarPontas(texto, links)
     .map((d, i) => ({ a: Math.max(0, d.inicio), b: Math.min(texto.length, d.fim), i, dado: d }))
     .filter((s) => Number.isFinite(s.a) && Number.isFinite(s.b) && s.a < s.b)
     .sort((x, y) => x.a - y.a || x.i - y.i)
@@ -176,7 +180,7 @@ export function montarTrechos(texto: string, { termos = [], ancoras = [], links 
     const ultima = pecas[pecas.length - 1]
     if (ultima && ultima.tipo !== 'ancora' && chave === estado.chave) ultima.texto += pedaco
     else if (termo) pecas.push({ tipo: 'termo', texto: pedaco, glId: termo.dado.glId })
-    else if (link) pecas.push({ tipo: 'link', texto: pedaco, destino: link.dado.destino, rotulo: link.dado.rotulo })
+    else if (link) pecas.push({ tipo: 'link', texto: pedaco, destino: link.dado.destino, rotulo: link.dado.rotulo, ...(link.dado.intervalo ? { intervalo: link.dado.intervalo } : {}) })
     else pecas.push({ tipo: 'texto', texto: pedaco })
     estado.chave = chave
   }

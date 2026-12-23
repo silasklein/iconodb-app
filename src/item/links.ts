@@ -1,4 +1,5 @@
 import type { ReferenciaBibliografica, Remissao } from '../banco/tipos'
+import { ateEmOrdem, comTracoCurto, dentroDe, fimPorExtenso, linkDoIntervalo, numeroELetra, semRepetir, TRACO_DE_INTERVALO } from './intervalos'
 import type { LinkNoTexto } from './trechos'
 
 /** Um trecho já ocupado (termo ou âncora), em UTF-16. */
@@ -72,6 +73,8 @@ const DEPOIS_DA_CHAMADA = new RegExp(String.raw`^(?:\s*${SEPARADOR}\s*\d+[a-z]?)
 const DEPOIS_NO_PARENTESE = new RegExp(String.raw`^(?:\s*(?:${SEPARADOR}|;)\s*\d+[a-z]?)*\s*[);]`, 'i')
 /** A mesma lista, fechada por ")". */
 const FECHA_COM_PARENTESE = new RegExp(String.raw`^(?:\s*(?:${SEPARADOR}|;)\s*\d+[a-z]?)*\s*\)`, 'i')
+/** O catálogo do próprio livro, pelo nome («Kat.-Nr. 93–101», o KAM), sem ano nem «:» antes (o catálogo de outra obra). */
+const DO_PROPRIO_CATALOGO = new RegExp(String.raw`(?:^|[^:\d\s][\s,(]*|\()(?:Kat\.-?\s?Nr\.|nº de cat\.)\s*(?:\d+[a-z]?\s*${SEPARADOR}\s*)*$`, 'i')
 /** O começo de um parêntese aberto como remissão: números (talvez depois de "cf."), separados também por ";". */
 const ABERTO_COMO_REMISSAO = new RegExp(String.raw`^\s*(?:${CHAMADA}\s*)?(?:\d+[a-z]?\s*(?:${SEPARADOR}|;)\s*)*$`, 'i')
 
@@ -99,6 +102,7 @@ function aberturaDoParentese(texto: string, pos: number): number {
  */
 function prioridadeDaRemissao(texto: string, inicio: number, fim: number): number {
   const antes = texto.slice(0, inicio)
+  if (DO_PROPRIO_CATALOGO.test(antes)) return 2
   const m = ANTES.exec(antes)
   if (!m) return remissaoDepoisDePalavras(texto, inicio, fim)
   const depois = texto.slice(fim)
@@ -174,6 +178,9 @@ function numeroNaFrase(texto: string, inicio: number, fim: number): number {
   return PALAVRA_ANTES.test(antes) ? 0.5 : 0
 }
 
+/** Dois números com um traço no meio, sem outro algarismo colado («437-441», «1378-80»); não «2-3,5» nem «1990-1995:». */
+const INTERVALO = new RegExp(String.raw`(?<![\p{L}\p{N}]|\d[.,:])(\d{1,4}[a-z]?)\s*${TRACO_DE_INTERVALO}\s*(\d{1,4}[a-z]?)(?![\p{L}\p{Nd}]|[,:]\d)`, 'gu')
+
 /**
  * Os links do texto que o banco não grava como trechos (R14), achados na hora de desenhar:
  *
@@ -181,6 +188,10 @@ function numeroNaFrase(texto: string, inicio: number, fim: number): number {
  *   na primeira ocorrência livre em fronteira de palavra ("Autor 1995" não casa em "Autor 1995a");
  * - cada remissão com número no pacote → `/item/<número>`, onde o número do catálogo dela aparece
  *   como remissão na mesma obra (veja `prioridadeDaRemissao`), preferindo "cf." ou ")" a ";".
+ *
+ * - cada intervalo com as duas pontas entre as remissões («437–441»; o fim pode vir abreviado, «1378–80») → um link só, que
+ *   abre a folha com as peças dele (as remissões do meio também estão entre as do texto), em toda ocorrência que pareça
+ *   remissão (passo 2 do plano geral, 23/12/2026).
  *
  * Nenhum link cobre um trecho ocupado (termo ou âncora) nem outro link. Os que não se acham
  * aparecem só nas seções Relações e Bibliografia. Posições em UTF-16; saem em ordem.
@@ -222,6 +233,25 @@ export function acharLinks(texto: string, ocupados: readonly Ocupado[], ctx: Con
   }
 
   const obra = obraSemVolume(ctx.fonte)
+  const doCatalogo = ctx.remissoes.flatMap((r) => {
+    const x = numeroELetra(numeroDoCatalogo(r.origem) ?? '')
+    return x && r.numero && obraSemVolume(r.origem!) === obra ? [{ x, objeto: r.numero, origem: r.origem! }] : []
+  })
+  if (doCatalogo.length > 1)
+    for (const m of texto.matchAll(INTERVALO)) {
+      const de = numeroELetra(m[1]!)!
+      const fim = numeroELetra(m[2]!)!
+      const ate = [fimPorExtenso(de[0], String(fim[0])), fim[1]] as [number, string]
+      const [i, f] = [m.index, m.index + m[0].length]
+      const conhecida = (x: readonly [number, string]) => doCatalogo.some((r) => r.x[0] === x[0] && (x[1] === '' || r.x[1] === x[1]))
+      if (de[0] === ate[0] || !ateEmOrdem(de, ate) || !conhecida(de) || !conhecida(ate) || !livre(i, f)) continue
+      if (!(prioridadeDaRemissao(texto, i, i + m[1]!.length) || numeroNaFrase(texto, i, i + m[1]!.length))) continue
+      const dele = doCatalogo.filter((r) => dentroDe(r.x, de, ate)).sort((a, b) => a.x[0] - b.x[0] || (a.x[1] < b.x[1] ? -1 : 1))
+      const pecas = semRepetir(dele.map((r) => ({ objeto: r.objeto, rotulo: `${r.x[0]}${r.x[1]}` })))
+      if (pecas.length < 2) continue
+      tomados.push({ inicio: i, fim: f })
+      links.push(linkDoIntervalo(i, f, { titulo: `${obraDe(dele[0]!.origem)}: ${comTracoCurto(m[0])}`, pecas }))
+    }
   for (const r of ctx.remissoes) {
     const numero = numeroDoCatalogo(r.origem)
     if (!r.numero || !numero || obraSemVolume(r.origem!) !== obra) continue

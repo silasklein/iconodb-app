@@ -53,7 +53,7 @@ function SecaoDoSitio({ secao, comCabecalho }: { secao: SecaoDetalhe; comCabecal
   const idNotas = useId()
   const rotulo = `No livro: ${rotuloDoLivro(secao.sigla)}, Anhang`
   const paginas = paginasDaSecao(secao.paginas)
-  const links = useCallback((texto: string) => linksDaSecao(texto, secao.referencias, secao.remissoes), [secao.referencias, secao.remissoes])
+  const links = useCallback((texto: string, trechoId: string) => linksDaSecao(texto, secao.referencias, secao.remissoes, { trechoId, obra: rotuloDoLivro(secao.sigla) }), [secao])
 
   // cada trecho em linhas; o trecho de cada linha, para o desenho do § (os termos, os links, as chamadas)
   const linhas = useMemo(

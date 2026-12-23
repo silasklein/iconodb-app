@@ -1363,8 +1363,9 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     executar<L>(`SELECT id, kind FROM ${esq}.passage WHERE id IN ${EM_IDS}`, { $ids: ids(p.trechos) }),
     trechosDoLivro(esq, ordem.sigla, p.trechos, impressa),
     executar<L>(
-      `SELECT DISTINCT pi.item_id, i.number, i.suffix, i.series FROM ${esq}.passage_item pi JOIN ${esq}.item i ON i.id = pi.item_id
-       WHERE pi.role = 'mentions' AND pi.passage_id IN ${EM_IDS}`,
+      `SELECT pi.item_id, i.number, i.suffix, i.series, json_group_array(DISTINCT pi.passage_id) AS trechos
+       FROM ${esq}.passage_item pi JOIN ${esq}.item i ON i.id = pi.item_id
+       WHERE pi.role = 'mentions' AND pi.passage_id IN ${EM_IDS} GROUP BY pi.item_id`,
       { $ids: ids(p.trechos) },
     ),
     executar<L>(`SELECT passage_id, raw, target_volume, target_page, target_passage FROM ${esq}.passage_ref WHERE passage_id IN ${EM_IDS} ORDER BY id`, {
@@ -1411,6 +1412,7 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
       sufixo: s(l.suffix) ?? '',
       serie: s(l.series) ?? '',
       apelidos: apelidos.get(s(l.item_id)!) ?? [],
+      trechos: JSON.parse(s(l.trechos) ?? '[]') as string[],
     }))
     .sort((a, b) => cmpTexto(a.serie, b.serie) || a.numero - b.numero || cmpTexto(a.sufixo, b.sufixo) || cmpTexto(a.itemId, b.itemId))
   const paginas = corridos.map((t) => t.pagina).filter((x): x is number => x !== null)

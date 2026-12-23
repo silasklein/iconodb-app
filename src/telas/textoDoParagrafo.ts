@@ -5,21 +5,37 @@
  */
 import { destaqueDaFigura, parteCitaAFigura, referenciasDeFiguras } from '../banco/paragrafos'
 import type { Ancora, CorrecaoDeLeitura, Modalidade, Nivel, ReferenciaDoParagrafo, SecaoDoParagrafo, Termo } from '../banco/tipos'
+import { comTracoCurto, linkDoIntervalo, semRepetir, type IntervaloDePecas } from '../item/intervalos'
 import { mapaDeCodepoints, paraUtf16 } from '../item/offsets'
 import { juntarNaAncora, unirAncoras, type ItemDaAncora, type LinkNoTexto, type MontagemDasPecas, type ParteDaAncora } from '../item/trechos'
 
 export { destaqueDaFigura, referenciasDeFiguras }
 
 /**
- * Os links das referências a figuras do texto: cada referência («Abb. 1a», «figs. 3a–b») vai ao objeto da primeira figura dela
- * que o § cita (`referencias`, na ordem das fontes). A referência a uma figura que o § não cita fica texto.
+ * Os links das referências a figuras do texto, cada número ou intervalo da lista com o seu (passo 2 do plano geral, 23/12/2026):
+ * «Abb. 80–82, 219» são dois links. O que cita uma peça só («Abb. 1a») vai ao objeto dela; o que cita mais de uma («Abb. 80–82»,
+ * ou «Abb. 97», que são 97a e 97b) abre a folha com todas. Só as figuras que o § cita (`referencias`, na ordem das fontes); o
+ * número de uma figura que ele não cita fica texto. `obra` nomeia a folha («GGG: Abb. 80–82»).
  */
-export function linksDasFiguras(texto: string, referencias: readonly ReferenciaDoParagrafo[]): LinkNoTexto[] {
+export function linksDasFiguras(texto: string, referencias: readonly ReferenciaDoParagrafo[], obra = ''): LinkNoTexto[] {
   if (referencias.length === 0) return []
   const links: LinkNoTexto[] = []
   for (const r of referenciasDeFiguras(texto)) {
-    const alvo = r.figuras.map((p) => referencias.find((f) => parteCitaAFigura(p, f.numero, f.sufixo))).find((f) => f !== undefined)
-    if (alvo) links.push({ inicio: r.inicio, fim: r.fim, destino: `/item/${encodeURIComponent(alvo.objeto)}`, rotulo: texto.slice(r.inicio, r.fim) })
+    const chave = texto.slice(r.inicio, r.fim).replace(/\d.*$/su, '').trim()
+    for (const [i, pedaco] of r.pedacos.entries()) {
+      const pecas = semRepetir(
+        referencias
+          .filter((f) => pedaco.figuras.some((p) => parteCitaAFigura(p, f.numero, f.sufixo)))
+          .sort((a, b) => a.numero - b.numero || (a.sufixo < b.sufixo ? -1 : a.sufixo > b.sufixo ? 1 : 0))
+          .map((f) => ({ objeto: f.objeto, rotulo: `${f.numero}${f.sufixo}` })),
+      )
+      const trecho = texto.slice(pedaco.inicio, pedaco.fim)
+      if (pecas.length === 1) links.push({ inicio: pedaco.inicio, fim: pedaco.fim, destino: `/item/${encodeURIComponent(pecas[0]!.objeto)}`, rotulo: trecho })
+      else if (pecas.length > 1) {
+        const nome = comTracoCurto(i === 0 ? trecho : `${chave} ${trecho}`)
+        links.push(linkDoIntervalo(pedaco.inicio, pedaco.fim, { titulo: obra ? `${obra}: ${nome}` : nome, pecas }))
+      }
+    }
   }
   return links
 }
@@ -27,7 +43,7 @@ export function linksDasFiguras(texto: string, referencias: readonly ReferenciaD
 export type PecaDoParagrafo =
   | { tipo: 'texto'; texto: string }
   | { tipo: 'termo'; texto: string; glId: string }
-  | { tipo: 'link'; texto: string; destino: string }
+  | { tipo: 'link'; texto: string; destino: string; rotulo?: string; intervalo?: IntervaloDePecas }
   | { tipo: 'correcao'; texto: string; lido: string; regra: string; indice: number }
   | { tipo: 'chamada'; texto: string; numero: number }
   /**
@@ -120,7 +136,7 @@ export function pecasDoParagrafo(texto: string, { termos = [], links = [], corre
     else if (c) pecas.push({ tipo: 'correcao', texto: pedaco, lido: c.dado.lido, regra: c.dado.regra, indice: c.i })
     else if (n) pecas.push({ tipo: 'chamada', texto: pedaco, numero: n.dado.numero })
     else if (t) pecas.push({ tipo: 'termo', texto: pedaco, glId: t.dado.glId })
-    else if (l) pecas.push({ tipo: 'link', texto: pedaco, destino: l.dado.destino })
+    else if (l) pecas.push({ tipo: 'link', texto: pedaco, destino: l.dado.destino, ...(l.dado.intervalo ? { rotulo: l.dado.rotulo, intervalo: l.dado.intervalo } : {}) })
     else pecas.push({ tipo: 'texto', texto: pedaco })
     estado.chave = chave
   }

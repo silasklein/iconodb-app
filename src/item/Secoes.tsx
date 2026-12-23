@@ -13,6 +13,7 @@ import { useFormasDoPacote } from '../glossario/formasDoPacote'
 import type { PorNivel } from '../hipoteses/doUsuario'
 import { nomeDaHipoteseSkc, type HipoteseSkc } from '../hipoteses/modelo'
 import type { Idioma } from './Leitura'
+import { LinkDoIntervalo } from './LinkDoIntervalo'
 import { ajustarDica } from './posicaoDaDica'
 import { LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora } from './rotulos'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto } from './trechos'
@@ -489,6 +490,7 @@ export function TextoComTermos({
       {montarTrechos(texto, { termos, links }).map((p, i) => {
         const inicio = b
         b += p.tipo === 'ancora' ? p.partes.reduce((n, x) => n + x.texto.length, 0) : p.texto.length
+        if (p.tipo === 'link' && p.intervalo) return <LinkDoIntervalo key={i} className="item-ficha-link" texto={p.texto} rotulo={p.rotulo} intervalo={p.intervalo} />
         if (p.tipo === 'link')
           return p.destino.startsWith('/') ? (
             <Link key={i} className="item-ficha-link" to={p.destino} aria-label={p.rotulo}>

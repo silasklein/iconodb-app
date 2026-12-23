@@ -10,10 +10,12 @@ import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
+import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
 import type { LinkNoTexto } from '../item/trechos'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
 import { linksDaSecao } from '../leitura/linksDaSecao'
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { MapaDaLegenda } from '../leitura/MapaDaLegenda'
 import type { TipoDeTexto } from '../leitura/ordem'
 import { ROTULO_DO_TIPO } from '../leitura/rotulos'
@@ -518,6 +520,7 @@ function PecaNaLinha({ peca, link }: { peca: ReturnType<typeof pecasDoParagrafo>
       )
     }
     case 'link':
+      if (peca.intervalo) return <LinkDoIntervalo className="paragrafo-fig" texto={peca.texto} rotulo={peca.rotulo ?? peca.texto} intervalo={peca.intervalo} />
       return (
         // o nome acessível da remissão diz o objeto («Abrir CA00001, TESTE I: 1»); o da figura é o próprio texto
         <LinkComOrigem className="paragrafo-fig" to={peca.destino} aria-label={link && link.rotulo !== peca.texto ? link.rotulo : undefined}>
@@ -592,7 +595,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   const idNotas = useId()
   const notas = useMemo(() => secao.notas.map((n) => n.ordinal), [secao.notas])
   const saltos = useMemo(() => saltosDasNotas(secao.trechos, lingua, notas, idNotas), [secao.trechos, lingua, notas, idNotas])
-  const links = useCallback((texto: string) => linksDaSecao(texto, secao.referencias, secao.remissoes), [secao.referencias, secao.remissoes])
+  const links = useCallback((texto: string, trechoId: string) => linksDaSecao(texto, secao.referencias, secao.remissoes, { trechoId, obra: rotuloDoLivro(secao.sigla) }), [secao])
   const todos: readonly TrechoDoParagrafo[] = [...secao.trechos, ...secao.legendas, ...secao.notas]
   const quantas = lingua === 'de' ? todos.reduce((n, t) => n + correcoesDe(t, 'de').length, 0) : 0
   const paginas = paginasDaSecao(secao.paginas)
