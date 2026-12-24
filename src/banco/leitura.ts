@@ -10,6 +10,7 @@
 import { ehListaDeLiteratura, type ObraDaLista } from '../leitura/listaDeLiteratura'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
 import { linguaDaObra } from './linguas'
+import { diferencasDe, versaoDaSecao } from '../leitura/versaoNova'
 import { letrasDosTrechos } from '../texto/letraDoLivro'
 import {
   apelidosDosItens,
@@ -1192,7 +1193,7 @@ export async function passoDoGrupo(grupoId: string): Promise<string | null> {
     let melhor = g.comeco ? (ordem.porTrecho.get(g.comeco) ?? Infinity) : Infinity
     ordem.passos.forEach((q, i) => {
       if (i >= melhor || q.grupo === null) return
-      if (q.grupo === grupoId || ordem.grupos.get(q.grupo)?.paiId === grupoId) melhor = i
+      if (dentroDoGrupo(ordem, q.grupo, grupoId)) melhor = i
     })
     return melhor === Infinity ? null : rotaDoPasso(pub.sigla, ordem.passos[melhor]!)
   }
@@ -1262,17 +1263,17 @@ export async function resumoDosCapitulos(sigla: string): Promise<Map<string, Res
   // o título logo abaixo do capítulo, quando o bloco fica abaixo dele («C. Musterkatalog»)
   const cabecalhos = [...caminhos.values()].filter((c) => c.length > 2).map((c) => c[1]!)
   const pt = await titulosEmPortugues(esq, sigla, cabecalhos)
-  const doGrupo = (id: string, q: PassoDaLeitura) => q.grupo === id || (q.grupo !== null && ordem.grupos.get(q.grupo)?.paiId === id)
   for (const l of gruposL) {
     const id = s(l.id)!
     const caminho = caminhos.get(id)!
-    const passos = ordem.passos.filter((q) => doGrupo(id, q))
+    const passos = ordem.passos.filter((q) => dentroDoGrupo(ordem, q.grupo, id))
     const paginas = passos.flatMap((q) => {
       const de = q.tipo === 'texto' ? q.pagina : (q.pagina ?? 0)
       const ate = q.tipo === 'texto' ? (q.ultimaPagina ?? q.pagina) : de
       return de > 0 ? [de, ate] : []
     })
-    const itens = itensL.filter((x) => s(x.group_id) === id).sort((a, b) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0))
+    // o capítulo de dentro de um livro (o do usuário) tem as peças das seções dele; o grupo de cima já as tem todas
+    const itens = (s(l.parent_id) ? umaVez(itensL.filter((x) => dentroDoGrupo(ordem, s(x.group_id), id))) : itensL.filter((x) => s(x.group_id) === id)).sort((a, b) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0))
     // as Abbildungen não são peças (decisão 106 da Nunn; Tarefa 25b): fora da contagem das figuras
     const doCatalogo = itens.filter((x) => x.kind === 'catalog')
     const figuras = itens.filter((x) => x.kind !== 'catalog' && x.kind !== 'intro_figure')
@@ -1523,10 +1524,18 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     vizinho(ordem, ordem.passos[i - 1], p.volume, p),
     vizinho(ordem, ordem.passos[i + 1], p.volume, p),
   ])
+  const doCaminho: string[] = []
+  for (let g = p.grupo; g; g = ordem.grupos.get(g)?.paiId ?? null) doCaminho.push(g)
+  const [diferencas, versao] = await Promise.all([
+    diferencasDe(esq, [...p.trechos, ...(p.grupo ? [p.grupo] : [])]),
+    // a 1ª seção do capítulo: a de antes é de outro capítulo
+    versaoDaSecao(esq, doCaminho, p.trechos, (g) => !ordem.passos.slice(0, i).some((q) => q.tipo === 'texto' && dentroDoGrupo(ordem, q.grupo, g))),
+  ])
   const trechos = semLetra.map((t) => {
     const letra = letras.get(t.id)
+    const difs = diferencas.get(t.id)
     const obras = citadas.flatMap((c) => (s(c.passage_id) === t.id ? [{ bruto: s(c.raw)!, bibId: s(c.bib_entry_id)! }] : []))
-    return letra || obras.length > 0 ? { ...t, ...(letra ? { letra } : {}), ...(obras.length > 0 ? { obras } : {}) } : t
+    return letra || obras.length > 0 || difs ? { ...t, ...(letra ? { letra } : {}), ...(obras.length > 0 ? { obras } : {}), ...(difs ? { diferencas: difs } : {}) } : t
   })
   const kindDe = new Map(kinds.map((l) => [s(l.id)!, s(l.kind)]))
   const corridos = trechos.filter((t) => kindDe.get(t.id) === 'running_text')
@@ -1578,7 +1587,18 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     rota: rotaDoTrecho(ordem.sigla, p.chave),
     anterior,
     seguinte,
+    ...(versao ? { versao } : {}),
+    ...(p.grupo && diferencas.has(p.grupo) ? { diferencasDoTitulo: diferencas.get(p.grupo)! } : {}),
   }
+}
+
+/** Cada item uma vez (a peça lida em duas seções do mesmo capítulo). */
+const umaVez = (itens: readonly L[]): L[] => [...new Map(itens.map((x) => [s(x.id), x])).values()]
+
+/** O grupo `id` é `alvo` ou está dentro dele? */
+function dentroDoGrupo(ordem: OrdemDaObra, id: string | null, alvo: string): boolean {
+  for (let g = id; g; g = ordem.grupos.get(g)?.paiId ?? null) if (g === alvo) return true
+  return false
 }
 
 /**

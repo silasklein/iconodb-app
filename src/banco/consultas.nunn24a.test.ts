@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { abrirBanco, usarMotor } from './cliente'
 import { apelidoDoRotulo, grupo, grupos, item, resumosDosItens } from './consultas'
+import { referenciaDe } from './consultas/base'
 import { lugarNoLivroEmCapitulos, resumoDosCapitulos, rotaDaEntrada, rotaDoTrecho, secoesQueCitam, trechosNaLeitura } from './leitura'
 import { destaqueDaForma } from './paragrafos'
 import { formatarReferencias } from './referencias'
@@ -26,6 +27,13 @@ describe('o rótulo como o livro imprime (o item carregado da Tarefa 22, concern
     ).toBe('TESTE I: 1, 2 · Nunn Gl. 12 · Nunn Gl. 13')
     // os outros livros não mudam
     expect(formatarReferencias([{ obra: 'GGG', numero: 3, sufixo: 'b' }])).toBe('GGG: 3b')
+  })
+
+  it('referenciaDe: o volume que o apelido já traz («I Fig. 1.1») não se diz duas vezes', () => {
+    const l = { publication: 'TESTEN', volume: 'I', kind: 'intro_figure', number: 1, emCapitulos: true }
+    expect(referenciaDe({ ...l, apelidos: ['I Fig. 1.1'] }).rotulo).toBe('TESTEN I Fig. 1.1')
+    expect(referenciaDe({ ...l, apelidos: ['CAT1'] }).rotulo).toBe('TESTEN I CAT1')
+    expect(referenciaDe({ ...l, volume: '', apelidos: ['I Fig. 1.1'] }).rotulo).toBe('TESTEN I Fig. 1.1')
   })
 
   it('apelidoDoRotulo: a peça de catálogo pelo de catálogo, a figura pelo de prancha', () => {

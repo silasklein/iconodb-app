@@ -23,8 +23,12 @@ describe('o parágrafo cortado pela virada da página', () => {
     expect(continuaNoSeguinte(t('Les maquettes d’essai de la série inventée sont toutes percées d’une porte.'), t('d’une fenêtre.', 11))).toBe(false)
     expect(continuaNoSeguinte(t('Les maquettes d’essai de la série inventée sont dites « à porte ».¹'), t('d’une fenêtre.', 11))).toBe(false)
     expect(continuaNoSeguinte(t('Les maquettes d’essai'), t('d’une fenêtre inventée.', 11))).toBe(false)
-    for (const item of ['a) d’une fenêtre', '(ii) d’une fenêtre', '- d’une fenêtre', 'ouv. : rangée d’ouvertures', 'x | y | z\na | b | c', '[equação: imagem no original, p. 11]'])
+    for (const item of ['a) d’une fenêtre', '(ii) d’une fenêtre', '- d’une fenêtre', 'b. d’une fenêtre (ex.)', 'ouv. : rangée d’ouvertures', 'x | y | z\na | b | c', '[equação: imagem no original, p. 11]'])
       expect(continuaNoSeguinte(t(CHEIA), t(item, 11))).toBe(false)
+  })
+
+  it('«d. h.», «a. C.» não são itens', () => {
+    for (const x of ['d. h. die erfundene Reihe', 'a. C. 1200 inventado']) expect(continuaNoSeguinte(t(CHEIA), t(x, 11))).toBe(true)
   })
 
   it('depois de dois-pontos, só o texto comprido continua', () => {

@@ -2,6 +2,7 @@
 import { desenhoMaiorPrimeiro } from '../../item/desenhoMaior'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { executar, publicacoesAbertas } from '../cliente'
+import { trocadosPeloLivro } from '../../leitura/versaoNova'
 import { linguaDaObra, linguaDoId, normalizarLingua } from '../linguas'
 import { ancorasNoTexto } from '../marcas'
 import { numeroDoParagrafo } from '../paragrafos'
@@ -213,17 +214,23 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   // as da CSSL: as das descrições dos registros ligados aos itens do objeto (segunda passada da CSSL). São do objeto mesmo
   // quando o registro também se liga a outro objeto (o item do alvo é o da primeira ligação; final review, item 4).
   const daCssl = await hipotesesDaCsslOnde(`h.uuid IN (SELECT uuid FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id IN ${EM_IDS})`, p)
-  const todas = ordenarHipoteses([
+  const lidas = ordenarHipoteses([
     ...(await hipotesesOnde(`${ALVO_ITEM} IN ${EM_IDS} OR h.passage_id IN (SELECT value FROM json_each($passagens))`, {
       ...p,
       $passagens: ids(idsDasPassagens),
     })),
     ...daCssl,
   ])
+  // o parágrafo do artigo do usuário que o livro dele repete sai (fica o do livro), com as hipóteses que o do livro também tem
+  const trocados = await trocadosPeloLivro(idsDasPassagens)
+  const novoDe = new Map([...trocados].flatMap(([novo, antigos]) => antigos.map((a) => [a.trecho, novo] as const)))
+  const mesma = (h: (typeof lidas)[number]) => JSON.stringify([h.nivel, h.modalidade, h.termos.map((t) => t.glId).sort()])
+  const doNovo = new Set(lidas.filter((h) => h.passagemId !== null && trocados.has(h.passagemId)).map((h) => `${h.passagemId} ${mesma(h)}`))
+  const todas = lidas.filter((h) => !(h.passagemId !== null && novoDe.has(h.passagemId) && doNovo.has(`${novoDe.get(h.passagemId)} ${mesma(h)}`)))
   const proprias = todas.filter((h) => daCssl.includes(h) || (h.alvo.itemId !== null && idsDosItens.includes(h.alvo.itemId)))
   const outras = todas.filter((h) => !proprias.includes(h))
 
-  const leituras: Leitura[] = passagens.map((l) => {
+  const leituras: Leitura[] = passagens.filter((l) => !novoDe.has(s(l.id)!)).map((l) => {
     const unidade = s(l.id)!
     const doTrecho = termos(l.termos)
     return {
@@ -239,6 +246,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
       ancoras: ancorasNoTexto(todas, unidade, doTrecho),
       estado: s(l.translation_state) as Leitura['estado'],
       desatualizada: b(l.translation_stale),
+      ...(trocados.has(unidade) ? { noArtigo: trocados.get(unidade)!.map((a) => ({ ...a, itens: passagens.filter((x) => s(x.id) === a.trecho).map((x) => s(x.item_id)!) })) } : {}),
     }
   })
 

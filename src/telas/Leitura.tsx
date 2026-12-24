@@ -22,6 +22,7 @@ import { rotuloDoLivro } from '../leitura/rotulos'
 import { paragrafosDaLeitura } from '../leitura/viradaDePagina'
 import { comLinhasDoLivro } from '../ui/linhasDoLivro'
 import { MapaDaLegenda } from '../leitura/MapaDaLegenda'
+import { OutraVersao } from '../leitura/OutraVersao'
 import type { TipoDeTexto } from '../leitura/ordem'
 import { ROTULO_DO_TIPO } from '../leitura/rotulos'
 import { gravarColunasDaLeitura, gravarPosicao, lerColunasDaLeitura, type ColunasDaLeitura } from '../leitura/preferencias'
@@ -38,7 +39,7 @@ import {
   type Lingua,
   type VizinhoNoPe,
 } from '../paragrafo/pecas'
-import { CartaoDoLido, correcoesDe, hipotesesNoTexto, saltosDasNotas, Salto, TextoNaLingua, useCartaoDoLido, type CartaoDoLido as Cartao, type HipotesesNoTexto } from './Paragrafo'
+import { CartaoDoLido, correcoesDe, hipotesesNoTexto, saltosDasNotas, Salto, SinalDaDiferenca, TextoNaLingua, useCartaoDoLido, type CartaoDoLido as Cartao, type HipotesesNoTexto } from './Paragrafo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
@@ -134,6 +135,12 @@ export function Leitura() {
       </CitacoesNoTexto>
     </OrigemDosLinks>
   )
+}
+
+/** «2025b · § 9.2» já diz o número: «9.2 Sobre universos…» fica «Sobre universos…» embaixo. */
+function semONumero(titulo: string, subtitulo: string): string {
+  const numero = / · § ([\d.]+)$/.exec(titulo)?.[1]
+  return numero && subtitulo.startsWith(numero) ? subtitulo.slice(numero.length).replace(/^\.?\s+/, '') : subtitulo
 }
 
 /** Quantas figuras a faixa do celular mostra antes de «Mostrar todas». */
@@ -291,7 +298,8 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
             {/* «2026a · Resumo» já diz o título da seção: não se repete embaixo */}
             {p.subtitulo && !p.titulo.endsWith(` · ${p.subtitulo.texto}`) && (
               <p className="ler-subtitulo" lang={p.subtitulo.lang}>
-                {p.subtitulo.texto}
+                {semONumero(p.titulo, p.subtitulo.texto)}
+                {p.secao?.diferencasDoTitulo?.map((d, i) => <SinalDaDiferenca key={i} diferenca={d} chave={`titulo|${i}`} lingua="pt" cartao={cartao} />)}
               </p>
             )}
           </div>
@@ -314,6 +322,8 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
             </>
           )}
         </p>
+
+        {p.secao?.versao && <OutraVersao v={p.secao.versao} sigla={p.sigla} />}
 
         {entrada ? (
           <div className="ler-entrada-topo">
@@ -639,7 +649,10 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
       : p.lingua === 'pt'
         ? ['original', paginas].filter(Boolean).join(', ')
       : todos.some((t) => t.portugues !== null && t.estado === 'machine')
-        ? 'tradução automática'
+        ? // o artigo em inglês com o português do próprio autor onde o livro dele diz o mesmo (24/12/2026)
+          secao.trechos.some((t) => t.portugues !== null && t.estado === 'reviewed')
+          ? 'tradução em parte automática'
+          : 'tradução automática'
         : todos.every((t) => t.portugues === null)
           ? 'sem tradução ainda'
           : 'tradução'

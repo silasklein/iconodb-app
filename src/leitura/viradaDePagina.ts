@@ -24,8 +24,8 @@ const PEDE_A_SEGUINTE =
 /** O fim do trecho sem as chamadas de nota. */
 const semChamadas = (texto: string) => texto.trimEnd().replace(/[\s⁰¹²³⁴⁵⁶⁷⁸⁹]+$/u, '')
 
-/** «a) », «(ii) », «2. », «- », «• »: um item, que começa a própria linha. */
-const ITEM = /^\s*(?:\(?(?:[a-z]\d?|[ivx]{1,5})\)|\d+[.)]|[-–•*])\s/iu
+/** «a) », «(ii) », «2. », «b. », «- », «• »: um item, que começa a própria linha («d. h.» não). */
+const ITEM = /^\s*(?:\(?(?:[a-z]\d?|[ivx]{1,5})\)|\d+[.)]|[-–•*]|[a-h]\.(?!\s?\p{L}\.))\s/iu
 /** «[equação …: imagem no original, p. 65]»: o aviso no lugar do que não é texto fica na própria linha. */
 const AVISO = /^\s*\[[^\]]+\]\s*$/u
 /** «ouv. : rangée», «dim. = …»: uma entrada de lista de abreviaturas. */

@@ -95,7 +95,7 @@ test('as Coleções (tela 5 e 5b): os capítulos, «Ler o livro», o capítulo c
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('TESTEN Gl. 12')
 })
 
-test('as Abbildungen (Tarefa 25b): fora das peças, no bloco «Abbildungen» do capítulo e da seção, e a página com «TESTEN Abb. 1»', async ({ page }) => {
+test('as Abbildungen (Tarefa 25b): fora das peças, no bloco «Abbildungen» do capítulo e da seção, e a imagem ampliada com a legenda', async ({ page }) => {
   await entrar(page)
   await page.goto('#/colecoes')
   await page.getByRole('navigation', { name: 'Obras' }).getByRole('link', { name: /^TESTEN / }).click()
@@ -123,13 +123,15 @@ test('as Abbildungen (Tarefa 25b): fora das peças, no bloco «Abbildungen» do 
   await semRolagemHorizontal(page, 'a seção A')
 
   await page.locator('section.abbildungen-do-grupo').getByRole('link', { name: /TESTEN Abb\. 1/ }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('TESTEN Abb. 1')
-  await expect(page.getByTestId('numeros-nas-fontes')).toHaveText('Abbildung da TESTEN')
+  // não é peça: abre a imagem ampliada com a legenda, e fechar volta à seção (24/12/2026)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Figura ampliada: TESTEN Abb. 1')
+  await expect(page.getByRole('group', { name: 'Legenda' })).toContainText('Molde-modelo de uma terracota')
   await expect(page.getByText('TESTEN-A001')).toHaveCount(0)
-  await expect(page.locator('.item-numero')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Adicionar à coleção' })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'No livro' }).getByRole('link', { name: 'Ler no livro' })).toBeVisible()
-  await semRolagemHorizontal(page, 'a página da Abb.')
+  await expect(page.getByRole('link', { name: /^Ler no livro/ })).toBeVisible()
+  await semRolagemHorizontal(page, 'a figura ampliada')
+  await page.getByRole('button', { name: 'Fechar o visualizador' }).click()
+  await expect(page.locator('section.abbildungen-do-grupo').getByRole('link', { name: /TESTEN Abb\. 1/ })).toBeVisible()
 })
 
 test('o capítulo sem seções (o Apêndice; revisão, I1): pelo cartão da aba, a página do capítulo nos dois tamanhos', async ({ page }) => {

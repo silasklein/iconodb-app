@@ -147,7 +147,8 @@ export function FigurasCitadas({ figuras, titulo = 'Figuras citadas', limite }: 
                 <MiniaturaDoObjeto numero={f.numero} caminho={f.miniatura} alt={f.tipo ?? `Objeto ${numeroNaTela(f.numero)}`} />
               </span>
               <span className="paragrafo-figura-rotulo">{f.origem}</span>
-              <span className="paragrafo-figura-sitio">{[s.nome, s.marca].filter(Boolean).join(' · ') || 'sem sítio'}</span>
+              {/* o gráfico ou a fotografia do texto (`intro_figure`: sem número de objeto) não é peça, e não tem sítio a faltar */}
+              <span className="paragrafo-figura-sitio">{[s.nome, s.marca].filter(Boolean).join(' · ') || (f.numero === f.itemId ? '' : 'sem sítio')}</span>
             </LinkComOrigem>
           )
         })}

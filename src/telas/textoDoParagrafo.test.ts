@@ -269,3 +269,22 @@ describe('as línguas abertas no computador (decisão 91, a4): lembradas neste a
     expect(lerLinguasAbertas()).toEqual({ de: false, en: true })
   })
 })
+
+describe('pecasDoParagrafo: o sinal do que o artigo diz de outro modo', () => {
+  const dif = (inicio: number, fim: number) => ({ artigo: '2099a', inicio, fim, livro: '', texto: 'x', de: 'PA-T', numaNota: false })
+  const lista = (t: string, e: Parameters<typeof pecasDoParagrafo>[1]) => pecasDoParagrafo(t, e).map((p) => (p.tipo === 'diferenca' ? '≠' : p.texto))
+
+  it('fica depois das palavras, sem texto dele; no fim do texto também', () => {
+    const t = 'O leão de teste ruge.'
+    expect(lista(t, { diferencas: [dif(2, 6), dif(21, 21)] })).toEqual(['O leão', '≠', ' de teste ruge.', '≠'])
+    expect(pecasDoParagrafo(t, { diferencas: [dif(2, 6)] }).map((p) => p.texto).join('')).toBe(t)
+  })
+
+  it('vai para depois da chamada de nota colada à palavra', () => {
+    expect(lista('O leão¹² ruge.', { notas: [12], diferencas: [dif(2, 6)] })).toEqual(['O leão', '¹²', '≠', ' ruge.'])
+  })
+
+  it('não parte um termo nem um link: fica no fim deles', () => {
+    expect(lista('O leão de teste ruge.', { termos: [{ glId: 'GL-1', inicio: 2, fim: 15 }], diferencas: [dif(2, 6)] })).toEqual(['O ', 'leão de teste', '≠', ' ruge.'])
+  })
+})

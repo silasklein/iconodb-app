@@ -153,6 +153,49 @@
   text-align: center;
 }
 
+/* A figura do texto que não é peça (24/12/2026): a legenda embaixo da imagem; a comprida rola, sem tomar o lugar da figura. */
+.vis-legenda {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  max-height: 30vh;
+  margin: 0 auto;
+  padding: 8px 24px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.vis-legenda .leitura {
+  display: block;
+}
+.vis-legenda .leitura + .leitura {
+  margin-top: 8px;
+}
+.vis-legenda .leitura-texto {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.vis-legenda-credito {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--secundario-item);
+}
+/* As setas da figura em várias imagens, nos dois lados do palco (só elas tomam o toque). */
+.vis-outras {
+  position: absolute;
+  inset: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.vis-outras .icon-button {
+  border-radius: 50%;
+  background: rgba(17, 17, 17, 0.85);
+  pointer-events: auto;
+}
+
 /* A barra de ferramentas no pé. */
 .vis-rodape {
   flex-shrink: 0;
