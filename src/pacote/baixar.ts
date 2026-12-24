@@ -102,11 +102,13 @@ class Registro {
   private constructor(
     private readonly armazem: Armazem,
     readonly dados: Record<string, string>,
+    /** Antes de o registro dizer que um arquivo está pronto: grava as imagens que ainda estão na memória. */
+    private readonly antesDeGravar: () => Promise<void>,
   ) {}
 
-  static async abrir(armazem: Armazem): Promise<Registro> {
+  static async abrir(armazem: Armazem, antesDeGravar: () => Promise<void>): Promise<Registro> {
     const dados = await lerJson<Record<string, string>>(armazem, ARQUIVO_PROGRESSO)
-    return new Registro(armazem, dados && typeof dados === 'object' ? dados : {})
+    return new Registro(armazem, dados && typeof dados === 'object' ? dados : {}, antesDeGravar)
   }
 
   /**
@@ -142,7 +144,10 @@ class Registro {
     this.cadeia = this.cadeia.then(async () => {
       if (this.gravada >= minha) return // uma gravação posterior já levou este arquivo
       const v = this.versao
-      await gravarJson(this.armazem, ARQUIVO_PROGRESSO, this.dados)
+      // o retrato de agora: o que se marcar durante a gravação das imagens fica para a vez seguinte
+      const retrato = { ...this.dados }
+      await this.antesDeGravar()
+      await gravarJson(this.armazem, ARQUIVO_PROGRESSO, retrato)
       this.gravada = v
     })
     return this.cadeia
@@ -293,7 +298,7 @@ async function sincronizar(
   // Um pacote com defeito não baixa nada nem troca o que já está no aparelho.
   validarPacote(novo)
   const estado = await lerEstado(armazem)
-  const registro = await Registro.abrir(armazem)
+  const registro = await Registro.abrir(armazem, async () => cache.esvaziar?.())
 
   // Conteúdos que já estão inteiros no aparelho: não se regravam por cima.
   const completos = new Set([...Object.values(registro.dados), ...Object.values(estado?.arquivos ?? {}).map((a) => a.sha256)])
@@ -426,6 +431,7 @@ async function sincronizar(
   await gravarEstado(armazem, novo)
   await gravarOrigem(armazem, idDoManifesto)
   await limpar(armazem, cache, estado, novo, registro).catch(() => undefined)
+  if (mudou) await cache.consolidar?.().catch(() => undefined)
   await pedirPersistencia(armazem)
   return mudou ? 'atualizado' : 'igual'
 }

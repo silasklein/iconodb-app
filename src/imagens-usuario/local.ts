@@ -14,7 +14,7 @@
  * só o original sai (a tela e a miniatura continuam no OPFS e o app as mostra de lá).
  */
 import { armazemOpfs, type Armazem } from '../pacote/armazem'
-import { cacheStorage, type CacheImagens } from '../pacote/imagens'
+import { cacheStorage, type CacheImagens } from '../pacote/guardaDeImagens'
 
 export const PASTA_DAS_IMAGENS = 'usuario-imagens'
 export const CACHE_DAS_IMAGENS = 'iconodb-usuario-imagens'

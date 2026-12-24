@@ -19,6 +19,7 @@ import { App } from './app/App'
 import { apagarSePedido, haPedidoDeApagar } from './aparelho/apagar'
 import { registrarServiceWorker } from './pwa/atualizacao'
 import { pedirPersistenciaDeNovo } from './pacote/baixar'
+import { mudarAsImagens } from './pacote/mudarImagens'
 
 function abrir() {
   createRoot(document.getElementById('raiz')!).render(
@@ -29,6 +30,8 @@ function abrir() {
   void registrarServiceWorker()
   // Depois que a abertura assentou: se o navegador recusou guardar de forma persistente, pede de novo (de semana em semana).
   setTimeout(() => void pedirPersistenciaDeNovo(), 10_000)
+  // As imagens que ainda estão no lugar de antes, que fazia o app demorar a abrir no iPhone, mudam-se por trás.
+  setTimeout(() => void mudarAsImagens(), 4_000)
 }
 
 // Dentro de um iframe de outro site, o app não abre (auditoria de 04/12/2026, S4): o GitHub Pages não deixa mandar

@@ -154,7 +154,8 @@ test('entrar, preparar, consultar e, sem internet, abrir de novo', async ({ page
     return saida
   })
   const todos = Object.values(caches).flat()
-  expect(Object.keys(caches).sort()).toEqual(['iconodb-imagens', expect.stringMatching(/^workbox-precache/)])
+  // e as imagens do pacote não ficam em cache nenhum: no iPhone, dezenas de milhares ali atrasavam a abertura (24/12/2026)
+  expect(Object.keys(caches).sort()).toEqual([expect.stringMatching(/^workbox-precache/)])
   expect(todos.filter((u) => /dropbox/i.test(u))).toEqual([])
   expect(todos.some((u) => u.endsWith('.wasm'))).toBe(true)
   expect(todos.some((u) => /\/assets\/worker-.*\.js$/.test(u))).toBe(true)

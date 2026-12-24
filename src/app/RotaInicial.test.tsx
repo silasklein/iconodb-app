@@ -4,7 +4,9 @@ import { estadoLogin } from '../dropbox/auth'
 import { lerEstado } from '../pacote/local'
 import { RotaInicial } from './RotaInicial'
 
-vi.mock('../pacote/local', () => ({ lerEstado: vi.fn() }))
+vi.mock('../pacote/local', () => ({ lerEstado: vi.fn(), ARQUIVO_ESTADO: 'estado.json' }))
+const existe = vi.fn<(c: string) => Promise<boolean>>()
+vi.mock('../pacote/armazem', () => ({ armazemPadrao: () => ({ existe }) }))
 vi.mock('../dropbox/auth', () => ({ estadoLogin: vi.fn() }))
 
 const manifesto = { schema: 5, gerado_em: 'x', publicacoes: [], arquivos: {} }
@@ -32,6 +34,23 @@ describe('RotaInicial: para onde o app vai ao abrir', () => {
   beforeEach(() => {
     vi.mocked(lerEstado).mockReset()
     vi.mocked(estadoLogin).mockReset()
+    existe.mockReset().mockResolvedValue(false)
+  })
+
+  it('com o arquivo do estado no aparelho, o Início aparece logo, sem esperar a conferência', async () => {
+    existe.mockResolvedValue(true)
+    vi.mocked(lerEstado).mockReturnValue(new Promise(() => {}))
+    abrir()
+    expect(await screen.findByText('tela do Início')).toBeInTheDocument()
+    expect(existe).toHaveBeenCalledWith('estado.json')
+  })
+
+  it('se o arquivo está lá mas não se lê, a conferência manda para a tela certa', async () => {
+    existe.mockResolvedValue(true)
+    vi.mocked(lerEstado).mockResolvedValue(null)
+    vi.mocked(estadoLogin).mockResolvedValue('ativo')
+    abrir()
+    expect(await screen.findByText('tela Preparando')).toBeInTheDocument()
   })
 
   it.each(['ativo', 'expirado', 'sem-login'] as const)('com pacote no aparelho e login %s, abre o Início (token nunca bloqueia a consulta)', async (login) => {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { sair } from '../dropbox/auth'
 import { MSG_SEM_PACOTE_NO_DROPBOX, MSG_SEM_PERMISSAO } from '../dropbox/mensagens'
+import { useMudancaDasImagens } from '../pacote/mudarImagens'
 import { procurarAgora, useAtualizandoOsLivros, useNovidadeDosLivros, type Novidade } from '../pacote/novidade'
 import { BotaoDoMenu } from '../ui/BotaoDoMenu'
 import { FaixaDosLivros } from '../ui/FaixaDosLivros'
@@ -261,6 +262,7 @@ export function LivrosDoDropbox() {
   const navegar = useNavigate()
   const novidade = useNovidadeDosLivros()
   const atualizando = useAtualizandoOsLivros()
+  const mudanca = useMudancaDasImagens()
   const [procurando, setProcurando] = useState(false)
   const [resposta, setResposta] = useState<Novidade | null>(null)
   const montada = useRef(true)
@@ -286,6 +288,11 @@ export function LivrosDoDropbox() {
       <h2 id="sync-livros">Livros</h2>
       <p className="sync-nota">Um pacote novo posto na pasta do app no Dropbox aparece aqui e no Início.</p>
       <FaixaDosLivros novidade={novidade} />
+      {mudanca && (
+        <p className="sync-nota">
+          Arrumando as imagens deste aparelho, para o app abrir depressa: {mudanca.feitas.toLocaleString('pt-BR')} de {mudanca.total.toLocaleString('pt-BR')}. Pode usar o app.
+        </p>
+      )}
       {/* aria-live, não role=status: o status da tela é o da sincronização (EstadoDaSincronizacao). */}
       <p aria-live="polite" className="sync-livros-estado">
         {texto}
