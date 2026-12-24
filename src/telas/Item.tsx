@@ -18,6 +18,7 @@ import { imagensComCssl } from '../cssl/ordem'
 import { marcaEFrase } from '../banco/marcas'
 import { ancorasDaVoz, VozDaCssl } from '../cssl/VozDaCssl'
 import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
+import { useDadosDosLigados } from '../objetos-skc/DadosDosLigados'
 import { CitadasNaDescricao, CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
 import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, obrasSoNosTextos, rotuloDoOriginal, tipoDaCssl, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
@@ -65,7 +66,7 @@ import { useSitiosVivos } from '../sitios/doUsuario'
 import { TrocarSitio } from '../sitios/TrocarSitio'
 import { Italico } from '../texto/Italico'
 import { ClasseDaFicha } from '../item/ClasseDaFicha'
-import { juntarImagens, useImagensDoUsuario } from '../imagens-usuario/exibicao'
+import { comAsDosLigados, juntarImagens, useImagensDosLigados, useImagensDoUsuario } from '../imagens-usuario/exibicao'
 import { useOrdenarAsImagens } from '../imagens-usuario/OrdemDasImagens'
 import { excluirImagem, restaurarImagem } from '../imagens-usuario/operacoes'
 import { regioesDoUsuario } from '../imagens-usuario/regioes'
@@ -215,7 +216,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const numeracao = useNumeracao()
   // As referências com as ligações do usuário (Parte 2C, bloco 3): a citação ligada abre a obra, no texto e na seção.
   const bibliografia = useReferenciasComLigacoes(d.bibliografia)
-  const skcLigados = ligados.filter((m) => m.startsWith('OB-'))
+  const skcLigados = useMemo(() => ligados.filter((m) => m.startsWith('OB-')), [ligados])
   const livrosLigados = useMemo(() => ligados.filter((m) => !m.startsWith('OB-')), [ligados])
   // Os livros ligados (revisão 3 da Tarefa 10, M13): as leituras, e o rótulo e o texto guardado de cada trecho.
   const itensDosLivros = useLivrosLigados(livrosLigados)
@@ -318,6 +319,8 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
 
   // As imagens do usuário (decisão 33): depois das do livro. As regiões marcadas pelo usuário valem nas duas.
   const { imagens: doUsuario, principal } = useImagensDoUsuario(d.numero)
+  // O objeto SKC ligado é o mesmo objeto físico: as imagens e os dados dele aparecem aqui também (24/12/2026).
+  const dosLigados = useImagensDosLigados(skcLigados)
   // A CSSL (o registro do Corpus ligado a um item do objeto): as imagens dela entram pela regra do usuário (a primeira é
   // sempre um desenho de traço quando houver: src/cssl/ordem.ts), e a seção «CSSL» traz o registro.
   const cargaDaCssl = useCarregar(() => csslDosItens(d.itens.map((i) => i.id)), d.numero)
@@ -349,7 +352,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
     (r: ReferenciaBibliografica) => (variasFontes && r.itemId ? (origemDoItem.get(r.itemId) ?? null) : null),
     [variasFontes, origemDoItem],
   )
-  const imagensNaOrdemPadrao = useMemo(() => juntarImagens(imagensComCssl(d.imagens, daCssl), doUsuario), [d.imagens, daCssl, doUsuario])
+  const imagensNaOrdemPadrao = useMemo(() => comAsDosLigados(juntarImagens(imagensComCssl(d.imagens, daCssl), doUsuario), dosLigados), [d.imagens, daCssl, doUsuario, dosLigados])
   // A peça de mais de um livro (decisão 91, a2; desenho 6): a legenda de cada imagem diz de que livro ela é. A imagem da
   // CSSL não: o crédito dela já diz o registro e a licença («© Teste/OBO · CSSL, Teste-CSSL 1 · CC BY-NC-ND 4.0»).
   const fonteDaImagem = useMemo(() => {
@@ -852,7 +855,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       )}
       {!abb && (
         <FonteUnica.Provider value={fonteUnica}>
-          <Ficha d={d} doUsuario={doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} />
+          <Ficha d={d} doUsuario={dosLigados.length > 0 ? [...doUsuario, ...dosLigados] : doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} skcLigados={skcLigados} />
         </FonteUnica.Provider>
       )}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} compacto={!computador} />
@@ -1280,6 +1283,7 @@ function Ficha({
   bibliografia = d.bibliografia,
   daCssl = [],
   idioma = 'pt',
+  skcLigados = [],
 }: {
   d: ItemDetalhe
   doUsuario?: readonly ImagemDoUsuario[]
@@ -1287,8 +1291,11 @@ function Ficha({
   /** Os registros da CSSL do objeto: os dados deles entram na ficha com a marca «CSSL» (auditoria de 29/11/2026, 3.1). */
   daCssl?: readonly RegistroCssl[]
   idioma?: Idioma
+  /** Os objetos SKC ligados à peça (OB-…): os dados deles entram na ficha com a marca «SKC» (24/12/2026). */
+  skcLigados?: readonly string[]
 }) {
   const comCitacoes = useComCitacoes()
+  const { doLigado, inscricao, origens } = useDadosDosLigados(skcLigados)
   const vivos = useSitiosVivos()
   const [params] = useSearchParams()
   // guardado ao montar: a linha do sítio tira o `?corrigir=sitio` do endereço logo depois, e a folha dela não pode sumir
@@ -1355,7 +1362,7 @@ function Ficha({
   const tipo = linha([...doCampo(5), ...tipoDaFigura], 'objeto')
   if (tipo) linhas.push(['Tipo', tipo, !(capitulos && soFigura)])
   // o material (05/12/2026): o campo 11 do livro e o da CSSL, tirado do objeto
-  const material = linha(doCampo(11), 'material')
+  const material = linha([...doCampo(11), ...doLigado('material')], 'material')
   if (material) linhas.push(['Material', material, true])
   if (!capitulos) linhas.push(...creditos)
   // a data: a do capítulo (a marca diz o livro; a dica, que veio do texto do capítulo) ou o campo 4, senão a das afirmações
@@ -1367,7 +1374,7 @@ function Ficha({
       : data
         ? [{ chave: 'data', texto: data, marca: siglaDaData, conteudo: data }]
         : []
-  const dataNaFicha = linha(dataDoLivro, 'datacao')
+  const dataNaFicha = linha([...dataDoLivro, ...doLigado('data')], 'datacao')
   if (dataNaFicha) linhas.push(['Data', dataNaFicha, false])
   // o acervo: o campo 7 («acervo e publicação») sem as citações, que já estão na Bibliografia (pedido do usuário, 29/11); senão
   // o das afirmações, também sem elas
@@ -1391,14 +1398,12 @@ function Ficha({
       ]
     })
   const acervoDasAfirmacoes = d.acervo ? acervoSemCitacoes(d.acervo, citacoesDoItem(null)) : null
-  const acervo = linha(
-    doCatalogo.some((c) => c.categoria === 7)
-      ? doAcervo
-      : acervoDasAfirmacoes
-        ? [{ chave: 'acervo', texto: acervoDasAfirmacoes.texto, marca: siglaPrincipal, conteudo: semPonto(acervoDasAfirmacoes.texto) }]
-        : [],
-    'acervo',
-  )
+  const acervoDoLivro: ValorDoLivro[] = doCatalogo.some((c) => c.categoria === 7)
+    ? doAcervo
+    : acervoDasAfirmacoes
+      ? [{ chave: 'acervo', texto: acervoDasAfirmacoes.texto, marca: siglaPrincipal, conteudo: semPonto(acervoDasAfirmacoes.texto) }]
+      : []
+  const acervo = linha([...acervoDoLivro, ...doLigado('acervo')], 'acervo')
   if (acervo) linhas.push(['Acervo', acervo, false])
   // as medidas: no livro em capítulos, com a escala da prancha; senão o campo 6, ou as das afirmações
   const medidas: ValorDoLivro[] =
@@ -1409,7 +1414,7 @@ function Ficha({
         : d.medidas?.texto
           ? [{ chave: 'medidas', texto: null, marca: siglaDasMedidas, conteudo: semPonto(d.medidas.texto) }]
           : []
-  const medidasNaFicha = linha(medidas, null)
+  const medidasNaFicha = linha([...medidas, ...doLigado('medidas')], null)
   if (medidasNaFicha) linhas.push(['Medidas', medidasNaFicha, false])
   // o peso e o estado de conservação (05/12/2026): os campos 9 e 10 do livro e os da CSSL, tirados do objeto
   const peso = linha(doCampo(9), 'peso')
@@ -1417,7 +1422,9 @@ function Ficha({
   const conservacao = linha(doCampo(10), 'conservacao')
   if (conservacao) linhas.push(['Estado de conservação', conservacao, false])
   // a inscrição e os nomes pessoais dela (camada dos nomes), sempre à vista
-  linhas.push(...linhasDosNomes(daCssl).map(([r, v]): [string, ReactNode, boolean] => [r, v, false]))
+  const dosNomes = linhasDosNomes(daCssl)
+  linhas.push(...(dosNomes.length > 0 ? dosNomes : inscricao).map(([r, v]): [string, ReactNode, boolean] => [r, v, false]))
+  linhas.push(...origens.map((o): [string, ReactNode, boolean] => ['Origem', o, false]))
   if (capitulos) linhas.push(...creditos)
   if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario), false])
   if (linhas.length === 0) return null

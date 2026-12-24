@@ -315,6 +315,24 @@ describe('ObjetoSKC pelo Item', () => {
     expect(within(screen.getByTestId('item-cabeca')).getByTestId('numeros-nas-fontes')).toHaveTextContent(/^TESTE I: 1 · SKC: 1 \(provisório\)$/)
   })
 
+  // 24/12/2026: ligado, é o mesmo objeto físico; a página da peça mostra também o que a pessoa já tinha dele.
+  it('a página da peça ligada traz os dados e as imagens do objeto SKC, com a marca dele', async () => {
+    const id = await objeto({ periodo: 'CA', titulo: 'meu', material: 'Ágata teste', altura: '1.9', largura: '1.8', acervo: 'Museu de Teste', inventario: 'T 12', inscricaoTranslit: 'lṭst', obraRotulo: 'Autora 1933', pagina: '150' })
+    const imagem = { alvo: id, alvoTipo: 'objeto', formato: 'jpeg', largura: 10, altura: 10, credito: 'Crédito teste', principal: false }
+    await registrar('imagem', 'IM-testeaaa-1', 'criar', { ...imagem, tipo: 'tons', legenda: 'foto' } as never)
+    await registrar('imagem', 'IM-testeaaa-2', 'criar', { ...imagem, tipo: 'traco', legenda: 'desenho' } as never)
+    await registrar('ligacao', `CA00001|${id}`, 'criar', { a: 'CA00001', b: id, ativa: true })
+    abrir('/item/CA00001')
+    const ficha = await screen.findByRole('group', { name: 'Ficha' })
+    await waitFor(() => expect(ficha).toHaveTextContent(/1\.9 × 1\.8 cm\s*SKC/))
+    expect(ficha).toHaveTextContent('lṭst')
+    const mais = document.querySelector('.ficha-mais-lista')!
+    expect(mais).toHaveTextContent(/Ágata teste\s*SKC/)
+    expect(mais).toHaveTextContent(/Museu de Teste, T 12\s*SKC/)
+    expect(mais).toHaveTextContent('Autora 1933, p. 150')
+    expect(mais).toHaveTextContent(/2 SKC \(Crédito teste\)/)
+  })
+
   it('o número secundário continua achável e redireciona ao principal, com o aviso', async () => {
     const id = await objeto({ periodo: 'CA', titulo: 'meu' })
     await registrar('ligacao', `CA00001|${id}`, 'criar', { a: 'CA00001', b: id, ativa: true })

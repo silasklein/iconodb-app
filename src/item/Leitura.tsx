@@ -284,7 +284,7 @@ function PartesDoTrecho({ partes, exibir }: { partes: readonly [ParteDaAncora, n
           <TermoMarcado key={i} glId={parte.glId} guardado={parte.texto} b={pb} exibir={exibir} />
         ) : (
           <span key={i} data-b={pb}>
-            <Pedaco texto={parte.texto} b={pb} />
+            <Pedaco texto={parte.texto} b={pb} chamadas />
           </span>
         ),
       )}

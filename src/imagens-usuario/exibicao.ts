@@ -6,7 +6,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Imagem } from '../banco/tipos'
 import { aparelhoAtual, assinarTrocaDeAparelho } from '../usuario/aparelho'
-import { useEstado, type Estado } from '../usuario/estado'
+import { eImagemDasMinhasPublicacoes } from '../cssl/ordem'
+import { estadoAtual, useEstado, type Estado } from '../usuario/estado'
+import { ocultasDoObjeto, ordemDoObjeto } from './ordem'
 import { imagensDoObjeto, principalDoObjeto, type ImagemDoUsuario } from './registro'
 import './MarcaSkc.css'
 
@@ -43,6 +45,37 @@ export function useImagensDoUsuario(alvo: string): { imagens: readonly ImagemDoU
   const imagens = useEstado(useCallback((e: Estado) => imagensDoObjeto(e, alvo), [alvo]))
   const principal = useEstado(useCallback((e: Estado) => principalDoObjeto(e, alvo), [alvo]))
   return useMemo(() => ({ imagens, principal }), [imagens, principal])
+}
+
+/**
+ * As imagens dos objetos SKC ligados à peça (o mesmo objeto físico; 24/12/2026), cada objeto na ordem que a pessoa escolheu para
+ * ele e sem as que ela removeu dele. A lista é a mesma enquanto nada muda.
+ */
+export function useImagensDosLigados(ids: readonly string[]): readonly ImagemDoUsuario[] {
+  const imagens = useEstado(useCallback((e: Estado) => e.registros.get('imagem'), []))
+  const ordens = useEstado(useCallback((e: Estado) => e.registros.get('ordem'), []))
+  return useMemo(() => (ids.length === 0 ? NENHUMA : ids.flatMap((id) => imagensNaOrdemDoObjeto(estadoAtual(), id))), [ids.join('|'), imagens, ordens]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+const NENHUMA: readonly ImagemDoUsuario[] = []
+
+export function imagensNaOrdemDoObjeto(estado: Estado, id: string): ImagemDoUsuario[] {
+  const ordem = ordemDoObjeto(estado, id) ?? []
+  const fora = new Set(ocultasDoObjeto(estado, id))
+  const lugar = (x: string) => (ordem.includes(x) ? ordem.indexOf(x) : ordem.length)
+  return imagensDoObjeto(estado, id)
+    .filter((i) => !fora.has(i.id))
+    .sort((a, b) => lugar(a.id) - lugar(b.id))
+}
+
+/**
+ * As imagens da peça com as do objeto SKC ligado: depois das da peça. Quando a peça só tem figuras das publicações dele, o desenho
+ * do objeto vem antes: é o mesmo desenho, em resolução maior que a da página do artigo (regra do usuário, 23/12/2026).
+ */
+export function comAsDosLigados(imagens: readonly ImagemExibida[], ligadas: readonly ImagemDoUsuario[]): ImagemExibida[] {
+  if (ligadas.length === 0) return imagens.slice()
+  const antes = imagens.every((i) => i.skc || eImagemDasMinhasPublicacoes(i)) ? ligadas.filter((i) => i.tipo === 'traco') : []
+  const exibidas = (l: readonly ImagemDoUsuario[]) => l.map((u) => comoImagemExibida(u, 0))
+  return [...exibidas(antes), ...imagens, ...exibidas(ligadas.filter((i) => !antes.includes(i)))].map((img, i) => ({ ...img, ordinal: i + 1 }))
 }
 
 let esteAparelho: string | null = null

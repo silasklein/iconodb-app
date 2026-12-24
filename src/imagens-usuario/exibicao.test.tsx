@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { aparelhoAtual } from '../usuario/aparelho'
 import { trocarDeAparelho } from '../usuario/diarioLocal'
-import { useEsteAparelho } from './exibicao'
+import type { Imagem } from '../banco/tipos'
+import { comAsDosLigados, useEsteAparelho } from './exibicao'
+import type { ImagemDoUsuario } from './registro'
 
 /** Um `aparelhoAtual` que o teste pode segurar (a resposta chega só quando o teste a solta). */
 const controle = vi.hoisted(() => ({ segurar: null as null | Promise<{ id: string; nome: string }> }))
@@ -48,5 +50,24 @@ describe('useEsteAparelho (A-23)', () => {
     controle.segurar = null
     const { result: depois } = renderHook(() => useEsteAparelho())
     expect(depois.current).toBe('idnovo01')
+  })
+})
+
+describe('comAsDosLigados: as imagens do objeto SKC ligado à peça (24/12/2026)', () => {
+  const doPacote = (id: string, modo: 'traco' | 'tons') => ({ id, itemId: 'X', ordinal: 1, display_mode: modo }) as unknown as Imagem
+  const minha = (id: string, tipo: 'traco' | 'tons') => ({ id, alvo: 'OB-testeaaa-1', tipo, credito: '', legenda: '' }) as unknown as ImagemDoUsuario
+  const ids = (l: { id: string }[]) => l.map((i) => i.id)
+  const ligadas = [minha('IM-a', 'tons'), minha('IM-b', 'traco')]
+
+  it('a peça que só tem figuras das publicações dele começa pelo desenho do objeto; as fotos vão para o fim', () => {
+    const r = comAsDosLigados([doPacote('IMG-KLEIN-2099x-f1-1', 'traco'), doPacote('IMG-KLEIN-2099x-f1-2', 'tons')], ligadas)
+    expect(ids(r)).toEqual(['IM-b', 'IMG-KLEIN-2099x-f1-1', 'IMG-KLEIN-2099x-f1-2', 'IM-a'])
+    expect(r.map((i) => i.ordinal)).toEqual([1, 2, 3, 4])
+  })
+  it('a peça de um livro ou da CSSL continua a abrir na imagem dela', () => {
+    expect(ids(comAsDosLigados([doPacote('TESTE-1', 'traco')], ligadas))).toEqual(['TESTE-1', 'IM-a', 'IM-b'])
+  })
+  it('sem objeto ligado, nada muda', () => {
+    expect(ids(comAsDosLigados([doPacote('TESTE-1', 'traco')], []))).toEqual(['TESTE-1'])
   })
 })
