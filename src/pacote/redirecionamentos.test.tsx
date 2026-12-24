@@ -232,7 +232,7 @@ describe('revisão 1 (decisão 47): o publicado que a pessoa excluiu sai do paco
 
 describe('o verbete do usuário publicado', () => {
   it('some do Glossário (o do livro aparece no lugar); o sem redirecionamento continua', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await screen.findByRole('link', { name: /termo sem redirecionamento/ })
     const hrefs = () => Array.from(document.querySelectorAll<HTMLAnchorElement>('a.lista-linha')).map((a) => a.getAttribute('href') ?? '')
     await waitFor(() => expect(hrefs().some((h) => h.startsWith('/verbete/GL-900010'))).toBe(true))
@@ -243,7 +243,7 @@ describe('o verbete do usuário publicado', () => {
   it('revisão 2 (N2): na lista, o verbete do livro criado do seu conta os objetos das hipóteses SKC da origem; o que já era do livro, só os do livro', async () => {
     const doPacote = new Map((await verbetes()).map((v) => [v.id, v.objetos]))
     expect(doPacote.get('GL-900010')).toBe(0)
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     const linha = (id: string) => document.querySelector<HTMLAnchorElement>(`a.lista-linha[href^="/verbete/${id}"]`)
     await waitFor(() => expect(linha('GL-900010')).not.toBeNull())
     // HY-aaaaaaaa-7 (no CA00001) usa GL-teste123-1 (criou GL-900010) e GL-teste123-2 (leva a GL-900002, que já era do livro)
