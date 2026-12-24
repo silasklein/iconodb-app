@@ -10,7 +10,6 @@ import type { FacetaDoGlossario, RelacaoComPai } from '../banco/tipos'
 export interface NoDaLista {
   id: string
   rotulo: string
-  objetos: number
   faceta?: string | null
   pai?: string | null
   relacao?: RelacaoComPai | null
@@ -113,6 +112,9 @@ export function gruposPorFaceta(nos: readonly NoDaLista[], facetas: readonly Fac
     })
   return { grupos, semFaceta: arvoreDe(sem) }
 }
+
+/** O verbete está na árvore, em qualquer altura dela. */
+export const estaNaArvore = (arvore: Arvore, id: string): boolean => arvore.raizes.includes(id) || [...arvore.filhos.values()].some((l) => l.includes(id))
 
 /** Os termos acima de `id` na árvore (do mais alto ao pai), para abrir o caminho até o verbete escolhido. */
 export function caminhoAte(arvore: Arvore, id: string): string[] {

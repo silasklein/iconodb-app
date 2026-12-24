@@ -146,7 +146,7 @@ describe('a lista do Glossário: a forma em uso, a ✓ dos aprovados e o filtro 
 
   it('o nome na lista é a forma em uso, a antiga e a nova acham a linha, e aprovar põe a ✓ (no nome acessível "aprovado")', async () => {
     await registrar('verbete', 'GL-900002', 'alterar', { formaEmUso: 'figura serrilhada', status: 'approved', formaAprovada: 'figura serrilhada' })
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linha('GL-900002')).toBeDefined())
     const a = linha('GL-900002')!
     expect(within(a).getByText('figura serrilhada')).toBeInTheDocument()
@@ -163,7 +163,7 @@ describe('a lista do Glossário: a forma em uso, a ✓ dos aprovados e o filtro 
 
   it('"a revisar" tira os que o usuário aprovou e põe de volta os que ele reabriu', async () => {
     await registrar('verbete', 'GL-900001', 'alterar', { status: 'proposed' }) // era aprovado no pacote
-    renderizarRota('/glossario?revisar=1')
+    renderizarRota('/glossario?ver=az&revisar=1')
     await waitFor(() => expect(linha('GL-900001')).toBeDefined())
     expect(linha('GL-900002')).toBeUndefined() // aprovado por ele
     expect(linha('GL-900007')).toBeDefined()
@@ -227,8 +227,8 @@ describe('o verbete do usuário: o mesmo editor, a forma criada é a proposta or
     await userEvent.click(within(aviso).getByRole('button', { name: 'Restaurar o verbete' }))
     await waitFor(() => expect(estadoAtual().registro('verbete', 'GL-editor01-1')!.excluido).toBe(false))
     await waitFor(() => expect(screen.queryByRole('status', { name: 'Verbete excluído' })).toBeNull())
-    // m5: o foco não cai no corpo; vai para a linha do verbete restaurado, na lista
-    await waitFor(() => expect(document.querySelector('a.lista-linha[href^="/verbete/GL-editor01-1"]')).toHaveFocus())
+    // m5: o foco não cai no corpo; vai para a linha do verbete restaurado ou, na vista «Facetas» (em que ela pode estar fechada), para o título
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Glossário' })).toHaveFocus())
     r.unmount()
     // a página de um excluído (por endereço) continua oferecendo "Restaurar"
     await registrar('verbete', 'GL-editor01-1', 'excluir')
@@ -255,7 +255,7 @@ describe('possível duplicado (dois aparelhos criaram o mesmo termo sem internet
   const linha = (id: string) => linhas().find((a) => a.getAttribute('href')?.startsWith(`/verbete/${id}`))
 
   it('"a revisar" põe as duas linhas juntas, cada uma com "possível duplicado"; a que está sozinha não tem a nota', async () => {
-    renderizarRota('/glossario?revisar=1')
+    renderizarRota('/glossario?ver=az&revisar=1')
     await waitFor(() => expect(linha('GL-dupa0001-1')).toBeDefined())
     const nomes = linhas().map((x) => x.getAttribute('href')?.split('?')[0])
     const i = nomes.indexOf('/verbete/GL-dupa0001-1')
@@ -383,11 +383,11 @@ describe('revisão 2, I-A: o estado de agora é derivado da forma aprovada, qual
   })
 
   it('a lista: sem ✓, no filtro "a revisar", e fora da contagem dos aprovados; o do pacote aprovado cuja forma mudou também', async () => {
-    const r = renderizarRota('/glossario')
+    const r = renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linha('GL-r2aaaaaa-1')).toBeDefined())
     for (const id of ['GL-r2aaaaaa-1', 'GL-r2bbbbbb-1', 'GL-900009']) expect(within(linha(id)!).queryByRole('img', { name: 'aprovado' })).toBeNull()
     r.unmount()
-    renderizarRota('/glossario?revisar=1')
+    renderizarRota('/glossario?ver=az&revisar=1')
     await waitFor(() => expect(linha('GL-r2aaaaaa-1')).toBeDefined())
     expect(linha('GL-r2bbbbbb-1')).toBeDefined()
     expect(linha('GL-900009')).toBeDefined()
@@ -402,7 +402,7 @@ describe('revisão 2, I-A: o estado de agora é derivado da forma aprovada, qual
     expect(await screen.findByText('Verbete do SKC · aprovado')).toBeInTheDocument()
     expect(screen.queryByText(AVISO)).toBeNull()
     r.unmount()
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linha('GL-r2aaaaaa-1')).toBeDefined())
     expect(within(linha('GL-r2aaaaaa-1')!).getByRole('img', { name: 'aprovado' })).toBeInTheDocument()
   })
@@ -431,7 +431,7 @@ describe('revisão 1, M5: possível duplicado entre um verbete do usuário e um 
 
   it('um verbete do usuário com a forma de um do livro: os dois são marcados na lista, e a página de cada um aponta para o outro', async () => {
     await registrar('verbete', 'GL-m5aaaaaa-1', 'criar', { forma: 'Leão-de-Teste', status: 'proposed' })
-    const r = renderizarRota('/glossario')
+    const r = renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linha('GL-m5aaaaaa-1')).toBeDefined())
     await waitFor(() => expect(within(linha('GL-900001')!).getByText('possível duplicado')).toBeInTheDocument())
     expect(within(linha('GL-m5aaaaaa-1')!).getByText('possível duplicado')).toBeInTheDocument()
@@ -446,7 +446,7 @@ describe('revisão 1, M5: possível duplicado entre um verbete do usuário e um 
   it('e o contrário: um verbete do livro renomeado para a forma de um do usuário também é marcado, na lista e na página', async () => {
     await registrar('verbete', 'GL-m5bbbbbb-1', 'criar', { forma: 'termo único do m5', status: 'proposed' })
     await registrar('verbete', 'GL-900008', 'alterar', { formaEmUso: 'Termo Unico do M5' })
-    const r = renderizarRota('/glossario')
+    const r = renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linha('GL-900008')).toBeDefined())
     await waitFor(() => expect(within(linha('GL-900008')!).getByText('possível duplicado')).toBeInTheDocument())
     expect(within(linha('GL-m5bbbbbb-1')!).getByText('possível duplicado')).toBeInTheDocument()

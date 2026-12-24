@@ -124,7 +124,7 @@ test('o mapa só é baixado ao abrir Sítios, e nada sai para a rede', async ({ 
   await entrar(page)
   // A abertura que acabou de baixar o pacote não procura livros novos (marcarEmDia): o manifesto foi baixado uma vez só.
   expect(dropbox.baixados.filter((c) => c === 'nucleo/manifest.json').length).toBe(1)
-  await page.goto('#/glossario')
+  await page.goto('#/glossario?ver=az')
   await expect(page.getByRole('heading', { level: 1, name: 'Glossário' })).toBeVisible()
   const chunk = (u: string) => /\/assets\/Mapa-[^/]+\.js$/.test(u)
   expect(pedidos.filter(chunk), 'o pacote do mapa antes de abrir Sítios').toEqual([])

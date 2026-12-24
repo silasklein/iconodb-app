@@ -288,7 +288,7 @@ test('decisão 41: criar o termo "termo-novo-de-teste" numa hipótese, abrir o v
   await foto(page, 'hip-9-verbete')
 
   // 3. O Glossário (no computador, a lista ao lado do verbete; no celular, a lista "a revisar").
-  if (celular) await page.goto('#/glossario?revisar=1')
+  await page.goto(celular ? '#/glossario?ver=az&revisar=1' : `#/verbete/${id}?ver=az`)
   const linhaNaLista = page.locator(`a.lista-linha[href^="#/verbete/${id}"]`)
   await expect(linhaNaLista).toBeVisible()
   await expect(linhaNaLista).toContainText('SKC')

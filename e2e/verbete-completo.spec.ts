@@ -46,7 +46,7 @@ test('o verbete do usuário completo: editar na hora, rtl no campo e na página,
   await nova.getByRole('button', { name: 'Registrar hipótese' }).click()
   await expect(nova).toHaveCount(0)
 
-  await page.goto('#/glossario')
+  await page.goto('#/glossario?ver=az')
   await page.locator('a.lista-linha').filter({ hasText: 'sacerdote de prova' }).click()
   await expect(page.getByRole('heading', { level: nivel, name: 'sacerdote de prova' })).toBeVisible()
   await expect(page.getByText('Verbete do SKC · a revisar')).toBeVisible()
@@ -106,14 +106,14 @@ test('o verbete do usuário completo: editar na hora, rtl no campo e na página,
 
   // 4. A busca dobrada do Glossário acha o árabe sem os sinais vocálicos (foco 5) e a forma em persa.
   for (const consulta of ['تجربة', 'آزمایشی']) {
-    await page.goto('#/glossario')
+    await page.goto('#/glossario?ver=az')
     await page.getByRole('searchbox', { name: 'Buscar no glossário' }).fill(consulta)
     const linhas = page.locator('a.lista-linha')
     await expect(linhas).toHaveCount(1)
     await expect(linhas.first()).toContainText('sacerdote de prova')
   }
   await foto(page, 'verbete-4-busca-arabe')
-  await page.goto('#/glossario?tipo=conceitos')
+  await page.goto('#/glossario?ver=az&tipo=conceitos')
   await expect(page.locator('a.lista-linha').filter({ hasText: 'sacerdote de prova' })).toHaveCount(1)
 
   // 5. O verbete dos livros mostra as outras línguas (other_forms).

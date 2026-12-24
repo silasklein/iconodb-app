@@ -83,13 +83,13 @@ test('editar a forma de um termo do livro: na leitura, na busca (nova e antiga),
   await expect(page.getByText('Conceito · aprovado')).toBeVisible()
   await expect(page.getByText('Aprovado por você')).toBeVisible()
   await foto(page, 'glo-4-aprovado')
-  await page.goto('#/glossario')
+  await page.goto('#/glossario?ver=az')
   const linha = page.locator('a.lista-linha[href^="#/verbete/GL-900007"]')
   await expect(linha).toContainText('cria de leão')
   await expect(linha.getByRole('img', { name: 'aprovado' })).toBeVisible()
   await semRolagemHorizontal(page, 'o glossário com a ✓')
   await foto(page, 'glo-4-lista-com-check', linha)
-  await page.goto('#/glossario?revisar=1')
+  await page.goto('#/glossario?ver=az&revisar=1')
   await expect(page.locator('a.lista-linha[href^="#/verbete/GL-900001"]')).toHaveCount(0) // aprovado no pacote
   await expect(page.locator('a.lista-linha[href^="#/verbete/GL-900007"]')).toHaveCount(0)
 
@@ -138,7 +138,7 @@ test('a hipótese SKC na página do verbete do livro, e dois termos do usuário 
   await foto(page, 'glo-5-verbete-do-livro-com-skc', skc)
 
   // Renomear um dos termos do usuário para a forma do outro: os dois ficam "possível duplicado" em "a revisar".
-  await page.goto('#/glossario?revisar=1')
+  await page.goto('#/glossario?ver=az&revisar=1')
   const irmao = page.locator('a.lista-linha').filter({ hasText: 'termo irmão do teste' })
   await irmao.click()
   const forma = page.getByRole('textbox', { name: 'Forma em português' })
@@ -147,7 +147,7 @@ test('a hipótese SKC na página do verbete do livro, e dois termos do usuário 
   await forma.press('Tab')
   await expect(page.getByRole('note', { name: 'Possível duplicado' })).toBeVisible()
   await foto(page, 'glo-6-duplicado-no-verbete')
-  await page.goto('#/glossario?revisar=1')
+  await page.goto('#/glossario?ver=az&revisar=1')
   const duplicadas = page.locator('a.lista-linha').filter({ hasText: 'possível duplicado' })
   await expect(duplicadas).toHaveCount(2)
   await expect(duplicadas.first()).toContainText('SKC')
@@ -170,6 +170,7 @@ test('a hipótese SKC na página do verbete do livro, e dois termos do usuário 
   await foto(page, 'glo-6-excluido-na-lista')
   await aviso.getByRole('button', { name: 'Restaurar o verbete' }).click()
   await expect(aviso).toHaveCount(0)
+  await page.goto('#/glossario?ver=az') // a lista a que se volta é a das facetas, sem estas marcas
   await expect(page.locator('a.lista-linha').filter({ hasText: 'possível duplicado' })).toHaveCount(2)
 })
 

@@ -27,6 +27,11 @@ const rolagem = (page: Page) =>
  * chegasse mudaria o fim).
  */
 async function rolarAteOFim(page: Page): Promise<number> {
+  // a página inteira primeiro: o verbete abre depressa, e o que chega depois (as imagens, os relacionados) ainda muda a altura
+  await page.evaluate(async () => {
+    const altura = () => (document.querySelector('.lista-principal') ?? document.documentElement).scrollHeight
+    for (let parada = 0, antes = altura(); parada < 8; parada = altura() === antes ? parada + 1 : 0, antes = altura()) await new Promise((ok) => setTimeout(ok, 100))
+  })
   await expect
     .poll(
       () =>
@@ -95,7 +100,7 @@ test('do verbete à hipótese no objeto, e o «‹ Verbete: …» volta ao verbe
   const volta = await conferirVolta(page, `Verbete: ${nome}`)
 
   await volta.click()
-  await expect(page).toHaveURL(/#\/verbete\/GL-900001$/)
+  await expect(page).toHaveURL(/#\/verbete\/GL-900001(\?ver=az)?$/)
   await expect(page.locator('.detalhe-titulo').first()).toHaveText(nome)
   await expect.poll(() => rolagem(page)).toBe(antes)
   // voltou no histórico (o objeto ficou adiante), não empilhou o verbete de novo
@@ -156,9 +161,9 @@ test('a origem atrás no histórico: recarregar e «→» ainda voltam por ele; 
   await entrar(page)
   // O verbete aberto pelo app (o `goto` de um endereço não passa pelo roteador e deixa a entrada sem posição): assim o «‹»
   // compara a posição da origem com a de agora, em vez do voltar de sempre.
-  await page.goto('#/glossario')
-  await page.locator('a[href="#/verbete/GL-900001"]').first().click()
-  await expect(page).toHaveURL(/#\/verbete\/GL-900001$/)
+  await page.goto('#/glossario?ver=az')
+  await page.locator('a[href^="#/verbete/GL-900001"]').first().click()
+  await expect(page).toHaveURL(/#\/verbete\/GL-900001(\?ver=az)?$/)
   expect(await page.evaluate(() => typeof (history.state as { idx?: unknown } | null)?.idx), 'a entrada do verbete tem posição').toBe('number')
   const linha = page.getByRole('region', { name: 'Hipóteses com este termo' }).locator('a.hipotese-linha[href*="hipotese=HY-900001"]')
   await expect(linha).toBeVisible()
@@ -188,7 +193,7 @@ test('a origem atrás no histórico: recarregar e «→» ainda voltam por ele; 
   await expect(page).toHaveURL(/#\/item\/CA00002$/)
   await expect(volta()).toBeVisible()
   await volta().click()
-  await expect(page).toHaveURL(/#\/verbete\/GL-900001$/)
+  await expect(page).toHaveURL(/#\/verbete\/GL-900001(\?ver=az)?$/)
   await expect.poll(() => rolagem(page)).toBe(antes)
   expect(await page.evaluate(() => history.length), 'voltou no histórico, sem empilhar').toBe(entradas + 1)
 
@@ -197,7 +202,7 @@ test('a origem atrás no histórico: recarregar e «→» ainda voltam por ele; 
   await page.evaluate(() => history.pushState({ ...history.state, idx: (history.state as { idx: number }).idx + 1 }, '', location.href))
   const depois = await page.evaluate(() => history.length)
   await volta().click()
-  await expect(page).toHaveURL(/#\/verbete\/GL-900001$/)
+  await expect(page).toHaveURL(/#\/verbete\/GL-900001(\?ver=az)?$/)
   await expect(page.locator('.detalhe-titulo').first()).toHaveText(nome)
   expect(await page.evaluate(() => history.length), 'não empilhou o verbete').toBe(depois)
 })

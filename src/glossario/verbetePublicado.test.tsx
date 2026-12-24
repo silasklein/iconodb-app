@@ -137,7 +137,7 @@ describe('M1: o filtro do Glossário acha um verbete dos livros pelo árabe, pel
     ['o árabe', 'تميمة'],
     ['o hebraico', 'קמע'],
   ])('%s', async (_, consulta) => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linhas()).toContain('/verbete/GL-900010'))
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar no glossário' }), consulta)
     await waitFor(() => expect(linhas()).toEqual(['/verbete/GL-900010']))

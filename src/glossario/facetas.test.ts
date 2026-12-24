@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FacetaDoGlossario } from '../banco/tipos'
 import { arvoreDe, caminhoAte, gruposPorFaceta, type NoDaLista } from './facetas'
 
-const no = (id: string, objetos: number, extra: Partial<NoDaLista> = {}): NoDaLista => ({ id, rotulo: id, objetos, ...extra })
+const no = (id: string, _objetos: number, extra: Partial<NoDaLista> = {}): NoDaLista => ({ id, rotulo: id, ...extra })
 
 const FACETAS: FacetaDoGlossario[] = [
   { codigo: 'seres', rotulo: 'Seres', pai: null, ordem: 0 },

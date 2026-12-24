@@ -2,7 +2,7 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 're
 import { mostrarNaLista } from '../ui/mostrarNaLista'
 import { Link, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { lerPaineis } from '../app/rolagem'
-import { facetasDoGlossario, verbetes, type VerbeteDaLista } from '../banco/consultas'
+import { facetasDoGlossario, objetosDosVerbetes, verbetesSemContagem, type VerbeteDaLista } from '../banco/consultas'
 import { tabelaDoPacote, type FoldTabela } from '../busca/fold'
 import { useMesclasDoGlossario, type MesclasDoGlossario } from '../glossario/mesclas'
 import { useDuplicadosDoGlossario, useFormasEmUso, useObjetosPorVerbeteSkc, useEdicoesDosVerbetes, useTesauroDoUsuario, useVerbeteSkc, useVerbetesSkc } from '../glossario/doUsuario'
@@ -38,7 +38,8 @@ const TIPOS = [
 
 /**
  * As vistas da lista (facetas do glossário, 18/12/2026): em ordem alfabética, por facetas (o tipo de coisa que o termo nomeia)
- * ou pela hierarquia (termo mais amplo e mais específicos). O valor de ?ver= (A–Z não aparece no endereço).
+ * ou pela hierarquia (termo mais amplo e mais específicos). O valor de ?ver=. A página abre em «Facetas» (pedido do usuário,
+ * 24/12/2026), que por isso não aparece no endereço.
  */
 const VISTAS = [
   { valor: 'az', rotulo: 'A–Z' },
@@ -46,6 +47,7 @@ const VISTAS = [
   { valor: 'hierarquia', rotulo: 'Hierarquia' },
 ] as const
 type Vista = (typeof VISTAS)[number]['valor']
+const VISTA_DE_ABERTURA: Vista = 'facetas'
 
 const plural = (n: number, um: string, varios: string) => `${numeroPtBr(n)} ${n === 1 ? um : varios}`
 
@@ -54,8 +56,10 @@ const plural = (n: number, um: string, varios: string) => `${numeroPtBr(n)} ${n 
  * objetos com hipótese SKC nele). Tarefa 12 (bloco 3): o tipo do verbete do usuário é o que a pessoa deu (sem ele, só em
  * "Todos"), e as formas dele em outras línguas e as variantes entram no filtro.
  */
-type VerbeteNaLista = Omit<VerbeteDaLista, 'tipo'> & {
+type VerbeteNaLista = Omit<VerbeteDaLista, 'tipo' | 'objetos'> & {
   tipo: VerbeteDaLista['tipo'] | null
+  /** Quantos objetos; null enquanto não se contou (a contagem demora, e só a ordem alfabética a mostra). */
+  objetos: number | null
   skc: boolean
   /** A forma de antes, quando a pessoa mudou a forma em uso (Tarefa 11): não aparece, mas o filtro da lista a acha. */
   antes?: string | null
@@ -72,9 +76,9 @@ const indexarVerbetes = (lista: readonly VerbeteNaLista[], tabela: FoldTabela) =
   )
 
 async function carregar() {
-  const [lista, tabela] = await Promise.all([verbetes(), tabelaDoPacote()])
+  const [lista, tabela] = await Promise.all([verbetesSemContagem(), tabelaDoPacote()])
   const entradas = indexarVerbetes(
-    lista.map((v) => ({ ...v, skc: false })),
+    lista.map((v) => ({ ...v, objetos: null, skc: false })),
     tabela,
   )
   return { entradas, tabela }
@@ -97,7 +101,7 @@ function comAsMesclas(entradas: readonly Entrada<VerbeteNaLista>[], mesclas: Mes
     }
     refazer.push({
       ...e.item,
-      objetos: absorvidos.reduce((n, a) => n + a.objetos, e.item.objetos),
+      objetos: e.item.objetos === null ? null : absorvidos.reduce((n, a) => n + (a.objetos ?? 0), e.item.objetos),
       formas: [...(e.item.formas ?? []), ...absorvidos.flatMap((a) => [a.pt, a.antes, a.de, a.en, ...(a.formas ?? [])].filter((x): x is string => !!x))],
     })
   }
@@ -154,7 +158,7 @@ const LinhaDoVerbete = memo(function LinhaDoVerbete({ v, duplicado, atual, busca
           )
         )}
       </span>
-      <Contagem n={v.objetos} um="objeto" varios="objetos" />
+      {v.objetos !== null && <Contagem n={v.objetos} um="objeto" varios="objetos" />}
     </Link>
   )
 })
@@ -176,12 +180,21 @@ export function Glossario() {
   const revisar = params.get('revisar') === '1'
   const cargaDasFacetas = useCarregar(facetasDoGlossario)
   const facetas = cargaDasFacetas.fase === 'ok' ? cargaDasFacetas.dados : []
-  const pedida = (params.get('ver') ?? 'az') as Vista
+  /** A vista escolhida (?ver=), que acompanha os endereços da lista e dos verbetes; sem ela, a de abertura. */
+  const ver = params.get('ver')
+  const pedida = (ver ?? VISTA_DE_ABERTURA) as Vista
   // «Facetas» só num pacote que as tem; num pacote de antes, a vista pedida vira a ordem alfabética.
-  const vista: Vista = pedida === 'hierarquia' || (pedida === 'facetas' && facetas.length > 0) ? pedida : 'az'
+  const temFacetas = facetas.length > 0 || cargaDasFacetas.fase === 'carregando'
+  const vista: Vista = pedida === 'hierarquia' || (pedida === 'facetas' && temFacetas) ? pedida : 'az'
   const [texto, setTexto] = useFiltroNaUrl()
   const consulta = useDeferredValue(texto)
   const carga = useCarregar(carregar)
+  // Quantos objetos tem cada verbete: segundos no telefone, por isso só depois da lista e só para a vista que mostra o número.
+  const mostraObjetos = vista === 'az' || consulta.trim() !== ''
+  const [contar, setContar] = useState(false)
+  if (mostraObjetos && !contar && carga.fase === 'ok') setContar(true)
+  const contagem = useCarregar(async () => (contar ? objetosDosVerbetes() : null), contar ? 'contar' : '')
+  const objetosPorVerbete = contagem.fase === 'ok' ? contagem.dados : null
   const rolagem = useRef<HTMLDivElement>(null)
   const doUsuario = useVerbetesSkc()
   const objetosDoUsuario = useObjetosPorVerbeteSkc()
@@ -214,12 +227,16 @@ export function Glossario() {
     const p = new URLSearchParams()
     if (tipo) p.set('tipo', tipo.valor)
     if (revisar) p.set('revisar', '1')
-    if (vista !== 'az') p.set('ver', vista)
+    if (ver) p.set('ver', ver)
     const s = p.toString()
     return s ? `?${s}` : ''
-  }, [tipo, revisar, vista])
+  }, [tipo, revisar, ver])
 
-  const doPacote = carga.fase === 'ok' ? carga.dados : null
+  const daCarga = carga.fase === 'ok' ? carga.dados : null
+  const doPacote = useMemo(
+    () => daCarga && (objetosPorVerbete ? { ...daCarga, entradas: daCarga.entradas.map((e) => ({ ...e, item: { ...e.item, objetos: objetosPorVerbete.get(e.item.id) ?? 0 } })) } : daCarga),
+    [daCarga, objetosPorVerbete],
+  )
   const dados = useMemo(() => {
     if (!doPacote) return null
     // O que a pessoa fez nos verbetes do livro (Tarefa 11): a forma em uso no lugar do nome e o estado que ela deu. As linhas
@@ -235,7 +252,7 @@ export function Glossario() {
           pt: nova ?? e.item.pt,
           antes: nova !== undefined ? e.item.pt : null,
           status: situacaoDoVerbete(edicoes.get(e.item.id) ?? null, e.item.pt ?? e.item.de ?? e.item.id, e.item.status).status,
-          objetos: e.item.objetos + (objetosDoUsuario.get(e.item.id) ?? 0),
+          objetos: e.item.objetos === null ? null : e.item.objetos + (objetosDoUsuario.get(e.item.id) ?? 0),
         }
       }),
       doPacote.tabela,
@@ -274,7 +291,6 @@ export function Glossario() {
         ? dosFiltros.map((e) => ({
             id: e.item.id,
             rotulo: e.item.pt ?? e.item.de ?? e.item.id,
-            objetos: e.item.objetos,
             faceta: tesauro.facetas.get(e.item.id) ?? e.item.faceta,
             pai: tesauro.pais.get(e.item.id) ?? e.item.pai,
             relacao: tesauro.relacoes.get(e.item.id) ?? e.item.relacao,
@@ -297,9 +313,12 @@ export function Glossario() {
   const letras = useMemo(() => agrupar(visiveis.slice(janela.inicio, janela.fim), (e) => inicialDe(e.ordem)), [visiveis, janela.inicio, janela.fim])
 
   // No computador, abrir um verbete por link direto (ou pela Busca) leva a lista até ele.
+  // Na árvore, o caminho até ele abre-se neste mesmo desenho; por isso, no quadro seguinte.
   useEffect(() => {
-    if (computador && id) mostrarNaLista(rolagem.current?.querySelector('[data-atual]'))
-  }, [computador, id, dados])
+    if (!computador || !id) return
+    const quadro = requestAnimationFrame(() => mostrarNaLista(rolagem.current?.querySelector('[data-atual]')))
+    return () => cancelAnimationFrame(quadro)
+  }, [computador, id, dados, facetas.length])
 
   const mudar = (mudanca: Record<string, string | null>) =>
     setParams(
@@ -356,7 +375,7 @@ export function Glossario() {
       </div>
 
       <nav aria-label="Tipos" className="lista-abas">
-        <Link className="hit" replace to={{ pathname, search: [revisar ? 'revisar=1' : '', vista !== 'az' ? `ver=${vista}` : ''].filter(Boolean).join('&').replace(/^(?=.)/, '?') }} aria-current={tipo === null ? 'page' : undefined}>
+        <Link className="hit" replace to={{ pathname, search: [revisar ? 'revisar=1' : '', ver ? `ver=${ver}` : ''].filter(Boolean).join('&').replace(/^(?=.)/, '?') }} aria-current={tipo === null ? 'page' : undefined}>
           Todos
         </Link>
         {TIPOS.map((t) => (
@@ -364,7 +383,7 @@ export function Glossario() {
             key={t.valor}
             className="hit"
             replace
-            to={{ pathname, search: `?tipo=${encodeURIComponent(t.valor)}${revisar ? '&revisar=1' : ''}${vista !== 'az' ? `&ver=${vista}` : ''}` }}
+            to={{ pathname, search: `?tipo=${encodeURIComponent(t.valor)}${revisar ? '&revisar=1' : ''}${ver ? `&ver=${ver}` : ''}` }}
             aria-current={tipo === t ? 'page' : undefined}
           >
             {t.rotulo}
@@ -373,8 +392,8 @@ export function Glossario() {
       </nav>
 
       <div role="group" aria-label="Ver o glossário por" className="glossario-vista">
-        {VISTAS.filter((v) => v.valor !== 'facetas' || facetas.length > 0).map((v) => (
-          <button key={v.valor} type="button" aria-pressed={vista === v.valor} onClick={() => mudar({ ver: v.valor === 'az' ? null : v.valor })}>
+        {VISTAS.filter((v) => v.valor !== 'facetas' || temFacetas).map((v) => (
+          <button key={v.valor} type="button" aria-pressed={vista === v.valor} onClick={() => mudar({ ver: v.valor === VISTA_DE_ABERTURA ? null : v.valor })}>
             {v.rotulo}
           </button>
         ))}
@@ -398,7 +417,7 @@ export function Glossario() {
       {carga.fase === 'carregando' && <Espera />}
       {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
       {dados && visiveis.length === 0 && <p className="lista-vazia">Nenhum verbete encontrado.</p>}
-      {dados && emArvore && visiveis.length > 0 && vista === 'facetas' && <GlossarioPorFacetas nos={nos} facetas={facetas} atual={id} busca={busca} />}
+      {dados && emArvore && visiveis.length > 0 && vista === 'facetas' && facetas.length > 0 && <GlossarioPorFacetas nos={nos} facetas={facetas} atual={id} busca={busca} />}
       {dados && emArvore && visiveis.length > 0 && vista === 'hierarquia' && <GlossarioPorHierarquia nos={nos} atual={id} busca={busca} />}
       {dados && !emArvore && visiveis.length > 0 && (
         <div className="lista-letras lista-janela" onFocus={janela.aoFocar}>

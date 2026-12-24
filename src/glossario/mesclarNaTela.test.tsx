@@ -45,10 +45,10 @@ describe('a lista do Glossário', () => {
 
   it('o que saiu some; o que fica soma os objetos e é achado pelas formas do que saiu', async () => {
     await mesclar()
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linha('GL-900002')).not.toBeNull())
     expect(linha('GL-900008')).toBeNull()
-    expect(linha('GL-900002')!).toHaveTextContent(/2 objetos$/)
+    await waitFor(() => expect(linha('GL-900002')!).toHaveTextContent(/2 objetos$/))
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar no glossário' }), 'Probestern')
     await waitFor(() => expect(linha('GL-900001')).toBeNull())
     expect(linha('GL-900002')).not.toBeNull()
@@ -58,9 +58,9 @@ describe('a lista do Glossário', () => {
   it('desfeita a mescla, os dois voltam como antes', async () => {
     await mesclar()
     await desfazer()
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linha('GL-900008')).not.toBeNull())
-    expect(linha('GL-900002')!).toHaveTextContent(/1 objeto$/)
+    await waitFor(() => expect(linha('GL-900002')!).toHaveTextContent(/1 objeto$/))
   })
 })
 

@@ -121,7 +121,7 @@ test('um pacote que esta versão não abre (outro schema): nada no Início; «Pr
   const manifesto = JSON.parse(readFileSync(join(raiz, 'manifest.json'), 'utf8')) as { schema: number }
   manifesto.schema = 99
   dropbox.pacoteTrocado.set('nucleo/manifest.json', Buffer.from(JSON.stringify(manifesto)))
-  await page.goto('#/glossario')
+  await page.goto('#/glossario?ver=az')
   await page.goto('./')
   await expect(verbetes(page)).toHaveText('10')
   await expect.poll(() => manifestos(dropbox)).toBe(2)

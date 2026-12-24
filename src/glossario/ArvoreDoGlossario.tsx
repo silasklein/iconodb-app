@@ -4,7 +4,7 @@ import type { FacetaDoGlossario } from '../banco/tipos'
 import { Icon } from '../ui/Icon'
 import { useSanfona } from '../ui/sanfonas'
 import { numeroPtBr } from '../ui/numero'
-import { arvoreDe, caminhoAte, gruposPorFaceta, type Arvore, type NoDaLista } from './facetas'
+import { arvoreDe, caminhoAte, estaNaArvore, gruposPorFaceta, type Arvore, type NoDaLista } from './facetas'
 import './ArvoreDoGlossario.css'
 
 /** Quantas raízes e quantos filhos de cada nó aparecem antes de «e mais N». */
@@ -31,6 +31,7 @@ export function GlossarioPorFacetas({ nos, facetas, atual, busca }: { nos: reado
   const { grupos, semFaceta } = useMemo(() => gruposPorFaceta(nos, facetas), [nos, facetas])
   const no = useMemo(() => new Map(nos.map((x) => [x.id, x] as const)), [nos])
   const comum = { no, atual, busca }
+  const tem = (arvore: Arvore) => atual !== undefined && estaNaArvore(arvore, atual)
   return (
     <div className="arvore-glossario">
       <div className="arvore-cabeca">
@@ -39,16 +40,16 @@ export function GlossarioPorFacetas({ nos, facetas, atual, busca }: { nos: reado
       </div>
       {/* só as facetas com termos na lista de agora (o tipo e «a revisar» filtram) */}
       {grupos.filter((g) => g.termos > 0).map((g) => (
-        <GrupoSanfona key={g.codigo} id={`glossario:faceta:${g.codigo}`} rotulo={g.rotulo} termos={g.termos} nivel={0}>
+        <GrupoSanfona key={g.codigo} id={`glossario:faceta:${g.codigo}`} rotulo={g.rotulo} termos={g.termos} nivel={0} revelar={[g.arvore, ...g.subfacetas.map((sf) => sf.arvore)].some(tem) ? atual : undefined}>
           {g.subfacetas.filter((sf) => sf.arvore.termos > 0).map((sf) => (
-            <GrupoSanfona key={sf.codigo} id={`glossario:faceta:${sf.codigo}`} rotulo={sf.rotulo} termos={sf.arvore.termos} nivel={1}>
+            <GrupoSanfona key={sf.codigo} id={`glossario:faceta:${sf.codigo}`} rotulo={sf.rotulo} termos={sf.arvore.termos} nivel={1} revelar={tem(sf.arvore) ? atual : undefined}>
               <ArvoreDeTermos arvore={sf.arvore} nivel={1} {...comum} />
             </GrupoSanfona>
           ))}
           {/* os termos da faceta sem subfaceta: numa sanfona própria quando a faceta tem subfacetas, para não parecerem da última */}
           {g.arvore.termos > 0 &&
             (g.subfacetas.some((sf) => sf.arvore.termos > 0) ? (
-              <GrupoSanfona id={`glossario:faceta:${g.codigo}:outros`} rotulo={`outros termos de ${g.rotulo}`} termos={g.arvore.termos} nivel={1}>
+              <GrupoSanfona id={`glossario:faceta:${g.codigo}:outros`} rotulo={`outros termos de ${g.rotulo}`} termos={g.arvore.termos} nivel={1} revelar={tem(g.arvore) ? atual : undefined}>
                 <ArvoreDeTermos arvore={g.arvore} nivel={1} {...comum} />
               </GrupoSanfona>
             ) : (
@@ -57,7 +58,7 @@ export function GlossarioPorFacetas({ nos, facetas, atual, busca }: { nos: reado
         </GrupoSanfona>
       ))}
       {semFaceta.termos > 0 && (
-        <GrupoSanfona id="glossario:faceta:sem" rotulo="Sem faceta (a classificar)" termos={semFaceta.termos} nivel={0} apagado>
+        <GrupoSanfona id="glossario:faceta:sem" rotulo="Sem faceta (a classificar)" termos={semFaceta.termos} nivel={0} apagado revelar={tem(semFaceta) ? atual : undefined}>
           <ArvoreDeTermos arvore={semFaceta} nivel={0} {...comum} />
         </GrupoSanfona>
       )}
@@ -80,8 +81,16 @@ export function GlossarioPorHierarquia({ nos, atual, busca }: { nos: readonly No
   )
 }
 
-function GrupoSanfona({ id, rotulo, termos, nivel, apagado, children }: { id: string; rotulo: string; termos: number; nivel: number; apagado?: boolean; children: React.ReactNode }) {
-  const [aberta, alternar] = useSanfona(id, false)
+/** `revelar`: o verbete aberto à direita, quando está neste grupo. O grupo dele abre-se sem mudar a escolha guardada; fechado à mão, fica fechado. */
+function GrupoSanfona({ id, rotulo, termos, nivel, apagado, revelar, children }: { id: string; rotulo: string; termos: number; nivel: number; apagado?: boolean; revelar?: string; children: React.ReactNode }) {
+  const [guardada, alternarGuardada] = useSanfona(id, false)
+  const [fechadoEm, setFechadoEm] = useState<string | null>(null)
+  const revelada = revelar !== undefined && fechadoEm !== revelar
+  const aberta = guardada || revelada
+  const alternar = () => {
+    if (aberta && revelada) setFechadoEm(revelar)
+    if (guardada || !aberta) alternarGuardada()
+  }
   const corpo = `${id}:corpo`
   return (
     <section className="arvore-grupo" data-nivel={nivel} aria-label={rotulo}>

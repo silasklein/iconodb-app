@@ -154,7 +154,7 @@ test('voltando (POP) a uma obra com a lista rolada: a lista volta à mesma posi�
   const ondeEstava = (await painel(page).locator(`a[href="${visivel}"]`).boundingBox())!.y
 
   // outra tela, e o Voltar do navegador
-  await page.goto('#/glossario')
+  await page.goto('#/glossario?ver=az')
   await expect(page.getByRole('heading', { level: 1, name: 'Glossário' })).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`${visivel.replace(/[?]/g, '\\?')}$`))

@@ -49,7 +49,7 @@ const linha = (id: string) => linhas().find((a) => a.getAttribute('href')?.start
 
 describe('o verbete do usuário no Glossário', () => {
   it('aparece na ordem, com a marca SKC, "a revisar" e a contagem de objetos; os dois "iguais" aparecem; o excluído não', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await screen.findAllByRole('link', { name: /leão-de-teste/ })
     await waitFor(() => expect(linha('GL-aaaaaaaa-1')).toBeDefined())
     expect(linhas()).toHaveLength(13) // com o GL-900010, publicado da camada do usuário (Tarefa 16)
@@ -67,18 +67,18 @@ describe('o verbete do usuário no Glossário', () => {
   })
 
   it('"a revisar" lista os dois; as abas de tipo, não (o verbete do usuário ainda não tem tipo)', async () => {
-    const r = renderizarRota('/glossario?revisar=1')
+    const r = renderizarRota('/glossario?ver=az&revisar=1')
     await waitFor(() => expect(linha('GL-aaaaaaaa-1')).toBeDefined())
     expect(linha('GL-bbbbbbbb-1')).toBeDefined()
     expect(linha('GL-aaaaaaaa-2')).toBeDefined()
     r.unmount()
-    renderizarRota('/glossario?tipo=conceitos')
+    renderizarRota('/glossario?ver=az&tipo=conceitos')
     await screen.findAllByRole('link', { name: /leão-de-teste/ })
     expect(linhas().some((x) => x.getAttribute('href')?.includes('GL-aaaaaaaa'))).toBe(false)
   })
 
   it('o filtro da lista acha o verbete do usuário sem acento e sem caixa', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linha('GL-aaaaaaaa-1')).toBeDefined())
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar no glossário' }), 'TERMO NOVO')
     await waitFor(() => expect(linhas().map((x) => x.getAttribute('href')?.split('?')[0])).toEqual(['/verbete/GL-aaaaaaaa-1', '/verbete/GL-bbbbbbbb-1']))
@@ -109,7 +109,7 @@ describe('a página do verbete do usuário (/verbete/<id>)', () => {
 
   it('computador: no painel ao lado da lista; sem hipótese viva, diz que não há', async () => {
     instalarMatchMedia(1280)
-    renderizarRota('/verbete/GL-aaaaaaaa-2')
+    renderizarRota('/verbete/GL-aaaaaaaa-2?ver=az')
     expect(await screen.findByRole('heading', { level: 2, name: 'zebu-de-teste' })).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Hipóteses com este termo' })).getByText('Nenhuma hipótese com este termo.')).toBeInTheDocument()
     expect(linha('GL-aaaaaaaa-2')).toHaveAttribute('aria-current', 'page')

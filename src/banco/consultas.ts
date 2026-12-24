@@ -73,7 +73,7 @@ export {
   type TermoMaisEspecifico,
   termosMaisEspecificos,
   verbete,
-  verbetes,
+  objetosDosVerbetes, verbetes, verbetesSemContagem,
 } from './consultas/glossario'
 export { livrosNaBibliografia, objetosDasObrasComLigados, obra, obras } from './consultas/obras'
 export {

@@ -234,7 +234,7 @@ describe('useRestaurarRolagem no app: lista longa → detalhe → voltar', () =>
 
   it('o Glossário volta à posição de onde se abriu o verbete', async () => {
     render(
-      <MemoryRouter initialEntries={['/glossario']}>
+      <MemoryRouter initialEntries={['/glossario?ver=az']}>
         <Captura />
         <AppRoutes />
       </MemoryRouter>,

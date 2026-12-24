@@ -15,10 +15,10 @@ const facetas: FacetaDoGlossario[] = [
   { codigo: 'objetos', rotulo: 'Objetos', pai: null, ordem: 3 },
 ]
 const nos: NoDaLista[] = [
-  { id: 'GL-1', rotulo: 'leão', objetos: 3, faceta: 'seres.animais' },
-  { id: 'GL-2', rotulo: 'figura', objetos: 2, faceta: 'seres' },
-  { id: 'GL-3', rotulo: 'figura caminhando', objetos: 1, faceta: 'seres', pai: 'GL-2' },
-  { id: 'GL-4', rotulo: 'vaso', objetos: 1, faceta: 'objetos' },
+  { id: 'GL-1', rotulo: 'leão', faceta: 'seres.animais' },
+  { id: 'GL-2', rotulo: 'figura', faceta: 'seres' },
+  { id: 'GL-3', rotulo: 'figura caminhando', faceta: 'seres', pai: 'GL-2' },
+  { id: 'GL-4', rotulo: 'vaso', faceta: 'objetos' },
 ]
 const termos = () => Array.from(document.querySelectorAll<HTMLAnchorElement>('a.arvore-termo')).map((a) => a.textContent)
 

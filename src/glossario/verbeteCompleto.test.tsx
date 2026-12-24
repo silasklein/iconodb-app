@@ -275,19 +275,19 @@ describe('a busca dobrada do Glossário acha as formas do verbete do usuário (f
     ['o hebraico sem os pontos', 'מנורת נסיון'],
     ['a forma em outra língua', 'آزمایشی'],
   ])('%s', async (_, consulta) => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linhas()).toContain(`/verbete/${DE_BUSCA}`))
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar no glossário' }), consulta)
     await waitFor(() => expect(linhas()).toEqual([`/verbete/${DE_BUSCA}`]))
   })
 
   it('as outras línguas e as variantes também; o tipo dado põe o verbete na aba dele', async () => {
-    const r = renderizarRota('/glossario')
+    const r = renderizarRota('/glossario?ver=az')
     await waitFor(() => expect(linhas()).toContain(`/verbete/${COMPLETO}`))
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar no glossário' }), 'pretre dessai')
     await waitFor(() => expect(linhas()).toEqual([`/verbete/${COMPLETO}`]))
     r.unmount()
-    renderizarRota('/glossario?tipo=tecnicos')
+    renderizarRota('/glossario?ver=az&tipo=tecnicos')
     await waitFor(() => expect(linhas()).toContain(`/verbete/${DE_BUSCA}`))
     expect(linhas()).not.toContain(`/verbete/${COMPLETO}`)
   })
@@ -312,7 +312,7 @@ describe('o verbete dos livros mostra as outras línguas (other_forms)', () => {
 describe('no computador', () => {
   it('a edição fica no painel e não passa para outro verbete', async () => {
     instalarMatchMedia(1280)
-    renderizarRota(`/verbete/${COMPLETO}`)
+    renderizarRota(`/verbete/${COMPLETO}?ver=az`)
     await screen.findByRole('heading', { level: 2, name: 'sacerdote de prova' })
     await userEvent.click(screen.getByRole('button', { name: 'Editar os dados' }))
     expect(screen.getByLabelText('Alemão')).toHaveValue('Prüfpriester')

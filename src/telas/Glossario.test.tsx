@@ -21,15 +21,16 @@ const nomes = () => linhas().map((a) => a.querySelector('.glossario-pt')?.textCo
 
 describe('Glossário (celular)', () => {
   it('lista os verbetes em ordem alfabética, por letra, com o link, o alemão e a contagem de objetos', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     expect(screen.getByRole('heading', { level: 1, name: 'Glossário' })).toBeInTheDocument()
     await screen.findAllByRole('link', { name: /leão-de-teste/ })
     expect(linhas()).toHaveLength(10)
     expect(nomes()).toEqual((await verbetes()).map((v) => v.pt))
     const leao = linha('GL-900001')
-    expect(leao).toHaveAttribute('href', '/verbete/GL-900001')
+    expect(leao).toHaveAttribute('href', '/verbete/GL-900001?ver=az')
     expect(within(leao).getByText('Testlöwe')).toBeInTheDocument()
-    expect(within(leao).getByText('2')).toBeInTheDocument()
+    // a contagem chega depois da lista
+    expect(await within(leao).findByText('2')).toBeInTheDocument()
     // um cabeçalho por letra, em ordem
     const letras = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(letras).toEqual([...letras].sort((a, b) => a.localeCompare(b, 'pt')))
@@ -37,14 +38,14 @@ describe('Glossário (celular)', () => {
   })
 
   it('resume o total e quantos estão aprovados', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     const aprovados = (await verbetes()).filter((v) => v.status === 'approved').length
     // 10: com o GL-900010, publicado da camada do usuário (Tarefa 16)
     expect(await screen.findByText(`10 verbetes · ${aprovados} aprovados`)).toBeInTheDocument()
   })
 
   it('as abas são só por tipo (Todos, Conceitos, Nomes, Técnicos), sem aba de estado', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     const abas = screen.getByRole('navigation', { name: 'Tipos' })
     expect(within(abas).getAllByRole('link').map((a) => a.textContent)).toEqual(['Todos', 'Conceitos', 'Nomes', 'Técnicos'])
     expect(within(abas).getByRole('link', { name: 'Todos' })).toHaveAttribute('aria-current', 'page')
@@ -58,12 +59,12 @@ describe('Glossário (celular)', () => {
   })
 
   it('o tipo vem do endereço (?tipo=nomes)', async () => {
-    renderizarRota('/glossario?tipo=nomes')
+    renderizarRota('/glossario?ver=az&tipo=nomes')
     await waitFor(() => expect(linhas()).toHaveLength(2))
   })
 
   it('"a revisar" fica no ícone de filtro (liga e desliga) e mostra a etiqueta do filtro', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     const filtro = await screen.findByRole('button', { name: /Filtrar verbetes por estado/ })
     expect(filtro).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByRole('link', { name: 'A revisar' })).not.toBeInTheDocument()
@@ -80,7 +81,7 @@ describe('Glossário (celular)', () => {
   })
 
   it('a marca ✓ aparece só nos aprovados', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await screen.findAllByRole('link', { name: /leão-de-teste/ })
     const todos = await verbetes()
     expect(screen.getAllByRole('img', { name: 'aprovado' })).toHaveLength(todos.filter((v) => v.status === 'approved').length)
@@ -89,7 +90,7 @@ describe('Glossário (celular)', () => {
   })
 
   it('o filtro de texto usa a dobra do pacote: "mahtes" acha "Maḥteṣ", "testlowe" acha "Testlöwe"; sem acerto, avisa', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     const campo = await screen.findByRole('searchbox', { name: 'Buscar no glossário' })
     await userEvent.type(campo, 'mahtes')
     await waitFor(() => expect(nomes()).toEqual(['Maḥteṣ Teste']))
@@ -107,18 +108,18 @@ describe('Glossário (celular)', () => {
   })
 
   it('uma linha leva ao verbete, que no celular ocupa a tela (sem a lista) e volta ao glossário', async () => {
-    renderizarRota('/glossario?tipo=nomes')
+    renderizarRota('/glossario?ver=az&tipo=nomes')
     await userEvent.click(await screen.findByRole('link', { name: /Tell Probe Teste/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Tell Probe Teste' })).toBeInTheDocument()
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Voltar ao glossário' })).toHaveAttribute('href', '#/glossario?tipo=nomes')
+    expect(screen.getByRole('link', { name: 'Voltar ao glossário' })).toHaveAttribute('href', '#/glossario?tipo=nomes&ver=az')
   })
 
   it('sem pacote no aparelho mostra o aviso, não uma lista vazia', async () => {
     // O motor responde "sem pacote", como o worker antes da primeira sincronização completa.
     usarMotor({ abrir: async () => ({ estado: 'sem-pacote' }), reabrir: async () => ({ estado: 'sem-pacote' }), executar: async () => [] })
     try {
-      renderizarRota('/glossario')
+      renderizarRota('/glossario?ver=az')
       expect(await screen.findByRole('alert')).toHaveTextContent('O banco ainda não está no aparelho.')
       expect(linhas()).toHaveLength(0)
     } finally {
@@ -131,14 +132,14 @@ describe('Glossário (computador): lista e detalhe na mesma tela', () => {
   beforeEach(() => instalarMatchMedia(1280))
 
   it('em /glossario o detalhe pede para escolher um verbete', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await screen.findAllByRole('link', { name: /leão-de-teste/ })
     expect(screen.getByRole('heading', { level: 1, name: 'Glossário' })).toBeInTheDocument()
     expect(screen.getByText('Escolha um verbete na lista.')).toBeInTheDocument()
   })
 
   it('em /verbete/:id a lista fica à esquerda com o verbete marcado e o detalhe à direita', async () => {
-    renderizarRota('/verbete/GL-900001')
+    renderizarRota('/verbete/GL-900001?ver=az')
     expect(await screen.findByRole('heading', { level: 2, name: 'leão-de-teste' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Glossário' })).toBeInTheDocument()
     expect(linhas()).toHaveLength(10)
@@ -148,7 +149,7 @@ describe('Glossário (computador): lista e detalhe na mesma tela', () => {
   })
 
   it('escolher outro verbete troca o detalhe sem remontar a lista: o texto do filtro e a rolagem ficam', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     const campo = await screen.findByRole('searchbox', { name: 'Buscar no glossário' })
     const lista = document.querySelector('.lista-rolagem') as HTMLElement
     await userEvent.type(campo, 'test')
@@ -167,7 +168,7 @@ describe('Glossário (computador): lista e detalhe na mesma tela', () => {
   })
 
   it('o tipo escolhido segue nos links (a lista não muda ao abrir um verbete)', async () => {
-    renderizarRota('/glossario?tipo=nomes')
+    renderizarRota('/glossario?ver=az&tipo=nomes')
     await userEvent.click(await screen.findByRole('link', { name: /Tell Probe Teste/ }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Tell Probe Teste' })).toBeInTheDocument()
     expect(screen.getByTestId('endereco')).toHaveTextContent('/verbete/GL-900005?tipo=nomes')
@@ -177,32 +178,32 @@ describe('Glossário (computador): lista e detalhe na mesma tela', () => {
 
 describe('Glossário: filtro de texto no endereço (?filtro=)', () => {
   it('o endereço traz o texto para o campo e para a lista', async () => {
-    renderizarRota('/glossario?filtro=mahtes')
+    renderizarRota('/glossario?ver=az&filtro=mahtes')
     expect(await screen.findByRole('searchbox', { name: 'Buscar no glossário' })).toHaveValue('mahtes')
     await waitFor(() => expect(nomes()).toEqual(['Maḥteṣ Teste']))
   })
 
   it('digitar grava ?filtro= (com replace) e limpar o tira', async () => {
-    renderizarRota('/glossario?tipo=nomes')
+    renderizarRota('/glossario?ver=az&tipo=nomes')
     const campo = await screen.findByRole('searchbox', { name: 'Buscar no glossário' })
     await userEvent.type(campo, 'tell')
-    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('/glossario?tipo=nomes&filtro=tell'))
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('/glossario?ver=az&tipo=nomes&filtro=tell'))
     await userEvent.clear(campo)
-    await waitFor(() => expect(screen.getByTestId('endereco').textContent).toBe('/glossario?tipo=nomes'))
+    await waitFor(() => expect(screen.getByTestId('endereco').textContent).toBe('/glossario?ver=az&tipo=nomes'))
   })
 
   it('"Limpar filtros" tira o tipo, o estado e o texto do endereço de uma vez', async () => {
-    renderizarRota('/glossario?tipo=conceitos&revisar=1&filtro=prova')
+    renderizarRota('/glossario?ver=az&tipo=conceitos&revisar=1&filtro=prova')
     await screen.findByRole('button', { name: 'Limpar filtros' })
     await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
-    await waitFor(() => expect(screen.getByTestId('endereco').textContent).toBe('/glossario'))
+    await waitFor(() => expect(screen.getByTestId('endereco').textContent).toBe('/glossario?ver=az'))
     expect(screen.getByRole('searchbox', { name: 'Buscar no glossário' })).toHaveValue('')
   })
 
   it('celular: abrir um verbete e voltar devolve o texto e a lista filtrada', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Buscar no glossário' }), 'leao')
-    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('?filtro=leao'))
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('?ver=az&filtro=leao'))
     await waitFor(() => expect(linhas().length).toBeLessThan(9))
     const antes = nomes()
     await userEvent.click(linha('GL-900001'))
@@ -214,12 +215,12 @@ describe('Glossário: filtro de texto no endereço (?filtro=)', () => {
 
   it('computador: o texto fica no endereço ao escolher um verbete e volta no Voltar', async () => {
     instalarMatchMedia(1280)
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Buscar no glossário' }), 'leao')
     await waitFor(() => expect(linhas().length).toBeLessThan(9))
     await userEvent.click(linha('GL-900001'))
     await screen.findByRole('heading', { level: 2, name: 'leão-de-teste' })
-    await waitFor(() => expect(screen.getByTestId('endereco').textContent).toBe('/verbete/GL-900001?filtro=leao'))
+    await waitFor(() => expect(screen.getByTestId('endereco').textContent).toBe('/verbete/GL-900001?ver=az&filtro=leao'))
     act(() => irPara(-1))
     await screen.findByText('Escolha um verbete na lista.')
     expect(screen.getByRole('searchbox', { name: 'Buscar no glossário' })).toHaveValue('leao')
@@ -230,7 +231,7 @@ describe('Glossário (computador): a seleção', () => {
   beforeEach(() => instalarMatchMedia(1280))
 
   it('o painel de detalhe volta ao topo ao escolher outro verbete', async () => {
-    renderizarRota('/verbete/GL-900001')
+    renderizarRota('/verbete/GL-900001?ver=az')
     await screen.findByRole('heading', { level: 2, name: 'leão-de-teste' })
     const painel = document.querySelector('.lista-principal') as HTMLElement
     painel.scrollTop = 120
@@ -240,7 +241,7 @@ describe('Glossário (computador): a seleção', () => {
   })
 
   it('o título do verbete escolhido é anunciado numa região educada', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await screen.findAllByRole('link', { name: /leão-de-teste/ })
     const anuncio = document.querySelector('[data-anuncio]') as HTMLElement
     expect(anuncio).toHaveAttribute('aria-live', 'polite')
@@ -262,7 +263,7 @@ describe('Glossário (computador): a seleção', () => {
         return real.executar(sql, p)
       },
     })
-    renderizarRota('/verbete/GL-900001')
+    renderizarRota('/verbete/GL-900001?ver=az')
     await screen.findByRole('heading', { level: 2, name: 'leão-de-teste' })
     segura = true
     await userEvent.click(linha('GL-900009'))
@@ -277,10 +278,10 @@ describe('Glossário (computador): a seleção', () => {
 
 describe('Glossário: contagens com unidade para o leitor de tela', () => {
   it('cada linha diz "n objetos" (o número visível fica como está)', async () => {
-    renderizarRota('/glossario')
+    renderizarRota('/glossario?ver=az')
     await screen.findAllByRole('link', { name: /leão-de-teste/ })
     const l = linha('GL-900001')
-    expect(l).toHaveTextContent('2 objetos')
+    await waitFor(() => expect(l).toHaveTextContent('2 objetos'))
     expect(within(l).getByText('2')).toBeInTheDocument()
     expect(linha('GL-900008')).toHaveTextContent('1 objeto')
     expect(linha('GL-900008')).not.toHaveTextContent('1 objetos')

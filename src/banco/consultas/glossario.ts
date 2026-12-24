@@ -26,6 +26,9 @@ import { numerosDosItens, resumosDosItens } from './resumos'
 // Glossário, bibliografia, sítios e regiões
 // ---------------------------------------------------------------------------
 
+/** O mesmo que `localeCompare(…, 'pt')`, muito mais depressa numa lista de milhares. */
+const COLACAO = new Intl.Collator('pt')
+
 function verbeteResumoDe(l: L): VerbeteResumo {
   return {
     id: s(l.id)!,
@@ -62,13 +65,9 @@ async function objetosDosVerbetesPelaCssl(pares: string | null): Promise<Map<str
   return new Map([...porVerbete].map(([gl, numeros]) => [gl, numeros.size]))
 }
 
-/**
- * Todos os verbetes, em ordem alfabética da forma em português, cada um com o inglês e a
- * contagem de objetos (a mesma da página do verbete: hipótese no termo, ou achado no sítio de mesmo nome; a peça que só tem
- * hipóteses questionadas pela fonte fica de fora, como lá: 22/12/2026).
- */
-export async function verbetes(): Promise<VerbeteDaLista[]> {
-  const pares = porPublicacao(
+/** Os pares (verbete, peça) dos livros: as hipóteses e o sítio de achado. */
+const paresDosLivros = async () =>
+  porPublicacao(
     await publicacoesAbertas(),
     (esq) => `SELECT ht.glossary_id AS gl, ${ALVO_ITEM} AS item_id
               FROM ${esq}.hypothesis_term ht JOIN ${esq}.hypothesis h ON h.id = ht.hypothesis_id
@@ -78,27 +77,49 @@ export async function verbetes(): Promise<VerbeteDaLista[]> {
               SELECT st.name_entry_id, a.subject_id FROM ${esq}.assertion a JOIN ${esq}.site st ON st.id = a.site_id
               WHERE a.subject_type = 'item' AND a.field = 'findspot' AND st.name_entry_id IS NOT NULL`,
   )
-  const linhas = await executar<L>(
-    // g.*: o árabe, o hebraico, as outras línguas (pacote 10; um pacote 5–9 não tem a coluna) e as variantes entram no filtro
-    `SELECT g.*,
-       ${pares ? `(SELECT count(DISTINCT coalesce(om.object_id, p.item_id)) FROM (${pares}) p
-                    LEFT JOIN main.object_member om ON om.item_id = p.item_id WHERE p.gl = g.id AND p.item_id IS NOT NULL)` : '0'} AS objetos
-     FROM main.glossary_entry g`,
-  )
-  // As hipóteses da CSSL (a segunda passada) também dão objetos ao verbete, como na página dele (B-1, 04/12/2026: a lista
-  // contava 24 e a página 27 para JHWH). Os verbetes que a CSSL toca contam pela união dos objetos das duas.
-  const comCssl = await objetosDosVerbetesPelaCssl(pares)
+
+/**
+ * Quantos objetos cada verbete tem, pelos livros e pela CSSL (a segunda passada; B-1, 04/12/2026: a lista contava 24 e a página 27 para
+ * JHWH). É a parte demorada da lista do Glossário (segundos no telefone): só a pede quem mostra o número.
+ */
+export async function objetosDosVerbetes(): Promise<Map<string, number>> {
+  const pares = await paresDosLivros()
+  const linhas = pares
+    ? await executar<L>(
+        `SELECT p.gl, count(DISTINCT coalesce(om.object_id, p.item_id)) AS objetos FROM (${pares}) p
+           LEFT JOIN main.object_member om ON om.item_id = p.item_id WHERE p.gl IS NOT NULL AND p.item_id IS NOT NULL GROUP BY p.gl`,
+      )
+    : []
+  const contagem = new Map(linhas.map((l) => [s(l.gl)!, n(l.objetos) ?? 0] as const))
+  // os verbetes que a CSSL toca contam pela união dos objetos das duas
+  for (const [gl, quantos] of await objetosDosVerbetesPelaCssl(pares)) contagem.set(gl, quantos)
+  return contagem
+}
+
+/** Os verbetes do pacote como a lista do Glossário os usa, sem a contagem de objetos (`objetosDosVerbetes`): uma consulta leve. */
+export async function verbetesSemContagem(): Promise<Omit<VerbeteDaLista, 'objetos'>[]> {
+  // g.*: o árabe, o hebraico, as outras línguas (pacote 10; um pacote 5–9 não tem a coluna) e as variantes entram no filtro
+  const linhas = await executar<L>('SELECT g.* FROM main.glossary_entry g')
   return linhas
-    .map((l): VerbeteDaLista => ({
+    .map((l) => ({
       ...verbeteResumoDe(l),
       en: s(l.en),
-      objetos: comCssl.get(s(l.id)!) ?? n(l.objetos) ?? 0,
       faceta: s(l.facet),
       pai: s(l.parent_id),
       relacao: s(l.broader_type) as RelacaoComPai | null,
       formas: [s(l.ar), s(l.he), ...outrasFormas(l.other_forms).map((o) => o.forma), ...json<unknown[]>(l.variants, []).filter((x): x is string => typeof x === 'string')].filter((x): x is string => !!x),
     }))
-    .sort((x, y) => (x.pt ?? x.de ?? '').localeCompare(y.pt ?? y.de ?? '', 'pt'))
+    .sort((x, y) => COLACAO.compare(x.pt ?? x.de ?? '', y.pt ?? y.de ?? ''))
+}
+
+/**
+ * Todos os verbetes, em ordem alfabética da forma em português, cada um com o inglês e a
+ * contagem de objetos (a mesma da página do verbete: hipótese no termo, ou achado no sítio de mesmo nome; a peça que só tem
+ * hipóteses questionadas pela fonte fica de fora, como lá: 22/12/2026).
+ */
+export async function verbetes(): Promise<VerbeteDaLista[]> {
+  const [lista, objetos] = await Promise.all([verbetesSemContagem(), objetosDosVerbetes()])
+  return lista.map((v) => ({ ...v, objetos: objetos.get(v.id) ?? 0 }))
 }
 
 /**

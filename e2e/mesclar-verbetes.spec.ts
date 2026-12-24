@@ -37,7 +37,7 @@ test('mesclar «estrela de prova» em «figura denteada», ver a lista e desfaze
   await page.screenshot({ path: info.outputPath('pagina.png'), fullPage: true })
   await semRolagemHorizontal(page, 'página')
 
-  await page.goto('#/glossario')
+  await page.goto('#/glossario?ver=az')
   await expect(page.locator('[data-verbete="GL-900002"]')).toBeVisible()
   await expect(page.locator('[data-verbete="GL-900008"]')).toHaveCount(0)
 
@@ -46,6 +46,6 @@ test('mesclar «estrela de prova» em «figura denteada», ver a lista e desfaze
   await page.getByRole('button', { name: 'Desfazer a mescla de estrela de prova' }).click()
   await page.getByRole('group', { name: 'Desfazer a mescla de estrela de prova?' }).getByRole('button', { name: 'Desfazer' }).click()
   await expect(page.getByText('«estrela de prova» voltou ao glossário.')).toBeVisible()
-  await page.goto('#/glossario')
+  await page.goto('#/glossario?ver=az')
   await expect(page.locator('[data-verbete="GL-900008"]')).toBeVisible()
 })
