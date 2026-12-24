@@ -6,7 +6,7 @@ import { expect, test } from './fixtures'
 
 /** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma. */
 async function abrirEdicao(page: Page) {
-  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  await page.getByRole('button', { name: 'Editar o verbete', exact: true }).click()
 }
 
 

@@ -687,6 +687,29 @@ export async function lugarDoAchado(sigla: string, itemId: string, trechoId: str
 }
 
 /**
+ * Onde o livro diz a hipótese (24/12/2026), a «Origem» do painel como link: o § do livro em parágrafos, o trecho corrido na
+ * leitura da obra ou, na descrição do catálogo, a entrada da peça descrita (que pode não ser a da hipótese). null: o livro não tem
+ * leitura (a CSSL, o KAM) ou o trecho não está nela.
+ */
+export async function rotaDaOrigem(sigla: string | null, trechoId: string | null): Promise<string | null> {
+  if (sigla === null || trechoId === null) return null
+  const pub = (await publicacoesAbertas()).find((p) => p.sigla === sigla)
+  if (!pub) return null
+  if ((await livrosEmParagrafos()).has(sigla)) {
+    const [t] = await executar<L>(`SELECT locator FROM ${pub.esquema}.passage WHERE id = $id`, { $id: trechoId })
+    const numero = numeroDoParagrafo(s(t?.locator))
+    return numero === null ? null : caminhoDoParagrafo(sigla, numero)
+  }
+  const ordem = await ordemGuardada(sigla)
+  if (!ordem) return null
+  if (ordem.porTrecho.has(trechoId)) return rotaDoTrecho(sigla, trechoId)
+  const [descrita] = await executar<L>(`SELECT item_id FROM ${pub.esquema}.passage_item WHERE passage_id = $id AND role = 'describes' LIMIT 1`, { $id: trechoId })
+  const item = s(descrita?.item_id)
+  const i = item === null ? undefined : ordem.porItem.get(item)
+  return item === null || i === undefined ? null : rotaDaPeca(ordem, item, i)
+}
+
+/**
  * O lugar de um trecho corrido na leitura da obra, para quem o cita de fora («Citada em», passo 2 do plano geral): no livro em
  * capítulos, a seção («MAQ II · 4. II. 1»); no catálogo, a página impressa do trecho («IPIAO II · p. 49»). null: não está na leitura.
  */

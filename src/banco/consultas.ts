@@ -2690,6 +2690,57 @@ export async function verbete(glId: string): Promise<Verbete | null> {
   }
 }
 
+/** O que a conferência por peso mostra de um verbete (plano 6): até `quantos` desenhos de traço e uma frase da fonte. */
+export interface AmostraDoVerbete {
+  id: string
+  de: string | null
+  en: string | null
+  objetos: ObjetoResumo[]
+  hipotese: Hipotese | null
+}
+
+/**
+ * Uma amostra leve do verbete: só as primeiras hipóteses de cada banco (um verbete pode ter duas mil), as afirmadas antes das
+ * outras. O nome de um lugar não tem hipótese: a amostra dele são as peças achadas ali.
+ */
+export async function amostraDoVerbete(glId: string, quantos = 3): Promise<AmostraDoVerbete> {
+  const [l] = await executar<L>('SELECT pt, pt_text, de, en FROM main.glossary_entry WHERE id = $id', { $id: glId })
+  const hipoteses = await hipotesesOnde(
+    (esq) =>
+      `h.id IN (SELECT t.hypothesis_id FROM ${esq}.hypothesis_term t JOIN ${esq}.hypothesis x ON x.id = t.hypothesis_id
+                WHERE t.glossary_id = $id AND x.modality <> 'questioned' ORDER BY x.modality <> 'asserted' LIMIT 40)`,
+    { $id: glId },
+    { cssl: true },
+  )
+  let itens = [...new Set(hipoteses.map((h) => h.alvo.itemId).filter((x): x is string => x !== null))]
+  if (itens.length === 0) {
+    const achadas = await linhasPorPublicacao(
+      (esq) => `SELECT item_id FROM (SELECT DISTINCT a.subject_id AS item_id FROM ${esq}.assertion a JOIN ${esq}.site st ON st.id = a.site_id
+                WHERE a.subject_type = 'item' AND a.field = 'findspot' AND st.name_entry_id = $id LIMIT 40)`,
+      { $id: glId },
+    )
+    itens = achadas.map((x) => s(x.item_id)!)
+  }
+  const resumos = await resumosDosItens(itens, 'dada')
+  // uma peça de dois livros é uma só
+  const objetos = resumos.filter((o, i) => resumos.findIndex((x) => x.numero === o.numero) === i)
+  const desenhos = objetos.filter((o) => o.miniatura && o.display_mode === 'traco')
+  const lista = desenhos.length > 0 ? desenhos : objetos
+  // a frase: de uma das peças que têm desenho (que passa a ser o primeiro), com a própria palavra e em duas ou três linhas
+  const raiz = (s(l?.pt_text) ?? s(l?.pt) ?? '').toLowerCase().slice(0, 7)
+  const naLista = new Set(lista.map((o) => o.itemId))
+  const nota = (h: Hipotese) =>
+    Math.abs(h.citacaoPt!.length - 90) + (raiz && h.citacaoPt!.toLowerCase().includes(raiz) ? 0 : 400) + (h.alvo.itemId && naLista.has(h.alvo.itemId) ? 0 : 1000)
+  const hipotese = hipoteses.filter((h) => h.citacaoPt).sort((x, y) => nota(x) - nota(y))[0] ?? null
+  // de obras diferentes, enquanto houver: a mesma palavra vista em três livros confere melhor do que três vezes num só
+  const obra = (o: ObjetoResumo) => o.itemId.split('-')[0]!
+  const daFrase = lista.find((o) => o.itemId === hipotese?.alvo.itemId)
+  const emOrdem = daFrase ? [daFrase, ...lista.filter((o) => o !== daFrase)] : lista
+  const escolhidos = emOrdem.filter((o, i) => emOrdem.findIndex((x) => obra(x) === obra(o)) === i).slice(0, quantos)
+  for (const o of emOrdem) if (escolhidos.length < quantos && !escolhidos.includes(o)) escolhidos.push(o)
+  return { id: glId, de: s(l?.de), en: s(l?.en), objetos: escolhidos, hipotese }
+}
+
 /** Por objeto (o número), a certeza da hipótese mais certa entre as dos itens dele. */
 async function certezaPorObjeto(pares: readonly (readonly [string | null, Modalidade])[]): Promise<Map<string, Modalidade>> {
   const numeros = await numerosDosItens([...new Set(pares.map(([i]) => i).filter((i): i is string => i !== null))])

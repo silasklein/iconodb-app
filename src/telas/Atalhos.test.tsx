@@ -23,13 +23,14 @@ function abrir(historico = ['/colecoes', '/atalhos']) {
 const onde = () => screen.getByTestId('local').textContent
 const secao = (nome: string) => screen.getByRole('region', { name: nome })
 
-describe('Atalhos e convenções', () => {
+describe('Atalhos e convenções (computador)', () => {
+  beforeEach(() => instalarMatchMedia(1280))
   afterEach(() => instalarMatchMedia(375))
 
   it('tem o título, os contextos e as convenções', () => {
     abrir()
     expect(screen.getByRole('heading', { level: 1, name: 'Atalhos e convenções' })).toBeInTheDocument()
-    for (const nome of ['Global', 'Lista', 'Item', 'Hipótese', 'Visualizador', 'Revisão', 'Comparar', 'Mapa dos sítios', 'Convenções']) {
+    for (const nome of ['Global', 'Lista', 'Item', 'Hipótese', 'Visualizador', 'Revisão', 'Conferir por peso', 'Comparar', 'Mapa dos sítios', 'Ícones', 'Convenções']) {
       expect(screen.getByRole('heading', { level: 2, name: nome })).toBeInTheDocument()
     }
   })
@@ -38,7 +39,7 @@ describe('Atalhos e convenções', () => {
     abrir()
     let total = 0
     for (const c of CONTEXTOS) {
-      const nome = { global: 'Global', lista: 'Lista', item: 'Item', hipotese: 'Hipótese', visualizador: 'Visualizador', revisao: 'Revisão', comparar: 'Comparar', mapa: 'Mapa dos sítios' }[c]
+      const nome = { global: 'Global', lista: 'Lista', item: 'Item', hipotese: 'Hipótese', visualizador: 'Visualizador', revisao: 'Revisão', conferencia: 'Conferir por peso', comparar: 'Comparar', mapa: 'Mapa dos sítios' }[c]
       const itens = within(secao(nome)).getAllByRole('listitem')
       const esperadas = CATALOGO.filter((d) => d.contexto === c)
       expect(itens).toHaveLength(esperadas.length)
@@ -126,8 +127,16 @@ describe('Atalhos e convenções', () => {
     ])
   })
 
-  it('no celular é uma página inteira com Voltar; Voltar e Esc devolvem à tela de antes', async () => {
+  it('no celular é a Legenda: os ícones com o nome e as convenções, sem as teclas; Voltar devolve à tela de antes', async () => {
+    instalarMatchMedia(375)
     abrir()
+    expect(screen.getByRole('heading', { level: 1, name: 'Legenda' })).toBeInTheDocument()
+    expect(document.querySelectorAll('kbd')).toHaveLength(0)
+    const icones = secao('Ícones')
+    for (const nome of ['Glossário', 'Ler no livro', 'Escrever uma nota', 'Mesclar dois verbetes', 'Filtrar']) {
+      expect(within(icones).getByText(nome).closest('li')!.querySelector('svg')).not.toBeNull()
+    }
+    expect(secao('Convenções')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
     expect(onde()).toBe('/colecoes')
   })

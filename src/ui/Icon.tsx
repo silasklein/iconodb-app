@@ -114,6 +114,50 @@ const GLIFOS = {
       <circle cx="12" cy="10" r="2.2" />
     </>
   ),
+  // Os grupos dos filtros da busca (plano 3, 24/12/2026)
+  /** A classe do artefato: um vaso. */
+  classe: <path d="M9 4h6M10 4v3c-2.6 1-4.2 3-4.2 5.5C5.8 16.5 8.3 20 12 20s6.2-3.5 6.2-7.500C18.2 10 16.6 8 14 7V4" />,
+  /** O nome na inscrição: um selo com linhas de escrita. */
+  inscricao: (
+    <>
+      <rect x="4" y="6" width="16" height="12" rx="6" />
+      <path d="M8.5 10.500h7" />
+      <path d="M10 13.500h4" />
+    </>
+  ),
+  /** O elemento teofórico: a divindade que o nome leva. */
+  teoforico: (
+    <>
+      <circle cx="12" cy="12" r="3.5" />
+      <path d="M12 4v2.200M12 17.800V20M4 12h2.200M17.8 12H20M6.3 6.300l1.6 1.600M16.1 16.100l1.6 1.600M17.7 6.300l-1.6 1.600M7.9 16.100l-1.6 1.6" />
+    </>
+  ),
+  /** A certeza da hipótese: o ≈ dos sinais de certeza. */
+  modalidade: (
+    <>
+      <path d="M5 10c2-2.4 4.6-2.4 7 0s5 2.4 7 0" />
+      <path d="M5 15.500c2-2.4 4.6-2.4 7 0s5 2.4 7 0" />
+    </>
+  ),
+  /** A certeza do sítio: o alfinete tracejado. */
+  sitioIncerto: <path strokeDasharray="2.6 2.9" d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z" />,
+  /** Mesclar dois verbetes (ou sítios) num só. */
+  mesclar: (
+    <>
+      <path d="M6 4v3.500c0 4 6 3.5 6 7.500v5" />
+      <path d="M18 4v3.500c0 4-6 3.5-6 7.5" />
+      <path d="M9 17l3 3 3-3" />
+    </>
+  ),
+  /** Conferir por peso: a lista com o que já foi conferido. */
+  conferir: (
+    <>
+      <path d="M4 7.200l1.7 1.700L9 5.6" />
+      <path d="M4 15.700l1.7 1.700L9 14.1" />
+      <path d="M13 7.500h7" />
+      <path d="M13 16h7" />
+    </>
+  ),
   /** Bibliografia (PC-*). */
   bibliografia: (
     <>

@@ -108,10 +108,10 @@ describe('a lista dos tipos', () => {
     expect(screen.queryByRole('list', { name: 'Casos de Sítios não resolvidos' })).toBeNull()
   })
 
-  it('«Verbetes a revisar» só conta e leva ao Glossário filtrado', async () => {
+  it('«Verbetes a revisar» só conta e leva à tela «Conferir por peso»', async () => {
     abrir()
     const link = await screen.findByRole('link', { name: /^Verbetes a revisar/ })
-    expect(link).toHaveAttribute('href', '/glossario?revisar=1')
+    expect(link).toHaveAttribute('href', '/conferir')
     expect(link).toHaveTextContent('4')
   })
 

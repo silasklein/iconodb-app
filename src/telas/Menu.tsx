@@ -147,7 +147,7 @@ export function Menu({ variante, aoFechar, gatilho }: Props) {
           {linha('/notas', 'notas', 'Minhas notas')}
           {linha('/copias', 'baixar', 'Cópias e exportação')}
           {linha('/excluidos', 'excluir', 'Excluídos')}
-          {linha('/atalhos', 'legenda', 'Atalhos e convenções', variante === 'popover' ? '?' : null, '?')}
+          {linha('/atalhos', 'legenda', variante === 'folha' ? 'Legenda dos ícones' : 'Atalhos e convenções', variante === 'popover' ? '?' : null, '?')}
         </nav>
         <SecaoDeSincronizacao aoFechar={aoFechar} />
       </div>

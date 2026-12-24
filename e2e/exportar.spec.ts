@@ -154,7 +154,7 @@ async function baixar(page: Page, botao: string): Promise<{ nome: string; json: 
 test('a tela pelo Menu e pela Sincronização; camada vazia e sem internet: os três arquivos válidos e vazios', async ({ page, context }) => {
   await entrar(page)
 
-  // O Menu tem «Cópias e exportação» (antes «Exportar»), depois «Excluídos» e «Atalhos e convenções».
+  // O Menu tem «Cópias e exportação» (antes «Exportar»), depois «Excluídos» e «Atalhos e convenções» (no celular, «Legenda dos ícones»).
   const menu = await abrirMenu(page)
   const links = menu.getByRole('navigation', { name: 'Menu' }).getByRole('link')
   const nomes = await links.allTextContents()
@@ -163,7 +163,7 @@ test('a tela pelo Menu e pela Sincronização; camada vazia e sem internet: os t
   expect(i).toBeGreaterThan(-1)
   expect(nomes[i]).toBe('Cópias e exportação')
   expect(nomes[i + 1]).toMatch(/^Excluídos/)
-  expect(nomes[i + 2]).toMatch(/^Atalhos e convenções/)
+  expect(nomes[i + 2]).toMatch((page.viewportSize()?.width ?? 0) < 768 ? /^Legenda dos ícones/ : /^Atalhos e convenções/)
   // P8: o nome cabe numa linha (também a 375)
   for (const sel of ['.menu-item-nome']) {
     const linhas = await links.nth(i).locator(sel).evaluate((el) => {

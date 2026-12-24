@@ -31,14 +31,20 @@
 .no-livro-sep {
   color: var(--secundario);
 }
-/* A linha do catálogo e, embaixo, «Ler no livro» (Tarefa 5 da leitura, desenho 3). */
+/* Uma linha por livro, com o livro aberto no fim, na coluna dos lápis da ficha (24/12/2026). */
 .no-livro-lugar {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
 }
-.no-livro-lugar .ler-no-livro {
-  margin-bottom: 4px;
+.no-livro-lugar .no-livro-caminho {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.no-livro-lugar .icon-button {
+  flex: none;
+  /* a primeira linha do caminho tem 24 px, e o botão, 44 */
+  margin: -10px -12px -10px 0;
 }
 
 /* No celular, uma linha por livro (22/12/2026): o livro aberto, a sigla e o grupo, que corta no fim da linha. */

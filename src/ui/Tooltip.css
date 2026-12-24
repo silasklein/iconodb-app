@@ -35,6 +35,13 @@
     display: block;
   }
 }
+/* Segurar o dedo no ícone (nomeAoSegurar.ts); sem o menu do iOS por cima. */
+[data-tip] {
+  -webkit-touch-callout: none;
+}
+[data-tip].tip-visivel::after {
+  display: block;
+}
 [data-tip]:focus-visible::after {
   display: block;
 }

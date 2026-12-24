@@ -22,7 +22,7 @@ test('mesclar «estrela de prova» em «figura denteada», ver a lista e desfaze
   await entrar(page)
   await page.goto('#/verbete/GL-900008')
   await expect(page.getByRole('heading', { name: 'estrela de prova', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Mesclar com outro verbete…' }).click()
+  await page.getByRole('button', { name: 'Mesclar com outro verbete', exact: true }).click()
   await page.getByRole('combobox', { name: 'Com qual verbete?' }).fill('figura')
   await page.getByRole('option', { name: /^figura denteada/ }).click()
   const caixa = page.getByRole('group', { name: 'Mesclar estrela de prova e figura denteada' })

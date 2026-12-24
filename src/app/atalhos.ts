@@ -22,7 +22,7 @@
  * convenções" (`/atalhos`) é gerada dele. Registrar uma tecla que ele não declara é erro.
  */
 
-export const CONTEXTOS = ['global', 'lista', 'item', 'hipotese', 'visualizador', 'revisao', 'comparar', 'mapa'] as const
+export const CONTEXTOS = ['global', 'lista', 'item', 'hipotese', 'visualizador', 'revisao', 'conferencia', 'comparar', 'mapa'] as const
 export type Contexto = (typeof CONTEXTOS)[number]
 
 export const ROTULO_DO_CONTEXTO: Record<Contexto, string> = {
@@ -32,12 +32,13 @@ export const ROTULO_DO_CONTEXTO: Record<Contexto, string> = {
   hipotese: 'Hipótese',
   visualizador: 'Visualizador',
   revisao: 'Revisão',
+  conferencia: 'Conferir por peso',
   comparar: 'Comparar',
   mapa: 'Mapa dos sítios',
 }
 
 /** Quanto maior, antes a tecla é oferecida: painel e visualizador, depois a tela, depois o global. */
-const PESO: Record<Contexto, number> = { global: 1, lista: 2, item: 2, hipotese: 3, visualizador: 3, revisao: 2, comparar: 2, mapa: 2 }
+const PESO: Record<Contexto, number> = { global: 1, lista: 2, item: 2, hipotese: 3, visualizador: 3, revisao: 2, conferencia: 2, comparar: 2, mapa: 2 }
 
 /** "g" e a letra: aonde cada uma leva. */
 export const IR_PARA: Record<string, { caminho: string; descricao: string }> = {
@@ -115,6 +116,10 @@ export const CATALOGO: readonly Declaracao[] = [
   { contexto: 'revisao', teclas: ['Enter'], descricao: 'Abrir o caso em foco: no computador, no detalhe à direita (de novo, o foco vai ao detalhe); no celular, na página do caso' },
   { contexto: 'revisao', teclas: ['d'], descricao: 'Deixar como está o caso em foco (o foco passa ao caso seguinte)' },
   { contexto: 'revisao', teclas: ['u'], descricao: 'Desfazer o último «Deixar como está» ou «Ligar» (vale também depois que o aviso some)' },
+
+  { contexto: 'conferencia', teclas: ['Enter'], descricao: 'Está certo: aprovar o verbete e passar ao seguinte (um toque por vez)' },
+  { contexto: 'conferencia', teclas: ['ArrowRight'], descricao: 'Deixar o verbete para depois' },
+  { contexto: 'conferencia', teclas: ['u'], descricao: 'Desfazer a última aprovação' },
 
   { contexto: 'comparar', teclas: ['ArrowLeft'], descricao: 'No celular (um objeto por vez): o objeto anterior da comparação' },
   { contexto: 'comparar', teclas: ['ArrowRight'], descricao: 'No celular (um objeto por vez): o objeto seguinte da comparação' },

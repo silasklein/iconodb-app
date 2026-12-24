@@ -74,3 +74,12 @@
     font-size: 15px;
   }
 }
+/* Um ícone da seção (editar), à esquerda da seta, fora do botão que abre e fecha. */
+.sanfona-com-acao {
+  position: relative;
+}
+.sanfona-secao-acao {
+  position: absolute;
+  top: 2px;
+  right: 28px;
+}

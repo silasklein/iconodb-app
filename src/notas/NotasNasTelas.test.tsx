@@ -147,18 +147,22 @@ describe('notas no item', () => {
 
   it('computador: "Escrever nota" abre o editor no lugar, com o rótulo e o foco; teclar grava; Salvar nota o fecha', async () => {
     instalarMatchMedia(1280)
-    renderizarRota('/item/CA00002')
+    renderizarRota('/item/PE00001')
     const leituras = await screen.findByRole('region', { name: 'Leituras' })
-    const linha = within(leituras).getByRole('group', { name: 'SKC notas' })
-    await userEvent.click(within(linha).getByRole('button', { name: 'Escrever nota' }))
+    // o lápis é um só, o do alto da peça (24/12/2026); sem nota, a voz «SKC notas» nem aparece
+    expect(within(leituras).queryByRole('group', { name: 'SKC notas' })).toBeNull()
+    const lapis = screen.getByRole('button', { name: 'Escrever nota' })
+    await userEvent.click(lapis)
+    const linha = await within(leituras).findByRole('group', { name: 'SKC notas' })
     const campo = await within(linha).findByRole('textbox', { name: /^Nota \[1\] · \d\d\/\d\d\/\d{4}$/ })
     expect(campo).toHaveFocus()
     await userEvent.type(campo, 'nota escrita no lugar')
     await userEvent.click(within(linha).getByRole('button', { name: 'Salvar nota' }))
     await waitFor(() => expect(within(linha).queryByRole('textbox')).toBeNull())
+    expect(lapis).toHaveFocus()
     expect(within(linha).getByText('nota escrita no lugar')).toBeInTheDocument()
     const nota = [...(estadoAtual().registros.get('nota')?.values() ?? [])].find((r) => r.campos.texto === 'nota escrita no lugar')!
-    expect(nota.campos).toMatchObject({ alvoTipo: 'objeto', alvo: 'CA00002', rascunho: false })
+    expect(nota.campos).toMatchObject({ alvoTipo: 'objeto', alvo: 'PE00001', rascunho: false })
   })
 
   it('computador: o rótulo da nota abre a edição no lugar; Esc fecha e guarda', async () => {

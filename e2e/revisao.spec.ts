@@ -90,7 +90,7 @@ test('Revisão: ações por tipo, Deixar como está e Desfazer, a mesma conta no
   await foto(page, 'revisao-1-grupos', 'topo')
   await semRolagemHorizontal(page, 'Revisão fechada')
   const verbetes = page.getByRole('link', { name: /^Verbetes a revisar/ })
-  await expect(verbetes).toHaveAttribute('href', /#\/glossario\?revisar=1$/)
+  await expect(verbetes).toHaveAttribute('href', /#\/conferir$/)
   await alvoOk(verbetes, toque, 'o grupo Verbetes a revisar')
 
   // Citação (Parte 2C, bloco 3): o caso abre o detalhe, onde se liga a uma obra (no celular, a página do caso).

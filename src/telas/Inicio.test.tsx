@@ -65,7 +65,7 @@ describe('Início', () => {
     expect(screen.getByTestId('onde')).toHaveTextContent('/busca?q=le%C3%A3o')
   })
 
-  it('oferece as entradas Coleções, Glossário, Sítios, Bibliografia e Minhas notas', () => {
+  it('oferece as entradas Coleções, Glossário, Sítios, Bibliografia e Notas, cada uma com o seu ícone', () => {
     abrir()
     const nav = screen.getByRole('navigation', { name: 'Entradas' })
     const esperado: [string, string][] = [
@@ -73,10 +73,11 @@ describe('Início', () => {
       ['Glossário', '/glossario'],
       ['Sítios', '/sitios'],
       ['Bibliografia', '/bibliografia'],
-      ['Minhas notas', '/notas'],
+      ['Notas', '/notas'],
     ]
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(esperado.map(([nome]) => nome))
     for (const [nome, href] of esperado) expect(within(nav).getByRole('link', { name: nome })).toHaveAttribute('href', href)
+    for (const a of within(nav).getAllByRole('link')) expect(a.querySelectorAll('svg')).toHaveLength(1)
   })
 
   it('a imagem decorativa é a capa de um grupo do pacote, sorteada entre os desenhos de traço de peças', async () => {

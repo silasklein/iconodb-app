@@ -1,10 +1,23 @@
 import { useId, useState } from 'react'
 import type { Faceta } from '../busca/consulta'
-import { Icon } from '../ui/Icon'
+import { Icon, type IconName } from '../ui/Icon'
 import { useSanfona } from '../ui/sanfonas'
 import './Facetas.css'
 
 const VISIVEIS = 5
+/** O ícone de cada grupo (plano 3): os das seções, quando o grupo é o mesmo assunto. */
+const ICONE: Record<Faceta['chave'], IconName> = {
+  termo: 'glossario',
+  publicacao: 'bibliografia',
+  periodo: 'periodos',
+  sitio: 'sitios',
+  classe: 'classe',
+  papel: 'inscricao',
+  elemento: 'teoforico',
+  nivel: 'niveis',
+  modalidade: 'modalidade',
+  certeza: 'sitioIncerto',
+}
 
 interface Props {
   facetas: Faceta[]
@@ -39,6 +52,9 @@ function GrupoDeFaceta({ faceta: f, aoAlternar }: { faceta: Faceta; aoAlternar: 
     <fieldset className="faceta">
       <legend>
         <button type="button" className="faceta-topo" aria-expanded={aberta} aria-controls={corpo} onClick={alternar}>
+          <span className="faceta-icone">
+            <Icon name={ICONE[f.chave]} size={20} />
+          </span>
           <span className="faceta-titulo">{f.rotulo}</span>
           {!aberta && resumo && <span className="faceta-resumo">{resumo}</span>}
           <Icon name={aberta ? 'recolher' : 'expandir'} size={16} />

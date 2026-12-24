@@ -127,7 +127,7 @@ describe('a fila de agora', () => {
     expect(verbetesARever(fundir([novo, e({ tipo: 'verbete', reg: 'GL-aaaaaaaa-1', op: 'excluir' })]), pacote)).toBe(2)
     const f = fila([novo], { verbetesDoPacote: pacote })
     const g = f.grupos.find((x) => x.rotulo === 'Verbetes a revisar')!
-    expect(g).toMatchObject({ quantidade: 3, abertos: [], link: { para: '/glossario?revisar=1' } })
+    expect(g).toMatchObject({ quantidade: 3, abertos: [], link: { rotulo: 'Conferir por peso', para: '/conferir' } })
     expect(f.total).toBe(8)
   })
 

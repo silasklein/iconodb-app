@@ -317,3 +317,8 @@
   background: none;
   color: var(--texto);
 }
+
+.painel-hipotese-topo-acoes {
+  display: flex;
+  align-items: center;
+}

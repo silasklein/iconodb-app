@@ -10,6 +10,8 @@
   overflow-x: clip;
   background: var(--fundo);
   color: var(--texto);
+  /* o desenho cresce com a tela: o que sobra acima do título, das contagens, da busca e das entradas (535 px) */
+  --altura-da-capa: clamp(212px, calc(100dvh - 535px), 380px);
 }
 
 /* A capa, inteira e no centro, entre o cabeçalho e o título (23/12/2026: antes saía pela direita da tela). Ela começa 2 px
@@ -19,7 +21,7 @@
   top: calc(max(18px, env(safe-area-inset-top)) + 46px);
   left: 24px;
   right: 24px;
-  height: 212px;
+  height: var(--altura-da-capa);
   overflow: hidden;
 }
 .inicio-capa-link {
@@ -54,10 +56,10 @@
   flex-direction: column;
   justify-content: flex-end;
   gap: 22px;
-  /* O espaço da capa (2 + 212 px, e 10 de folga) é margem, não recuo: com recuo este bloco, transparente, ficava por cima da
+  /* O espaço da capa (2 px, a altura dela e 10 de folga) é margem, não recuo: com recuo este bloco, transparente, ficava por cima da
      capa e recebia o toque no lugar dela (iPhone, 23/12/2026). Em telas altas o conteúdo ainda desce até o pé, como no desenho;
      nas baixas, a tela rola. */
-  margin-top: 224px;
+  margin-top: calc(var(--altura-da-capa) + 12px);
   padding: 0 24px max(28px, env(safe-area-inset-bottom));
 }
 .inicio-titulo {
@@ -110,18 +112,19 @@
 }
 
 .inicio-entradas {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 4px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 0 -8px;
 }
 .inicio-entradas a {
-  align-self: flex-start;
-  font-size: 16px;
-  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 12px;
+  line-height: 16px;
   text-decoration: none;
-  border-bottom: 2px solid var(--texto);
-  padding-bottom: 3px;
 }
 
 /* Computador: texto à esquerda, a capa inteira à direita; o topo é a barra superior. */
@@ -179,12 +182,16 @@
     max-width: 34em;
   }
   .inicio-entradas {
-    flex-direction: row;
-    flex-wrap: wrap;
-    column-gap: 28px;
-    row-gap: 16px;
+    grid-template-columns: repeat(5, 104px);
+    margin: 0 -21px;
   }
   .inicio-entradas a {
-    font-size: 17px;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .inicio-entradas a:hover {
+    background: var(--superficie);
+    border-radius: 8px;
   }
 }

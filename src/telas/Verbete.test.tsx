@@ -8,7 +8,7 @@ import { instalarMatchMedia } from '../test/larguraDeTela'
 
 /** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma (no-op quando já aberta). */
 async function abrirEdicao() {
-  const b = screen.queryByRole('button', { name: 'Editar' })
+  const b = screen.queryByRole('button', { name: 'Editar o verbete' })
   if (b) await userEvent.click(b)
   await abrirDados()
 }
@@ -60,16 +60,16 @@ describe('revisão 4: o locator que não se lê fica como veio, sem a publicaç�
 })
 
 describe('Verbete (celular)', () => {
-  it('abre em modo de leitura (G-1, 04/12/2026): sem o campo da forma até «Editar»; «Fechar a edição» o recolhe', async () => {
+  it('abre em modo de leitura (G-1, 04/12/2026): sem o campo da forma até «Editar»; «Concluir a edição» o recolhe', async () => {
     renderizarRota('/verbete/GL-900001')
     await screen.findByRole('heading', { level: 1, name: 'leão-de-teste' })
     expect(screen.queryByRole('textbox', { name: 'Forma em português' })).toBeNull()
-    const editar = screen.getByRole('button', { name: 'Editar' })
+    const editar = screen.getByRole('button', { name: 'Editar o verbete' })
     expect(editar).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('button', { name: /^Mesclar com outro verbete/ })).toBeInTheDocument()
     await userEvent.click(editar)
     expect(screen.getByRole('textbox', { name: 'Forma em português' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Fechar a edição' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Concluir a edição' }))
     expect(screen.queryByRole('textbox', { name: 'Forma em português' })).toBeNull()
   })
 

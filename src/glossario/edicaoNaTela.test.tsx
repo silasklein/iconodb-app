@@ -14,7 +14,7 @@ import { lerEdicaoDoVerbete } from './modelo'
 
 /** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma (no-op quando já aberta). */
 async function abrirEdicao() {
-  const b = screen.queryByRole('button', { name: 'Editar' })
+  const b = screen.queryByRole('button', { name: 'Editar o verbete' })
   if (b) await userEvent.click(b)
 }
 

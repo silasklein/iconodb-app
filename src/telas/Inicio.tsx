@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useIrParaBusca } from '../busca/useIrParaBusca'
 import { contagens, grupos } from '../banco/consultas'
+import { Icon, type IconName } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { ImagemDeCapa } from '../ui/ImagemDeCapa'
 import { MarcasDeSincronizacao } from '../ui/IconeDeSincronizacao'
@@ -9,6 +10,7 @@ import { Logo } from '../ui/Logo'
 import { useNovidadeDosLivros } from '../pacote/novidade'
 import { FaixaDosLivros } from '../ui/FaixaDosLivros'
 import { useBreakpoint } from '../ui/useBreakpoint'
+import { SECOES } from '../ui/secoes'
 import { useCarregar } from '../ui/useCarregar'
 import { numeroPtBr } from '../ui/numero'
 import { PLACEHOLDER_DA_BUSCA } from '../ui/BarraSuperior'
@@ -18,12 +20,10 @@ import { CampoDeBusca } from './CampoDeBusca'
 import { Menu } from './Menu'
 import './Inicio.css'
 
-const ENTRADAS: { rotulo: string; para: string }[] = [
-  { rotulo: 'Coleções', para: '/colecoes' },
-  { rotulo: 'Glossário', para: '/glossario' },
-  { rotulo: 'Sítios', para: '/sitios' },
-  { rotulo: 'Bibliografia', para: '/bibliografia' },
-  { rotulo: 'Minhas notas', para: '/notas' },
+/** As mesmas seções e os mesmos ícones da barra e do Menu (plano 3); a Revisão fica no Menu, e as notas entram no lugar dela. */
+const ENTRADAS: { rotulo: string; para: string; icone: IconName }[] = [
+  ...SECOES.filter((s) => s.chave !== 'revisao').map((s) => ({ rotulo: s.rotulo, para: `/${s.chave}`, icone: s.icone })),
+  { rotulo: 'Notas', para: '/notas', icone: 'notas' },
 ]
 
 /**
@@ -144,7 +144,8 @@ export function Inicio() {
 
         <nav aria-label="Entradas" className="inicio-entradas">
           {ENTRADAS.map((e) => (
-            <Link key={e.para} className="hit" to={e.para}>
+            <Link key={e.para} to={e.para}>
+              <Icon name={e.icone} size={24} />
               {e.rotulo}
             </Link>
           ))}

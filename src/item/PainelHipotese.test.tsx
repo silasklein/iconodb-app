@@ -1,7 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from '../banco/cliente'
+import { escolherPosicao } from '../hipoteses/operacoes'
+import { estadoAtual } from '../usuario/estado'
 import { PainelHipotese } from './PainelHipotese'
 
 function abrir(props: Partial<Parameters<typeof PainelHipotese>[0]> = {}) {
@@ -36,6 +39,26 @@ describe('PainelHipotese', () => {
     const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
     expect(painel).toHaveTextContent('TESTE I: 1')
     expect(painel).not.toHaveTextContent('Nr.')
+  })
+
+  it('a Origem abre a entrada da peça no livro (24/12/2026)', async () => {
+    abrir()
+    const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
+    expect(await within(painel).findByRole('link', { name: 'Ler no livro: TESTE I: 1' })).toHaveAttribute('href', '/ler/TESTE/entrada/1')
+  })
+
+  it('«conferida na fonte» (plano 6): o ícone liga e desliga, e a ficha só fala dela quando está ligada', async () => {
+    abrir()
+    const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
+    expect(within(painel).queryByText('Verificação')).toBeNull()
+    await userEvent.click(within(painel).getByRole('button', { name: 'Marcar como conferida na fonte' }))
+    expect(await within(painel).findByText('conferida na fonte por você')).toBeInTheDocument()
+    expect(estadoAtual().registro('posicao', 'HY-900001')?.campos).toEqual({ hipotese: 'HY-900001', conferida: true })
+    // concordar depois não apaga a conferência, nem o contrário
+    await act(() => escolherPosicao('HY-900001', 'concordo'))
+    await userEvent.click(within(painel).getByRole('button', { name: 'Conferida por você: desmarcar' }))
+    await waitFor(() => expect(within(painel).queryByText('conferida na fonte por você')).toBeNull())
+    expect(estadoAtual().registro('posicao', 'HY-900001')?.campos).toMatchObject({ posicao: 'concordo', conferida: false })
   })
 
   it('um só verbete (o do trecho ou o termo da hipótese): "Abrir verbete"', async () => {

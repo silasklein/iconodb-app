@@ -2,6 +2,8 @@ import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { formatarLocalizador } from '../banco/referencias'
 import { hipotese, textoDaHipotese } from '../banco/consultas'
+import { rotaDaOrigem } from '../banco/leitura'
+import { LinkComOrigem } from '../app/OrigemDosLinks'
 import type { Hipotese, Modalidade, Nivel } from '../banco/tipos'
 import { nomeDaLingua } from '../banco/linguas'
 import { caminhoDaBusca } from '../busca/url'
@@ -9,6 +11,8 @@ import { useFormasEmUso, useNomeVivo } from '../glossario/doUsuario'
 import { ConteudoSkc, nomeDaHipoteseSkc, useHipoteseSkc, type TextosDasLeituras } from '../hipoteses/ConteudoSkc'
 import { eHipoteseSkc } from '../hipoteses/modelo'
 import { comNivelRevisto, useNiveisDaCamada } from '../hipoteses/niveis'
+import { usePosicao } from '../hipoteses/doUsuario'
+import { marcarConferida } from '../hipoteses/operacoes'
 import { NivelDaHipotese } from '../hipoteses/NivelDaHipotese'
 import { PosicaoNaHipotese } from '../hipoteses/PosicaoNaHipotese'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
@@ -119,7 +123,10 @@ export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = n
         <span className="painel-hipotese-etiqueta">
           {(skc ? hSkc : h) && <EtiquetaDoPainel nivel={nivelAtual} certeza={skc ? (hSkc?.modalidade ?? null) : (h?.modalidade ?? null)} skc={skc} />}
         </span>
-        <IconButton icon="fechar" label="Fechar o painel" shortcut="Escape" shortcutLabel="Esc" onClick={aoFechar} />
+        <span className="painel-hipotese-topo-acoes">
+          {h && <BotaoConferida id={h.id} />}
+          <IconButton icon="fechar" label="Fechar o painel" shortcut="Escape" shortcutLabel="Esc" onClick={aoFechar} />
+        </span>
       </div>
       {ordem && (
         <div className="painel-hipotese-ordem">
@@ -165,6 +172,12 @@ export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = n
       )}
     </CascaDoPainel>
   )
+}
+
+/** «Conferi na fonte» (plano 6): a pessoa leu o trecho e a hipótese diz mesmo o que está nele. Um toque marca, outro desmarca. */
+function BotaoConferida({ id }: { id: string }) {
+  const conferida = usePosicao(id)?.conferida === true
+  return <IconButton icon="conferir" label={conferida ? 'Conferida por você: desmarcar' : 'Marcar como conferida na fonte'} pressionado={conferida} onClick={() => void marcarConferida(id, !conferida)} />
 }
 
 /** O cabeçalho (22/12/2026): os quadrados e o nome do nível, o sinal e a palavra da certeza, e a marca SKC. */
@@ -228,6 +241,20 @@ function OQueAFonteDiz({ h }: { h: Hipotese }) {
   )
 }
 
+/** «Origem» (24/12/2026): o lugar do livro, em link quando o livro se lê no app. */
+function Origem({ h }: { h: Hipotese }) {
+  const carga = useCarregar(() => rotaDaOrigem(h.publicacao, h.passagemId), h.id)
+  const lugar = formatarLocalizador(h.locator!)
+  const rota = carga.fase === 'ok' ? carga.dados : null
+  return rota ? (
+    <LinkComOrigem to={rota} aria-label={`Ler no livro: ${lugar}`}>
+      {lugar}
+    </LinkComOrigem>
+  ) : (
+    <>{lugar}</>
+  )
+}
+
 function BotaoDeOrdem({ icone, rotulo, atalho, destino, aoIr }: { icone: 'anterior' | 'proximo'; rotulo: string; atalho: string; destino: string | null; aoIr?: (id: string) => void }) {
   if (!destino) return <span className="painel-hipotese-ordem-vazio" aria-hidden="true" />
   return <IconButton icon={icone} label={rotulo} shortcut={atalho} tipPosition={icone === 'anterior' ? 'start' : 'end'} onClick={() => aoIr?.(destino)} />
@@ -248,6 +275,7 @@ function Conteudo({
   formas: ReadonlyMap<string, string>
 }) {
   const termo = h.termos[0] ?? null
+  const conferida = usePosicao(h.id)?.conferida === true
   // Os verbetes do trecho e, depois, os termos da hipótese que não estão nele.
   // Cada um com a forma em uso de agora (Tarefa 11); o texto do trecho é o do pacote.
   const lista: VerbeteDoTrecho[] = verbetes.map((v) => ({ ...v, texto: formas.get(v.glId) ?? v.texto }))
@@ -263,11 +291,11 @@ function Conteudo({
       </>,
     ])
   if (h.autores.length > 0) linhas.push(['Autores', autores(h.autores)])
-  if (h.locator) linhas.push(['Origem', formatarLocalizador(h.locator)])
+  if (h.locator) linhas.push(['Origem', <Origem h={h} />])
   linhas.push(['Sobre', <Sobre h={h} regiaoAcesa={regiaoAcesa} />])
   if (!temAncora(h)) linhas.push(['Trecho', 'sem trecho no texto PT'])
   if (h.religiosidade) linhas.push(['Religiosidade', ROTULO_DA_RELIGIOSIDADE[h.religiosidade]])
-  linhas.push(['Verificação', ROTULO_DA_VERIFICACAO[h.verificacao]])
+  if (conferida || h.verificacao !== 'recorded') linhas.push(['Verificação', conferida ? 'conferida na fonte por você' : ROTULO_DA_VERIFICACAO[h.verificacao]])
   const ids = [h.id, termo?.glId].filter(Boolean).join(' · ')
 
   return (

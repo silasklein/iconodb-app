@@ -48,7 +48,11 @@
   font-weight: 400;
   color: var(--secundario);
 }
-.faceta-topo svg {
+.faceta-icone {
+  flex: none;
+  line-height: 0;
+}
+.faceta-topo > svg {
   margin-left: auto;
 }
 .faceta-resumo + svg {

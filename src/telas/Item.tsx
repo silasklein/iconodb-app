@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { estadoDoGrupo, type EstadoDeOrigem, type EstadoVindoDoGrupo } from '../app/origem'
-import { useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
+import { OrigemDosLinks, useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { useAtalhos } from '../app/useAtalhos'
@@ -783,20 +783,22 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
     />
   ) : (
     aberta && (
-      <PainelHipotese
-        key={lateral ? 'lateral' : 'folha'}
-        id={aberta}
-        variante={lateral ? 'lateral' : 'folha'}
-        aoFechar={fecharHipotese}
-        devolverFoco={devolverFoco}
-        ordem={ordem}
-        aoIr={abrirHipotese}
-        regiaoAcesa={regiaoAcesa}
-        verbetes={verbetes}
-        textos={textos}
-        rotulosDasFontes={rotulosDasFontes}
-        irmas={irmasDaHipotese(d, aberta)}
-      />
+      <OrigemDosLinks rotulo={d.itens[0]?.origem ?? d.numero}>
+        <PainelHipotese
+          key={lateral ? 'lateral' : 'folha'}
+          id={aberta}
+          variante={lateral ? 'lateral' : 'folha'}
+          aoFechar={fecharHipotese}
+          devolverFoco={devolverFoco}
+          ordem={ordem}
+          aoIr={abrirHipotese}
+          regiaoAcesa={regiaoAcesa}
+          verbetes={verbetes}
+          textos={textos}
+          rotulosDasFontes={rotulosDasFontes}
+          irmas={irmasDaHipotese(d, aberta)}
+        />
+      </OrigemDosLinks>
     )
   )
   const comPainel = !!(nova || aberta)

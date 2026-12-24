@@ -121,7 +121,12 @@ function NotasDeUmAlvo({ tipo, ref_, variante, ancorar, pedido = 0, rotuloDoAlvo
   useEffect(() => {
     if (pedido === ultimoPedido.current) return
     ultimoPedido.current = pedido
-    if (computador && !membro) abrirNova()
+    if (computador && !membro) {
+      const el = document.activeElement
+      // o Safari não foca o botão clicado: então é o lápis do alto da peça que recebe o foco de volta
+      gatilho.current = el instanceof HTMLElement && el !== document.body ? el : document.querySelector<HTMLElement>('button[aria-label="Escrever nota"]')
+      abrirNova()
+    }
   }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ao fechar o editor, o foco volta a quem o abriu (ou ao "Escrever nota").
@@ -189,7 +194,9 @@ function NotasDeUmAlvo({ tipo, ref_, variante, ancorar, pedido = 0, rotuloDoAlvo
     </>
   )
   const sobre = variante === 'item' && rotuloDoAlvo ? `Escrever nota sobre ${rotuloDoAlvo}` : undefined
-  const escrever = edicao || membro ? null : computador ? (
+  // na peça, no computador, o lápis é um só, o do alto (e a tecla N); aqui ficam as notas (24/12/2026)
+  const soNoAlto = variante === 'leitura' && computador
+  const escrever = edicao || membro || soNoAlto ? null : computador ? (
     <button ref={botaoEscrever} type="button" className="nota-escrever" aria-label={sobre} onClick={abrirNova}>
       <Icon name="escrever" size={20} />
       Escrever nota
@@ -216,7 +223,7 @@ function NotasDeUmAlvo({ tipo, ref_, variante, ancorar, pedido = 0, rotuloDoAlvo
     )
   }
   if (variante === 'leitura') {
-    if (membro && ligadas.length === 0 && !edicao && !excluida) return null
+    if ((membro || soNoAlto) && ligadas.length === 0 && !edicao && !excluida) return null
     return (
       <div className="leitura nota-leitura" role="group" aria-label={membro ? `SKC notas de ${membro}` : 'SKC notas'}>
         <div className="leitura-fonte">

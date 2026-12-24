@@ -62,7 +62,7 @@ describe('Menu', () => {
       ['Minhas notas', '/notas'],
       ['Cópias e exportação', '/copias'],
       ['Excluídos', '/excluidos'],
-      ['Atalhos e convenções', '/atalhos'],
+      ['Legenda dos ícones', '/atalhos'],
     ])
     for (const l of linhas) expect(l.querySelectorAll('svg')).toHaveLength(1)
     expect(screen.queryByText('Ajustes')).toBeNull()
@@ -109,9 +109,9 @@ describe('Menu', () => {
     expect(aoFechar).toHaveBeenCalled()
   })
 
-  it('"Atalhos e convenções" leva a /atalhos e declara a tecla ?', () => {
+  it('no celular, "Legenda dos ícones" leva a /atalhos e declara a tecla ?', () => {
     abrir()
-    const link = screen.getByRole('link', { name: /Atalhos e convenções/ })
+    const link = screen.getByRole('link', { name: /Legenda dos ícones/ })
     expect(link).toHaveAttribute('href', '/atalhos')
     expect(link).toHaveAttribute('aria-keyshortcuts', '?')
   })

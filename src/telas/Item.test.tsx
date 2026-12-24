@@ -278,7 +278,7 @@ describe('Item', () => {
         const ficha = screen.getByRole('group', { name: 'Ficha' })
         expect(ficha.compareDocumentPosition(noLivro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         // Tarefa 5 da leitura: depois do caminho, «Ler no livro» (o passo da entrada)
-        await within(noLivro).findByRole('link', { name: 'Ler no livro' })
+        await within(noLivro).findByRole('link', { name: 'Ler no livro: TESTE I' })
         expect(within(noLivro).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/colecoes?obra=TESTE-I', '/grupo/GR-TESTE-I-01', `/grupo/${SUB}`, '/ler/TESTE/entrada/2'])
         expect(within(noLivro).getByRole('link', { name: '1.2–1.3 Figuras de prova e sinais de teste' })).toBeInTheDocument()
         await userEvent.click(await pronto())
@@ -293,7 +293,7 @@ describe('Item', () => {
         const noLivro = screen.getByRole('region', { name: 'No livro' })
         expect(within(noLivro.querySelector('.no-livro-caminho') as HTMLElement).getAllByRole('link')).toHaveLength(2)
         // Tarefa 5 da leitura: «Ler no livro» abre o passo da entrada (TESTE-0003 → a entrada 3)
-        expect(await within(noLivro).findByRole('link', { name: 'Ler no livro' })).toHaveAttribute('href', '/ler/TESTE/entrada/3')
+        expect(await within(noLivro).findByRole('link', { name: 'Ler no livro: TESTE I' })).toHaveAttribute('href', '/ler/TESTE/entrada/3')
       })
     })
 

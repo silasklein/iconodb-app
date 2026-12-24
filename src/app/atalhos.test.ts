@@ -369,7 +369,7 @@ describe('Ctrl/⌘ + tecla: só as combinações declaradas (salvar e sincroniza
 
 describe('o catálogo declarado (fonte única da lista de atalhos)', () => {
   it('declara os contextos do Global ao Mapa, cada um com ao menos um atalho descrito', () => {
-    expect(CONTEXTOS).toEqual(['global', 'lista', 'item', 'hipotese', 'visualizador', 'revisao', 'comparar', 'mapa'])
+    expect(CONTEXTOS).toEqual(['global', 'lista', 'item', 'hipotese', 'visualizador', 'revisao', 'conferencia', 'comparar', 'mapa'])
     for (const c of CONTEXTOS) {
       const lista = declaracoesDoContexto(c)
       expect(lista.length).toBeGreaterThan(0)

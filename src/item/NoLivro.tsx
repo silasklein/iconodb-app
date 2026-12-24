@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { lugarNoLivroEmCapitulos, passoDoItem } from '../banco/leitura'
 import type { NoLivro as LugarNoLivro } from '../banco/tipos'
-import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
+import { useRotaDaLeitura } from '../leitura/LerNoLivro'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { Icon } from '../ui/Icon'
 import { useCarregar } from '../ui/useCarregar'
@@ -37,7 +37,8 @@ export function caminhoNoLivroEmTexto(l: LugarNoLivro, idioma: Idioma): string {
  * período não têm original no pacote e ficam como estão. Sem lugar (objeto fora de grupo), nada.
  * A linha do livro em parágrafos (o GGG, Tarefa 26) não tem período: «GGG · III. capítulo › 1. seção», com o capítulo e a seção
  * em links (o capítulo é o grupo de cima).
- * A linha do catálogo leva, embaixo, «Ler no livro» (Tarefa 5 da leitura): o passo da entrada do item na leitura da obra.
+ * A linha do catálogo leva, no fim, o livro aberto (Tarefa 5 da leitura; só o ícone desde 24/12/2026): o passo da entrada do item
+ * na leitura da obra. Numa peça de três livros são três ícones, um por linha, cada um com o nome do seu livro.
  * `origens`: o rótulo de cada item do objeto («TESTE I: 3»), a origem que o botão leva à leitura.
  */
 export function NoLivro({
@@ -121,7 +122,7 @@ export function NoLivro({
                 </>
               )}
             </p>
-            <LerAEntrada itemId={l.itemId} origem={origens?.get(l.itemId) ?? null} />
+            <LerAEntrada itemId={l.itemId} livro={rotuloDaObra(l.publicacao, l.volume)} origem={origens?.get(l.itemId) ?? null} />
           </div>
         )
       })}
@@ -151,11 +152,7 @@ function LinhaCompacta({ lugar: l, idioma, origem }: { lugar: LugarNoLivro; idio
     <div className="no-livro-linha">
       <span className="no-livro-abrir">
         {rota && (
-          <OrigemDosLinks rotulo={origem}>
-            <LinkComOrigem className="icon-button tip-start" to={rota} aria-label={`Ler no livro: ${livro}`} data-tip="Ler no livro">
-              <Icon name="livro" size={20} />
-            </LinkComOrigem>
-          </OrigemDosLinks>
+          <AbrirNoLivro rota={rota} livro={livro} origem={origem} className="tip-start" />
         )}
       </span>
       <span className="no-livro-livro">{livro}</span>
@@ -171,13 +168,20 @@ function LinhaCompacta({ lugar: l, idioma, origem }: { lugar: LugarNoLivro; idio
  * levando a origem (decisão 85) com o rótulo do item («TESTE I: 3»): a leitura mostra «‹ TESTE I: 3». O livro em parágrafos
  * (o GGG) não tem passo de leitura: a linha dele fica sem o botão.
  */
-function LerAEntrada({ itemId, origem }: { itemId: string; origem: string | null }) {
+function LerAEntrada({ itemId, livro, origem }: { itemId: string; livro: string; origem: string | null }) {
   const leitura = useRotaDaLeitura(passoDoItem, itemId)
-  return leitura ? (
+  return leitura ? <AbrirNoLivro rota={leitura} livro={livro} origem={origem} /> : null
+}
+
+/** O livro aberto: a peça no livro, com a origem que a leitura mostra no «‹». */
+function AbrirNoLivro({ rota, livro, origem, className = '' }: { rota: string; livro: string; origem: string | null; className?: string }) {
+  return (
     <OrigemDosLinks rotulo={origem}>
-      <BotaoDaLeitura para={leitura} rotulo="Ler no livro" />
+      <LinkComOrigem className={`icon-button ${className}`.trim()} to={rota} aria-label={`Ler no livro: ${livro}`} data-tip="Ler no livro">
+        <Icon name="livro" size={20} />
+      </LinkComOrigem>
     </OrigemDosLinks>
-  ) : null
+  )
 }
 
 /**
@@ -216,11 +220,7 @@ function LugarNoLivroEmCapitulos({ lugar, origem }: { lugar: LugarNoLivro; orige
           </span>
         ))}
       </p>
-      {dados && (
-        <OrigemDosLinks rotulo={origem}>
-          <BotaoDaLeitura para={dados.rota} rotulo="Ler no livro" />
-        </OrigemDosLinks>
-      )}
+      {dados && <AbrirNoLivro rota={dados.rota} livro={rotuloDoLivro(lugar.publicacao)} origem={origem} />}
     </div>
   )
 }

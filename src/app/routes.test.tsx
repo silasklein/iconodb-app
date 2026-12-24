@@ -37,6 +37,7 @@ const CAMINHOS = [
   '/sitios/novo',
   '/sitio/:id',
   '/revisao',
+  '/conferir',
   '/atalhos',
   '/notas',
   '/nota/:id',
@@ -144,11 +145,11 @@ describe('rotas', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })).toBeInTheDocument()
     })
 
-    it('? abre a lista de atalhos e convenções, e Esc volta', async () => {
+    it('? abre a lista de atalhos e convenções (no celular, a Legenda), e Esc volta', async () => {
       abrir('/notas')
       await screen.findByRole('heading', { level: 1, name: 'Minhas notas' })
       await userEvent.keyboard('?')
-      expect(await screen.findByRole('heading', { level: 1, name: 'Atalhos e convenções' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Legenda' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { level: 2, name: 'Convenções' })).toBeInTheDocument()
       await userEvent.keyboard('{Escape}')
       expect(await screen.findByRole('heading', { level: 1, name: 'Minhas notas' })).toBeInTheDocument()

@@ -34,7 +34,8 @@ test('escrever uma nota num objeto, ligá-la a um verbete, perder a aba sem perd
   await page.goto('#/item/CA00001')
   const leituras = page.getByRole('region', { name: 'Leituras' })
   const voz = leituras.getByRole('group', { name: 'SKC notas' })
-  await expect(voz).toBeVisible()
+  // no computador o lápis é só o do alto da peça, e a voz aparece com a nota (24/12/2026)
+  await expect(voz).toHaveCount(celular(page) ? 1 : 0)
   await foto(page, 'nota-1-item-sem-nota')
 
   // 2. Escrever: celular na tela da nota, computador no lugar.
@@ -42,7 +43,7 @@ test('escrever uma nota num objeto, ligá-la a um verbete, perder a aba sem perd
     await voz.getByRole('link', { name: 'Escrever nota' }).click()
     await expect(page).toHaveURL(/#\/nota\/nova\?alvoTipo=objeto&alvo=CA00001/)
   } else {
-    await voz.getByRole('button', { name: 'Escrever nota' }).click()
+    await page.getByRole('button', { name: 'Escrever nota' }).click()
   }
   const campo = page.getByRole('textbox', { name: /^Nota \[1\] · \d\d\/\d\d\/\d{4}$/ })
   await expect(campo).toBeFocused()
@@ -125,7 +126,7 @@ test('digitar e recarregar a página logo em seguida não perde o texto (pagehid
   await page.goto('#/item/CA00002')
   const voz = page.getByRole('region', { name: 'Leituras' }).getByRole('group', { name: 'SKC notas' })
   if (celular(page)) await voz.getByRole('link', { name: 'Escrever nota' }).click()
-  else await voz.getByRole('button', { name: 'Escrever nota' }).click()
+  else await page.getByRole('button', { name: 'Escrever nota' }).click()
   const campo = page.getByRole('textbox', { name: /^Nota \[\d+\]/ })
   await expect(campo).toBeFocused()
   // Menos de um segundo de digitação e a página recarrega: nada de esperar o "rascunho salvo".

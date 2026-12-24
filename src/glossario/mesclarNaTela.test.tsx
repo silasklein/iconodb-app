@@ -13,7 +13,7 @@ import { duplicadosNoGlossario } from './doUsuario'
 
 /** O verbete do livro abre em modo de leitura (G-1, 04/12/2026): «Editar» abre a edição da forma (no-op quando já aberta). */
 async function abrirEdicao() {
-  const b = screen.queryByRole('button', { name: 'Editar' })
+  const b = screen.queryByRole('button', { name: 'Editar o verbete' })
   if (b) await userEvent.click(b)
   await abrirDados()
 }
@@ -121,7 +121,7 @@ describe('«Mesclar com outro verbete…»', () => {
     renderizarRota('/verbete/GL-900008')
     await screen.findByRole('heading', { level: 1, name: 'estrela de prova' })
     await abrirEdicao()
-    await userEvent.click(screen.getByRole('button', { name: 'Mesclar com outro verbete…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mesclar com outro verbete' }))
     const campo = await screen.findByRole('combobox', { name: 'Com qual verbete?' })
     expect(campo).toHaveFocus()
     await userEvent.type(campo, 'Zackenfigur')

@@ -185,8 +185,12 @@ describe('lerPosicao', () => {
       hipotese: 'HY-000203',
       posicao: 'discordo',
       justificativa: 'ver [[CA00002]]',
+      conferida: false,
       excluido: false,
     })
+    // conferida na fonte (plano 6): sem posição nenhuma, e só o valor `true` vale
+    expect(lerPosicao(registro('posicao', 'HY-000207', { hipotese: 'HY-000207', conferida: true }))).toMatchObject({ posicao: null, conferida: true })
+    expect(lerPosicao(registro('posicao', 'HY-000208', { hipotese: 'HY-000208', conferida: 'sim' })).conferida).toBe(false)
     expect(lerPosicao(registro('posicao', 'HY-000204', { hipotese: 'HY-000204', posicao: 'concordo' }, [{ posicao: null }])).posicao).toBeNull()
     expect(lerPosicao(registro('posicao', 'HY-000205', { hipotese: 'HY-000205', posicao: 'talvez' })).posicao).toBeNull()
     // O reg manda: um campo `hipotese` diferente do reg não vale.
