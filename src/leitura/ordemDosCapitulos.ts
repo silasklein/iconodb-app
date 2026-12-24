@@ -6,7 +6,8 @@
  *
  * A ordem vem dos grupos da autora, que o processamento grava na ordem de leitura (`iconodb.capitulos.grupos`): os capítulos
  * pela posição (`ordinal`), e em cada um os trechos dele fora de toda subcoleção (o texto antes da 1ª seção; o Anhang inteiro)
- * e depois as subcoleções pela posição (as seções e os blocos do catálogo). Em cada grupo:
+ * e depois as subcoleções pela posição (as seções e os blocos do catálogo), cada uma com as dela (o livro do usuário: capítulo,
+ * seção, subseção; 24/12/2026). Em cada grupo:
  * 1. os trechos (`author_group_passage`, em ordem): o texto corrido abre o passo do seu localizador (ou entra no que já existe);
  *    a nota entra no passo aberto antes dela no mesmo grupo (o da seção que a chama); a nota antes de todo texto do grupo, no
  *    primeiro passo seguinte (nunca no da seção de outro grupo; revisão da Tarefa 22, m3);
@@ -161,7 +162,8 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
   const porId = new Map(livro.grupos.map((g) => [g.id, g]))
   const volumeDo = (grupo: string): string => {
     const g = porId.get(grupo)
-    const cima = g?.paiId ? porId.get(g.paiId) : g
+    let cima = g
+    while (cima?.paiId && porId.has(cima.paiId)) cima = porId.get(cima.paiId)
     return cima?.volume || g?.volume || livro.volume
   }
 
@@ -219,9 +221,15 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
     for (; i < doGrupo.length; i++) sequencia.push({ tipo: 'entrada', e: doGrupo[i]!, grupo: g.id })
   }
 
+  const tomarSubgrupos = (id: string) => {
+    for (const sub of filhos(id)) {
+      tomarGrupo(sub, sub.itens)
+      tomarSubgrupos(sub.id)
+    }
+  }
   for (const top of tops) {
     tomarGrupo(top, top.itens.filter((id) => !nosSubgrupos.has(id)))
-    for (const sub of filhos(top.id)) tomarGrupo(sub, sub.itens)
+    tomarSubgrupos(top.id)
   }
   // os trechos fora de todo grupo, pela página (no pacote real, nenhum)
   const fora = livro.trechos.filter((t) => !vistos.has(t.id) && t.kind !== 'caption').sort((a, b) => a.pagina - b.pagina)

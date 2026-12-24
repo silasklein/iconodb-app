@@ -4,6 +4,8 @@ import { estadoDoGrupo } from '../app/origem'
 import { grupo, type GrupoDetalhe, type ObjetoResumo, type SubcolecaoResumo, type TextoDaIntroducao } from '../banco/consultas'
 import { passoDoGrupo } from '../banco/leitura'
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
+import { OutraVersao } from '../leitura/OutraVersao'
+import { PUBLICACOES_SKC } from '../leitura/rotulos'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
@@ -34,9 +36,11 @@ import {
   partesDaLista,
   rotuloDaSubcolecaoNoLivro,
   rotuloDoCapituloNoLivro,
+  textoDaPublicacao,
   textoDaSubcolecaoAberta,
   textoDePecas,
   textoDoCapitulo,
+  ehLivro,
   tituloNaLista,
   useResumoDosCapitulos,
 } from './LivroEmCapitulos'
@@ -247,13 +251,14 @@ function LateralDoCapitulo({
   const linha = (s: SubcolecaoResumo) => (
     <li key={s.id}>
       <Linha
-        to={caminhoNoGrupo(g.id, s.id)}
+        // o capítulo de um livro tem a página dele, com as seções
+        to={s.texto ? caminhoNoGrupo(s.id) : caminhoNoGrupo(g.id, s.id)}
         numero={numeroNaLista(s.numero)}
         titulo={s.titulo}
         detalhe={detalheDaSubcolecao(resumo.get(s.id))}
         n={s.objetos}
         atual={escolhida === s.id}
-        onClick={(e) => aoEscolher(e, s.id)}
+        onClick={(e) => !s.texto && aoEscolher(e, s.id)}
         rotulo={`${tituloNaLista(s)}, ${textoDePecas(s.objetos)}`}
       />
     </li>
@@ -268,15 +273,16 @@ function LateralDoCapitulo({
       </nav>
       <span className="grupo-dividido-periodo">{rotuloDoCapituloNoLivro(g.publicacao, g.numero)}</span>
       <h1>{tituloDoGrupo(g).texto}</h1>
-      <span className="grupo-dividido-contagem">{r ? textoDoCapitulo(r) : textoDePecas(g.objetos)}</span>
-      <LerNoCapitulo rota={r?.leitura ?? null} rotulo="Ler o capítulo" paginas={r?.paginas ?? null} />
+      <span className="grupo-dividido-contagem">{!r ? textoDePecas(g.objetos) : g.publicacao === PUBLICACOES_SKC ? textoDaPublicacao(g, r) : textoDoCapitulo(r)}</span>
+      <LerNoCapitulo rota={r?.leitura ?? null} rotulo={ehLivro(g) ? 'Ler o livro' : 'Ler o capítulo'} paginas={r?.paginas ?? null} />
+      {g.versao && <OutraVersao v={g.versao} sigla={g.publicacao} />}
       <nav className={g.subcolecoes.some((s) => s.numero) ? 'grupo-dividido-lista' : 'grupo-dividido-lista lista-sem-numeros'} aria-label="Seções e blocos">
         <ul>
           <li>
             <Linha
               to={caminhoNoGrupo(g.id)}
               numero="Todas"
-              titulo="Todas as peças do capítulo"
+              titulo={ehLivro(g) ? 'Todas as peças do livro' : 'Todas as peças do capítulo'}
               n={g.objetos}
               atual={escolhida === null}
               onClick={(e) => aoEscolher(e, null)}

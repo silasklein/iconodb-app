@@ -4,6 +4,7 @@ import { estadoDoGrupo, estadoVindoDoPai, passosAtePai } from '../app/origem'
 import { passoDoGrupo } from '../banco/leitura'
 import type { GrupoDetalhe, SubcolecaoResumo } from '../banco/tipos'
 import { useRotaDaLeitura } from '../leitura/LerNoLivro'
+import { OutraVersao } from '../leitura/OutraVersao'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { numeroPtBr } from '../ui/numero'
@@ -39,6 +40,8 @@ export function CapituloDeTexto({ g }: { g: GrupoDetalhe }) {
   const estado = estadoDoGrupo(g.id, titulo, `${location.pathname}${location.search}`, pai !== null)
   const lista = g.citadas ?? []
   const primeiro = comecoDaIntroducao(g.introducao)
+  // o capítulo de um livro do usuário está dentro do livro: «9. Para desvendar…» é capítulo, «9.2 Sobre…» é seção
+  const capitulo = !pai || (!!g.emCapitulos && /^\d+\.\s/.test(g.titulo))
 
   // vinda do capítulo, o link dele volta no histórico (como na subcoleção: sem laço no Voltar)
   const passos = pai ? passosAtePai(location.state, pai.id) : null
@@ -86,17 +89,18 @@ export function CapituloDeTexto({ g }: { g: GrupoDetalhe }) {
               .join(' · ')}
           </span>
           {primeiro && <TrechoDaIntroducao className="capitulo-texto-comeco" trecho={primeiro} />}
-          <LerNoCapitulo rota={leitura} rotulo={pai ? 'Ler a seção' : 'Ler o capítulo'} botao />
+          <LerNoCapitulo rota={leitura} rotulo={capitulo ? 'Ler o capítulo' : 'Ler a seção'} botao />
+          {g.versao && <OutraVersao v={g.versao} sigla={g.publicacao} />}
         </div>
 
         {g.subcolecoes.length > 0 && (
-          <section className="grupo-subcolecoes" aria-label="Seções do capítulo">
+          <section className="grupo-subcolecoes" aria-label={capitulo ? 'Seções do capítulo' : 'Partes da seção'}>
             <div className="grupo-objetos-topo">
               <h2>
                 Seções <span className="codigo">{numeroPtBr(g.subcolecoes.length)}</span>
               </h2>
             </div>
-            <ul className="grupo-subcolecoes-lista">
+            <ul className={g.subcolecoes.some((s) => s.numero) ? 'grupo-subcolecoes-lista' : 'grupo-subcolecoes-lista lista-sem-numeros'}>
               {g.subcolecoes.map((s) => (
                 <li key={s.id} className={s.numero.includes('.') ? 'capitulo-texto-dentro' : undefined}>
                   <Link className="grupo-subcolecao" to={`/grupo/${encodeURIComponent(s.id)}`} state={estadoVindoDoPai(g.id)} aria-label={rotuloDaSubcolecao(s.numero, s.titulo)}>

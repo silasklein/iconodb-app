@@ -10,6 +10,7 @@ import type { Motivo } from './certeza'
 import type { ReferenciaDeFonte } from './referencias'
 import type { TipoDeTexto } from '../leitura/ordem'
 import type { ObraDaLista } from '../leitura/listaDeLiteratura'
+import type { DiferencaDoArtigo, VersaoDaSecao } from '../leitura/versaoNova'
 import type { LetraDoLivro } from '../texto/letraDoLivro'
 
 /** O "número" de um objeto (CA00001); um item sem objeto atribuído usa o id do item. */
@@ -498,6 +499,8 @@ export interface GrupoDetalhe extends Omit<Grupo, 'subcolecoes'> {
   citadas?: ObjetoResumo[]
   /** As Abbildungen do capítulo ou da seção do livro em capítulos, à parte das peças (Tarefa 25b da Nunn); [] ou ausente fora dele. */
   abbildungen?: AbbildungDoGrupo[]
+  /** A outra versão do capítulo (o artigo de que ele veio, ou o capítulo que substitui o artigo; src/leitura/versaoNova.ts). */
+  versao?: VersaoDaSecao | null
   /** As subcoleções do grupo, em ordem (vazio numa subcoleção e num pacote 5–8). */
   subcolecoes: SubcolecaoResumo[]
   /** O grupo de cima, numa subcoleção (com `numero` e `subcolecoes` para `tituloDoGrupo`). */
@@ -685,6 +688,8 @@ export interface TrechoDoParagrafo extends TrechoDaFonte {
   letra?: LetraDoLivro
   /** As obras da bibliografia que o trecho cita, como ele as escreve (`bib_ref.passage_id`). */
   obras?: readonly ObraDaLista[]
+  /** O que o artigo de que o capítulo veio diz de outro modo aqui (src/leitura/versaoNova.ts). */
+  diferencas?: readonly DiferencaDoArtigo[]
 }
 
 /** Um grupo da autora no caminho do § (o capítulo e a seção), com o título em português, para o link. */
@@ -995,6 +1000,9 @@ export interface SecaoDetalhe {
   /** Os passos vizinhos da leitura do livro (seções e entradas), para ‹ ›. */
   anterior: VizinhoDaLeitura | null
   seguinte: VizinhoDaLeitura | null
+  /** A outra versão do texto (o artigo de que o capítulo veio, ou o capítulo que o substitui) e o que o título dele diz de outro modo. */
+  versao?: VersaoDaSecao | null
+  diferencasDoTitulo?: readonly DiferencaDoArtigo[]
 }
 
 /** Uma seção (ou o sítio do Anhang) que cita a peça (`secoesQueCitam`): «Discutida em» (tela 3 da Nunn). */

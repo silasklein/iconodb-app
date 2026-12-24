@@ -10,6 +10,8 @@ import { AncoraNoTexto } from '../item/Leitura'
 import { nomeDaHipotese, type ResumoDaHipotese } from '../item/rotulos'
 import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
 import type { LinkNoTexto } from '../item/trechos'
+import { rotaDoTrecho } from '../banco/leitura'
+import type { DiferencaDoArtigo } from '../leitura/versaoNova'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
@@ -485,8 +487,8 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   const citacoes: readonly Ancora[] = (lingua === (original === 'pt' ? 'pt' : 'de') && hipoteses?.ancoras.get(t.id)) || NENHUM
   const comCitacoes = useComCitacoes()
   const pecas = useMemo(
-    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: comCitacoes(t.id, texto, links ? links(texto, t.id) : linksDasFiguras(texto, referencias, siglaDoTrecho(t.id))), correcoes, notas, ancoras: citacoes })),
-    [texto, termos, referencias, correcoes, notas, links, citacoes, comCitacoes, t.id],
+    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: comCitacoes(t.id, texto, links ? links(texto, t.id) : linksDasFiguras(texto, referencias, siglaDoTrecho(t.id))), correcoes, notas, ancoras: citacoes, diferencas: t.diferencas })),
+    [texto, termos, referencias, correcoes, notas, links, citacoes, comCitacoes, t.id, t.diferencas],
   )
   // onde cada peça começa no texto (o `data-b` das partes da âncora, como na leitura)
   const inicios = useMemo(() => {
@@ -582,6 +584,8 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
     case 'ancora':
       // a citação de uma hipótese (q8): a âncora da leitura do IPIAO, que leva à figura
       return <AncoraNoTexto peca={peca} b={b} ativa={null} destino={hipoteses?.destino} resumoDaHipotese={hipoteses?.resumo} />
+    case 'diferenca':
+      return <SinalDaDiferenca diferenca={peca.diferenca} chave={chave} lingua={lingua} cartao={cartao} />
     case 'correcao': {
       const aberto = cartao.aberto?.chave === chave
       return (
@@ -600,17 +604,38 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
   }
 }
 
+/** O sinal «≠» depois das palavras que o artigo diz de outro modo; o toque abre o que ele diz (src/leitura/versaoNova.ts). */
+export function SinalDaDiferenca({ diferenca, chave, lingua, cartao }: { diferenca: DiferencaDoArtigo; chave: string; lingua: Lingua; cartao: CartaoDoLido }) {
+  const aberto = cartao.aberto?.chave === chave
+  const alternar = (gatilho: HTMLElement) => (aberto ? cartao.fechar() : cartao.abrir({ chave, lingua, diferenca }, gatilho))
+  // um <button> é sempre um bloco na linha, e a quebra o deixaria sozinho na linha de baixo; o <span> fica colado à palavra
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      lang="pt-BR"
+      className={`paragrafo-diferenca${aberto ? ' paragrafo-diferenca-aberta' : ''}`}
+      aria-label={`O que o artigo (${diferenca.artigo}) diz aqui`}
+      aria-haspopup="dialog"
+      aria-expanded={aberto}
+      aria-controls={aberto ? cartao.id : undefined}
+      onClick={(e) => alternar(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        alternar(e.currentTarget)
+      }}
+    >
+      ≠
+    </span>
+  )
+}
+
 // ---------------------------------------------------------------------------
-// O cartão «Lido · Corrigido · Regra»
+// O cartão «Lido · Corrigido · Regra»; e o do que o artigo diz de outro modo
 // ---------------------------------------------------------------------------
 
-interface LidoAberto {
-  chave: string
-  lingua: Lingua
-  lido: string
-  corrigido: string
-  regra: string
-}
+type LidoAberto = { chave: string; lingua: Lingua } & ({ lido: string; corrigido: string; regra: string; diferenca?: undefined } | { diferenca: DiferencaDoArtigo })
 
 export interface CartaoDoLido {
   id: string
@@ -656,7 +681,7 @@ export function useCartaoDoLido(raiz: RefObject<HTMLDivElement | null>): CartaoD
     }
     const aoTocar = (e: PointerEvent) => {
       const alvo = e.target as Element | null
-      if (alvo?.closest?.('.paragrafo-lido, .paragrafo-corrigido')) return
+      if (alvo?.closest?.('.paragrafo-lido, .paragrafo-corrigido, .paragrafo-diferenca')) return
       fechar()
     }
     document.addEventListener('keydown', aoTeclar)
@@ -682,26 +707,65 @@ export function CartaoDoLido({ cartao }: { cartao: CartaoDoLido }) {
     if (maximo >= 16 && cartao.posicao.left > maximo) el.style.left = `${maximo}px`
   }, [cartao.posicao])
   if (!cartao.aberto) return null
-  const { lido, corrigido, regra } = cartao.aberto
+  const { aberto } = cartao
   return (
     <div
       ref={ref}
       className="paragrafo-lido"
       role="dialog"
       id={cartao.id}
-      aria-label="O que foi lido"
+      lang="pt-BR"
+      aria-label={aberto.diferenca ? `No artigo (${aberto.diferenca.artigo})` : 'O que foi lido'}
       style={cartao.posicao ? { top: cartao.posicao.top, left: cartao.posicao.left } : undefined}
     >
-      <dl>
-        <dt>Lido</dt>
-        <dd className="codigo">«{lido}»</dd>
-        <dt>Corrigido</dt>
-        <dd>«{corrigido}»</dd>
-        <dt>Regra</dt>
-        <dd>{descricaoDaRegra(regra)}</dd>
-      </dl>
-      <p>A tradução, a busca e o app usam o texto corrigido.</p>
+      {aberto.diferenca ? (
+        <NoArtigo d={aberto.diferenca} />
+      ) : (
+        <>
+          <dl>
+            <dt>Lido</dt>
+            <dd className="codigo">«{aberto.lido}»</dd>
+            <dt>Corrigido</dt>
+            <dd>«{aberto.corrigido}»</dd>
+            <dt>Regra</dt>
+            <dd>{descricaoDaRegra(aberto.regra)}</dd>
+          </dl>
+          <p>A tradução, a busca e o app usam o texto corrigido.</p>
+        </>
+      )}
     </div>
+  )
+}
+
+/** O texto que só o artigo tem pode ser de vários parágrafos: o cartão mostra o começo, e o resto lê-se no artigo. */
+const LETRAS_NO_CARTAO = 280
+
+function comecoDoTexto(texto: string): string {
+  const t = texto.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu, '').replace(/\s+/g, ' ').trim()
+  return t.length <= LETRAS_NO_CARTAO ? t : `${t.slice(0, LETRAS_NO_CARTAO).replace(/\s+\S*$/, '')} […]`
+}
+
+/** O que o artigo diz: as palavras dele e as do livro, com o link ao lugar do artigo. */
+function NoArtigo({ d }: { d: DiferencaDoArtigo }) {
+  return (
+    <>
+      <dl className="paragrafo-no-artigo">
+        <dt>
+          No artigo <span className="codigo">{d.artigo}</span>
+          {d.numaNota && ', numa nota'}
+        </dt>
+        <dd>{d.texto ? `«${comecoDoTexto(d.texto)}»` : 'Estas palavras não estão no artigo.'}</dd>
+        {d.livro && (
+          <>
+            <dt>No livro</dt>
+            <dd>«{comecoDoTexto(d.livro)}»</dd>
+          </>
+        )}
+      </dl>
+      <LinkComOrigem className="paragrafo-ler-no-artigo" to={rotaDoTrecho(siglaDoTrecho(d.de), d.de)}>
+        Ler no artigo
+      </LinkComOrigem>
+    </>
   )
 }
 

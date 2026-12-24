@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
 import { resumoDosCapitulos, type ResumoNoCapitulo } from '../banco/leitura'
-import type { AbbildungDoGrupo, SubcolecaoResumo } from '../banco/tipos'
+import type { AbbildungDoGrupo, GrupoDetalhe, SubcolecaoResumo } from '../banco/tipos'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { Icon } from '../ui/Icon'
 import { numeroPtBr } from '../ui/numero'
@@ -75,6 +75,22 @@ export const rotuloDoCapituloNoLivro = (sigla: string, numero: string | null) =>
 export function rotuloDaSubcolecaoNoLivro(sigla: string, numeroDoCapitulo: string | null, r: ResumoNoCapitulo | undefined): string {
   return [rotuloDoLivro(sigla), numeroDoCapitulo ? `${abreviaturaDoCapitulo(linguaDaObra(sigla))} ${numeroDoCapitulo.replace(/\.$/, '')}` : null, r?.cabecalho?.texto ?? null].filter(Boolean).join(' · ')
 }
+
+/** O grupo de cima é um livro inteiro do usuário, com capítulos que têm as suas seções («2025b. O código devorado»)? */
+export const ehLivro = (g: Pick<GrupoDetalhe, 'emCapitulos' | 'subcolecoes'>): boolean => !!g.emCapitulos && g.subcolecoes.some((s) => s.texto)
+
+/** A linha de uma publicação do usuário: «72 peças · 12 capítulos · pp. 13–416» (o número de figura não é um catálogo). */
+export const textoDaPublicacao = (g: Pick<GrupoDetalhe, 'objetos' | 'emCapitulos' | 'subcolecoes'>, r: ResumoNoCapitulo): string =>
+  [
+    g.objetos > 0 ? textoDePecas(g.objetos) : null,
+    ehLivro(g) ? `${numeroPtBr(capitulosDoLivro(g))} capítulos` : r.secoes > 0 ? textoDeSecoes(r.secoes) : null,
+    r.paginas ? textoDasPaginas(r.paginas) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+/** Os capítulos numerados do livro (fora os agradecimentos, a apresentação e as referências). */
+export const capitulosDoLivro = (g: Pick<GrupoDetalhe, 'subcolecoes'>): number => g.subcolecoes.filter((s) => /^\d+\.\s/.test(s.titulo)).length
 
 /** O resumo de cada grupo do livro (`resumoDosCapitulos`), quando chega; vazio enquanto carrega ou com erro. */
 export function useResumoDosCapitulos(sigla: string): ReadonlyMap<string, ResumoNoCapitulo> {

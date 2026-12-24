@@ -1,0 +1,33 @@
+/* A outra versão do texto: o artigo de que o capítulo veio, ou o capítulo que o substitui (24/12/2026) */
+.ler-versao {
+  max-width: 68ch;
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  border-left: 2px solid var(--texto);
+  background: var(--superficie);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ler-versao p {
+  margin: 0;
+}
+.ler-versao a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.ler-versao-sinal {
+  font-weight: 700;
+}
+.ler-versao details {
+  margin-top: 6px;
+}
+.ler-versao summary {
+  cursor: pointer;
+}
+.ler-versao ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.ler-versao li + li {
+  margin-top: 4px;
+}

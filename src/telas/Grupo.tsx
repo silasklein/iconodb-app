@@ -5,6 +5,7 @@ import { estadoDoGrupo, estadoVindoDoPai, type EstadoVindoDoGrupo } from '../app
 import { grupo, type GrupoDetalhe, type SubcolecaoResumo } from '../banco/consultas'
 import { passoDoGrupo } from '../banco/leitura'
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
+import { OutraVersao } from '../leitura/OutraVersao'
 import { Colecao } from '../colecoes/Colecao'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
@@ -22,7 +23,7 @@ import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
 import { caminhoNoGrupo, chaveDaObra, rotuloDaObra, rotuloDaSubcolecao, tituloDoGrupo } from './obras'
 import { LerOsParagrafos, numeroDaSecao, rotuloDaSecaoNaLista, rotuloDoCapitulo, textoDeFiguras, textoDoIntervalo } from './LivroEmParagrafos'
-import { AbbildungenDoGrupo, LerNoCapitulo, detalheDaSubcolecao, numeroNaLista, partesDaLista, pecasDe, rotuloDoCapituloNoLivro, textoDasPaginas, textoDePecas, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
+import { AbbildungenDoGrupo, LerNoCapitulo, detalheDaSubcolecao, capitulosDoLivro, ehLivro, numeroNaLista, partesDaLista, pecasDe, rotuloDoCapituloNoLivro, textoDasPaginas, textoDePecas, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
 import type { ResumoNoCapitulo } from '../banco/leitura'
 import './Grupo.css'
 
@@ -326,11 +327,11 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
           <dl className="grupo-contagens" role="group" aria-label="O que há no capítulo">
             <div>
               <dt>{catalogo || !r ? 'Peças' : sitios ? 'Sítios' : 'Figuras'}</dt>
-              <dd>{numeroPtBr(r ? (catalogo ? pecasDe(r) : sitios ? r.sitios : r.figuras) : g.objetos)}</dd>
+              <dd>{numeroPtBr(r && g.publicacao !== PUBLICACOES_SKC ? (catalogo ? pecasDe(r) : sitios ? r.sitios : r.figuras) : g.objetos)}</dd>
             </div>
             <div>
-              <dt>Seções</dt>
-              <dd>{numeroPtBr(r?.secoes ?? g.subcolecoes.length)}</dd>
+              <dt>{ehLivro(g) ? 'Capítulos' : 'Seções'}</dt>
+              <dd>{numeroPtBr(ehLivro(g) ? capitulosDoLivro(g) : (r?.secoes ?? g.subcolecoes.length))}</dd>
             </div>
             {r && (comFaixa ? r.faixa : r.paginas) && (
               <div>
@@ -339,7 +340,8 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
               </div>
             )}
           </dl>
-          <LerNoCapitulo rota={r?.leitura ?? null} rotulo="Ler o capítulo" paginas={r?.paginas ?? null} />
+          <LerNoCapitulo rota={r?.leitura ?? null} rotulo={ehLivro(g) ? 'Ler o livro' : 'Ler o capítulo'} paginas={r?.paginas ?? null} />
+          {g.versao && <OutraVersao v={g.versao} sigla={g.publicacao} />}
           {g.objetos > 0 && (
             <button type="button" className="grupo-descer" onClick={descer}>
               <Icon name="descer" size={18} />
@@ -349,7 +351,7 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
         </main>
       </div>
 
-      {secoes.length > 0 && <ListaDoCapitulo titulo="Seções" pai={g.id} subcolecoes={secoes} resumo={resumo} />}
+      {secoes.length > 0 && <ListaDoCapitulo titulo={ehLivro(g) ? 'Capítulos' : 'Seções'} pai={g.id} subcolecoes={secoes} resumo={resumo} />}
       {blocos.map((b) => (
         <ListaDoCapitulo key={b.cabecalho.texto} titulo={b.cabecalho.texto} lang={b.cabecalho.lang} pai={g.id} subcolecoes={b.subcolecoes} resumo={resumo} />
       ))}

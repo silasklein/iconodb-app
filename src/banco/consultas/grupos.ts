@@ -1,6 +1,8 @@
 /** Os grupos das Coleções, as subcoleções, a introdução e os vizinhos. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
 import { rotuloDoLivro } from '../../leitura/rotulos'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../../ui/tituloDoGrupo'
+import { versaoDaSecao } from '../../leitura/versaoNova'
+import { capitulosAninhados } from '../capitulosAninhados'
 import { capitulosDeTexto, type TextoDoGrupo } from '../capitulosDeTexto'
 import { executar, publicacoesAbertas } from '../cliente'
 import { linguaDaObra } from '../linguas'
@@ -307,7 +309,9 @@ async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
               FROM ${esq}.author_group g WHERE g.parent_id = $pai`,
     { $pai: pai },
   )
-  const [doLivro, textos] = await Promise.all([paragrafosDosGrupos(linhas.map((l) => s(l.id)!)), capitulosDeTexto(capitulos, linhas.map((l) => s(l.id)!))])
+  const doPai = linhas.map((l) => s(l.id)!)
+  const [doLivro, doCatalogo, aninhados] = await Promise.all([paragrafosDosGrupos(doPai), capitulosDeTexto(capitulos, doPai), aninhadosDe(capitulos, doPai)])
+  const textos = new Map([...doCatalogo, ...aninhados])
   return linhas
     .sort((x, y) => (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
     .map((l) => ({
@@ -316,9 +320,18 @@ async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
       numero: s(l.numero) ?? '',
       titulo: s(l.title_pt) ?? s(l.title_de)!,
       tituloDe: s(l.title_de)!,
-      objetos: n(l.objetos) ?? 0,
+      // o capítulo de um livro do usuário conta as peças das seções dele
+      objetos: aninhados.get(s(l.id)!)?.citadas ?? n(l.objetos) ?? 0,
       paragrafos: intervaloDe(doLivro.get(s(l.id)!)?.todos),
     }))
+}
+
+/** Os capítulos e as seções em três níveis (o livro do usuário), entre os grupos pedidos, nos livros em capítulos abertos. */
+async function aninhadosDe(emCapitulos: ReadonlySet<string>, grupos: readonly string[]): Promise<Map<string, TextoDoGrupo>> {
+  const saida = new Map<string, TextoDoGrupo>()
+  if (grupos.length === 0) return saida
+  for (const pub of await publicacoesAbertas()) if (emCapitulos.has(pub.sigla)) for (const [id, t] of await capitulosAninhados(pub.esquema, grupos)) saida.set(id, t)
+  return saida
 }
 
 /** O grupo ou a subcoleção: a introdução (todos os trechos), os objetos e, numa subcoleção, o pai, a posição e as vizinhas. */
@@ -333,7 +346,16 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
   const g = { ...grupoDe(l), paragrafos: intervaloDe(doLivro?.todos), ...(capitulos ? { emCapitulos: true as const } : {}) }
   const proprios = [...(doLivro?.proprios ?? [])].sort((x, y) => x - y)
   const esquema = (await publicacoesAbertas()).find((p) => p.sigla === g.publicacao)?.esquema
-  const texto = sub && g.objetos === 0 && !g.paragrafos && !capitulos ? (await capitulosDeTexto(emCapitulos, [id])).get(id) : undefined
+  const texto = !sub || g.paragrafos
+    ? undefined
+    : capitulos
+      ? g.paiId && esquema
+        ? (await capitulosAninhados(esquema, [id])).get(id)
+        : undefined
+      : g.objetos === 0
+        ? (await capitulosDeTexto(emCapitulos, [id])).get(id)
+        : undefined
+  const versao = capitulos && esquema ? await versaoDaSecao(esquema, [id], [], () => true) : null
   const [introducao, itens, subcolecoes, irmas, paiL, frases, abbildungen] = await Promise.all([
     trechosDaIntroducao(id),
     itensDoGrupo(id).then((lista) => resumosDosItens(lista, 'dada')),
@@ -360,6 +382,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
     proxima: i >= 0 ? (irmas[i + 1] ?? null) : null,
     paragrafosDaSecao: proprios.map((numero) => ({ numero, frase: frases.get(numero) ?? null })),
     ...(capitulos ? { abbildungen } : {}),
+    ...(versao ? { versao } : {}),
   }
 }
 

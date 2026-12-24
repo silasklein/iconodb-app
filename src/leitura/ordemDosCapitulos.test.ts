@@ -21,6 +21,24 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(chaves(passos)).toEqual([['K1', ['a1']], ['K2', ['b1', 'n1']]])
   })
 
+  it('o livro em três níveis: a seção vem dentro do capítulo dela, com as notas que chama', () => {
+    const passos = ordemDoLivroEmCapitulos({
+      volume: '',
+      trechos: [
+        t('a1', 'running_text', 'KC2099a.1', 1, ['2099a', '1. K']),
+        t('a2', 'running_text', 'KC2099a.1.1', 2, ['2099a', '1. K', '1.1 s']),
+        t('n1', 'footnote', 'KC2099a.1.1', 2, ['2099a', '1. K', '1.1 s']),
+        t('a3', 'running_text', 'KC2099a.1.1.1', 3, ['2099a', '1. K', '1.1 s', '1.1.1 t']),
+        t('b1', 'running_text', 'KC2099a.2', 4, ['2099a', '2. K']),
+        t('n2', 'footnote', 'KC2099a.2', 4, ['2099a', '2. K']),
+      ],
+      entradas: [],
+      grupos: [{ ...g('L', 1, []), volume: 'I' }, g('C1', 1, ['a1'], [], 'L'), g('C2', 5, ['b1', 'n2'], [], 'L'), g('S', 2, ['a2', 'n1'], [], 'C1'), g('SS', 3, ['a3'], [], 'S')],
+    })
+    expect(chaves(passos)).toEqual([['KC2099a.1', ['a1']], ['KC2099a.1.1', ['a2', 'n1']], ['KC2099a.1.1.1', ['a3']], ['KC2099a.2', ['b1', 'n2']]])
+    expect(passos.map((p) => [p.grupo, p.volume])).toEqual([['C1', 'I'], ['S', 'I'], ['SS', 'I'], ['C2', 'I']])
+  })
+
   it('os trechos fora de todo grupo vêm no fim, pela página; a nota solta no fim vai à última seção', () => {
     const passos = ordemDoLivroEmCapitulos({
       volume: '',

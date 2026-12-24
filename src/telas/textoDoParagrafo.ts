@@ -7,6 +7,7 @@ import { destaqueDaFigura, parteCitaAFigura, referenciasDeFiguras } from '../ban
 import type { Ancora, CorrecaoDeLeitura, Modalidade, Nivel, ReferenciaDoParagrafo, SecaoDoParagrafo, Termo } from '../banco/tipos'
 import { comTracoCurto, linkDoIntervalo, semRepetir, type IntervaloDePecas } from '../item/intervalos'
 import { mapaDeCodepoints, paraUtf16 } from '../item/offsets'
+import type { DiferencaDoArtigo } from '../leitura/versaoNova'
 import { juntarNaAncora, unirAncoras, type ItemDaAncora, type LinkNoTexto, type MontagemDasPecas, type ParteDaAncora } from '../item/trechos'
 
 export { destaqueDaFigura, referenciasDeFiguras }
@@ -46,6 +47,8 @@ export type PecaDoParagrafo =
   | { tipo: 'link'; texto: string; destino: string; rotulo?: string; intervalo?: IntervaloDePecas; deFora?: true }
   | { tipo: 'correcao'; texto: string; lido: string; regra: string; indice: number }
   | { tipo: 'chamada'; texto: string; numero: number }
+  /** O sinal «≠»: aqui o artigo de que o capítulo veio diz outra coisa (sem texto: não é do livro). */
+  | { tipo: 'diferenca'; texto: ''; diferenca: DiferencaDoArtigo }
   /**
    * A citação de uma ou mais hipóteses (segunda passada do GGG, q8): a mesma peça da leitura do IPIAO (`Peca` de ../item/trechos,
    * desenhada por `AncoraNoTexto`), com o texto inteiro dela em `texto`.
@@ -80,6 +83,8 @@ interface Entrada {
   notas?: readonly number[]
   /** As citações das hipóteses do trecho (q8), em CODE POINTS, como no banco. */
   ancoras?: readonly Ancora[]
+  /** O que o artigo de que o capítulo veio diz de outro modo, em UTF-16 (src/leitura/versaoNova.ts): um sinal depois das palavras. */
+  diferencas?: readonly DiferencaDoArtigo[]
 }
 
 /**
@@ -88,10 +93,11 @@ interface Entrada {
  * depois a citação de uma hipótese (q8; como na leitura do IPIAO, `montarTrechos`: o termo dentro dela é só parte marcada, o
  * link da figura dentro dela fica texto, e as que se cruzam ou se tocam são um trecho só, decisão 116, a9; a correção e a
  * chamada a partem); depois o
- * termo; depois o link da figura. As peças, juntas, recompõem o texto, e nenhuma é vazia. Trechos vazios, invertidos ou fora
- * do texto somem.
+ * termo; depois o link da figura. As peças, juntas, recompõem o texto, e nenhuma é vazia, salvo o sinal da diferença, que não
+ * tem texto e não parte nada: fica depois das palavras dele e da chamada de nota colada nelas, e, dentro de um termo, de um link
+ * ou de uma citação, no fim deles. Trechos vazios, invertidos ou fora do texto somem.
  */
-export function pecasDoParagrafo(texto: string, { termos = [], links = [], correcoes = [], notas = [], ancoras = [] }: Entrada): PecaDoParagrafo[] {
+export function pecasDoParagrafo(texto: string, { termos = [], links = [], correcoes = [], notas = [], ancoras = [], diferencas = [] }: Entrada): PecaDoParagrafo[] {
   if (texto === '') return []
   const mapa = mapaDeCodepoints(texto)
   const corte = (a: number | null, b: number | null) => (a === null || b === null ? null : { a: Math.max(0, a), b: Math.min(texto.length, b) })
@@ -111,12 +117,26 @@ export function pecasDoParagrafo(texto: string, { termos = [], links = [], corre
         chamadasDeNota(texto).filter((ch) => notas.includes(ch.numero)),
         (ch) => (fCorrecoes.some((c) => c.a < ch.fim && c.b > ch.inicio) ? null : { a: ch.inicio, b: ch.fim }),
       )
-  const pontos = [...new Set([0, texto.length, ...[...fCorrecoes, ...fChamadas, ...uAncoras, ...fTermos, ...fLinks].flatMap((f) => [f.a, f.b])])].sort((x, y) => x - y)
+  const chamadas = diferencas.length > 0 ? chamadasDeNota(texto) : []
+  const sinais = diferencas.map((dado, i) => {
+    let em = Math.max(0, Math.min(texto.length, dado.fim))
+    em = chamadas.find((c) => c.inicio === em)?.fim ?? em
+    const dentro = [...fCorrecoes, ...uAncoras, ...fTermos, ...fLinks].filter((f) => f.a < em && f.b > em)
+    return { em: Math.max(em, ...dentro.map((f) => f.b)), i, dado }
+  }).sort((x, y) => x.em - y.em || x.i - y.i)
+  const pontos = [...new Set([0, texto.length, ...sinais.map((x) => x.em), ...[...fCorrecoes, ...fChamadas, ...uAncoras, ...fTermos, ...fLinks].flatMap((f) => [f.a, f.b])])].sort((x, y) => x - y)
 
   const pecas: PecaDoParagrafo[] = []
   const estado: MontagemDasPecas = { chave: '', parte: '' }
+  const porSinais = (ate: number) => {
+    while (sinais[0] && sinais[0].em <= ate) {
+      pecas.push({ tipo: 'diferenca', texto: '', diferenca: sinais.shift()!.dado })
+      estado.chave = ''
+    }
+  }
   for (let k = 0; k + 1 < pontos.length; k++) {
     const x = pontos[k]!
+    porSinais(x)
     const y = pontos[k + 1]!
     const cobre = (f: { a: number; b: number }) => f.a <= x && f.b >= y
     const pedaco = texto.slice(x, y)
@@ -140,6 +160,7 @@ export function pecasDoParagrafo(texto: string, { termos = [], links = [], corre
     else pecas.push({ tipo: 'texto', texto: pedaco })
     estado.chave = chave
   }
+  porSinais(texto.length)
   return pecas
 }
 
