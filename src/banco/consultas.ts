@@ -2936,7 +2936,13 @@ function lerClassesGuardadas() {
   const motor = geracaoDoBanco()
   if (classes?.motor !== motor) {
     const comFonte = lerClasses()
-    classes = { motor, comFonte, mapa: comFonte.then((m) => new Map([...m].map(([numero, c]) => [numero, c.classe]))) }
+    const entrada = { motor, comFonte, mapa: comFonte.then((m) => new Map([...m].map(([numero, c]) => [numero, c.classe]))) }
+    classes = entrada
+    // Uma falha não fica guardada (a próxima vez lê de novo); quem pediu a recebe por `comFonte` ou por `mapa`, e a outra, que
+    // ninguém espera, não sobra como erro sem dono.
+    entrada.mapa.catch(() => {
+      if (classes === entrada) classes = null
+    })
   }
   return classes
 }

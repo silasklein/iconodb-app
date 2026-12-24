@@ -2,7 +2,7 @@
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from './cliente'
 import { CLASSES, classeDaCssl, classeDaSerie, classeDoCodigo, classeDoTipoEmPortugues, cumpre, rotuloDaClasse } from './classes'
-import { classesDosObjetos, objetosDoPacotePorSitio } from './consultas'
+import { classeDoObjetoNoPacote, classesDosObjetos, objetosDoPacotePorSitio } from './consultas'
 
 describe('as regras', () => {
   it('o código MEDIATION pelo primeiro segmento; o cilíndrico pelo SEAL.CYL', () => {
@@ -73,4 +73,16 @@ describe('marfim (05/12/2026)', () => {
     expect(classeDoTipoEmPortugues('Incrustação de marfim')).toBe('marfim')
     expect(classeDoTipoEmPortugues('Escaravelho de marfim')).toBe('selo-estampar')
   })
+})
+
+it('uma leitura das classes que falhou não fica guardada nem sobra como erro sem dono: a vez seguinte lê de novo', async () => {
+  const bom = await bancoDeTeste()
+  let falhar = true
+  // o banco cai na primeira abertura, e volta
+  usarMotor(Object.assign(Object.create(bom) as typeof bom, { abrir: () => (falhar ? Promise.reject(new Error('o banco caiu')) : bom.abrir()) }))
+  await expect(classeDoObjetoNoPacote('CA00001')).rejects.toThrow('o banco caiu')
+  falhar = false
+  await new Promise((ok) => setTimeout(ok))
+  await expect(classesDosObjetos()).resolves.toBeInstanceOf(Map)
+  usarMotor(null)
 })
