@@ -52,7 +52,7 @@ describe('a ficha com a CSSL (computador)', () => {
     abrir('/item/PE00005')
     const data = await linhaDaFicha('Data')
     await within(data).findByTestId('marca-cssl')
-    const partes = [...data.children].map((e) => e.textContent)
+    const partes = [...data.querySelector(':scope > div > div')!.children].map((e) => e.textContent)
     expect(partes[0]).toMatch(/^Período persa/)
     expect(partes[1]).toBe('MB II B (teste) CSSL')
     expect(within(data).getByText('MB II B (teste)').closest('[lang]')).toHaveAttribute('lang', 'en')

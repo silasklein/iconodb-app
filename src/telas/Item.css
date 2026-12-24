@@ -123,7 +123,7 @@
 .item-ficha-vazia {
   margin: 22px 24px 0;
 }
-.item-ficha div {
+.item-ficha > div {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   column-gap: 12px;
@@ -232,7 +232,7 @@
   .item-ficha-vazia {
     margin: 22px 0 0;
   }
-  .item-ficha div {
+  .item-ficha > div {
     column-gap: 16px;
   }
   .item-leituras {

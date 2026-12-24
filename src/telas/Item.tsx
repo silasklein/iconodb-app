@@ -206,6 +206,9 @@ const SEM_CSSL: readonly RegistroCssl[] = []
 const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7, 9, 10, 11])
 /** As linhas da ficha sempre à vista; as outras começam fechadas em «Mais dados da ficha» (pedido do usuário, 29/11). */
 const SEMPRE_A_VISTA = new Set(['Sítio', 'Classe', 'Data', 'Medidas'])
+/** Os dados que num livro podem ser um texto comprido: começam em seis linhas, com «Ler tudo». */
+const RECOLHE_O_LONGO = new Set(['Achado', 'Tipo', 'Material', 'Data', 'Acervo', 'Medidas', 'Estado de conservação'])
+const ALTURA_DO_DADO = 126
 
 function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; ligados?: readonly string[]; ligadoDe?: string | null }) {
   const numeracao = useNumeracao()
@@ -1417,7 +1420,8 @@ function Ficha({
     ls.map(([rotulo, valor], k) => (
       <div key={`${rotulo}-${k}`}>
         <dt>{rotulo}</dt>
-        <dd>{valor}</dd>
+        {/* um dado que no livro é um texto (a «Época» e a «Classe morfológica» de Muller, até 9.000 caracteres) começa em seis linhas */}
+        <dd>{RECOLHE_O_LONGO.has(rotulo) ? <LerTudo altura={ALTURA_DO_DADO}>{valor}</LerTudo> : valor}</dd>
       </div>
     ))
   return (
