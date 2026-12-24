@@ -17,6 +17,7 @@ import { PLACEHOLDER_DA_BUSCA } from '../ui/BarraSuperior'
 import { alteracoes, textosDoEstado } from '../usuario/textosDaSync'
 import { useSincronizacao } from '../usuario/useSincronizacao'
 import { CampoDeBusca } from './CampoDeBusca'
+import { guardarContagens, lerContagens } from './contagensGuardadas'
 import { Menu } from './Menu'
 import './Inicio.css'
 
@@ -47,6 +48,7 @@ export function Inicio() {
 
   const carga = useCarregar(async () => {
     const [c, g] = await Promise.all([contagens(), grupos()])
+    guardarContagens(c)
     // uma capa diferente a cada abertura: sorteada entre as capas dos grupos (pedido do usuário de 18/12/2026), só desenhos
     // de traço de peças — nem foto, nem tabela, mapa ou planta do livro (pedido do usuário de 18/12/2026, 12:28)
     // e só as que sabem a peça, para a capa sempre levar a ela (19/12/2026)
@@ -54,6 +56,8 @@ export function Inicio() {
     return { contagens: c, capa: capas.length > 0 ? capas[Math.floor(Math.random() * capas.length)]! : null }
   })
   const dados = carga.fase === 'ok' ? carga.dados : null
+  const [guardadas] = useState(lerContagens)
+  const totais = dados?.contagens ?? (carga.fase === 'carregando' ? guardadas : null)
   const valor = (n: number | undefined) => (n === undefined ? '—' : numeroPtBr(n))
 
   return (
@@ -115,15 +119,15 @@ export function Inicio() {
         <dl className="inicio-contagens" role="group" aria-label="O que há no banco">
           <div>
             <dt>Objetos</dt>
-            <dd>{valor(dados?.contagens.objetos)}</dd>
+            <dd>{valor(totais?.objetos)}</dd>
           </div>
           <div>
             <dt>Hipóteses</dt>
-            <dd>{valor(dados?.contagens.hipoteses)}</dd>
+            <dd>{valor(totais?.hipoteses)}</dd>
           </div>
           <div>
             <dt>Verbetes</dt>
-            <dd>{valor(dados?.contagens.verbetes)}</dd>
+            <dd>{valor(totais?.verbetes)}</dd>
           </div>
         </dl>
 

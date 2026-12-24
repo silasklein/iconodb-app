@@ -70,8 +70,17 @@ const TIPO_DO_VERBETE: Record<Verbete['tipo'], string> = { concept: 'conceito', 
  * O resultado da busca de `q`; refaz quando a consulta, o escopo ou os filtros mudam. Traz todos os objetos achados: «Mostrar
  * mais» só mostra mais do que já está em memória, sem buscar de novo (auditoria de código de 04/12/2026, V3).
  */
+/** Outra consulta que demora mais que isto: o resultado da anterior sai da tela. */
+const RESULTADO_VELHO_MS = 250
+
+/**
+ * Trocar um filtro ou o escopo deixa o resultado na tela, esmaecido, até o novo chegar. Com outra consulta escrita, o antigo só fica um
+ * instante: ele responde a outra pergunta (plano 7, 24/12/2026).
+ */
 function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
   const [estado, setEstado] = useState<Estado>({ fase: q.trim() === '' ? 'vazia' : 'buscando' })
+  /** A consulta a que o resultado na tela responde. */
+  const qDoResultado = useRef<string | null>(null)
   const [tentativa, setTentativa] = useState(0)
   const tentarDeNovo = useCallback(() => setTentativa((t) => t + 1), [])
   const chave = JSON.stringify([q, escopo, filtros, tentativa])
@@ -84,12 +93,20 @@ function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
     }
     let vivo = true
     setEstado((e) => (e.fase === 'ok' ? { ...e, ocupado: true } : { fase: 'buscando' }))
+    const velho = qDoResultado.current !== q ? setTimeout(() => setEstado({ fase: 'buscando' }), RESULTADO_VELHO_MS) : undefined
+    const chegou = (novo: Estado) => {
+      if (!vivo) return
+      clearTimeout(velho)
+      qDoResultado.current = q
+      setEstado(novo)
+    }
     buscar(q, { escopo, filtros, limite: Number.POSITIVE_INFINITY }).then(
-      (resultado) => vivo && setEstado(resultado.curta ? { fase: 'curta' } : resultado.vazia ? { fase: 'vazia' } : { fase: 'ok', resultado, ocupado: false }),
-      (erro: unknown) => vivo && setEstado({ fase: 'erro', erro, tentarDeNovo }),
+      (resultado) => chegou(resultado.curta ? { fase: 'curta' } : resultado.vazia ? { fase: 'vazia' } : { fase: 'ok', resultado, ocupado: false }),
+      (erro: unknown) => chegou({ fase: 'erro', erro, tentarDeNovo }),
     )
     return () => {
       vivo = false
+      clearTimeout(velho)
     }
     // `chave` resume q, escopo, filtros e as tentativas ("Tentar de novo"); `doUsuario`, o estado do usuário
   }, [chave, doUsuario])

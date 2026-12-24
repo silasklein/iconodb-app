@@ -13,6 +13,7 @@ import { rotuloDaPendencia } from '../revisao/rotulos'
 import { ROTULO_DOS_SITIOS } from '../sitios/pendencias'
 import { useFilaComCarga } from '../revisao/useFila'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
+import { Espera } from '../ui/Espera'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
@@ -586,6 +587,7 @@ function TelaDaRevisao() {
       <div className="pagina-consulta">
         <TopoDoCelular voltar={{ href: `#${enderecoDaLista}`, rotulo: 'Voltar à Revisão', aoClicar: aoVoltarALista }} />
         <main ref={raiz} className="pagina-consulta-corpo revisao revisao-pagina-do-caso">
+          {carga.fase === 'carregando' && <Espera />}
           {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
           {avisoDeErro}
           {fila &&
@@ -673,6 +675,7 @@ function TelaDaRevisao() {
         <main ref={raiz} className="revisao revisao-dividida">
           <div className="revisao-lateral">
             <h1>Revisão</h1>
+            {carga.fase === 'carregando' && <Espera />}
             {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
             {listaDosGrupos}
           </div>
@@ -693,6 +696,7 @@ function TelaDaRevisao() {
       <TopoDoCelular voltar={{ href: '#/' }} />
       <main ref={raiz} className="pagina-consulta-corpo revisao">
         <h1>Revisão</h1>
+        {carga.fase === 'carregando' && <Espera />}
         {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
         {listaDosGrupos}
       </main>

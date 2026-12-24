@@ -255,6 +255,14 @@ export async function imagensAindaNesteAparelho(estado: Estado = estadoAtual()):
   }
 }
 
+/**
+ * Quantas imagens só existem inteiras neste aparelho, também as paradas por um erro. Para «Apagar os dados deste aparelho»: um erro de
+ * leitura rejeita (sem saber, não se apaga), e o estado vem de quem chama, já carregado.
+ */
+export async function contarImagensSoAqui(estado: Estado): Promise<number> {
+  return (await pendentes(estado)).filter((p) => !completo(p.estado, p.arquivos)).length
+}
+
 export interface ImagemComProblema {
   id: string
   alvo: string

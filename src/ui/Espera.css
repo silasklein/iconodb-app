@@ -1,0 +1,39 @@
+/* O sinal de espera (plano 7): o filete da casa, com um trecho que anda. Vale para a página ou o painel ainda vazio que diz que está ocupado. */
+:is(.espera, .item, .grupo, .paragrafo, .detalhe, .detalhe-pagina)[aria-busy='true']:empty {
+  position: relative;
+  min-height: 40vh;
+}
+:is(.espera, .item, .grupo, .paragrafo, .detalhe, .detalhe-pagina)[aria-busy='true']:empty::before,
+:is(.espera, .item, .grupo, .paragrafo, .detalhe, .detalhe-pagina)[aria-busy='true']:empty::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 36px);
+  width: 72px;
+  height: 2px;
+  background: var(--filete);
+  opacity: 0;
+  animation: espera-aparece 0.2s 0.4s forwards;
+}
+:is(.espera, .item, .grupo, .paragrafo, .detalhe, .detalhe-pagina)[aria-busy='true']:empty::after {
+  width: 24px;
+  background: var(--texto);
+  animation:
+    espera-aparece 0.2s 0.4s forwards,
+    espera-anda 1.2s 0.4s infinite alternate ease-in-out;
+}
+@keyframes espera-aparece {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes espera-anda {
+  to {
+    transform: translateX(48px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.espera, .item, .grupo, .paragrafo, .detalhe, .detalhe-pagina)[aria-busy='true']:empty::after {
+    animation: espera-aparece 0.2s 0.4s forwards;
+  }
+}

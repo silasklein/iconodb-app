@@ -16,14 +16,11 @@ import './ui/tokens.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
+import { apagarSePedido, haPedidoDeApagar } from './aparelho/apagar'
 import { registrarServiceWorker } from './pwa/atualizacao'
 import { pedirPersistenciaDeNovo } from './pacote/baixar'
 
-// Dentro de um iframe de outro site, o app não abre (auditoria de 04/12/2026, S4): o GitHub Pages não deixa mandar
-// frame-ancestors, e a CSP em <meta> não aceita essa regra.
-if (window.top !== window.self) {
-  document.getElementById('raiz')!.textContent = 'O IconoDB só abre na própria janela.'
-} else {
+function abrir() {
   createRoot(document.getElementById('raiz')!).render(
     <StrictMode>
       <App />
@@ -32,4 +29,20 @@ if (window.top !== window.self) {
   void registrarServiceWorker()
   // Depois que a abertura assentou: se o navegador recusou guardar de forma persistente, pede de novo (de semana em semana).
   setTimeout(() => void pedirPersistenciaDeNovo(), 10_000)
+}
+
+// Dentro de um iframe de outro site, o app não abre (auditoria de 04/12/2026, S4): o GitHub Pages não deixa mandar
+// frame-ancestors, e a CSP em <meta> não aceita essa regra.
+if (window.top !== window.self) {
+  document.getElementById('raiz')!.textContent = 'O IconoDB só abre na própria janela.'
+} else if (haPedidoDeApagar()) {
+  // «Apagar os dados deste aparelho»: antes de abrir qualquer coisa; apagado, o app recomeça do zero (na tela de entrar)
+  document.getElementById('raiz')!.textContent = 'Apagando os dados deste aparelho…'
+  void apagarSePedido().then((r) => {
+    if (r !== 'apagado') return abrir()
+    window.history.replaceState(null, '', '#/')
+    window.location.reload()
+  })
+} else {
+  abrir()
 }

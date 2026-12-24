@@ -1,4 +1,5 @@
 import { ImagensComProblema } from '../imagens-usuario/ImagensComProblema'
+import { ApagarEsteAparelho } from '../aparelho/ApagarEsteAparelho'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { sair } from '../dropbox/auth'
@@ -441,6 +442,8 @@ export function Sincronizacao() {
           <Link to="/copias">Cópias e exportação</Link>
           <span className="sync-nota">Um arquivo com tudo o que é seu, e as regiões e hipóteses para outros programas, gerados neste aparelho, sem internet.</span>
         </p>
+
+        <ApagarEsteAparelho />
       </main>
     </div>
   )

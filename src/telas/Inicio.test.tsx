@@ -45,6 +45,23 @@ describe('Início', () => {
     expect(within(contagens).getByText('Verbetes').nextElementSibling).toHaveTextContent('10') // com o GL-900010 (Tarefa 16)
   })
 
+  it('na abertura seguinte as contagens guardadas aparecem já, e as do banco valem sobre elas', async () => {
+    localStorage.setItem('iconodb:contagens', JSON.stringify({ objetos: 7, hipoteses: 8, verbetes: 9 }))
+    abrir()
+    const contagens = screen.getByRole('group', { name: 'O que há no banco' })
+    expect(within(contagens).getByText('Objetos').nextElementSibling).toHaveTextContent('7')
+    await waitFor(() => expect(within(contagens).getByText('Objetos').nextElementSibling).toHaveTextContent('14'))
+    expect(JSON.parse(localStorage.getItem('iconodb:contagens')!)).toMatchObject({ objetos: 14 })
+  })
+
+  it('um valor guardado estragado não aparece: o traço até o banco responder', async () => {
+    localStorage.setItem('iconodb:contagens', '{"objetos":"muitos"}')
+    abrir()
+    const contagens = screen.getByRole('group', { name: 'O que há no banco' })
+    expect(within(contagens).getByText('Objetos').nextElementSibling).toHaveTextContent('—')
+    await waitFor(() => expect(within(contagens).getByText('Objetos').nextElementSibling).toHaveTextContent('14'))
+  })
+
   it('o resumo diz o alcance do catálogo (texto do usuário, 16/11)', () => {
     abrir()
     expect(document.querySelector('.inicio-resumo')).toHaveTextContent(

@@ -10,7 +10,7 @@ import type { Sqlite3Static } from '@sqlite.org/sqlite-wasm'
 import { abrirAcessoSincrono } from '../pacote/acessoSincrono'
 import { armazemPadrao } from '../pacote/armazem'
 import { Banco, type Marcador, type PoolDoBanco } from './nucleo'
-import type { Pedido, Resposta } from './protocolo'
+import { TRAVA_DO_POOL, type Pedido, type Resposta } from './protocolo'
 
 const PASTA_DO_MARCADOR = 'banco'
 const ARQUIVO_DO_MARCADOR = 'importados.json'
@@ -47,8 +47,6 @@ function marcadorOpfs(): Marcador {
     },
   }
 }
-
-const TRAVA_DO_POOL = 'iconodb-banco-pool'
 
 /**
  * O opfs-sahpool é exclusivo: só uma janela por vez. Esta trava (mantida enquanto o

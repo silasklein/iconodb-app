@@ -11,6 +11,7 @@ import { useSitiosDaLista, type SitioDaLista } from '../sitios/sitiosDaLista'
 import { restaurarSitio } from '../sitios/operacoes'
 import { fold, tabelaDoPacote } from '../busca/fold'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
+import { Espera } from '../ui/Espera'
 import { Contagem } from '../ui/Contagem'
 import { CampoDeFiltro } from '../ui/CampoDeFiltro'
 import { Icon } from '../ui/Icon'
@@ -499,6 +500,7 @@ export function Sitios() {
           Não foi possível restaurar; tente de novo.
         </p>
       )}
+      {carga.fase === 'carregando' && <Espera />}
       {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
       {!modoDoCelular && (regioesAtivas.size > 0 || periodosAtivos.size > 0 || classesAtivas.size > 0) && dados && (
         <div className="sitios-contagem">

@@ -456,3 +456,31 @@
   color: var(--secundario-consulta);
   cursor: progress;
 }
+
+/* «Este aparelho» */
+.sync-aparelho-pergunta p:focus {
+  outline: none;
+}
+.sync-aparelho-pergunta p,
+.sync-aparelho-naodeu {
+  margin: 8px 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.sync-aparelho-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+.sync-aparelho-apagar {
+  min-height: var(--alvo-toque);
+  padding: 0 18px;
+  border: 1px solid var(--texto);
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}

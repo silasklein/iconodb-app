@@ -35,6 +35,7 @@ import {
   PASTA_BLOBS,
   temNoAparelho,
 } from './local'
+import { descomprimindo, sabeDescomprimir } from './descomprimir'
 import {
   assinatura,
   CAMINHO_DO_MANIFESTO,
@@ -44,6 +45,7 @@ import {
   sha256,
   validarPacote,
   type ArquivoDoPacote,
+  type Destino,
   type Fonte,
   type Manifesto,
 } from './manifesto'
@@ -300,28 +302,51 @@ async function sincronizar(
   const entradas = Object.entries(novo.arquivos)
   let baixouAlgo = false
 
+  /** Este arquivo vem comprimido? (A cópia `.gz` do pacote, num navegador que sabe desfazê-la, para um aparelho que grava aos pedaços.) */
+  const comprimidos = new Set(sabeDescomprimir() && fonte.baixarEmPedacos && armazem.escritor ? entradas.filter(([c, a]) => ehDoNucleo(c) && a.gz).map(([c]) => c) : [])
+  /** Quantos bytes deste arquivo passam pela rede: é o que a barra conta. */
+  const peso = (c: string, a: ArquivoDoPacote) => (comprimidos.has(c) ? a.gz!.bytes : a.bytes)
+
   /** Da rede para o blob, aos pedaços; só fica no aparelho se o sha256 confere. `aoReceber`: quantos bytes já vieram deste arquivo. */
   async function aosPedacos(c: string, a: ArquivoDoPacote, aoReceber: (bytes: number) => void): Promise<void> {
     const escritor = await armazem.escritor!(caminhoDoBlob(a.sha256))
+    const gravar: Destino = { recomecar: () => escritor.recomecar(), receber: (pedaco) => escritor.escrever(pedaco) }
+    const gzip = comprimidos.has(c) ? descomprimindo(gravar) : null
+    const destino = gzip ?? gravar
     try {
       let recebidos = 0
-      await fonte.baixarEmPedacos!(c, {
+      await fonte.baixarEmPedacos!(gzip ? `${c}.gz` : c, {
         async recomecar() {
           recebidos = 0
           aoReceber(0)
-          await escritor.recomecar()
+          await destino.recomecar()
         },
         async receber(pedaco) {
           const n = pedaco.byteLength // antes de entregar: depois, o pedaço já não é daqui
-          await escritor.escrever(pedaco)
+          await destino.receber(pedaco)
           recebidos += n
           aoReceber(recebidos)
         },
       })
+      await gzip?.terminar()
       if ((await escritor.fechar()) !== a.sha256) throw new ErroDeIntegridade(c)
     } catch (erro) {
+      await gzip?.largar()
       await escritor.descartar()
       throw erro
+    }
+  }
+
+  /** O comprimido; se ele não serve (falta no Dropbox, ou está estragado), o inteiro. A falta de rede ou de espaço sobe. */
+  async function aosPedacosComReserva(c: string, a: ArquivoDoPacote, aoReceber: (bytes: number) => void): Promise<void> {
+    try {
+      await aosPedacos(c, a, aoReceber)
+    } catch (erro) {
+      const oComprimidoNaoServe = erro instanceof ErroDeIntegridade || erro instanceof TypeError || (erro instanceof Error && erro.name === 'ErroDePacoteAusente')
+      if (!comprimidos.has(c) || !oComprimidoNaoServe) throw erro
+      aoReceber(0)
+      comprimidos.delete(c)
+      await aosPedacos(c, a, (n) => aoReceber(Math.round((n / a.bytes) * a.gz!.bytes)))
     }
   }
 
@@ -331,7 +356,7 @@ async function sincronizar(
     quantos: number,
     gravarEm: (c: string, a: ArquivoDoPacote, bytes: Uint8Array) => Promise<void>,
   ) {
-    const total = lista.reduce((s, [, a]) => s + a.bytes, 0)
+    const total = lista.reduce((s, [c, a]) => s + peso(c, a), 0)
     // O núcleo precisa do blob no disco; a miniatura, da cópia no cache (o sistema pode ter esvaziado o cache).
     // Conferidos vários ao mesmo tempo: com dezenas de milhares de miniaturas, um a um levava minutos.
     const prontos = await mapaEmParalelo(lista, CONCORRENCIA_DA_CONFERENCIA, async ([c, a]) =>
@@ -340,16 +365,17 @@ async function sincronizar(
     const pendentes: Entrada[] = []
     let feito = 0
     lista.forEach((e, i) => {
-      if (prontos[i]) feito += e[1].bytes
+      if (prontos[i]) feito += peso(...e)
       else pendentes.push(e)
     })
     aoProgredir(nome, feito, total)
     const baixarUm = async ([c, a]: Entrada) => {
-      if (ehDoNucleo(c) && a.bytes >= aosPedacosDesde && fonte.baixarEmPedacos && armazem.escritor) {
+      const pesa = peso(c, a) // antes de baixar: a barra conta sempre o mesmo por este arquivo
+      if (comprimidos.has(c) || (ehDoNucleo(c) && a.bytes >= aosPedacosDesde && fonte.baixarEmPedacos && armazem.escritor)) {
         // Um conteúdo que já está inteiro no aparelho com outro nome não se regrava por cima (nem se baixa).
         if (!completos.has(a.sha256) || !(await temNoAparelho(armazem, a.sha256))) {
           let deste = 0
-          await aosPedacos(c, a, (n) => {
+          await aosPedacosComReserva(c, a, (n) => {
             feito += n - deste
             deste = n
             aoProgredir(nome, feito, total)
@@ -359,7 +385,7 @@ async function sincronizar(
         }
         await registro.marcar(c, a.sha256)
         baixouAlgo = true
-        feito += a.bytes
+        feito += pesa
         aoProgredir(nome, feito, total)
         return
       }
@@ -369,7 +395,7 @@ async function sincronizar(
       // O núcleo entra no registro na hora; as miniaturas, em lotes (veja o cabeçalho).
       await registro.marcar(c, a.sha256, ehDoNucleo(c))
       baixouAlgo = true
-      feito += a.bytes
+      feito += pesa
       aoProgredir(nome, feito, total)
     }
     await emParalelo(pendentes, quantos, (e) =>

@@ -16,6 +16,7 @@ import { ObraSkcDetalhe } from '../bibliografia/ObraSkcDetalhe'
 import { Icon } from '../ui/Icon'
 import { decodificar, htmlComItalico } from '../item/Secoes'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
+import { Espera } from '../ui/Espera'
 import { Contagem } from '../ui/Contagem'
 import { CampoDeFiltro } from '../ui/CampoDeFiltro'
 import { IconButton } from '../ui/IconButton'
@@ -177,6 +178,7 @@ export function Bibliografia() {
         <CampoDeFiltro rotulo="Buscar na bibliografia" placeholder="autor, ano ou título…" valor={texto} aoMudar={setTexto} />
         {computador && botaoDeOrdem}
       </div>
+      {carga.fase === 'carregando' && <Espera />}
       {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
       {dados && visiveis.length === 0 && <p className="lista-vazia">Nenhuma obra encontrada.</p>}
       {dados && visiveis.length > 0 && (

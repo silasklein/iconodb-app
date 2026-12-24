@@ -74,3 +74,6 @@ export type Pedido =
   | { id: number; op: 'usuario-consultar'; sql: string; parametros?: Parametros }
 
 export type Resposta = { id: number; ok: true; resultado: unknown } | { id: number; ok: false; nome: string; mensagem: string }
+
+/** A trava (Web Locks) do pool do SQLite: a janela que tem o banco aberto a segura (worker.ts). */
+export const TRAVA_DO_POOL = 'iconodb-banco-pool'

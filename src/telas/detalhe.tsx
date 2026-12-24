@@ -11,6 +11,7 @@ import { Contagem } from '../ui/Contagem'
 import { Icon } from '../ui/Icon'
 import { SecaoSanfona } from '../ui/Sanfona'
 import { useSanfona } from '../ui/sanfonas'
+import { useAosPoucos } from '../ui/useAosPoucos'
 import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import './Lista.css'
 
@@ -63,15 +64,20 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
   /** Embaixo da grade, na mesma seção (os questionados pela fonte, no verbete). */
   depois?: ReactNode
 }) {
+  // uma obra citada por milhares de peças: os cartões entram à medida que a página rola (plano 7, 24/12/2026)
+  const { ate, falta, fim } = useAosPoucos(objetos.length, rotulo)
   const grade =
     objetos.length === 0 ? (
       <p className="detalhe-vazio">{vazio}</p>
     ) : (
-      <div className="detalhe-grade">
-        {objetos.map((o) => (
-          <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} em={em?.(o) ?? undefined} rodape={rodape?.(o) ?? undefined} certeza={o.certezaDoTermo} />
-        ))}
-      </div>
+      <>
+        <div className="detalhe-grade">
+          {objetos.slice(0, ate).map((o) => (
+            <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} em={em?.(o) ?? undefined} rodape={rodape?.(o) ?? undefined} certeza={sanfona ? o.certezaDoTermo : undefined} />
+          ))}
+        </div>
+        {falta && <div ref={fim} className="detalhe-grade-fim" aria-hidden="true" />}
+      </>
     )
   if (sanfona)
     return (
@@ -90,15 +96,7 @@ export function SecaoDeObjetos<T extends ObjetoResumo>({
         {acao}
       </div>
       {apoio && <p className="detalhe-secao-apoio">{apoio}</p>}
-      {objetos.length === 0 ? (
-        <p className="detalhe-vazio">{vazio}</p>
-      ) : (
-        <div className="detalhe-grade">
-          {objetos.map((o) => (
-            <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} em={em?.(o) ?? undefined} rodape={rodape?.(o) ?? undefined} />
-          ))}
-        </div>
-      )}
+      {grade}
     </section>
   )
 }

@@ -8,6 +8,7 @@ import { PainelSkc } from '../colecoes/PainelSkc'
 import { Periodos } from '../colecoes/Periodos'
 import { livroDaPublicacao, PUBLICACOES_SKC } from '../leitura/rotulos'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
+import { Espera } from '../ui/Espera'
 import { IconButton } from '../ui/IconButton'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useCarregar } from '../ui/useCarregar'
@@ -31,7 +32,7 @@ export function Colecoes() {
   // «?obra=KLEIN» (as publicações do usuário, vindas de um capítulo) é a SKC; «?obra=IPIAO», sem o volume, o primeiro volume dela
   const chave = pedida === PUBLICACOES_SKC ? OBRA_SKC : pedida
   const obra = chave === null ? null : chave === OBRA_SKC ? skc : (doPacote?.find((o) => o.chave === chave) ?? doPacote?.find((o) => o.sigla === chave) ?? null)
-  const erro = carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />
+  const erro = carga.fase === 'erro' ? <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} /> : carga.fase === 'carregando' && <Espera />
 
   if (obra) {
     const volumes = obra.chave === OBRA_SKC ? [] : doPacote!.filter((o) => livroDaPublicacao(o.sigla) === livroDaPublicacao(obra.sigla))

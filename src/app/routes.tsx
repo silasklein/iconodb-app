@@ -16,8 +16,10 @@ import { ROTA_DO_PARAGRAFO } from '../banco/paragrafos'
 import { Preparando } from '../telas/Preparando'
 import { Sitios } from '../telas/Sitios'
 import { BarraSuperior } from '../ui/BarraSuperior'
+import { Espera } from '../ui/Espera'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { RotaInicial } from './RotaInicial'
+import { Contencao } from './Contencao'
 import { AtalhosGlobais } from './useAtalhosDeNavegacao'
 import { useRestaurarRolagem } from './useRestaurarRolagem'
 
@@ -120,18 +122,21 @@ function BarraDasTelasLargas({ noInicio = false }: { noInicio?: boolean }) {
 
 export function AppRoutes() {
   useRestaurarRolagem()
+  const { pathname } = useLocation()
   return (
     <>
       <AtalhosGlobais />
       <BarraDasTelasLargas />
-      <Suspense fallback={null}>
-        <Routes>
-          {ROTAS.map((r) => (
-            <Route key={r.path} path={r.path} element={r.elemento} />
-          ))}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+      <Contencao tela={pathname}>
+        <Suspense fallback={<Espera />}>
+          <Routes>
+            {ROTAS.map((r) => (
+              <Route key={r.path} path={r.path} element={r.elemento} />
+            ))}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </Contencao>
     </>
   )
 }

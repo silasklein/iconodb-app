@@ -1,0 +1,41 @@
+.tela-que-parou {
+  padding: 32px 24px 48px;
+}
+.tela-que-parou h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.tela-que-parou p {
+  margin: 0 0 8px;
+  max-width: 60ch;
+  line-height: 1.6;
+}
+.tela-que-parou-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.tela-que-parou-acoes > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tela-que-parou-detalhe {
+  color: var(--secundario);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .tela-que-parou {
+    padding: 40px 48px 64px;
+  }
+}

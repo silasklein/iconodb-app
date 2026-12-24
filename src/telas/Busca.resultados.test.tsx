@@ -293,6 +293,22 @@ describe('tela Busca: resultados', () => {
     await waitFor(() => expect(document.querySelector('.busca-grade')).not.toHaveAttribute('inert'))
   })
 
+  it('outra consulta que demora: o resultado da anterior sai da tela, e a espera se anuncia (plano 7)', async () => {
+    mock.mockResolvedValueOnce(resultado())
+    abrirComRota('/busca?q=leao')
+    await screen.findByRole('link', { name: /CA00001/ })
+    let terminar: (r: ResultadoDaBusca) => void = () => {}
+    mock.mockImplementationOnce(() => new Promise<ResultadoDaBusca>((ok) => (terminar = ok)))
+    const campo = screen.getByRole('combobox', { name: 'Buscar' })
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'touro{Enter}')
+    await waitFor(() => expect(screen.queryByRole('link', { name: /CA00001/ })).not.toBeInTheDocument())
+    expect(screen.getByText(/^(Buscando|Abrindo os livros)…$/)).toBeInTheDocument()
+    terminar(resultado({ total: 1, objetos: [objeto('CA00002')], numeros: ['CA00002'] }))
+    expect(await screen.findByRole('link', { name: /CA00002/ })).toBeInTheDocument()
+    mock.mockResolvedValue(resultado())
+  })
+
   it('o estado para o item é calculado uma vez por resultado: todos os cartões levam o mesmo objeto', async () => {
     mock.mockResolvedValue(resultado())
     abrirComRota('/busca?q=leao')

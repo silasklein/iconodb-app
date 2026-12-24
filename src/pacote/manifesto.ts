@@ -43,6 +43,11 @@ export const MSG_SCHEMA = 'Este pacote é de outra versão do banco; gere-o de n
 export interface ArquivoDoPacote {
   sha256: string
   bytes: number
+  /**
+   * Há ao lado uma cópia comprimida, `<caminho>.gz`, deste tamanho (24/12/2026): é ela que viaja. O `sha256` e o `bytes` são sempre
+   * os do arquivo inteiro. Um app de antes não a conhece e baixa o inteiro, que continua no pacote.
+   */
+  gz?: { bytes: number }
 }
 
 export interface VolumeDaPublicacao {
@@ -190,6 +195,7 @@ export function validarPacote(m: Manifesto): void {
   for (const [caminho, a] of Object.entries(m.arquivos)) {
     if (!CAMINHO_VALIDO.test(caminho)) throw new ErroDePacote(`caminho desconhecido: ${JSON.stringify(caminho.slice(0, 120))}`)
     if (!Number.isSafeInteger(a.bytes) || a.bytes < 0) throw new ErroDePacote(`tamanho inválido em ${caminho}`)
+    if (a.gz !== undefined && !(Number.isSafeInteger(a.gz?.bytes) && a.gz.bytes > 0)) throw new ErroDePacote(`tamanho inválido em ${caminho}.gz`)
   }
   if (m.publicacoes.length === 0) throw new ErroDePacote('nenhuma publicação')
   const vistas = new Set<string>()

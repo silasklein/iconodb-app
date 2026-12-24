@@ -1,6 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { mostrarNaLista } from '../ui/mostrarNaLista'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router'
+import { lerPaineis } from '../app/rolagem'
 import { facetasDoGlossario, verbetes, type VerbeteDaLista } from '../banco/consultas'
 import { tabelaDoPacote, type FoldTabela } from '../busca/fold'
 import { useMesclasDoGlossario, type MesclasDoGlossario } from '../glossario/mesclas'
@@ -10,6 +11,7 @@ import { restaurarVerbete } from '../glossario/operacoes'
 import { GlossarioPorFacetas, GlossarioPorHierarquia } from '../glossario/ArvoreDoGlossario'
 import type { NoDaLista } from '../glossario/facetas'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
+import { Espera } from '../ui/Espera'
 import { Contagem } from '../ui/Contagem'
 import { CampoDeFiltro } from '../ui/CampoDeFiltro'
 import { Icon } from '../ui/Icon'
@@ -18,6 +20,7 @@ import { ListaEDetalhe } from '../ui/ListaEDetalhe'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
+import { useJanelaDaLista } from '../ui/useJanelaDaLista'
 import { numeroPtBr } from '../ui/numero'
 import { agrupar, filtrar, indexar, inicialDe, type Entrada } from './lista'
 import { useFiltroNaUrl } from './useFiltroNaUrl'
@@ -121,6 +124,7 @@ const LinhaDoVerbete = memo(function LinhaDoVerbete({ v, duplicado, atual, busca
       aria-current={atual ? 'page' : undefined}
       data-atual={atual ? '' : undefined}
       data-verbete={v.id}
+      data-linha-da-janela=""
     >
       <span className="glossario-marca">
         {v.status === 'approved' && (
@@ -282,7 +286,15 @@ export function Glossario() {
     const v = id ? dados?.entradas.find((e) => e.item.id === id)?.item : undefined
     return v ? (v.pt ?? v.de ?? v.id) : undefined
   }, [dados, id])
-  const letras = useMemo(() => agrupar(visiveis, (e) => inicialDe(e.ordem)), [visiveis])
+  // A lista desenhada aos poucos (plano 7, 24/12/2026), como a da Bibliografia: são ~9 500 verbetes, e desenhá-los todos deixava o
+  // celular em branco por segundos. O verbete aberto (ou o que acabou de voltar) fica sempre entre os desenhados.
+  const { key: chaveDaEntrada } = useLocation()
+  const tipoDeNavegacao = useNavigationType()
+  const [restaurar] = useState(() => computador && tipoDeNavegacao === 'POP' && (lerPaineis()[chaveDaEntrada]?.lista ?? 0) > 0)
+  const alvo = restauradoEm ?? id
+  const indiceDoAlvo = useMemo(() => (alvo ? visiveis.findIndex((e) => e.item.id === alvo) : -1), [visiveis, alvo])
+  const janela = useJanelaDaLista(visiveis.length, `${consulta}|${tipo?.valor ?? ''}|${revisar}`, { alvo: indiceDoAlvo, restaurar })
+  const letras = useMemo(() => agrupar(visiveis.slice(janela.inicio, janela.fim), (e) => inicialDe(e.ordem)), [visiveis, janela.inicio, janela.fim])
 
   // No computador, abrir um verbete por link direto (ou pela Busca) leva a lista até ele.
   useEffect(() => {
@@ -383,23 +395,26 @@ export function Glossario() {
         </div>
       )}
 
+      {carga.fase === 'carregando' && <Espera />}
       {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
       {dados && visiveis.length === 0 && <p className="lista-vazia">Nenhum verbete encontrado.</p>}
       {dados && emArvore && visiveis.length > 0 && vista === 'facetas' && <GlossarioPorFacetas nos={nos} facetas={facetas} atual={id} busca={busca} />}
       {dados && emArvore && visiveis.length > 0 && vista === 'hierarquia' && <GlossarioPorHierarquia nos={nos} atual={id} busca={busca} />}
       {dados && !emArvore && visiveis.length > 0 && (
-        <div className="lista-letras">
+        <div className="lista-letras lista-janela" onFocus={janela.aoFocar}>
+          {janela.espacoDeCima > 0 && <div ref={janela.refDoEspacoDeCima} className="lista-espaco" aria-hidden="true" style={{ height: janela.espacoDeCima }} />}
           {letras.map((g, i) => (
             <section key={g.chave} aria-label={`Verbetes com ${g.chave}`}>
               <div className="lista-letra">
                 <h2>{g.chave}</h2>
-                {i === 0 && <span>objetos</span>}
+                {i === 0 && janela.inicio === 0 && <span>objetos</span>}
               </div>
               {g.entradas.map((e: Entrada<VerbeteNaLista>) => (
                 <LinhaDoVerbete key={e.item.id} v={e.item} duplicado={duplicados.has(e.item.id)} atual={e.item.id === id} busca={busca} />
               ))}
             </section>
           ))}
+          <div ref={janela.refDoEspaco} className="lista-espaco" aria-hidden="true" style={{ height: janela.espaco }} />
         </div>
       )}
     </>
