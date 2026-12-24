@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { estadoDoGrupo, type EstadoDeOrigem, type EstadoVindoDoGrupo } from '../app/origem'
-import { OrigemDosLinks, useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
+import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { useAtalhos } from '../app/useAtalhos'
 import { elementosDoObjeto, fontesDosObjetos, item, PREFIXO_DO_GRUPO_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
+import { rotaDoTrecho } from '../banco/leitura'
 import type { ContextoDeNavegacao, Hipotese, ItemDetalhe, ReferenciaBibliografica, Regiao } from '../banco/tipos'
 import { motivosPrincipais } from '../banco/certeza'
 import { NIVEIS } from '../banco/tipos'
@@ -25,6 +26,7 @@ import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { ALTURA_DO_COMECO, Leitura, type Idioma } from '../item/Leitura'
 import { gruposDasLeituras } from '../item/gruposDasLeituras'
 import { PUBLICACOES_SKC } from '../leitura/rotulos'
+import type { VersaoAntiga } from '../leitura/versaoNova'
 import { LerTudo } from '../ui/LerTudo'
 import { ProvedorDeCitacoes, useCitacoesDosTrechos, useComCitacoes } from '../item/CitacoesNoTexto'
 import { CitadaEm } from '../item/CitadaEm'
@@ -893,8 +895,10 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           }
           const ultima = grupo[grupo.length - 1]!
           const itemJunto = juntoDaLeitura.get(d.leituras[ultima]!.passagemId)
+          const nosArtigos = grupo.flatMap((i) => d.leituras[i]!.noArtigo ?? []).filter((a, i, todos) => todos.findIndex((x) => x.artigo === a.artigo) === i)
           const depois = (
             <>
+              {nosArtigos.length > 0 && <NosArtigos versoes={nosArtigos} />}
               {itemJunto && <VozDaPecaDoCapitulo item={itemJunto} fechada junto />}
               {ultima === d.leituras.length - 1 && citadaEm}
             </>
@@ -927,7 +931,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
         })}
         {/* A peça do catálogo da Nunn: as seções que a discutem (29/11/2026), depois da descrição do catálogo, se houver. */}
         {pecasDoCapitulo.filter((p) => ![...juntoDaLeitura.values()].includes(p)).map((p) => (
-          <VozDaPecaDoCapitulo key={p.id} item={p} fechada={discutidaFechada} temLeitura={d.leituras.some((l) => l.itemId === p.id)} />
+          <VozDaPecaDoCapitulo key={p.id} item={p} fechada={discutidaFechada} temLeitura={d.leituras.some((l) => l.itemId === p.id || l.noArtigo?.some((a) => a.itens?.includes(p.id)))} />
         ))}
         {d.leituras.length === 0 && citadaEm}
         <LeiturasDosLivros numeros={livrosLigados} itens={itensDosLivros} idioma={idioma} semAviso hipoteses={hipotesesSkc} hipoteseAtiva={aberta} aoAbrirHipotese={lembrarGatilho} />
@@ -1082,6 +1086,24 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       {folhasDaImagem}
       <BotaoDoTrecho selecao={nova || abb ? null : novaHipotese.selecao} aoRegistrar={abrirComTrecho} />
     </div>
+  )
+}
+
+/** O que o artigo do usuário diz do mesmo é o do livro dele, com diferenças: em vez de repetir o texto, o link ao artigo (24/12/2026). */
+function NosArtigos({ versoes }: { versoes: readonly VersaoAntiga[] }) {
+  return (
+    <p className="leitura-nos-artigos">
+      Também em{' '}
+      {versoes.map((v, i) => (
+        <Fragment key={v.artigo}>
+          {i > 0 && (i === versoes.length - 1 ? ' e ' : ', ')}
+          <LinkComOrigem to={rotaDoTrecho(PUBLICACOES_SKC, v.trecho)}>
+            {v.artigo}
+          </LinkComOrigem>
+        </Fragment>
+      ))}
+      , a versão anterior deste texto
+    </p>
   )
 }
 

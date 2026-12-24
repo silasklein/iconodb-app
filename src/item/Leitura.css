@@ -305,3 +305,14 @@
 .com-hipoteses .ancora-previa-item + .ancora-previa-item {
   border-top-color: var(--tip-borda);
 }
+/* O artigo do usuário de que o parágrafo do livro é a versão nova (24/12/2026) */
+.leitura-nos-artigos {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--secundario);
+}
+.leitura-nos-artigos a {
+  color: var(--texto);
+  text-underline-offset: 3px;
+}

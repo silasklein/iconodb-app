@@ -349,7 +349,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
   const texto = !sub || g.paragrafos
     ? undefined
     : capitulos
-      ? g.paiId && esquema
+      ? esquema
         ? (await capitulosAninhados(esquema, [id])).get(id)
         : undefined
       : g.objetos === 0

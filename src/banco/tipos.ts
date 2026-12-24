@@ -10,7 +10,7 @@ import type { Motivo } from './certeza'
 import type { ReferenciaDeFonte } from './referencias'
 import type { TipoDeTexto } from '../leitura/ordem'
 import type { ObraDaLista } from '../leitura/listaDeLiteratura'
-import type { DiferencaDoArtigo, VersaoDaSecao } from '../leitura/versaoNova'
+import type { DiferencaDoArtigo, VersaoAntiga, VersaoDaSecao } from '../leitura/versaoNova'
 import type { LetraDoLivro } from '../texto/letraDoLivro'
 
 /** O "número" de um objeto (CA00001); um item sem objeto atribuído usa o id do item. */
@@ -75,6 +75,8 @@ export interface Leitura {
   estado: EstadoDaTraducao | null
   /** A fonte mudou depois da tradução. */
   desatualizada: boolean
+  /** Os artigos do usuário que dizem o mesmo que este parágrafo do livro dele: não aparecem de novo (src/leitura/versaoNova.ts). */
+  noArtigo?: VersaoAntiga[]
 }
 
 export interface ItemDaFonte {

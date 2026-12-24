@@ -5,7 +5,7 @@
  * (`versao_nova`: o capítulo, o artigo e o que mudou no geral) e, parágrafo a parágrafo, o do livro que diz o mesmo
  * (`trecho_novo`). Um pacote sem as tabelas fica como antes.
  */
-import { executar } from '../banco/cliente'
+import { executar, publicacoesAbertas } from '../banco/cliente'
 import { temTabela } from '../banco/consultas/base'
 
 export interface DiferencaDoArtigo {
@@ -23,9 +23,17 @@ export interface DiferencaDoArtigo {
   numaNota: boolean
 }
 
-/** O que a página de uma seção diz da outra versão: no livro, o artigo de que o capítulo veio; no artigo, o capítulo do livro. */
+/** Um artigo de que um capítulo do livro é a versão nova, com o que mudou no geral. */
+export interface ArtigoDoCapitulo {
+  artigo: string
+  titulo: string
+  grupo: string
+  geral: string[]
+}
+
+/** O que a página de uma seção diz da outra versão: no livro, os artigos de que o capítulo veio; no artigo, o capítulo do livro. */
 export type VersaoDaSecao =
-  | { tipo: 'nova'; artigo: string; titulo: string; grupo: string; geral: string[] }
+  | { tipo: 'nova'; artigos: ArtigoDoCapitulo[] }
   | { tipo: 'antiga'; obra: string; titulo: string; grupo: string; trecho: string | null }
 
 type L = Record<string, string | number | null>
@@ -53,19 +61,56 @@ const obraDoGrupo = (id: string): string => id.split('-')[2] ?? ''
  */
 export async function versaoDaSecao(esq: string, grupos: readonly string[], trechos: readonly string[], ehAPrimeiraDe: (grupo: string) => boolean): Promise<VersaoDaSecao | null> {
   if (grupos.length === 0 || !(await temTabela(esq, 'versao_nova'))) return null
-  const [v] = await executar<L>(
+  // um capítulo pode ser a versão nova de mais de um artigo (`ordinal`: a ordem deles)
+  const linhas = await executar<L>(
     `SELECT v.grupo, v.artigo, v.grupo_do_artigo, v.geral, g.title_de AS titulo, a.title_de AS titulo_do_artigo FROM ${esq}.versao_nova v
      JOIN ${esq}.author_group g ON g.id = v.grupo JOIN ${esq}.author_group a ON a.id = v.grupo_do_artigo
-     WHERE v.grupo IN ${EM_IDS} OR v.grupo_do_artigo IN ${EM_IDS} LIMIT 1`,
+     WHERE v.grupo IN ${EM_IDS} OR v.grupo_do_artigo IN ${EM_IDS} ORDER BY v.grupo, v.ordinal`,
     { $ids: ids(grupos) },
   )
+  const v = linhas[0]
   if (!v) return null
   if (grupos.includes(String(v.grupo)))
     return ehAPrimeiraDe(String(v.grupo))
-      ? { tipo: 'nova', artigo: String(v.artigo), titulo: String(v.titulo_do_artigo).replace(/^\d{4}[a-z]?\. /, ''), grupo: String(v.grupo_do_artigo), geral: JSON.parse(String(v.geral)) as string[] }
+      ? {
+          tipo: 'nova',
+          artigos: linhas
+            .filter((l) => l.grupo === v.grupo)
+            .map((l) => ({ artigo: String(l.artigo), titulo: String(l.titulo_do_artigo).replace(/^\d{4}[a-z]?\. /, ''), grupo: String(l.grupo_do_artigo), geral: JSON.parse(String(l.geral)) as string[] })),
+        }
       : null
   // na ordem em que o texto os traz (`trechos`), o 1º que o livro repete
-  const novos = new Map((await executar<L>(`SELECT trecho, novo FROM ${esq}.trecho_novo WHERE trecho IN ${EM_IDS}`, { $ids: ids(trechos) })).map((l) => [String(l.trecho), String(l.novo)]))
+  const novos = new Map((await executar<L>(`SELECT trecho, novo FROM ${esq}.trecho_novo WHERE trecho IN ${EM_IDS} ORDER BY novo DESC`, { $ids: ids(trechos) })).map((l) => [String(l.trecho), String(l.novo)]))
   const primeiro = trechos.find((t) => novos.has(t))
   return { tipo: 'antiga', obra: obraDoGrupo(String(v.grupo)), titulo: String(v.titulo), grupo: String(v.grupo), trecho: primeiro ? novos.get(primeiro)! : null }
+}
+
+/** Uma leitura do artigo que a página da peça não repete: a do livro diz o mesmo, com as diferenças marcadas lá. */
+export interface VersaoAntiga {
+  /** «2023d». */
+  artigo: string
+  trecho: string
+  /** As figuras do artigo que ele lê, na peça. */
+  itens?: string[]
+}
+
+/**
+ * Na página da peça, o parágrafo do livro no lugar do parágrafo do artigo que diz o mesmo (24/12/2026, 17:16: o texto que se lê é o do
+ * livro). `trechos`: os da peça. Devolve, do parágrafo do livro, os do artigo que saem. Sem o do livro na peça, o do artigo fica.
+ */
+export async function trocadosPeloLivro(trechos: readonly string[]): Promise<Map<string, VersaoAntiga[]>> {
+  const saida = new Map<string, VersaoAntiga[]>()
+  if (trechos.length === 0) return saida
+  const daPeca = new Set(trechos)
+  const jaSaiu = new Set<string>()
+  for (const pub of await publicacoesAbertas()) {
+    if (!(await temTabela(pub.esquema, 'trecho_novo'))) continue
+    for (const l of await executar<L>(`SELECT trecho, novo FROM ${pub.esquema}.trecho_novo WHERE trecho IN ${EM_IDS} ORDER BY trecho, novo`, { $ids: ids(trechos) })) {
+      const [trecho, novo] = [String(l.trecho), String(l.novo)]
+      if (!daPeca.has(novo) || jaSaiu.has(trecho)) continue
+      jaSaiu.add(trecho)
+      saida.set(novo, [...(saida.get(novo) ?? []), { artigo: obraDoGrupo(trecho), trecho }])
+    }
+  }
+  return saida
 }

@@ -31,3 +31,6 @@
 .ler-versao li + li {
   margin-top: 4px;
 }
+.ler-versao .ler-versao-de {
+  margin: 8px 0 0;
+}

@@ -649,7 +649,10 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
       : p.lingua === 'pt'
         ? ['original', paginas].filter(Boolean).join(', ')
       : todos.some((t) => t.portugues !== null && t.estado === 'machine')
-        ? 'tradução automática'
+        ? // o artigo em inglês com o português do próprio autor onde o livro dele diz o mesmo (24/12/2026)
+          secao.trechos.some((t) => t.portugues !== null && t.estado === 'reviewed')
+          ? 'tradução em parte automática'
+          : 'tradução automática'
         : todos.every((t) => t.portugues === null)
           ? 'sem tradução ainda'
           : 'tradução'
