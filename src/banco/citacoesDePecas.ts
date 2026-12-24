@@ -52,7 +52,7 @@ export async function citacoesDosTrechos(unidades: readonly string[]): Promise<M
     if (pecas.length === 0) continue
     const unidade = s(l.unidade)!
     const lista = saida.get(unidade) ?? []
-    lista.push({ antes: s(l.antes)!, trecho: s(l.trecho)!, livro: rotuloDoLivro(s(l.para)!), pecas, ...(s(l.de) === s(l.para) ? { erroDoLivro: true } : {}) })
+    lista.push({ antes: s(l.antes)!, trecho: s(l.trecho)!, livro: rotuloDoLivro(s(l.para)!), pecas, ...(s(l.de) === s(l.para) && s(l.de) !== 'KLEIN' ? { erroDoLivro: true } : {}) })    // nos trabalhos do usuário é a chamada da própria figura
     saida.set(unidade, lista)
   }
   return saida
