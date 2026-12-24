@@ -19,7 +19,7 @@ import { marcaEFrase } from '../banco/marcas'
 import { ancorasDaVoz, VozDaCssl } from '../cssl/VozDaCssl'
 import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
 import { CitadasNaDescricao, CsslNaCabeca, FonteUnica, FontesELicencas, LinhaDaCssl, MarcaDaFonte, SitiosDaCssl, ValorComFontes, type ValorDoLivro } from '../cssl/NaPagina'
-import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, obrasSoNosTextos, rotuloDoOriginal, vozesDaCssl } from '../cssl/integracao'
+import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, obrasSoNosTextos, rotuloDoOriginal, tipoDaCssl, vozesDaCssl } from '../cssl/integracao'
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { ALTURA_DO_COMECO, Leitura, type Idioma } from '../item/Leitura'
 import { gruposDasLeituras } from '../item/gruposDasLeituras'
@@ -81,7 +81,8 @@ import { IconButton } from '../ui/IconButton'
 import { Motivos } from '../ui/Motivos'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint, useLarguraMinima } from '../ui/useBreakpoint'
-import { referenciasDasLeituras } from '../banco/leitura'
+import { obrasDasLeituras, referenciasDasLeituras } from '../banco/leitura'
+import { comObras, linksDasObras } from '../leitura/listaDeLiteratura'
 import { useCarregar } from '../ui/useCarregar'
 import { useTema } from '../ui/useTema'
 import { AdicionarImagem, EditarImagem } from './AdicionarImagem'
@@ -386,7 +387,12 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const semHipoteses = !!abb || (soFigura && contarHipoteses(d, skcPorNivel) === 0 && d.outrasHipoteses.length === 0)
   // as línguas dos originais dos livros do objeto (o botão «Mostrar o original…»; src/banco/linguas.ts): a das leituras e a das
   // obras dos itens (o francês da MAQ, o inglês da KATZ)
-  const linguasDosLivros = useMemo(() => [...new Set([...d.leituras.map((l) => l.lingua ?? LINGUA_PADRAO), ...d.itens.map((i) => linguaDaObra(i.publicacao))])], [d])
+  const linguasDosLivros = useMemo(() => {
+    const lidos = new Set(d.leituras.map((l) => l.publicacao))
+    const todas = [...d.leituras.map((l) => l.lingua ?? LINGUA_PADRAO), ...d.itens.filter((i) => !lidos.has(i.publicacao)).map((i) => linguaDaObra(i.publicacao))]
+    // o artigo do usuário em português já é o original: não há o que mostrar no lugar dele
+    return [...new Set(todas)].filter((l) => l !== 'pt')
+  }, [d])
   const ancorasSkc = useMemo(
     () => d.leituras.map((l) => ({ pt: l.texto === null ? [] : ancorasDasHipoteses(hipotesesSkc, l.passagemId, 'pt', l.texto), de: ancorasDasHipoteses(hipotesesSkc, l.passagemId, 'de', l.original) })),
     [d, hipotesesSkc],
@@ -458,17 +464,20 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const citacoesDaPagina = useCitacoesDosTrechos([...d.leituras.map((l) => l.passagemId), ...d.catalogo.map((c) => c.unidade)], d.numero)
   // as peças que as descrições dos livros em capítulos citam, cada uma do jeito do livro («nº 182», «CAT28»)
   const referencias = useCarregar(() => referenciasDasLeituras(d.leituras), d.leituras.map((l) => l.passagemId).join('|'))
+  const obrasCitadas = useCarregar(() => obrasDasLeituras(d.leituras), d.leituras.map((l) => l.passagemId).join('|'))
   const linksPorLeitura = useMemo(
     () =>
       d.leituras.map((l, i): LinkNoTexto[] => {
         if (l.texto === null) return []
         const ocupados = trechosEmUtf16(l.texto, [...l.termos, ...ancorasDaLeitura[i]!.filter((a) => !marcaEFrase(a))])
-        const doTexto = acharLinks(l.texto, ocupados, { fonte: l.fonte, itemId: l.itemId, bibliografia, remissoes: d.relacoes.remissoes })
+        const achados = acharLinks(l.texto, ocupados, { fonte: l.fonte, itemId: l.itemId, bibliografia, remissoes: d.relacoes.remissoes })
+        const obras = obrasCitadas.fase === 'ok' ? obrasCitadas.dados.get(l.passagemId) : undefined
+        const doTexto = obras ? comObras(achados, linksDasObras(l.texto, obras)) : achados
         const deste = referencias.fase === 'ok' ? referencias.dados.filter((r) => r.trechos?.includes(l.passagemId)) : []
         const doLivro = deste.length > 0 ? linksDaSecao(l.texto, deste, [], { trechoId: l.passagemId, obra: l.fonte.replace(/\s+[A-Z]*\d\S*$/, '') }) : []
         return comCitacoesDePecas(l.texto, semCruzar(doTexto, doLivro, ocupados), citacoesDaPagina.get(l.passagemId))
       }),
-    [d, ancorasDaLeitura, bibliografia, citacoesDaPagina, referencias],
+    [d, ancorasDaLeitura, bibliografia, citacoesDaPagina, referencias, obrasCitadas],
   )
 
   const irPara = useCallback(
@@ -1154,10 +1163,11 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
       : // a peça só da CSSL: o identificador vem uma vez, pelo `CsslNaCabeca` (com o DOI)
         textoDosNumerosNasFontes([...d.itens.filter((i) => i.publicacao !== 'CSSL').map((i) => i.referencia), ...(outros.fase === 'ok' ? outros.dados : [])], skcLigados, numeracao)
   const rotuloDaFigura = soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero
-  const titulo = daNunn ? rotuloDaFigura : (d.titulo ?? d.descricao ?? d.tipo ?? rotuloDaFigura)
+  const titulo = daNunn ? rotuloDaFigura : (d.titulo ?? d.descricao ?? d.tipo ?? tipoDaCssl(daCssl) ?? rotuloDaFigura)
   // A peça só da CSSL tem por título só o tipo («Escaraboide»): embaixo, o motivo principal, a 1ª hipótese iconográfica
   // (auditoria de UI de 04/12/2026, O-6), com o sinal da dúvida (22/12/2026). Sem hipótese iconográfica, nada.
-  const soCssl = d.itens.every((i) => i.publicacao === 'CSSL') && daCssl.length > 0
+  // também quando a peça da CSSL está num artigo do usuário (SKC 3, 24/12/2026): o artigo não lhe dá outro título
+  const soCssl = d.itens.every((i) => i.publicacao === 'CSSL' || i.publicacao === PUBLICACOES_SKC) && daCssl.length > 0
   const motivos = soCssl ? motivosPrincipais(d.hipotesesPorNivel.iconographic.map((h) => ({ texto: nomeDaHipotese(h, formas), certeza: h.modalidade }))) : []
   return (
     <div className="item-cabeca" data-testid="item-cabeca">

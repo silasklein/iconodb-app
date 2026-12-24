@@ -90,7 +90,7 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   const publicacao = /^KC(\d{4}[a-z]?)(?:\.(.+))?$/.exec(localizador)
   if (publicacao) {
     const [, ano, secao = ''] = publicacao
-    const onde = /^\d/.test(secao) ? `§ ${secao}` : secao && !/^x\d+$/.test(secao) ? secao[0]!.toUpperCase() + secao.slice(1) : pagina !== null ? `p. ${pagina}` : ''
+    const onde = /^\d/.test(secao) ? `§ ${secao}` : (NOME_DA_SECAO[secao] ?? (pagina !== null ? `p. ${pagina}` : ''))
     return [ano, onde].filter(Boolean).join(' · ')
   }
   const [comVolume, ...todas] = localizador.split('.')
@@ -107,6 +107,9 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   const onde = resto.length < todas.length && pagina !== null ? `p. ${pagina}` : ''
   return [capitulo, partes, onde].filter(Boolean).join(' · ')
 }
+
+/** As seções que as publicações do usuário têm sem número nem título próprio no localizador. */
+const NOME_DA_SECAO: Readonly<Record<string, string>> = { resumo: 'Resumo', referencias: 'Referências' }
 
 /** A chave (e o endereço) do passo de uma entrada com série: ('G', 13, 'a') → 'G13a'. */
 export function chaveDaEntradaComSerie(serie: string, numero: number, sufixo: string): string {

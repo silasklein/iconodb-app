@@ -1,5 +1,6 @@
 /** Os alvos das notas e os trechos das peças. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
 import { executar, publicacoesAbertas } from '../cliente'
+import { normalizarLingua } from '../linguas'
 import { correcoesEmUtf16 } from '../paragrafos'
 import { chaveDaFonte, type ReferenciaDeFonte } from '../referencias'
 import type { Numero, TrechoDaFonte, TrechoDoParagrafo } from '../tipos'
@@ -188,7 +189,7 @@ export async function trechosDoLivro(esq: string, sigla: string, idsDosTrechos: 
   if (idsDosTrechos.length === 0) return []
   const [linhas, correcoes] = await Promise.all([
     executar<L>(
-      `SELECT p.id, p.kind, p.ordinal, p.text, p.page, p.translation_state, p.translation_stale, r.texto, r.termos, ${await colunaDoCaminho(esq)} AS heading_path
+      `SELECT p.id, p.kind, p.ordinal, p.language, p.text, p.page, p.translation_state, p.translation_stale, r.texto, r.termos, ${await colunaDoCaminho(esq)} AS heading_path
        FROM ${esq}.passage p LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id WHERE p.id IN ${EM_IDS}`,
       { $ids: ids(idsDosTrechos) },
     ),
@@ -214,6 +215,7 @@ export async function trechosDoLivro(esq: string, sigla: string, idsDosTrechos: 
         correcoes: correcoesEmUtf16(texto, correcoes.get(id) ?? []),
         correcoesDoIngles: [],
         paginaDoIngles: null,
+        ...(s(l.language) ? { lingua: normalizarLingua(l.language) } : {}),
       },
     ]
   })

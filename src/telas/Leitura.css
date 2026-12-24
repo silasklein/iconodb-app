@@ -89,6 +89,12 @@
   grid-template-columns: 36px minmax(0, 1fr);
 }
 
+/* a citação recuada do artigo (as publicações do usuário) */
+.paragrafo-trecho.ler-citacao {
+  margin-inline-start: 32px;
+  color: var(--secundario);
+}
+
 /* A entrada: a peça grande, a ficha e as citadas na descrição */
 .ler-entrada-topo {
   display: grid;
@@ -273,6 +279,13 @@
   }
   .paragrafo-linguas.ler-linguas:not(.de-aberto) {
     grid-template-columns: 48px minmax(0, 760px);
+  }
+  /* o texto escrito em português: uma coluna, sem o trilho do original */
+  .paragrafo-linguas.ler-linguas.ler-so-pt:not(.de-aberto) {
+    grid-template-columns: minmax(0, 760px);
+  }
+  .ler-so-pt .paragrafo-coluna-pt {
+    grid-column: 1;
   }
   .ler-mapa-palco {
     height: 460px;

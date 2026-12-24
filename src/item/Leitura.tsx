@@ -98,8 +98,10 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
   useTextoNaTela(trechoId, 'pt', texto)
   useTextoNaTela(trechoId, 'de', original)
   // o negrito e o itálico do livro nos números do quadro (passo 3b), nas duas línguas
-  const letra = useLetraDoLivro(trechoId, temQuadro(original))
-  const comLetra = (emPortugues ? letra.pt : letra.original).length > 0
+  // o texto escrito em português (os artigos do usuário) leva sempre a letra do artigo, e não a lista de palavras estrangeiras
+  const doArtigo = lingua === 'pt'
+  const letra = useLetraDoLivro(trechoId, temQuadro(original) || doArtigo)
+  const comLetra = !doArtigo && (emPortugues ? letra.pt : letra.original).length > 0
 
   return (
     <div className={continua ? 'leitura leitura-continua' : 'leitura'}>
@@ -117,7 +119,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
         >
           {emPortugues ? (
             <p className={comLinhasDoLivro('leitura-texto', trechoId)} lang="pt-BR" data-trecho-fonte={trechoId} data-trecho-lingua={trechoId ? 'pt' : undefined}>
-              <TextoEmItalico texto={texto} doLivro={letra.pt}>
+              <TextoEmItalico texto={doArtigo ? null : texto} doLivro={letra.pt}>
               {temQuadro(texto) ? (
                 <TextoComQuadro
                   pecas={comInicios(pecas)}

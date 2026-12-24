@@ -9,6 +9,8 @@ import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
 import type { Motivo } from './certeza'
 import type { ReferenciaDeFonte } from './referencias'
 import type { TipoDeTexto } from '../leitura/ordem'
+import type { ObraDaLista } from '../leitura/listaDeLiteratura'
+import type { LetraDoLivro } from '../texto/letraDoLivro'
 
 /** O "número" de um objeto (CA00001); um item sem objeto atribuído usa o id do item. */
 export type Numero = string
@@ -677,6 +679,12 @@ export interface TrechoDoParagrafo extends TrechoDaFonte {
   correcoesDoIngles: CorrecaoDeLeitura[]
   /** A página do inglês alinhado (`passage.page` no banco da tradução; a primeira, quando vários se juntam); null sem. */
   paginaDoIngles: number | null
+  /** A língua do original do trecho (`passage.language`), quando não é a da obra: os artigos do usuário em português. */
+  lingua?: string
+  /** O negrito, o itálico e a citação recuada do livro neste trecho (src/texto/letraDoLivro.ts). */
+  letra?: LetraDoLivro
+  /** As obras da bibliografia que o trecho cita, como ele as escreve (`bib_ref.passage_id`). */
+  obras?: readonly ObraDaLista[]
 }
 
 /** Um grupo da autora no caminho do § (o capítulo e a seção), com o título em português, para o link. */

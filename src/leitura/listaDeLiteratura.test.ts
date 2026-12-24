@@ -1,4 +1,5 @@
-import { comecoDaIntroducao, ehListaDeLiteratura, linksDasObras } from './listaDeLiteratura'
+import type { LinkNoTexto } from '../item/trechos'
+import { comecoDaIntroducao, comObras, ehListaDeLiteratura, linksDasObras } from './listaDeLiteratura'
 
 it('a lista é o trecho com «-lit-» no id', () => {
   expect(ehListaDeLiteratura('PA-TESTE-I.S.11-lit-1')).toBe(true)
@@ -33,4 +34,10 @@ describe('os links das obras', () => {
     const f = { bruto: 'Fulano 1965', bibId: 'BIB-000001' }
     expect(linksDasObras(texto, [f, { bruto: 'Sicrano 1970', bibId: 'BIB-000009' }, f]).map((l) => l.inicio)).toEqual([12, 40])
   })
+})
+
+it('onde a obra citada e a figura se cruzam, fica o link da obra; os outros da seção continuam, na ordem do texto', () => {
+  const l = (inicio: number, fim: number, titulo: string) => ({ inicio, fim, to: `/${titulo}` }) as unknown as LinkNoTexto
+  const obra = l(10, 30, 'obra')
+  expect(comObras([l(0, 5, 'a'), l(24, 30, 'cruza'), l(40, 44, 'b')], [obra]).map((x) => x.inicio)).toEqual([0, 10, 40])
 })

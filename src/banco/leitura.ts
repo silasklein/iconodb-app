@@ -7,9 +7,10 @@
  * (`livrosEmParagrafos`) e não é tradução (`publication.translation_of`). Os trechos do volume são os de locator `<vol>.S.<p>`
  * e kind `running_text`, `period_overview` ou `caption`; as entradas, as do catálogo do volume.
  */
-import { ehListaDeLiteratura } from '../leitura/listaDeLiteratura'
+import { ehListaDeLiteratura, type ObraDaLista } from '../leitura/listaDeLiteratura'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
 import { linguaDaObra } from './linguas'
+import { letrasDosTrechos } from '../texto/letraDoLivro'
 import {
   apelidosDosItens,
   caminhoDoGrupo,
@@ -791,7 +792,8 @@ export async function passoDaLeitura(sigla: string, alvo: { trecho: string } | {
   const extras = await extrasDoPasso(ordem, p, corpo, caminho.grupos)
   return {
     sigla,
-    lingua: linguaDaObra(sigla),
+    // o artigo do usuário em português é o próprio original: a língua é a dos trechos, não a da obra
+    lingua: corpo.secao?.trechos[0]?.lingua ?? linguaDaObra(sigla),
     volume: p.volume,
     obra,
     ano: ordem.volumes.find((v) => v.volume === p.volume)?.ano ?? null,
@@ -1483,15 +1485,32 @@ export async function referenciasDasLeituras(leituras: readonly { publicacao: st
   return saida
 }
 
+/** As obras que as leituras citam, por trecho, para a página da peça (os artigos do usuário: «(STAUBLI, 2009)»). */
+export async function obrasDasLeituras(leituras: readonly { publicacao: string; passagemId: string; lingua?: string }[]): Promise<Map<string, ObraDaLista[]>> {
+  const saida = new Map<string, ObraDaLista[]>()
+  const emPortugues = leituras.filter((l) => l.lingua === 'pt')
+  if (emPortugues.length === 0) return saida
+  for (const pub of await publicacoesAbertas()) {
+    const dele = emPortugues.filter((l) => l.publicacao === pub.sigla).map((l) => l.passagemId)
+    if (dele.length === 0) continue
+    for (const c of await executar<L>(SQL_OBRAS_DAS_LISTAS(pub.esquema), { $ids: ids(dele) }))
+      saida.set(s(c.passage_id)!, [...(saida.get(s(c.passage_id)!) ?? []), { bruto: s(c.raw)!, bibId: s(c.bib_entry_id)! }])
+  }
+  return saida
+}
+
 async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetalhe> {
   const p = ordem.passos[i] as Extract<PassoDaLeitura, { tipo: 'texto' }>
   const esq = ordem.esquema
   const volume = ordem.volumes.find((v) => v.volume === p.volume)
   const impressa = (x: number | null) => paginaImpressa(x, volume?.deslocamentos ?? [])
   const caminho = p.caminho ?? []
-  const [kinds, trechos, referencias, refs, grupo, anterior, seguinte] = await Promise.all([
+  const [kinds, semLetra, letras, citadas, referencias, refs, grupo, anterior, seguinte] = await Promise.all([
     executar<L>(`SELECT id, kind FROM ${esq}.passage WHERE id IN ${EM_IDS}`, { $ids: ids(p.trechos) }),
     trechosDoLivro(esq, ordem.sigla, p.trechos, impressa),
+    // o negrito e o itálico do livro, e as obras que o texto cita (as publicações do usuário, 24/12/2026)
+    letrasDosTrechos(p.trechos),
+    executar<L>(SQL_OBRAS_DAS_LISTAS(esq), { $ids: ids(p.trechos) }),
     // as peças que a seção lê entram com as que ela cita: a figura e o texto dela na mesma página
     referenciasDosTrechos(esq, p.trechos, true),
     executar<L>(`SELECT passage_id, raw, target_volume, target_page, target_passage FROM ${esq}.passage_ref WHERE passage_id IN ${EM_IDS} ORDER BY id`, {
@@ -1501,6 +1520,11 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     vizinho(ordem, ordem.passos[i - 1], p.volume, p),
     vizinho(ordem, ordem.passos[i + 1], p.volume, p),
   ])
+  const trechos = semLetra.map((t) => {
+    const letra = letras.get(t.id)
+    const obras = citadas.flatMap((c) => (s(c.passage_id) === t.id ? [{ bruto: s(c.raw)!, bibId: s(c.bib_entry_id)! }] : []))
+    return letra || obras.length > 0 ? { ...t, ...(letra ? { letra } : {}), ...(obras.length > 0 ? { obras } : {}) } : t
+  })
   const kindDe = new Map(kinds.map((l) => [s(l.id)!, s(l.kind)]))
   const corridos = trechos.filter((t) => kindDe.get(t.id) === 'running_text')
   const legendas = trechos.filter((t) => kindDe.get(t.id) === 'caption')

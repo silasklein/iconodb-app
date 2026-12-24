@@ -14,6 +14,7 @@ import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
 import { ESQUEMA_DA_CSSL } from './arquivos'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas } from './cliente'
 import { temTabelaDaCssl } from './consultas'
+import { DAS_COLECOES_DA_CSSL } from './consultas/cssl'
 import { LINGUA_PADRAO } from './linguas'
 
 export interface FichaDaObra {
@@ -136,7 +137,7 @@ async function lerFichas(): Promise<Map<string, FichaDaObra>> {
     const chave = 'CSSL'
     const [r] = await executar<L>(
       `SELECT count(DISTINCT r.sitio_uuid) AS n FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
-        WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL`,
+        WHERE ${DAS_COLECOES_DA_CSSL} AND g.objeto IS NOT NULL`,
     )
     const sitios = Number(r?.n) || 0
     fichas.set(chave, {

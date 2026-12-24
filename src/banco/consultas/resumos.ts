@@ -16,6 +16,7 @@ import {
   livrosEmCapitulos,
   n,
   origemDe,
+  primeiraFrase,
   s,
   temTabelaDaCssl,
   tipoCurto,
@@ -177,6 +178,36 @@ async function miniaturaDasMinhasPublicacoes(resumos: ObjetoResumo[]): Promise<v
 }
 
 /**
+ * O artigo do usuário não diz o tipo da peça que outro livro ou a CSSL já descrevem: o cartão leva o deles, como a página da peça
+ * (SKC 3, 24/12/2026). Os livros antes; sem nenhum, a CSSL.
+ */
+async function tipoDeOutraFonte(resumos: ObjetoResumo[]): Promise<void> {
+  const sem = resumos.filter((r) => r.tipo === null && r.itemId.startsWith(`${PUBLICACOES_SKC}-`))
+  if (sem.length === 0) return
+  const achados = new Map<string, string>()
+  const guardar = (numero: string | null, tipo: string | null) => {
+    if (numero && tipo && !achados.has(numero)) achados.set(numero, tipo)
+  }
+  const $ids = ids(sem.map((r) => r.numero))
+  const doLivro = await linhasPorPublicacao(
+    (esq) => `SELECT om.object_id AS objeto, coalesce(r.texto, cf.literal) AS campo5 FROM main.object_member om
+       JOIN ${esq}.catalog_field cf ON cf.item_id = om.item_id AND cf.category = 5
+       LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = om.item_id || '#5'
+      WHERE om.object_id IN ${EM_IDS}`,
+    { $ids },
+  )
+  for (const l of doLivro) guardar(s(l.objeto), tipoCurto(s(l.campo5)))
+  if (await temTabelaDaCssl('cssl_texto_pt'))
+    for (const l of await executar<L>(
+      `SELECT g.objeto AS objeto, coalesce(t.texto, r.objeto) AS tipo FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
+         LEFT JOIN ${ESQUEMA_DA_CSSL}.cssl_texto_pt t ON t.uuid = r.uuid AND t.campo = 'objeto' WHERE g.objeto IN ${EM_IDS} ORDER BY g.uuid`,
+      { $ids },
+    ))
+      guardar(s(l.objeto), primeiraFrase(s(l.tipo)))
+  for (const r of sem) r.tipo = achados.get(r.numero) ?? null
+}
+
+/**
  * Resumos dos objetos destes itens, um por objeto (o primeiro item de cada um).
  * `ordem: 'dada'` mantém a ordem da lista; `'fonte'` ordena pela ordem das fontes.
  */
@@ -244,6 +275,7 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
     if (doTexto && emCapitulos.has(s(doTexto[5]) ?? s(l.publication)!)) noCapitulo.set(resumos.length - 1, s(doTexto[6]))
   }
   await sitioDeOutroMembro(resumos)
+  await tipoDeOutraFonte(resumos)
   // a miniatura do GGG cede à da CSSL (regra do usuário de 30/11/2026: as imagens da CSSL substituem as do GGG na peça)
   await miniaturaDaCsslNoLugarDoGgg(resumos, linhas)
   await miniaturaDasMinhasPublicacoes(resumos)

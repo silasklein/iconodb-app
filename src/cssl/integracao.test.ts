@@ -3,7 +3,7 @@
  * texto igual, quebrar a bibliografia do registro em linhas com os links e a obra, o rótulo do botão dos originais e as vistas.
  */
 import type { RegistroCssl } from './consultas'
-import { acervoSemCitacoes, cabeEm, frases, frasesRepetidas, linhasDaBibliografia, recortar, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, vistaDaImagemCssl, vozesDaCssl } from './integracao'
+import { acervoSemCitacoes, cabeEm, frases, frasesRepetidas, linhasDaBibliografia, recortar, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, tipoDaCssl, vistaDaImagemCssl, vozesDaCssl } from './integracao'
 
 function registro(campos: Partial<RegistroCssl> & Pick<RegistroCssl, 'uuid' | 'identificador'>): RegistroCssl {
   return {
@@ -195,4 +195,11 @@ describe('a mesclagem por frase (pedido do usuário, 29/11)', () => {
     ])
     expect(r.texto.slice(r.links[0]!.inicio, r.links[0]!.fim)).toBe('Deusa')
   })
+})
+
+it('o que a peça é, para o título de quem só está na CSSL e nos artigos do usuário (SKC 3): só a forma, em português quando há', () => {
+  const r = (c: Partial<RegistroCssl>) => registro({ uuid: 'u', identificador: 'Teste 1', ...c })
+  expect(tipoDaCssl([r({ objeto: 'Scaraboid, type I (Rowe).', pt: { objeto: { texto: 'Escaraboide, tipo I (Rowe).', termos: [] } as never } })])).toBe('Escaraboide')
+  expect(tipoDaCssl([r({ objeto: 'Seal impression.' })])).toBe('Seal impression')
+  expect(tipoDaCssl([])).toBeNull()
 })

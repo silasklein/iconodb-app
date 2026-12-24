@@ -10,6 +10,7 @@
 import type { LinkNoTexto } from '../item/trechos'
 import type { Idioma } from '../item/Leitura'
 import type { ObraCitadaCssl, RegistroCssl, TextoPt } from './consultas'
+import { primeiraFrase } from '../banco/consultas/base'
 import { LINGUA_PADRAO, nomeDaLingua, normalizarLingua } from '../banco/linguas'
 
 /** As vistas da CSSL em português (o campo `vista` das imagens). */
@@ -420,4 +421,10 @@ export function recortar<T extends { inicio: number; fim: number }, L extends { 
     termos: novosTermos.filter((t) => t.inicio >= leadCp).map((t) => ({ ...t, inicio: t.inicio - leadCp, fim: t.fim - leadCp })),
     links: novosLinks.filter((l) => l.inicio >= lead).map((l) => ({ ...l, inicio: l.inicio - lead, fim: l.fim - lead })),
   }
+}
+
+/** O que a CSSL diz que a peça é («Escaraboide»), para o título de quem só está nela e nos artigos do usuário. */
+export function tipoDaCssl(registros: readonly RegistroCssl[]): string | null {
+  const r = registros[0]
+  return r ? primeiraFrase(r.pt.objeto?.texto ?? r.objeto) : null
 }

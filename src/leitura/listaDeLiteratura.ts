@@ -28,3 +28,8 @@ export function linksDasObras(texto: string, obras: readonly ObraDaLista[]): Lin
   }
   return links
 }
+
+/** Os links da seção com os das obras citadas: onde os dois se cruzam, fica o da obra (a figura de outro livro, «KEEL, 1995, fig. 360»). */
+export function comObras(daSecao: readonly LinkNoTexto[], obras: readonly LinkNoTexto[]): LinkNoTexto[] {
+  return [...obras, ...daSecao.filter((l) => !obras.some((o) => o.inicio < l.fim && l.inicio < o.fim))].sort((a, b) => a.inicio - b.inicio)
+}

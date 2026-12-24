@@ -17,7 +17,7 @@ import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
 import { linksDaSecao } from '../leitura/linksDaSecao'
-import { linksDasObras } from '../leitura/listaDeLiteratura'
+import { comObras, linksDasObras } from '../leitura/listaDeLiteratura'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { paragrafosDaLeitura } from '../leitura/viradaDePagina'
 import { comLinhasDoLivro } from '../ui/linhasDoLivro'
@@ -258,8 +258,10 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
     el.focus({ preventScroll: true })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const atual: Lingua = aba === 'de' ? 'de' : 'pt'
-  const visiveis: Lingua[] = computador ? (abertas.de ? ['de', 'pt'] : ['pt']) : [atual]
+  // o artigo do usuário escrito em português é o original: uma coluna só, sem abas nem trilho
+  const soPortugues = p.lingua === 'pt'
+  const atual: Lingua = aba === 'de' && !soPortugues ? 'de' : 'pt'
+  const visiveis: Lingua[] = soPortugues ? ['pt'] : computador ? (abertas.de ? ['de', 'pt'] : ['pt']) : [atual]
   // as linhas da grade: o cabeçalho e uma por linha do passo, mais uma sob cada legenda com mapa (§ 9) e uma antes de cada linha
   // onde começa uma parte (os títulos dela; q6); na seção do livro em capítulos, as dela (`linhasDaSecao`)
   const linhas = p.secao
@@ -343,10 +345,10 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
           p.figuras.length > 0 && <FigurasCitadas figuras={p.figuras} limite={limite} />
         )}
 
-        {!computador && <AbasDasLinguas linguas={['pt', 'de']} atual={atual} aoEscolher={setAba} id={idAba} original={p.lingua} />}
+        {!computador && !soPortugues && <AbasDasLinguas linguas={['pt', 'de']} atual={atual} aoEscolher={setAba} id={idAba} original={p.lingua} />}
 
-        <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de} enAberto={false} classe="ler-linguas" id={idAba} atual={atual}>
-          {computador && !abertas.de && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta(true)} original={p.lingua} />}
+        <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de && !soPortugues} enAberto={false} classe={soPortugues ? 'ler-linguas ler-so-pt' : 'ler-linguas'} id={idAba} atual={atual}>
+          {computador && !abertas.de && !soPortugues && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta(true)} original={p.lingua} />}
           {visiveis.map((l) =>
             p.secao ? (
               <ColunaDaSecao
@@ -360,7 +362,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
                 corrigido={l === 'de' && corrigido}
                 aoMostrarCorrigido={mostrarCorrigido}
                 cartao={cartao}
-                hipoteses={l === 'de' ? hipoteses : null}
+                hipoteses={l === 'de' || soPortugues ? hipoteses : null}
               />
             ) : (
               <Coluna key={l} lingua={l} p={p} computador={computador} linhas={linhas} aoFechar={l === 'de' ? () => mudarAberta(false) : undefined} />
@@ -619,13 +621,23 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   const idNotas = useId()
   const notas = useMemo(() => secao.notas.map((n) => n.ordinal), [secao.notas])
   const saltos = useMemo(() => saltosDasNotas(secao.trechos, lingua, notas, idNotas), [secao.trechos, lingua, notas, idNotas])
-  const links = useCallback((texto: string, trechoId: string) => linksDaSecao(texto, secao.referencias, secao.remissoes, { trechoId, obra: rotuloDoLivro(secao.sigla) }), [secao])
-  const todos: readonly TrechoDoParagrafo[] = [...secao.trechos, ...secao.legendas, ...secao.notas]
+  const todos: readonly TrechoDoParagrafo[] = useMemo(() => [...secao.trechos, ...secao.legendas, ...secao.notas], [secao])
+  const obras = useMemo(() => new Map(todos.flatMap((t) => (t.obras ? [[t.id, t.obras] as const] : []))), [todos])
+  const links = useCallback(
+    (texto: string, trechoId: string) => {
+      const daSecao = linksDaSecao(texto, secao.referencias, secao.remissoes, { trechoId, obra: rotuloDoLivro(secao.sigla) })
+      const dele = obras.get(trechoId)
+      return dele ? comObras(daSecao, linksDasObras(texto, dele)) : daSecao
+    },
+    [secao, obras],
+  )
   const quantas = lingua === 'de' ? todos.reduce((n, t) => n + correcoesDe(t, 'de').length, 0) : 0
   const paginas = paginasDaSecao(secao.paginas)
   const fonte =
     lingua === 'de'
       ? `${obraComAno(p)}${paginas ? `, ${paginas}` : ''}`
+      : p.lingua === 'pt'
+        ? ['original', paginas].filter(Boolean).join(', ')
       : todos.some((t) => t.portugues !== null && t.estado === 'machine')
         ? 'tradução automática'
         : todos.every((t) => t.portugues === null)
@@ -682,7 +694,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
         if (partes.length === 1)
           return (
             <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
-              {texto(t, 'paragrafo-trecho')}
+              {texto(t, t.letra?.recuada ? 'paragrafo-trecho ler-citacao' : 'paragrafo-trecho')}
             </div>
           )
         // o parágrafo que a virada da página corta: um só na leitura, cada trecho com o seu id (o alvo de um link é a parte dele)

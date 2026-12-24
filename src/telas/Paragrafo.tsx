@@ -480,8 +480,9 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   const texto = lingua === 'de' || semTraducao ? t.texto : lingua === 'pt' ? t.portugues! : t.ingles
   const correcoes = corrigido ? correcoesDe(t, lingua) : NENHUM
   const termos: readonly Termo[] = lingua === 'pt' && !semTraducao ? t.termos : NENHUM
-  // as citações ficam só na coluna do alemão (q8); o português (mesmo o original no lugar da tradução que falta) fica sem
-  const citacoes: readonly Ancora[] = (lingua === 'de' && hipoteses?.ancoras.get(t.id)) || NENHUM
+  // as citações ficam só na coluna do original (q8): o português (mesmo o original no lugar da tradução que falta) fica sem, salvo
+  // no texto escrito em português, que tem uma coluna só
+  const citacoes: readonly Ancora[] = (lingua === (original === 'pt' ? 'pt' : 'de') && hipoteses?.ancoras.get(t.id)) || NENHUM
   const comCitacoes = useComCitacoes()
   const pecas = useMemo(
     () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: comCitacoes(t.id, texto, links ? links(texto, t.id) : linksDasFiguras(texto, referencias, siglaDoTrecho(t.id))), correcoes, notas, ancoras: citacoes })),
@@ -524,7 +525,8 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
     <Tag className={citacoes.length > 0 ? `${classe} com-hipoteses` : classe} lang={semTraducao ? original : lang}>
       {semTraducao && <small className="paragrafo-sem-traducao" lang="pt-BR">sem tradução ainda; o original: </small>}
       {antes}
-      <TextoEmItalico texto={lingua === 'pt' && !semTraducao ? texto : null}>
+      {/* no texto escrito em português (os artigos do usuário), o itálico é o do artigo, e não o da lista de palavras estrangeiras */}
+      <TextoEmItalico texto={lingua === 'pt' && !semTraducao && original !== 'pt' ? texto : null} doLivro={lingua === 'pt' ? t.letra?.pt : lingua === 'de' ? t.letra?.original : undefined}>
         {temQuadro(texto) ? <TextoComQuadro pecas={pecas.map((peca, i) => [{ ...peca, i }, inicios[i]!] as const)} desenhar={(peca, b) => desenhar(peca, peca.i, b)} /> : pecas.map((peca, i) => desenhar(peca, i))}
       </TextoEmItalico>
     </Tag>

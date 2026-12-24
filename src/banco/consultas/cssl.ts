@@ -1,4 +1,5 @@
 /** A CSSL como obra: os sítios, os grupos e as peças que só ela tem. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
+import { PUBLICACOES_SKC } from '../../leitura/rotulos'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { motivosPrincipais } from '../certeza'
 import { aoReabrir, executar, geracaoDoBanco } from '../cliente'
@@ -12,6 +13,11 @@ import { nomeDeSitioParaExibir } from './sitios'
 
 /** O item de uma peça que só está na CSSL: `CSSL-<uuid>` (o registro). */
 export const PREFIXO_DO_ITEM_DA_CSSL = 'CSSL-'
+/**
+ * As peças das coleções da CSSL: as que só ela tem e as que, além dela, só os artigos do usuário leem (a ligação aponta então para o
+ * item do artigo, `KLEIN-…`; SKC 3, 24/12/2026). Ler uma peça num artigo não a tira do sítio dela na CSSL.
+ */
+export const DAS_COLECOES_DA_CSSL = `(g.item_id LIKE 'CSSL-%' OR g.item_id LIKE '${PUBLICACOES_SKC}-%')`
 /** O id do grupo de um sítio da CSSL nas Coleções: `CSSL-SITIO-<uuid do sítio>`. */
 export const PREFIXO_DO_GRUPO_DA_CSSL = 'CSSL-SITIO-'
 /** O sítio da CSSL na tela Sítios e no mapa: `CSSL-<número do registro de sítios>` (a tabela `cssl_sitio`). */
@@ -131,7 +137,7 @@ const SQL_RESUMO_DA_CSSL = (onde: string, comSitios: boolean, comMotivo = false)
          (SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS miniatura,
          (SELECT display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS modo
     FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
-   WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL AND ${onde}`
+   WHERE ${DAS_COLECOES_DA_CSSL} AND g.objeto IS NOT NULL AND ${onde}`
 
 const motivosDaCssl = (l: L): Pick<ObjetoResumo, 'motivos'> => {
   const motivos = motivosPrincipais(json<[string | null, Modalidade | null][]>(l.motivos, []).map(([texto, certeza]) => ({ texto, certeza })))
@@ -171,7 +177,7 @@ async function gruposDaCssl(): Promise<Grupo[]> {
     executar<L>(
       `SELECT r.uuid AS uuid, r.sitio_uuid AS sitio_uuid, r.sitio AS sitio, r.identificador AS identificador, g.objeto AS objeto
          FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
-        WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL`,
+        WHERE ${DAS_COLECOES_DA_CSSL} AND g.objeto IS NOT NULL`,
     ),
     executar<L>(`SELECT uuid, ordinal, thumb_path, display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem`),
   ])
@@ -276,7 +282,7 @@ export async function itensDoGrupoDaCssl(id: string): Promise<string[]> {
   const linhas = await executar<L>(
     `SELECT g.item_id AS item_id, r.identificador AS identificador
        FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g JOIN ${ESQUEMA_DA_CSSL}.cssl_registro r ON r.uuid = g.uuid
-      WHERE g.item_id LIKE 'CSSL-%' AND g.objeto IS NOT NULL AND r.sitio_uuid = $sitio`,
+      WHERE ${DAS_COLECOES_DA_CSSL} AND g.objeto IS NOT NULL AND r.sitio_uuid = $sitio`,
     { $sitio: id.slice(PREFIXO_DO_GRUPO_DA_CSSL.length) },
   )
   const numero = (t: string) => {
