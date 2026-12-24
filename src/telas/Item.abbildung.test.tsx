@@ -2,13 +2,15 @@
  * Tarefa 25b da Nunn (decisão 106; d3 da Parada 2): a página da Abbildung do livro em capítulos. A Abb. não é peça: o título é o
  * rótulo impresso («TESTEN Abb. 1», na Nunn «Nunn Abb. 5»), nunca o id cru do item («TESTEN-A001»), e a página não tem nenhuma
  * parte de objeto (o número, o sítio, as coleções, Comparar, as hipóteses, o catálogo, as relações, a bibliografia, a posição
- * entre as peças, «Adicionar imagem»). Ficam a imagem, «No livro» com «Ler no livro» e a legenda. Tudo inventado (repositório
- * público).
+ * entre as peças, «Adicionar imagem»). Ficam «No livro» com «Ler no livro» e a legenda. Tudo inventado (repositório público).
+ *
+ * Desde 24/12/2026 esta página é só a da figura SEM imagem no pacote: a que tem imagem abre ampliada, com a legenda
+ * (src/telas/FiguraAmpliada.test.tsx). Aqui a imagem da Abb. 1 sai do banco de teste.
  */
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
-import { usarMotor } from '../banco/cliente'
+import { abrirBanco, executar, usarMotor } from '../banco/cliente'
 import { rotaDoTrecho } from '../banco/leitura'
 import { instalarMatchMedia } from '../test/larguraDeTela'
 import { Item } from './Item'
@@ -31,6 +33,8 @@ describe.each([
 ])('a página da Abbildung (%s)', (_, largura) => {
   beforeAll(async () => {
     usarMotor(await bancoDeTeste({ escrita: true }))
+    await abrirBanco()
+    await executar("DELETE FROM pub_TESTEN.image WHERE item_id = 'TESTEN-A001'")
     Element.prototype.scrollIntoView = vi.fn()
   })
   afterAll(() => usarMotor(null))
@@ -60,8 +64,6 @@ describe.each([
       expect(screen.queryByRole('heading', { level: 2, name: nome })).toBeNull()
     }
     expect(screen.queryByRole('navigation', { name: /Posição/ })).toBeNull()
-    // a imagem continua
-    expect(screen.getByRole('region', { name: 'Imagem' })).toBeInTheDocument()
   })
 
   it('as figuras e as peças continuam como antes', async () => {

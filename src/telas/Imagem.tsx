@@ -4,8 +4,9 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useAtalhos } from '../app/useAtalhos'
 import { nomeDaVista, vistaDaImagemCssl } from '../cssl/integracao'
 import { imagemDaCssl } from '../cssl/consultas'
-import { elementosDoObjeto, imagem as buscarImagem, quantasImagensDoObjeto, regioes as buscarRegioes } from '../banco/consultas'
+import { elementosDoObjeto, imagem as buscarImagem, item as buscarItem, quantasImagensDoObjeto, regioes as buscarRegioes } from '../banco/consultas'
 import { DesenhoDeRegiao } from '../imagem/DesenhoDeRegiao'
+import { LegendaDaFigura, figuraNoVisualizador, useLugarDaFigura, type FiguraNoVisualizador } from '../imagem/FiguraDoTexto'
 import { desfazer as desfazerPasso, fechar as fecharDesenho, novaEdicao, type Edicao } from '../imagem/desenhar'
 import { useElementosSkc } from '../hipoteses/doUsuario'
 import type { ElementoParaEscolher } from '../hipoteses/NovaHipotese'
@@ -37,8 +38,10 @@ import {
   type Tamanho,
   type Vista,
 } from '../imagem/zoom'
+import type { Idioma } from '../item/Leitura'
 import { estiloDeInversao, giroDaImagem, pontosDoPoligono, transformDoGiro, useUrlDaImagemExibida } from '../item/imagemComum'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
+import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
@@ -147,7 +150,16 @@ function ImagemDoLivro({ id, origem }: { id: string; origem: EstadoDoVisualizado
     )
   }
   if (carga.dados === null) return <Casca origem={origem}>{NAO_ENCONTRADA}</Casca>
+  // sem número de objeto (o «número» é o id do próprio item): pode ser uma figura do texto, que não é peça
+  if (carga.dados.numero === carga.dados.itemId) return <ImagemSemObjeto key={carga.dados.id} img={carga.dados} regioes={regioes} origem={origem} />
   return <Visualizador key={carga.dados.id} img={carga.dados} regioes={regioes} origem={origem} />
+}
+
+/** A imagem de um item sem objeto: a figura do texto (o mapa, o esquema, a prancha…) vem com a legenda; as outras, como sempre. */
+function ImagemSemObjeto({ img, regioes, origem }: Props) {
+  const carga = useCarregar(() => buscarItem(img.numero), img.numero)
+  if (carga.fase === 'carregando') return <Casca origem={origem} ocupada />
+  return <Visualizador img={img} regioes={regioes} origem={origem} figura={carga.fase === 'ok' ? figuraNoVisualizador(carga.dados) : null} />
 }
 
 /**
@@ -207,9 +219,11 @@ interface Props {
   img: ImagemComNumero
   regioes: readonly Regiao[]
   origem: EstadoDoVisualizador | null
+  /** A figura do texto que não é peça (24/12/2026): o nome do livro, a legenda e nenhuma ferramenta de peça. */
+  figura?: FiguraNoVisualizador | null
 }
 
-function Visualizador({ img, regioes, origem }: Props) {
+function Visualizador({ img, regioes, origem, figura: figuraDoTexto = null }: Props) {
   const navegar = useNavigate()
   const daCssl = vistaDaImagemCssl(img)
   // `?desenhar=EL-…` (a Revisão, «Regiões a desenhar»): abre já marcando, e a região é mais uma desse elemento do livro.
@@ -229,6 +243,8 @@ function Visualizador({ img, regioes, origem }: Props) {
   const [mostrarRegioes, setMostrarRegioes] = useState(true)
   const [ocultas, setOcultas] = useState<ReadonlySet<number | string>>(new Set())
   const [natural, setNatural] = useState<Tamanho | null>(null)
+  const [idioma, setIdioma] = useState<Idioma>('pt')
+  const lugarDaFigura = useLugarDaFigura(figuraDoTexto, state)
 
   const { url, aviso, aoFalhar } = useUrlDaImagemExibida(img)
   const traco = img.display_mode === 'traco'
@@ -290,11 +306,17 @@ function Visualizador({ img, regioes, origem }: Props) {
   // Fechar: vindo do item, volta no histórico (o item reaparece como estava); aberto direto, leva ao item do objeto.
   // O item devolve o foco ao "Ampliar a imagem" ao montar (ver estado.ts).
   const fechar = useCallback(() => {
+    // A figura do texto não tem página de peça a que voltar: volta ao texto, ou, aberta direto, ao lugar dela no livro.
+    if (figuraDoTexto) {
+      if (temEntradaAnterior(localizacao)) void navegar(-1)
+      else void navegar(lugarDaFigura.rota ?? '/colecoes', { replace: true })
+      return
+    }
     pedirFocoNoAmpliar()
     // Vindo da Revisão (`?desenhar=`, um link comum, sem estado) volta a ela; aberto direto (sem histórico) vai ao objeto.
     if (origem || veioDaRevisao.current) navegar(-1)
     else navegar(`/item/${encodeURIComponent(img.numero)}`, { replace: true, state: comImagemAberta(null, { imagemId: img.id, original }) })
-  }, [origem, navegar, img.numero, img.id, original])
+  }, [origem, navegar, img.numero, img.id, original, figuraDoTexto, localizacao, lugarDaFigura.rota])
 
   /** Concluir (Enter): fecha a região e, conforme o caso, volta à nova hipótese, grava os pontos editados ou pede o nome. */
   const concluir = useCallback(() => {
@@ -332,7 +354,15 @@ function Visualizador({ img, regioes, origem }: Props) {
   // Cada ação devolve false quando não há o que fazer agora, e a tecla segue para o navegador.
   const ampliarUm = () => (url ? alterarVista((v, p, c) => passo(v, 1, p, c)) : false)
   const reduzirUm = () => (url ? alterarVista((v, p, c) => passo(v, -1, p, c)) : false)
+  // A figura do livro em várias imagens: a anterior e a seguinte trocam a entrada (o Voltar continua a ser o texto).
+  const nasImagens = figuraDoTexto ? figuraDoTexto.imagens.indexOf(img.id) : -1
+  const irParaImagem = (passos: number) => {
+    const outra = nasImagens < 0 ? undefined : figuraDoTexto?.imagens[nasImagens + passos]
+    if (!outra) return false
+    void navegar(`/imagem/${encodeURIComponent(outra)}`, { replace: true, state })
+  }
   const seta = (dx: number, dy: number) => () => {
+    if (dx !== 0 && vistaAtual.current.escala <= 1) return irParaImagem(dx > 0 ? -1 : 1)
     if (!url || vistaAtual.current.escala <= 1) return false
     alterarVista((v, p, c) => mover(v, dx, dy, p, c))
   }
@@ -343,12 +373,13 @@ function Visualizador({ img, regioes, origem }: Props) {
   useAtalhos(
     {
       Escape: () => (marcando && !marcarPara ? pararDeMarcar() : fechar()),
-      e: () => (url ? (marcando ? (marcarPara ? fechar() : pararDeMarcar()) : comecarAMarcar()) : false),
+      e: () => (url && !figuraDoTexto ? (marcando ? (marcarPara ? fechar() : pararDeMarcar()) : comecarAMarcar()) : false),
       // Com o foco num botão, Enter é dele (o navegador o aciona; revisão 4, I1).
       Enter: () => (marcando && !emCampoDeTexto(document.activeElement) && !(document.activeElement as HTMLElement | null)?.closest('button, a') ? concluir() : false),
       'Control+Z': desfazerPonto,
       'Meta+Z': desfazerPonto,
       i: () => (url && traco ? alternarOriginal() : false),
+      l: () => (figuraDoTexto?.original ? setIdioma((x) => (x === 'pt' ? 'de' : 'pt')) : false),
       '+': ampliarUm,
       '=': ampliarUm,
       z: ampliarUm,
@@ -542,13 +573,17 @@ function Visualizador({ img, regioes, origem }: Props) {
   return (
     <div className="visualizador">
       <main className="vis-coluna">
-        <h1 className="so-leitor">{`Visualizador de imagem ${img.numero}`}</h1>
+        <h1 className="so-leitor">{figuraDoTexto ? `Figura ampliada: ${figuraDoTexto.rotulo}` : `Visualizador de imagem ${img.numero}`}</h1>
         <header className="vis-topo">
           <div ref={topoRef}>
             <IconButton icon="fechar" label="Fechar o visualizador" shortcut="Escape" shortcutLabel="Esc" tipPosition="start" onClick={fechar} />
           </div>
           <p className="vis-titulo">
-            <span className="codigo vis-numero">{`${img.numero} · ${img.ordinal}/${img.total}`}</span>
+            {figuraDoTexto ? (
+              <span className="vis-numero">{`${figuraDoTexto.rotulo}${img.total > 1 ? ` · ${nasImagens + 1}/${img.total}` : ''}`}</span>
+            ) : (
+              <span className="codigo vis-numero">{`${img.numero} · ${img.ordinal}/${img.total}`}</span>
+            )}
             {computador && estado && <span className="vis-estado">{` · ${estado}`}</span>}
           </p>
           <div className="vis-topo-acoes">{!computador && inverter}</div>
@@ -580,7 +615,7 @@ function Visualizador({ img, regioes, origem }: Props) {
             >
               <img
                 src={url}
-                alt={`Imagem ${img.ordinal} de ${img.numero}${daCssl ? `: CSSL ${daCssl.identificador}, ${nomeDaVista(daCssl.vista)}` : ''}${invertida ? ', invertida' : ''}`}
+                alt={`Imagem ${img.ordinal} de ${figuraDoTexto?.rotulo ?? img.numero}${daCssl ? `: CSSL ${daCssl.identificador}, ${nomeDaVista(daCssl.vista)}` : ''}${invertida ? ', invertida' : ''}`}
                 decoding="async"
                 draggable={false}
                 style={estiloDeInversao(img.display_mode, original)}
@@ -616,14 +651,21 @@ function Visualizador({ img, regioes, origem }: Props) {
               {aviso ?? ''}
             </p>
           )}
+          {figuraDoTexto && figuraDoTexto.imagens.length > 1 && vista.escala <= 1 && (
+            <div className="vis-outras" onPointerDown={(e) => e.stopPropagation()}>
+              {nasImagens > 0 ? <IconButton icon="anterior" label="Imagem anterior" shortcut="ArrowLeft" shortcutLabel="←" tipPosition="start" onClick={() => irParaImagem(-1)} /> : <span />}
+              {nasImagens < figuraDoTexto.imagens.length - 1 && <IconButton icon="proximo" label="Imagem seguinte" shortcut="ArrowRight" shortcutLabel="→" onClick={() => irParaImagem(1)} />}
+            </div>
+          )}
         </div>
+        {figuraDoTexto && <LegendaDaFigura figura={figuraDoTexto} idioma={idioma} credito={img.credito} />}
 
         {img.skc ? (
           <p className="vis-credito vis-credito-skc">
             <span className="marca-skc">SKC</span>
             <span>{creditoDaImagem(img.skc)}</span>
           </p>
-        ) : daCssl && img.credito ? (
+        ) : figuraDoTexto ? null : daCssl && img.credito ? (
           // a imagem da CSSL: a vista antes do crédito, que fica inteiro (auditoria de 29/11/2026, C-10)
           <p className="vis-credito">
             <span>{nomeDaVista(daCssl.vista)}</span>
@@ -649,15 +691,25 @@ function Visualizador({ img, regioes, origem }: Props) {
               {(temRegioes || (computador && inverter)) && <span className="vis-separador" aria-hidden="true" />}
               {temRegioes && <IconButton icon="regioes" label="Mostrar as regiões" shortcut="R" pressionado={mostrarRegioes} tipAbove onClick={alternarRegioes} />}
               {computador && inverter}
-              <span className="vis-separador" aria-hidden="true" />
-              <IconButton
-                icon="marcarRegiao"
-                label="Marcar região"
-                shortcut="E"
-                pressionado={marcando}
-                tipAbove
-                onClick={() => (marcando ? (marcarPara ? fechar() : pararDeMarcar()) : comecarAMarcar())}
-              />
+              {(!figuraDoTexto || figuraDoTexto.original || lugarDaFigura.mostrar) && <span className="vis-separador" aria-hidden="true" />}
+              {!figuraDoTexto && (
+                <IconButton
+                  icon="marcarRegiao"
+                  label="Marcar região"
+                  shortcut="E"
+                  pressionado={marcando}
+                  tipAbove
+                  onClick={() => (marcando ? (marcarPara ? fechar() : pararDeMarcar()) : comecarAMarcar())}
+                />
+              )}
+              {figuraDoTexto?.original && (
+                <IconButton icon="traducao" label={`Mostrar o original ${figuraDoTexto.original}`} shortcut="L" pressionado={idioma === 'de'} tipAbove onClick={() => setIdioma((x) => (x === 'pt' ? 'de' : 'pt'))} />
+              )}
+              {lugarDaFigura.mostrar && lugarDaFigura.rota && (
+                <Link className="icon-button tip-up" to={lugarDaFigura.rota} aria-label={`Ler no livro: ${lugarDaFigura.livro}`} data-tip="Ler no livro">
+                  <Icon name="livro" size={20} />
+                </Link>
+              )}
               {marcando && (
                 <>
                   <IconButton icon="desfazer" label="Desfazer o último ponto" shortcut="Control+Z Meta+Z" shortcutLabel="Ctrl/⌘Z" tipAbove onClick={() => setEdicao(desfazerPasso)} />

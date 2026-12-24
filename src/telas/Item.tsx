@@ -16,7 +16,6 @@ import { csslDosItens, metaDaCssl, type RegistroCssl } from '../cssl/consultas'
 import { imagensComCssl } from '../cssl/ordem'
 // A seção «CSSL» separada (SecaoCssl.tsx) ficou sem uso na fase 1 da integração (decisão 4 do usuário, 29/11: o arquivo fica):
 // a descrição é uma voz, os dados vão à cabeça e à ficha, a bibliografia e o crédito à Bibliografia.
-import { marcaEFrase } from '../banco/marcas'
 import { ancorasDaVoz, VozDaCssl } from '../cssl/VozDaCssl'
 import { linhasDosNomes, ROTULOS_DOS_NOMES } from '../cssl/NomesNaFicha'
 import { useDadosDosLigados } from '../objetos-skc/DadosDosLigados'
@@ -25,16 +24,12 @@ import { type CampoDaFicha, acervoSemCitacoes, linhasDaBibliografia, obrasSoNosT
 import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { ALTURA_DO_COMECO, Leitura, type Idioma } from '../item/Leitura'
 import { gruposDasLeituras } from '../item/gruposDasLeituras'
+import { useLinksDasLeituras } from '../item/useLinksDasLeituras'
 import { PUBLICACOES_SKC } from '../leitura/rotulos'
 import type { VersaoAntiga } from '../leitura/versaoNova'
 import { LerTudo } from '../ui/LerTudo'
 import { ProvedorDeCitacoes, useCitacoesDosTrechos, useComCitacoes } from '../item/CitacoesNoTexto'
 import { CitadaEm } from '../item/CitadaEm'
-import { semCruzar } from '../item/intervalos'
-import { acharLinks } from '../item/links'
-import { linksDaSecao } from '../leitura/linksDaSecao'
-import { trechosEmUtf16 } from '../item/offsets'
-import { comCitacoesDePecas } from '../banco/citacoesDePecas'
 import { PainelHipotese, type OrdemNoTexto } from '../item/PainelHipotese'
 import { LARGURA_DO_PAINEL_LATERAL } from '../item/CascaDoPainel'
 import { LivrosDivergem } from '../item/LivrosDivergem'
@@ -60,7 +55,7 @@ import type { PontoRelativo } from '../imagem/desenhar'
 import { useNovaHipotese } from '../hipoteses/useNovaHipotese'
 import { textoGuardado } from '../hipoteses/textosNaTela'
 import { rotuloDaFonteNaTela } from '../hipoteses/selecao'
-import { verbetesDaAncora, type LinkNoTexto } from '../item/trechos'
+import { verbetesDaAncora } from '../item/trechos'
 import { ancorasDe } from '../notas/ancora'
 import { FolhaDeColecao } from '../colecoes/FolhaDeColecao'
 import { useAdicionarAComparar } from '../comparar/AdicionarAComparar'
@@ -84,8 +79,6 @@ import { IconButton } from '../ui/IconButton'
 import { Motivos } from '../ui/Motivos'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint, useLarguraMinima } from '../ui/useBreakpoint'
-import { obrasDasLeituras, referenciasDasLeituras } from '../banco/leitura'
-import { comObras, linksDasObras } from '../leitura/listaDeLiteratura'
 import { useCarregar } from '../ui/useCarregar'
 import { useTema } from '../ui/useTema'
 import { AdicionarImagem, EditarImagem } from './AdicionarImagem'
@@ -183,6 +176,11 @@ function ItemDoLivro({ numero, ligados, ligadoDe }: { numero: string; ligados: r
     if (d.numerosUnidos?.includes(numero)) return <Navigate to={`/item/${encodeURIComponent(d.numero)}${search}`} replace state={state} />
     return <div className="item" aria-busy="true" />
   }
+  // A figura do texto que não é peça (o mapa, o esquema, a prancha, a ficha fotografada; pedido do usuário de 24/12/2026): em
+  // vez de uma página como a das peças, abre a imagem ampliada com a legenda, trocando a entrada (o Voltar é o texto, no mesmo
+  // lugar). Sem imagem no pacote, fica a página com a legenda.
+  const figuraDoTexto = abbildungDe(d) ? d.imagens[0] : undefined
+  if (figuraDoTexto) return <Navigate to={`/imagem/${encodeURIComponent(figuraDoTexto.id)}`} replace state={state} />
   return <ItemCarregado key={d.numero} d={d} ligados={ligados} ligadoDe={ligadoDe} />
 }
 
@@ -467,23 +465,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   // Links do texto (R14): citações e números, achados na hora, fora dos trechos de termo e âncora.
   // As citações às peças dos outros livros («Muller 2002, nº 178») vêm do banco (passo 2 do plano geral, 23/12/2026).
   const citacoesDaPagina = useCitacoesDosTrechos([...d.leituras.map((l) => l.passagemId), ...d.catalogo.map((c) => c.unidade)], d.numero)
-  // as peças que as descrições dos livros em capítulos citam, cada uma do jeito do livro («nº 182», «CAT28»)
-  const referencias = useCarregar(() => referenciasDasLeituras(d.leituras), d.leituras.map((l) => l.passagemId).join('|'))
-  const obrasCitadas = useCarregar(() => obrasDasLeituras(d.leituras), d.leituras.map((l) => l.passagemId).join('|'))
-  const linksPorLeitura = useMemo(
-    () =>
-      d.leituras.map((l, i): LinkNoTexto[] => {
-        if (l.texto === null) return []
-        const ocupados = trechosEmUtf16(l.texto, [...l.termos, ...ancorasDaLeitura[i]!.filter((a) => !marcaEFrase(a))])
-        const achados = acharLinks(l.texto, ocupados, { fonte: l.fonte, itemId: l.itemId, bibliografia, remissoes: d.relacoes.remissoes })
-        const obras = obrasCitadas.fase === 'ok' ? obrasCitadas.dados.get(l.passagemId) : undefined
-        const doTexto = obras ? comObras(achados, linksDasObras(l.texto, obras)) : achados
-        const deste = referencias.fase === 'ok' ? referencias.dados.filter((r) => r.trechos?.includes(l.passagemId)) : []
-        const doLivro = deste.length > 0 ? linksDaSecao(l.texto, deste, [], { trechoId: l.passagemId, obra: l.fonte.replace(/\s+[A-Z]*\d\S*$/, '') }) : []
-        return comCitacoesDePecas(l.texto, semCruzar(doTexto, doLivro, ocupados), citacoesDaPagina.get(l.passagemId))
-      }),
-    [d, ancorasDaLeitura, bibliografia, citacoesDaPagina, referencias, obrasCitadas],
-  )
+  const linksPorLeitura = useLinksDasLeituras(d, ancorasDaLeitura, bibliografia, citacoesDaPagina)
 
   const irPara = useCallback(
     // R20: anterior e próximo trocam a entrada do histórico (replace), com o mesmo estado (janela da busca ou
