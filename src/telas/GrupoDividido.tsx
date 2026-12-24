@@ -275,7 +275,7 @@ function LateralDoCapitulo({
       <h1>{tituloDoGrupo(g).texto}</h1>
       <span className="grupo-dividido-contagem">{!r ? textoDePecas(g.objetos) : g.publicacao === PUBLICACOES_SKC ? textoDaPublicacao(g, r) : textoDoCapitulo(r)}</span>
       <LerNoCapitulo rota={r?.leitura ?? null} rotulo={ehLivro(g) ? 'Ler o livro' : 'Ler o capítulo'} paginas={r?.paginas ?? null} />
-      {g.versao && <OutraVersao v={g.versao} sigla={g.publicacao} />}
+      <OutraVersao v={g.versao} paralelos={g.paralelos} sigla={g.publicacao} />
       <nav className={g.subcolecoes.some((s) => s.numero) ? 'grupo-dividido-lista' : 'grupo-dividido-lista lista-sem-numeros'} aria-label="Seções e blocos">
         <ul>
           <li>

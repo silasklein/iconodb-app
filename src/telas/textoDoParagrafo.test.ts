@@ -271,7 +271,7 @@ describe('as línguas abertas no computador (decisão 91, a4): lembradas neste a
 })
 
 describe('pecasDoParagrafo: o sinal do que o artigo diz de outro modo', () => {
-  const dif = (inicio: number, fim: number) => ({ artigo: '2099a', inicio, fim, livro: '', texto: 'x', de: 'PA-T', numaNota: false })
+  const dif = (inicio: number, fim: number, artigo = '2099a') => ({ artigo, nome: 'artigo' as const, aqui: 'livro' as const, inicio, fim, livro: '', texto: 'x', de: 'PA-T', numaNota: false })
   const lista = (t: string, e: Parameters<typeof pecasDoParagrafo>[1]) => pecasDoParagrafo(t, e).map((p) => (p.tipo === 'diferenca' ? '≠' : p.texto))
 
   it('fica depois das palavras, sem texto dele; no fim do texto também', () => {
@@ -286,5 +286,15 @@ describe('pecasDoParagrafo: o sinal do que o artigo diz de outro modo', () => {
 
   it('não parte um termo nem um link: fica no fim deles', () => {
     expect(lista('O leão de teste ruge.', { termos: [{ glId: 'GL-1', inicio: 2, fim: 15 }], diferencas: [dif(2, 6)] })).toEqual(['O ', 'leão de teste', '≠', ' ruge.'])
+  })
+
+  it('duas obras no mesmo lugar, ou em palavras que se cruzam: um sinal só, com as duas; da mesma obra, um para cada', () => {
+    const t = 'O leão de teste ruge.'
+    const sinais = (e: Parameters<typeof pecasDoParagrafo>[1]) => pecasDoParagrafo(t, e).flatMap((p) => (p.tipo === 'diferenca' ? [p.diferencas.map((d) => d.artigo)] : []))
+    expect(sinais({ diferencas: [dif(2, 6), dif(3, 6, '2099t')] })).toEqual([['2099a', '2099t']])
+    expect(lista(t, { diferencas: [dif(2, 6), dif(3, 9, '2099t')] })).toEqual(['O leão de', '≠', ' teste ruge.'])
+    expect(sinais({ diferencas: [dif(2, 6), dif(3, 9)] })).toEqual([['2099a'], ['2099a']])
+    // o parágrafo inteiro que a outra escreve de outro modo não junta os sinais que estão no meio dele
+    expect(sinais({ diferencas: [dif(2, 6), dif(0, 21, '2099t')] })).toEqual([['2099a'], ['2099t']])
   })
 })

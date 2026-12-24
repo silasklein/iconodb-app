@@ -10,7 +10,7 @@
 import { ehListaDeLiteratura, type ObraDaLista } from '../leitura/listaDeLiteratura'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
 import { linguaDaObra } from './linguas'
-import { diferencasDe, versaoDaSecao } from '../leitura/versaoNova'
+import { diferencasDe, paralelosDaSecao, versaoDaSecao } from '../leitura/versaoNova'
 import { letrasDosTrechos } from '../texto/letraDoLivro'
 import {
   apelidosDosItens,
@@ -1526,10 +1526,13 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
   ])
   const doCaminho: string[] = []
   for (let g = p.grupo; g; g = ordem.grupos.get(g)?.paiId ?? null) doCaminho.push(g)
-  const [diferencas, versao] = await Promise.all([
+  const primeiraDe = (g: string) => !ordem.passos.slice(0, i).some((q) => q.tipo === 'texto' && dentroDoGrupo(ordem, q.grupo, g))
+  const [diferencas, versao, paralelos] = await Promise.all([
     diferencasDe(esq, [...p.trechos, ...(p.grupo ? [p.grupo] : [])]),
     // a 1ª seção do capítulo: a de antes é de outro capítulo
-    versaoDaSecao(esq, doCaminho, p.trechos, (g) => !ordem.passos.slice(0, i).some((q) => q.tipo === 'texto' && dentroDoGrupo(ordem, q.grupo, g))),
+    versaoDaSecao(esq, doCaminho, p.trechos, primeiraDe),
+    // o da obra inteira, só na página dela
+    paralelosDaSecao(esq, doCaminho, primeiraDe).then((ps) => ps.filter((x) => x.nivel !== 'obra')),
   ])
   const trechos = semLetra.map((t) => {
     const letra = letras.get(t.id)
@@ -1588,6 +1591,7 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     anterior,
     seguinte,
     ...(versao ? { versao } : {}),
+    ...(paralelos.length > 0 ? { paralelos } : {}),
     ...(p.grupo && diferencas.has(p.grupo) ? { diferencasDoTitulo: diferencas.get(p.grupo)! } : {}),
   }
 }

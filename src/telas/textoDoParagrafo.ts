@@ -48,7 +48,7 @@ export type PecaDoParagrafo =
   | { tipo: 'correcao'; texto: string; lido: string; regra: string; indice: number }
   | { tipo: 'chamada'; texto: string; numero: number }
   /** O sinal «≠»: aqui o artigo de que o capítulo veio diz outra coisa (sem texto: não é do livro). */
-  | { tipo: 'diferenca'; texto: ''; diferenca: DiferencaDoArtigo }
+  | { tipo: 'diferenca'; texto: ''; diferencas: DiferencaDoArtigo[] }
   /**
    * A citação de uma ou mais hipóteses (segunda passada do GGG, q8): a mesma peça da leitura do IPIAO (`Peca` de ../item/trechos,
    * desenhada por `AncoraNoTexto`), com o texto inteiro dela em `texto`.
@@ -123,14 +123,23 @@ export function pecasDoParagrafo(texto: string, { termos = [], links = [], corre
     em = chamadas.find((c) => c.inicio === em)?.fim ?? em
     const dentro = [...fCorrecoes, ...uAncoras, ...fTermos, ...fLinks].filter((f) => f.a < em && f.b > em)
     return { em: Math.max(em, ...dentro.map((f) => f.b)), i, dado }
-  }).sort((x, y) => x.em - y.em || x.i - y.i)
+  }).sort((x, y) => x.em - y.em || x.i - y.i).reduce<{ em: number; dados: DiferencaDoArtigo[] }[]>((juntos, { em, dado }) => {
+    // o que duas obras dizem de outro modo no mesmo lugar (o artigo e a tese, no livro): um sinal só, com o que cada uma diz
+    const ultimo = juntos.at(-1)
+    const inteiro = (d: DiferencaDoArtigo) => d.inicio === 0 && d.fim >= texto.length
+    if (ultimo && (ultimo.em === em || (dado.inicio < ultimo.em && !inteiro(dado) && !ultimo.dados.some((d) => d.artigo === dado.artigo)))) {
+      ultimo.em = em
+      ultimo.dados.push(dado)
+    } else juntos.push({ em, dados: [dado] })
+    return juntos
+  }, [])
   const pontos = [...new Set([0, texto.length, ...sinais.map((x) => x.em), ...[...fCorrecoes, ...fChamadas, ...uAncoras, ...fTermos, ...fLinks].flatMap((f) => [f.a, f.b])])].sort((x, y) => x - y)
 
   const pecas: PecaDoParagrafo[] = []
   const estado: MontagemDasPecas = { chave: '', parte: '' }
   const porSinais = (ate: number) => {
     while (sinais[0] && sinais[0].em <= ate) {
-      pecas.push({ tipo: 'diferenca', texto: '', diferenca: sinais.shift()!.dado })
+      pecas.push({ tipo: 'diferenca', texto: '', diferencas: sinais.shift()!.dados })
       estado.chave = ''
     }
   }

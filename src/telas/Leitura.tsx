@@ -299,7 +299,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
             {p.subtitulo && !p.titulo.endsWith(` · ${p.subtitulo.texto}`) && (
               <p className="ler-subtitulo" lang={p.subtitulo.lang}>
                 {semONumero(p.titulo, p.subtitulo.texto)}
-                {p.secao?.diferencasDoTitulo?.map((d, i) => <SinalDaDiferenca key={i} diferenca={d} chave={`titulo|${i}`} lingua="pt" cartao={cartao} />)}
+                {p.secao?.diferencasDoTitulo && <SinalDaDiferenca diferencas={p.secao.diferencasDoTitulo} chave="titulo" lingua="pt" cartao={cartao} />}
               </p>
             )}
           </div>
@@ -323,7 +323,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
           )}
         </p>
 
-        {p.secao?.versao && <OutraVersao v={p.secao.versao} sigla={p.sigla} />}
+        <OutraVersao v={p.secao?.versao} paralelos={p.secao?.paralelos} sigla={p.sigla} />
 
         {entrada ? (
           <div className="ler-entrada-topo">

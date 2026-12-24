@@ -90,7 +90,7 @@ export function CapituloDeTexto({ g }: { g: GrupoDetalhe }) {
           </span>
           {primeiro && <TrechoDaIntroducao className="capitulo-texto-comeco" trecho={primeiro} />}
           <LerNoCapitulo rota={leitura} rotulo={capitulo ? 'Ler o capítulo' : 'Ler a seção'} botao />
-          {g.versao && <OutraVersao v={g.versao} sigla={g.publicacao} />}
+          <OutraVersao v={g.versao} paralelos={g.paralelos} sigla={g.publicacao} />
         </div>
 
         {g.subcolecoes.length > 0 && (

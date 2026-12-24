@@ -4,6 +4,7 @@ import { estadoDoGrupo, estadoVindoDoPai, passosAtePai } from '../app/origem'
 import { passoDoGrupo } from '../banco/leitura'
 import type { GrupoDetalhe, SubcolecaoResumo, TextoDaIntroducao } from '../banco/tipos'
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
+import { OutraVersao } from '../leitura/OutraVersao'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
@@ -87,6 +88,7 @@ export function Subcolecao({ g, pai }: Props) {
           </span>
           {livro && <LerOsParagrafos sigla={g.publicacao} intervalo={livro} rotulo="Ler a seção" botao />}
           {g.emCapitulos && <LerNoCapitulo rota={resumo?.leitura ?? null} rotulo={resumo?.cabecalho ? 'Ler o bloco' : 'Ler a seção'} botao />}
+          <OutraVersao v={g.versao} paralelos={g.paralelos} sigla={g.publicacao} />
         </div>
 
         {g.emCapitulos ? null : livro ? (

@@ -1084,7 +1084,7 @@ function NosArtigos({ versoes }: { versoes: readonly VersaoAntiga[] }) {
           </LinkComOrigem>
         </Fragment>
       ))}
-      , a versão anterior deste texto
+      {versoes.length > 1 ? ', versões anteriores deste texto' : ', a versão anterior deste texto'}
     </p>
   )
 }
