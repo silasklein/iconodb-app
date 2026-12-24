@@ -79,6 +79,25 @@ async function lerArquivo(armazem: Armazem, arquivo: ArquivoDoBanco): Promise<Ui
   return bytes.constructor === Uint8Array ? bytes : new Uint8Array(bytes)
 }
 
+const PEDACO_DA_IMPORTACAO = 4 * 1024 * 1024
+
+/**
+ * O mesmo, aos pedaços (24/12/2026): um banco de 140 MB vai do blob para o pool sem passar inteiro pela memória. Sem `arquivo()` no
+ * armazém, inteiro.
+ */
+async function pedacosDoArquivo(armazem: Armazem, arquivo: ArquivoDoBanco): Promise<Uint8Array | (() => Promise<Uint8Array | undefined>) | null> {
+  if (!armazem.arquivo) return lerArquivo(armazem, arquivo)
+  const blob = await armazem.arquivo(caminhoDoBlob(arquivo.sha256))
+  if (!blob || blob.size !== arquivo.bytes) return null
+  let em = 0
+  return async () => {
+    if (em >= blob.size) return undefined
+    const pedaco = new Uint8Array(await blob.slice(em, em + PEDACO_DA_IMPORTACAO).arrayBuffer())
+    em += PEDACO_DA_IMPORTACAO
+    return pedaco
+  }
+}
+
 const ESQUEMA_DO_USUARIO = `
   CREATE TABLE doc (
     rowid INTEGER PRIMARY KEY,
@@ -267,7 +286,7 @@ export class Banco implements Motor {
       delete importados[nome]
     }
     for (const arquivo of arquivos.filter((a) => plano.importar.includes(a.nome))) {
-      const bytes = await lerArquivo(this.opcoes.armazem, arquivo)
+      const bytes = await pedacosDoArquivo(this.opcoes.armazem, arquivo)
       if (!bytes) {
         // O blob já tinha saído (está «no pool»), mas o pool não tem o arquivo: volta a «Preparar o banco», que baixa só ele.
         if (await this.opcoes.armazem.existe(caminhoDaMarcaNoPool(arquivo.sha256))) {

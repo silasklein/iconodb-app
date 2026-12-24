@@ -6,6 +6,8 @@
  * Nada aqui depende de FileSystemHandle.move() (não é confiável no Safari):
  * quem precisa de troca atômica grava o arquivo novo ao lado e muda um ponteiro.
  */
+import type { PedidoDoEscritor, RespostaDoEscritor } from './escritor.worker'
+import { Sha256Corrido } from './sha256Corrido'
 
 export interface Armazem {
   /** Os bytes do arquivo, ou null se não existe. */
@@ -22,6 +24,22 @@ export interface Armazem {
    * sem copiá-lo inteiro para a memória. Opcional.
    */
   arquivo?(caminho: string): Promise<Blob | null>
+  /**
+   * Grava um arquivo grande aos pedaços, sem tê-lo inteiro na memória (24/12/2026: o iPhone não aguentou um de 140 MB). O que
+   * houver no caminho é substituído já no começo. Opcional.
+   */
+  escritor?(caminho: string): Promise<Escritor>
+}
+
+export interface Escritor {
+  /** Volta ao começo, sem nada gravado. */
+  recomecar(): Promise<void>
+  /** Os bytes são entregues: quem chama não os usa mais. */
+  escrever(bytes: Uint8Array): Promise<void>
+  /** Fecha o arquivo e devolve o sha256 do que foi gravado. */
+  fechar(): Promise<string>
+  /** Desiste: fecha e apaga o arquivo. Nunca lança. */
+  descartar(): Promise<void>
 }
 
 export function armazemMemoria(): Armazem {
@@ -47,6 +65,33 @@ export function armazemMemoria(): Armazem {
     async arquivo(caminho) {
       const b = arquivos.get(caminho)
       return b ? new Blob([b.slice() as BlobPart]) : null
+    },
+    async escritor(caminho) {
+      let pedacos: Uint8Array[] = []
+      return {
+        async recomecar() {
+          pedacos = []
+        },
+        async escrever(bytes) {
+          pedacos.push(bytes.slice())
+        },
+        async fechar() {
+          const inteiro = new Uint8Array(pedacos.reduce((n, p) => n + p.length, 0))
+          const soma = new Sha256Corrido()
+          let em = 0
+          for (const p of pedacos) {
+            inteiro.set(p, em)
+            soma.juntar(p)
+            em += p.length
+          }
+          arquivos.set(caminho, inteiro)
+          return soma.fim()
+        },
+        async descartar() {
+          pedacos = []
+          arquivos.delete(caminho)
+        },
+      }
     },
   }
 }
@@ -85,6 +130,58 @@ function escreverNoWorker(raiz: string, destino: string[], bytes: Uint8Array): P
     const copia = bytes.slice()
     worker.postMessage({ destino: [raiz, ...destino], bytes: copia }, [copia.buffer])
   })
+}
+
+/**
+ * O escritor aos pedaços: um worker com o arquivo aberto (createSyncAccessHandle, que grava no lugar, sem a cópia do
+ * createWritable), que também faz a conta do sha256. Um pedido por vez, cada um com a sua resposta.
+ */
+function escritorNoWorker(destino: string[], apagar: () => Promise<void>): Escritor {
+  const worker = new Worker(new URL('./escritor.worker.ts', import.meta.url), { type: 'module' })
+  let espera: { ok: (r: RespostaDoEscritor) => void; falha: (e: Error) => void } | null = null
+  let quebrou: Error | null = null
+  const falhar = (e: Error) => {
+    quebrou = e
+    espera?.falha(e)
+    espera = null
+  }
+  worker.onmessage = (e: MessageEvent<RespostaDoEscritor>) => {
+    if (e.data.erro) return falhar(erroComNome(e.data.erro, e.data.nome))
+    espera?.ok(e.data)
+    espera = null
+  }
+  worker.onerror = (e) => falhar(new Error(e.message || 'O gravador do aparelho parou.'))
+  const pedir = (pedido: PedidoDoEscritor, transferir: Transferable[] = []) =>
+    new Promise<RespostaDoEscritor>((ok, falha) => {
+      if (quebrou) return falha(quebrou)
+      espera = { ok, falha }
+      worker.postMessage(pedido, transferir)
+    })
+  /** Sem o worker, ninguém responderia: um pedido depois disto falha na hora. */
+  const acabar = () => {
+    worker.terminate()
+    quebrou ??= new Error('O arquivo já foi fechado.')
+  }
+  return {
+    async recomecar() {
+      await pedir({ tipo: 'comecar', destino })
+    },
+    async escrever(bytes) {
+      // só o pedaço, nunca um buffer maior de que ele é uma vista
+      const b = bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice()
+      await pedir({ tipo: 'pedaco', bytes: b }, [b.buffer])
+    },
+    async fechar() {
+      const { sha256 } = await pedir({ tipo: 'fechar' })
+      acabar()
+      return sha256!
+    },
+    async descartar() {
+      if (!quebrou) await pedir({ tipo: 'soltar' }).catch(() => undefined)
+      acabar()
+      await apagar().catch(() => undefined)
+    },
+  }
 }
 
 export interface OpcoesOpfs {
@@ -137,6 +234,19 @@ export function armazemOpfs(opcoes: OpcoesOpfs = {}): Armazem {
     }
   }
 
+  async function remover(caminho: string): Promise<void> {
+    const p = partes(caminho)
+    const nome = p.pop()
+    if (nome === undefined) return
+    const dir = await diretorio(p, false)
+    if (!dir) return
+    try {
+      await dir.removeEntry(nome)
+    } catch (erro) {
+      if (!naoEncontrado(erro)) throw erro
+    }
+  }
+
   return {
     async ler(caminho) {
       const h = await arquivo(caminho)
@@ -164,17 +274,9 @@ export function armazemOpfs(opcoes: OpcoesOpfs = {}): Armazem {
       const h = await arquivo(caminho)
       return h ? h.getFile() : null
     },
-    async remover(caminho) {
-      const p = partes(caminho)
-      const nome = p.pop()
-      if (nome === undefined) return
-      const dir = await diretorio(p, false)
-      if (!dir) return
-      try {
-        await dir.removeEntry(nome)
-      } catch (erro) {
-        if (!naoEncontrado(erro)) throw erro
-      }
+    remover,
+    async escritor(caminho) {
+      return escritorNoWorker([nomeDaPasta, ...partes(caminho)], () => remover(caminho))
     },
     async listar(prefixo) {
       const dir = await diretorio(partes(prefixo), false)

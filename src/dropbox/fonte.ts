@@ -7,7 +7,7 @@
  * porque a primeira sincronização pode durar mais que a vida de um access token.
  * Cada chamada tem prazo (prazo.ts): uma conexão pendurada vira "sem conexão", não uma tela parada.
  */
-import { type Fonte } from '../pacote/manifesto'
+import type { Destino, Fonte } from '../pacote/manifesto'
 import { cliente } from './auth'
 import { PRAZO_ARQUIVO_MS, PRAZO_CURTO_MS } from './prazo'
 import { eErroDeRede } from './rede'
@@ -20,6 +20,60 @@ export { eErroDeRede }
 export interface OpcoesDaFonte {
   /** Espera entre tentativas (para os testes). */
   esperar?: (ms: number) => Promise<void>
+}
+
+/** Os pedaços da rede (de alguns KB) juntam-se até este tamanho antes de ir para o destino. */
+const TAMANHO_DO_PEDACO = 1024 * 1024
+
+async function entregar(corpo: ReadableStream<Uint8Array>, destino: Destino): Promise<void> {
+  await destino.recomecar()
+  const leitor = corpo.getReader()
+  let junto = new Uint8Array(TAMANHO_DO_PEDACO)
+  let n = 0
+  const mandar = async () => {
+    if (n === 0) return
+    const pedaco = n === junto.length ? junto : junto.slice(0, n)
+    junto = new Uint8Array(TAMANHO_DO_PEDACO)
+    n = 0
+    await destino.receber(pedaco)
+  }
+  try {
+    for (;;) {
+      const { done, value } = await leitor.read()
+      if (done) break
+      for (let i = 0; i < value.length; ) {
+        const quantos = Math.min(value.length - i, junto.length - n)
+        junto.set(value.subarray(i, i + quantos), n)
+        n += quantos
+        i += quantos
+        if (n === junto.length) await mandar()
+      }
+    }
+    await mandar()
+  } catch (erro) {
+    await leitor.cancel().catch(() => undefined)
+    throw erro
+  }
+}
+
+/**
+ * O SDK junta o corpo do download num Blob. No iPhone, o de um banco de 140 MB não se deixa ler («NotReadableError», 24/12/2026).
+ * Este cliente (um por chamada) entrega o corpo ao `destino` à medida que chega; ao SDK fica um Blob vazio, e com ele a leitura
+ * dos cabeçalhos e dos erros.
+ */
+function entregarOCorpo(c: object, destino: Destino): void {
+  const comFetch = c as { fetch: typeof fetch }
+  const buscar = comFetch.fetch
+  comFetch.fetch = async (...args) => {
+    const r = await buscar(...args)
+    if (!r.ok || !r.body) return r
+    const corpo = r.body
+    const vazio = async () => {
+      await entregar(corpo, destino)
+      return new Blob([])
+    }
+    return { ok: true, status: r.status, headers: r.headers, blob: vazio, arrayBuffer: async () => (await vazio()).arrayBuffer() } as unknown as Response
+  }
 }
 
 /**
@@ -61,6 +115,13 @@ export async function fonteDropbox(opcoes: OpcoesDaFonte = {}): Promise<Fonte | 
         const r = await c.filesDownload({ path: `/${caminho}` })
         const blob = (r.result as unknown as { fileBlob: Blob }).fileBlob
         return blob.arrayBuffer()
+      }, esperar, { caminho })
+    },
+    async baixarEmPedacos(caminho, destino) {
+      await comTentativas(async () => {
+        const c = await clienteOuLogin(PRAZO_ARQUIVO_MS)
+        entregarOCorpo(c, destino)
+        await c.filesDownload({ path: `/${caminho}` })
       }, esperar, { caminho })
     },
   }

@@ -6,7 +6,7 @@ import { eErroDeRede, ErroDePacoteAusente, ErroDePermissao, fonteDropbox, resumo
 import { MSG_SEM_PACOTE_NO_DROPBOX, MSG_SEM_PERMISSAO } from '../dropbox/mensagens'
 import { Logo } from '../ui/Logo'
 import { armazemPadrao, type Armazem } from '../pacote/armazem'
-import { sincronizarPacote, type Etapa } from '../pacote/baixar'
+import { arquivoDoErro, sincronizarPacote, type Etapa } from '../pacote/baixar'
 import type { CacheImagens } from '../pacote/imagens'
 import { gravarPreferencias, lerEstado, lerPreferencias } from '../pacote/local'
 import { marcarAtualizando, marcarEmDia } from '../pacote/novidade'
@@ -35,11 +35,13 @@ const MSG_PACOTE =
   'O pacote no Dropbox está com defeito e foi recusado; o que já estava no aparelho foi mantido. Gere-o de novo com `app-export`.'
 const MSG_INTEGRIDADE = 'Um arquivo não passou na conferência e foi descartado; o que já estava no aparelho foi mantido.'
 export const MSG_EM_ANDAMENTO = 'Já há uma sincronização em andamento em outra janela do app. Espere terminar e tente de novo.'
+export const MSG_SEM_ESPACO =
+  'Falta espaço neste aparelho para guardar os livros. O que já foi baixado fica guardado: libere espaço e toque em «Tentar de novo».'
 const MSG_GERAL = 'Não foi possível baixar o pacote; tente de novo'
 export { MSG_SEM_PACOTE_NO_DROPBOX, MSG_SEM_PERMISSAO }
 
 type Fase = 'baixando' | 'pronto' | 'erro'
-type Erro = 'sem-conexao' | 'schema' | 'pacote' | 'integridade' | 'em-andamento' | 'sem-pacote-no-dropbox' | 'sem-permissao' | 'geral'
+type Erro = 'sem-conexao' | 'schema' | 'pacote' | 'integridade' | 'em-andamento' | 'sem-pacote-no-dropbox' | 'sem-permissao' | 'sem-espaco' | 'geral'
 type Andamento = Partial<Record<Etapa, { feito: number; total: number }>>
 
 /** Tamanho em unidades decimais (como o Dropbox e o macOS), na unidade do total. */
@@ -66,6 +68,7 @@ function classificar(e: unknown): Erro {
   if (e instanceof ErroDeSincronizacaoEmAndamento) return 'em-andamento'
   if (e instanceof ErroDePacoteAusente) return 'sem-pacote-no-dropbox'
   if (e instanceof ErroDePermissao) return 'sem-permissao'
+  if ((e as { name?: unknown } | null)?.name === 'QuotaExceededError') return 'sem-espaco'
   return eErroDeRede(e) ? 'sem-conexao' : 'geral'
 }
 
@@ -173,7 +176,9 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
       if (!ativa()) return
       setTemPacote(tem)
       setErro(classificar(e))
-      setDetalhe(resumoDoErro(e) ?? (e instanceof Error && e.name !== 'Error' ? e.name : null))
+      // o nome do erro e o arquivo em que parou: é o que basta para achar a causa a partir de uma foto da tela
+      const nome = resumoDoErro(e) ?? (e instanceof Error && e.name !== 'Error' ? e.name : null)
+      setDetalhe([nome, arquivoDoErro(e)].filter(Boolean).join(' · ') || null)
       setFase('erro')
     }
 
@@ -305,6 +310,8 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
       MSG_SEM_PACOTE_NO_DROPBOX
     ) : erro === 'sem-permissao' ? (
       MSG_SEM_PERMISSAO
+    ) : erro === 'sem-espaco' ? (
+      MSG_SEM_ESPACO
     ) : erro === 'sem-conexao' ? (
       temPacote ? MSG_SEM_CONEXAO : primeiraVez && Object.keys(andamento).length === 0 ? MSG_SEM_CONEXAO_PRIMEIRA : MSG_SEM_CONEXAO_NO_MEIO
     ) : (
@@ -386,7 +393,7 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
         {fase === 'erro' && (
           <div role="alert" className="preparando-erro">
             <p>{mensagemDeErro}</p>
-            {erro === 'geral' && detalhe && <p className="preparando-detalhe">Detalhe: {detalhe}</p>}
+            {(erro === 'geral' || erro === 'sem-espaco') && detalhe && <p className="preparando-detalhe">Detalhe: {detalhe}</p>}
           </div>
         )}
 

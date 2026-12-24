@@ -2,7 +2,8 @@
  * Baixa e guarda o pacote no aparelho.
  *
  * - Só baixa o que mudou de sha256 (e o que ainda falta, se a vez anterior foi interrompida).
- * - Confere o sha256 ANTES de gravar: arquivo que não confere é recusado e o anterior fica.
+ * - Confere o sha256 ANTES de gravar: arquivo que não confere é recusado e o anterior fica. Os grandes gravam-se à medida que
+ *   chegam, com o sha256 feito no caminho; o que não confere é apagado antes de valer.
  * - Um arquivo só conta como pronto depois de gravado por inteiro E registrado em
  *   progresso.json. Interrompido (app fechado, iPhone suspenso), a próxima vez retoma.
  *   Os arquivos do núcleo entram no registro um a um; as miniaturas, em lotes (a cada
@@ -67,6 +68,8 @@ export interface OpcoesDeSincronizacao {
    * São dezenas de milhares de arquivos pequenos: o tempo de cada pedido ao Dropbox pesa mais que o tamanho.
    */
   concorrenciaMiniaturas?: number
+  /** A partir de quantos bytes um arquivo do núcleo vai aos pedaços (padrão: BAIXAR_AOS_PEDACOS_DESDE). */
+  aosPedacosDesde?: number
 }
 
 /** Miniaturas baixadas ao mesmo tempo (o Dropbox pede pausa com 429, que tentativas.ts respeita). */
@@ -75,6 +78,11 @@ export const CONCORRENCIA_MINIATURAS = 8
 export const LOTE_DO_REGISTRO = 200
 /** …ou a cada tantos milissegundos, o que vier primeiro. */
 export const INTERVALO_DO_REGISTRO_MS = 2000
+/**
+ * A partir deste tamanho, um arquivo do núcleo vai da rede para o aparelho aos pedaços, sem se juntar na memória. O iPhone recusou
+ * o banco da CSSL (140 MB) inteiro (24/12/2026).
+ */
+export const BAIXAR_AOS_PEDACOS_DESDE = 4 * 1024 * 1024
 /** Conferências do que já está no aparelho ao mesmo tempo (antes de baixar). */
 const CONCORRENCIA_DA_CONFERENCIA = 16
 
@@ -138,6 +146,10 @@ class Registro {
     return this.cadeia
   }
 }
+
+/** O arquivo em que o download falhou (a tela o mostra no detalhe do erro). */
+const ondeFalhou = new WeakMap<object, string>()
+export const arquivoDoErro = (erro: unknown): string | null => (typeof erro === 'object' && erro !== null ? (ondeFalhou.get(erro) ?? null) : null)
 
 async function emParalelo<T>(itens: T[], quantos: number, fazer: (item: T) => Promise<void>): Promise<void> {
   let proximo = 0
@@ -269,6 +281,7 @@ async function sincronizar(
   const armazem = opcoes.armazem ?? armazemPadrao()
   const cache = opcoes.cache ?? cacheImagensPadrao()
   const concorrencia = opcoes.concorrencia ?? 4
+  const aosPedacosDesde = opcoes.aosPedacosDesde ?? BAIXAR_AOS_PEDACOS_DESDE
   const concorrenciaMiniaturas = opcoes.concorrenciaMiniaturas ?? opcoes.concorrencia ?? CONCORRENCIA_MINIATURAS
 
   // A identidade do manifesto ANTES de baixá-lo: se ele mudar no meio, a identidade gravada é a velha, e a próxima abertura
@@ -286,6 +299,31 @@ async function sincronizar(
 
   const entradas = Object.entries(novo.arquivos)
   let baixouAlgo = false
+
+  /** Da rede para o blob, aos pedaços; só fica no aparelho se o sha256 confere. `aoReceber`: quantos bytes já vieram deste arquivo. */
+  async function aosPedacos(c: string, a: ArquivoDoPacote, aoReceber: (bytes: number) => void): Promise<void> {
+    const escritor = await armazem.escritor!(caminhoDoBlob(a.sha256))
+    try {
+      let recebidos = 0
+      await fonte.baixarEmPedacos!(c, {
+        async recomecar() {
+          recebidos = 0
+          aoReceber(0)
+          await escritor.recomecar()
+        },
+        async receber(pedaco) {
+          const n = pedaco.byteLength // antes de entregar: depois, o pedaço já não é daqui
+          await escritor.escrever(pedaco)
+          recebidos += n
+          aoReceber(recebidos)
+        },
+      })
+      if ((await escritor.fechar()) !== a.sha256) throw new ErroDeIntegridade(c)
+    } catch (erro) {
+      await escritor.descartar()
+      throw erro
+    }
+  }
 
   async function etapa(
     nome: Etapa,
@@ -306,7 +344,25 @@ async function sincronizar(
       else pendentes.push(e)
     })
     aoProgredir(nome, feito, total)
-    await emParalelo(pendentes, quantos, async ([c, a]) => {
+    const baixarUm = async ([c, a]: Entrada) => {
+      if (ehDoNucleo(c) && a.bytes >= aosPedacosDesde && fonte.baixarEmPedacos && armazem.escritor) {
+        // Um conteúdo que já está inteiro no aparelho com outro nome não se regrava por cima (nem se baixa).
+        if (!completos.has(a.sha256) || !(await temNoAparelho(armazem, a.sha256))) {
+          let deste = 0
+          await aosPedacos(c, a, (n) => {
+            feito += n - deste
+            deste = n
+            aoProgredir(nome, feito, total)
+          })
+          feito -= deste
+          completos.add(a.sha256)
+        }
+        await registro.marcar(c, a.sha256)
+        baixouAlgo = true
+        feito += a.bytes
+        aoProgredir(nome, feito, total)
+        return
+      }
       const bytes = new Uint8Array(await fonte.baixar(c))
       if ((await sha256(bytes)) !== a.sha256) throw new ErroDeIntegridade(c)
       await gravarEm(c, a, bytes)
@@ -315,7 +371,13 @@ async function sincronizar(
       baixouAlgo = true
       feito += a.bytes
       aoProgredir(nome, feito, total)
-    })
+    }
+    await emParalelo(pendentes, quantos, (e) =>
+      baixarUm(e).catch((erro: unknown) => {
+        if (typeof erro === 'object' && erro !== null) ondeFalhou.set(erro, e[0])
+        throw erro
+      }),
+    )
   }
 
   try {

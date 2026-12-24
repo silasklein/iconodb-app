@@ -223,7 +223,7 @@ describe('fonteDropbox', () => {
 })
 
 describe('a Fonte do pacote é só leitura', () => {
-  it('expõe apenas listar, baixar e identidade (os metadados), e nunca chama envio, cópia, movimento ou exclusão', async () => {
+  it('expõe apenas listar, baixar (inteiro ou em pedaços) e identidade (os metadados), e nunca chama envio, cópia, movimento ou exclusão', async () => {
     const proibidos = ['filesUpload', 'filesUploadSessionStart', 'filesUploadSessionAppendV2', 'filesUploadSessionFinish', 'filesDelete', 'filesDeleteV2', 'filesMoveV2', 'filesCopyV2', 'filesCreateFolderV2', 'filesSaveUrl']
     const espioes = Object.fromEntries(proibidos.map((n) => [n, vi.fn()]))
     const c = falso({
@@ -233,7 +233,7 @@ describe('a Fonte do pacote é só leitura', () => {
     })
     usarCliente(c)
     const fonte = (await fonteDropbox({ esperar: sem_espera }))!
-    expect(Object.keys(fonte).sort()).toEqual(['baixar', 'identidade', 'listar'])
+    expect(Object.keys(fonte).sort()).toEqual(['baixar', 'baixarEmPedacos', 'identidade', 'listar'])
     await fonte.baixar('nucleo/manifest.json')
     await fonte.identidade!('nucleo/manifest.json')
     await fonte.listar('usuario')

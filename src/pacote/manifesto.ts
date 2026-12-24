@@ -73,10 +73,22 @@ export interface Manifesto {
 }
 
 /** De onde o pacote vem: o Dropbox no app, a pasta tests/fixtures/pacote nos testes. */
+/** Para onde vão os pedaços de um arquivo que está sendo baixado. */
+export interface Destino {
+  /** Antes do primeiro pedaço de cada tentativa: joga fora o que veio na anterior. */
+  recomecar(): Promise<void>
+  receber(pedaco: Uint8Array): Promise<void>
+}
+
 export interface Fonte {
   /** Caminhos (relativos à raiz do pacote) de todos os arquivos sob o prefixo. */
   listar(prefixo?: string): Promise<string[]>
   baixar(caminho: string): Promise<ArrayBuffer>
+  /**
+   * Baixa um arquivo grande sem juntá-lo na memória: cada pedaço vai para `destino` assim que chega. Uma nova tentativa (a rede
+   * caiu no meio) começa de novo, com `recomecar()`. Opcional: sem ela, vale o `baixar`.
+   */
+  baixarEmPedacos?(caminho: string, destino: Destino): Promise<void>
   /**
    * A identidade do arquivo sem baixá-lo (no Dropbox, o `content_hash`): muda quando o conteúdo muda. Opcional: sem ela,
    * quem pergunta «há livros novos?» baixa o manifesto inteiro, como antes. null se o arquivo não está lá.
