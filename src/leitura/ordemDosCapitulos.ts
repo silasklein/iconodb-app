@@ -91,7 +91,9 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   const publicacao = /^KC(\d{4}[a-z]?)(?:\.(.+))?$/.exec(localizador)
   if (publicacao) {
     const [, ano, secao = ''] = publicacao
-    const onde = /^\d/.test(secao) ? `§ ${secao}` : (NOME_DA_SECAO[secao] ?? (pagina ? `p. ${pagina}` : ''))
+    // a peça que é uma seção do catálogo da tese de 2019 («KC2019.elJib.5» → «2019 · El-Jîb 5»)
+    const peca = /^([A-Za-z]+)\.(\d.*)$/.exec(secao)
+    const onde = /^\d/.test(secao) ? `§ ${secao}` : (NOME_DA_SECAO[secao] ?? (peca && NOME_DA_PECA[peca[1]!] ? `${NOME_DA_PECA[peca[1]!]} ${peca[2]}` : pagina ? `p. ${pagina}` : ''))
     return [ano, onde].filter(Boolean).join(' · ')
   }
   const [comVolume, ...todas] = localizador.split('.')
@@ -110,7 +112,9 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
 }
 
 /** As seções que as publicações do usuário têm sem número: o nome, no lugar da página. */
-const NOME_DA_SECAO: Readonly<Record<string, string>> = { resumo: 'Resumo', referencias: 'Referências', agradecimentos: 'Agradecimentos', apresentacao: 'Apresentação', prefacio: 'Prefácio' }
+const NOME_DA_SECAO: Readonly<Record<string, string>> = { resumo: 'Resumo', referencias: 'Referências', agradecimentos: 'Agradecimentos', apresentacao: 'Apresentação', prefacio: 'Prefácio', apendiceA: 'Apêndice A', apendiceB: 'Apêndice B' }
+/** Os sítios do catálogo da tese de 2019, como ela os escreve, e os dois apêndices. */
+const NOME_DA_PECA: Readonly<Record<string, string>> = { Beitin: 'Beitin', elJib: 'El-Jîb', Nisieh: 'Kh. Nisieh', Nasbeh: 'En-Nasḅeh', Artefato: 'Artefato', apendiceA: 'Apêndice A,', apendiceB: 'Apêndice B,' }
 
 /** A chave (e o endereço) do passo de uma entrada com série: ('G', 13, 'a') → 'G13a'. */
 export function chaveDaEntradaComSerie(serie: string, numero: number, sufixo: string): string {

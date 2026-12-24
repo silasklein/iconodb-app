@@ -90,7 +90,7 @@ export const textoDaPublicacao = (g: Pick<GrupoDetalhe, 'objetos' | 'emCapitulos
     .join(' · ')
 
 /** Os capítulos numerados do livro (fora os agradecimentos, a apresentação e as referências). */
-export const capitulosDoLivro = (g: Pick<GrupoDetalhe, 'subcolecoes'>): number => g.subcolecoes.filter((s) => /^\d+\.\s/.test(s.titulo)).length
+export const capitulosDoLivro = (g: Pick<GrupoDetalhe, 'subcolecoes'>): number => g.subcolecoes.filter((s) => /^\d+\.?\s/.test(s.titulo)).length
 
 /** O resumo de cada grupo do livro (`resumoDosCapitulos`), quando chega; vazio enquanto carrega ou com erro. */
 export function useResumoDosCapitulos(sigla: string): ReadonlyMap<string, ResumoNoCapitulo> {

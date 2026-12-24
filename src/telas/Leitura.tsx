@@ -119,7 +119,7 @@ export function Leitura() {
         <TopoDoCelular voltar={voltar} />
         <main className="paragrafo ler-pagina">
           {deOnde && <VoltarDaOrigem voltar={deOnde} />}
-          <h1 className="paragrafo-vazio-titulo">{sigla ? `Leitura de ${sigla}` : 'Leitura'}</h1>
+          <h1 className="paragrafo-vazio-titulo">{sigla ? `Leitura de ${rotuloDoLivro(sigla)}` : 'Leitura'}</h1>
           <p className="paragrafo-vazio">Este passo não está no pacote.</p>
           <p>
             <Link to="/colecoes">Ir às coleções</Link>
@@ -137,9 +137,9 @@ export function Leitura() {
   )
 }
 
-/** «2025b · § 9.2» já diz o número: «9.2 Sobre universos…» fica «Sobre universos…» embaixo. */
+/** «2025b · § 9.2» já diz o número: «9.2 Sobre universos…» fica «Sobre universos…» embaixo; e «2019 · Beitin 3», o nome da peça. */
 function semONumero(titulo: string, subtitulo: string): string {
-  const numero = / · § ([\d.]+)$/.exec(titulo)?.[1]
+  const numero = /^\d{4}[a-z]? · (?:§ )?(.+)$/.exec(titulo)?.[1]
   return numero && subtitulo.startsWith(numero) ? subtitulo.slice(numero.length).replace(/^\.?\s+/, '') : subtitulo
 }
 

@@ -55,6 +55,16 @@
 .quadro-2 .quadro-td {
   overflow-wrap: anywhere;
 }
+/* três colunas ou mais, com nomes compridos à esquerda («Kh. Nisieh (BRANDL, 2002; LIVINGSTONE, 2002, 2012)»): quebram */
+.quadro.quadro-rotulos-quebram .quadro-rotulo {
+  min-width: 108px;
+  max-width: 220px;
+  white-space: normal;
+}
+/* a célula em hebraico não quebra no meio da inscrição */
+.quadro-td:dir(rtl) {
+  white-space: nowrap;
+}
 /* quatro colunas ou mais: as células não se espremem no celular; a caixa rola de lado */
 .quadro-4 .quadro-td + .quadro-td,
 .quadro-5 .quadro-td + .quadro-td,
@@ -85,6 +95,10 @@
 .quadro-8 :is(.quadro-td, .quadro-th):last-child,
 .quadro-9 :is(.quadro-td, .quadro-th):last-child {
   padding-right: 0;
+}
+/* colunas com frases: largura de leitura também no celular (a caixa rola de lado) */
+.quadro.quadro-de-texto .quadro-td + .quadro-td {
+  min-width: 190px;
 }
 /* só números e sinais: a coluna fica na largura do que traz (tem de vir depois das regras por nº de colunas) */
 .quadro.quadro-de-numeros .quadro-td + .quadro-td {

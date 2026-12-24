@@ -11,6 +11,13 @@ const CELULA_CURTA = 9
 const curtas = <P extends { tipo: string; texto?: string }>(linhas: readonly (readonly (Celula<P> | undefined)[])[]) =>
   linhas.every((l) => l.slice(1).every((c) => (c ?? []).reduce((n, f) => n + (f.peca.texto?.length ?? CELULA_CURTA + 1), 0) <= CELULA_CURTA))
 
+/** O quadro de texto (três colunas ou mais, alguma célula com frases): as colunas não se espremem no celular, e a caixa rola de lado. */
+const CELULA_DE_TEXTO = 60
+const LETRAS_DO_ROTULO = 20
+const tamanho = <P extends { tipo: string; texto?: string }>(c: Celula<P> | undefined) => (c ?? []).reduce((n, f) => n + (f.peca.texto?.length ?? 1), 0)
+
+const deTexto = <P extends { tipo: string; texto?: string }>(linhas: readonly (readonly (Celula<P> | undefined)[])[]) => linhas.some((l) => l.length > 2 && l.slice(1).some((c) => tamanho(c) > CELULA_DE_TEXTO))
+
 /** A caixa do quadro: enquanto houver coluna escondida à direita, a borda se esfuma (o sinal de que ali se rola de lado). */
 function CaixaDoQuadro({ larga, children }: { larga: boolean; children: ReactNode }) {
   const caixa = useRef<HTMLSpanElement>(null)
@@ -49,8 +56,8 @@ export function TextoComQuadro<P extends { tipo: string; texto?: string }>({ pec
             {conteudo(bloco.fatias)}
           </span>
         ) : (
-          <CaixaDoQuadro key={i} larga={bloco.colunas > 3}>
-            <span role="table" className={`quadro quadro-${Math.min(bloco.colunas, 9)}${bloco.colunas === 2 && bloco.linhas.some((l) => comprido(l[0])) ? ' quadro-rotulos-compridos' : ''}${bloco.colunas > 3 && curtas(bloco.linhas) ? ' quadro-de-numeros' : ''}`}>
+          <CaixaDoQuadro key={i} larga={bloco.colunas > 3 || deTexto(bloco.linhas)}>
+            <span role="table" className={`quadro quadro-${Math.min(bloco.colunas, 9)}${bloco.colunas === 2 && bloco.linhas.some((l) => comprido(l[0])) ? ' quadro-rotulos-compridos' : ''}${bloco.colunas > 3 && curtas(bloco.linhas) ? ' quadro-de-numeros' : ''}${deTexto(bloco.linhas) ? ' quadro-de-texto' : ''}${bloco.colunas > 2 && bloco.linhas.some((l) => tamanho(l[0]) > LETRAS_DO_ROTULO) ? ' quadro-rotulos-quebram' : ''}`}>
               {bloco.cabecalho && (
                 <span role="row" className="quadro-tr">
                   {Array.from({ length: bloco.colunas }, (_, k) => (
@@ -63,7 +70,8 @@ export function TextoComQuadro<P extends { tipo: string; texto?: string }>({ pec
               {bloco.linhas.map((linha, j) => (
                 <span key={j} role="row" className="quadro-tr">
                   {Array.from({ length: bloco.colunas }, (_, k) => (
-                    <span key={k} role={k === 0 ? 'rowheader' : 'cell'} className={k === 0 ? 'quadro-td quadro-rotulo' : 'quadro-td'}>
+                    // `dir="auto"`: a célula em hebraico («[גבען . גד]ר») lê-se da direita, com os colchetes no lugar
+                    <span key={k} role={k === 0 ? 'rowheader' : 'cell'} dir="auto" className={k === 0 ? 'quadro-td quadro-rotulo' : 'quadro-td'}>
                       {conteudo(linha[k])}
                     </span>
                   ))}
