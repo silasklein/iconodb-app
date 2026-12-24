@@ -9,7 +9,7 @@ import { rmSync } from 'node:fs'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { pacoteComSql } from '../../tests/suporte/pacoteComSql'
 import { usarMotor } from '../banco/cliente'
-import { obrasDasLeituras, rotaDoTrecho } from '../banco/leitura'
+import { comObrasCitadas, obrasDasLeituras, rotaDoTrecho } from '../banco/leitura'
 import { instalarMatchMedia } from '../test/larguraDeTela'
 import { letrasDosTrechos } from '../texto/letraDoLivro'
 import { esquecerAbaDaLeitura, Leitura, ROTA_DA_LEITURA_DO_TRECHO } from './Leitura'
@@ -93,4 +93,6 @@ it('as obras que as leituras em português citam, para a página da peça; as do
   const pt = { publicacao: 'TESTEN', passagemId: UM, lingua: 'pt' }
   expect(await obrasDasLeituras([pt])).toEqual(new Map([[UM, [{ bruto: 'AUTOR, 1999, p. 3', bibId: 'BIB-900001' }]]]))
   expect(await obrasDasLeituras([{ ...pt, lingua: 'de' }])).toEqual(new Map())
+  // o artigo que o usuário publicou em inglês entra também
+  expect(comObrasCitadas({ publicacao: 'KLEIN', lingua: 'en' })).toBe(true)
 })

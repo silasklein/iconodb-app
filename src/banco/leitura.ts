@@ -46,7 +46,7 @@ import type {
   VizinhoDaLeitura,
 } from './tipos'
 import { escalaDasMedidas, medidaEmPortugues } from '../leitura/linksDaSecao'
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotulos'
 import { cabecalhosQueComecam, prefixoComum, trilhaDoPasso, type GrupoDaTrilha } from '../leitura/trilha'
 import { numeroComoImpresso } from '../ui/tituloDoGrupo'
 import { entradasDoMapa, MAPAS_DO_LIVRO } from '../leitura/mapasDoLivro'
@@ -1485,13 +1485,16 @@ export async function referenciasDasLeituras(leituras: readonly { publicacao: st
   return saida
 }
 
+/** A leitura cujas citações abrem a obra: a dos artigos do usuário, no português dele ou na tradução do que ele publicou em inglês. */
+export const comObrasCitadas = (l: { publicacao: string; lingua?: string }): boolean => l.lingua === 'pt' || l.publicacao === PUBLICACOES_SKC
+
 /** As obras que as leituras citam, por trecho, para a página da peça (os artigos do usuário: «(STAUBLI, 2009)»). */
 export async function obrasDasLeituras(leituras: readonly { publicacao: string; passagemId: string; lingua?: string }[]): Promise<Map<string, ObraDaLista[]>> {
   const saida = new Map<string, ObraDaLista[]>()
-  const emPortugues = leituras.filter((l) => l.lingua === 'pt')
-  if (emPortugues.length === 0) return saida
+  const dosArtigos = leituras.filter(comObrasCitadas)
+  if (dosArtigos.length === 0) return saida
   for (const pub of await publicacoesAbertas()) {
-    const dele = emPortugues.filter((l) => l.publicacao === pub.sigla).map((l) => l.passagemId)
+    const dele = dosArtigos.filter((l) => l.publicacao === pub.sigla).map((l) => l.passagemId)
     if (dele.length === 0) continue
     for (const c of await executar<L>(SQL_OBRAS_DAS_LISTAS(pub.esquema), { $ids: ids(dele) }))
       saida.set(s(c.passage_id)!, [...(saida.get(s(c.passage_id)!) ?? []), { bruto: s(c.raw)!, bibId: s(c.bib_entry_id)! }])
