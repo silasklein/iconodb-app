@@ -19,6 +19,15 @@ export function textoDaData(d: ItemDetalhe): string | null {
 }
 
 /**
+ * O livro que dá um dado da ficha, para a marca dele: o da peça de onde o dado veio (24/12/2026). A data ou as medidas de um objeto de
+ * vários livros podem vir do segundo, quando o primeiro não as dá. Sem a peça (nenhum dado), o livro da primeira que não é figura.
+ */
+export function livroDoDado(d: Pick<ItemDetalhe, 'itens'>, itemId: string | undefined): string {
+  const dono = d.itens.find((i) => i.id === itemId) ?? d.itens.find((i) => i.tipo !== 'figura') ?? d.itens[0]
+  return dono?.publicacao ?? ''
+}
+
+/**
  * O século de um ano, como borda de um intervalo (Tarefa 24a da Nunn, tela 3), com a era: antes da era comum, o começo pelo
  * século em que o ano cai (−600 → 6) e o fim aberto na centena redonda (−300 → 4: o intervalo vai até o começo do 3º, sem entrar
  * nele); na era comum, o século em que o ano cai (100 → 1, 101 → 2).

@@ -51,9 +51,12 @@ function palavraAntes(texto: string, fim: number): string {
   return texto.slice(i, fim).replace(/^\.+/, '')
 }
 
+/** «1.», «(12)», «II.»: o número de um item de lista, sozinho. */
+const SO_O_NUMERO_DA_LISTA = /^\(?(?:\d{1,3}|[IVX]{1,5})[.)]+$/u
 /**
  * O texto em frases: corta depois de «.», «!» ou «?» (e de aspas ou parêntese que fechem logo em seguida) quando vem espaço e,
- * depois dele, uma maiúscula, uma aspa ou um parêntese que abre; nunca depois de uma abreviação conhecida nem de uma inicial.
+ * depois dele, uma maiúscula, uma aspa ou um parêntese que abre; nunca depois de uma abreviação conhecida nem de uma inicial. O
+ * número de uma lista («1. Suportes retangulares…», «II.») fica com a frase que ele abre (24/12/2026).
  */
 export function dividirEmFrases(texto: string): string[] {
   const frases: string[] = []
@@ -66,6 +69,7 @@ export function dividirEmFrases(texto: string): string[] {
     }
     const fim = m.index + m[0].length
     const frase = texto.slice(inicio, fim).trim()
+    if (SO_O_NUMERO_DA_LISTA.test(frase)) continue
     if (frase) frases.push(frase)
     inicio = fim
   }

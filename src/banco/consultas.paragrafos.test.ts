@@ -62,6 +62,12 @@ describe('as peças puras do livro em parágrafos', () => {
     expect(correcoesEmUtf16('abc', [{ inicio: 1, fim: 99, lido: 'x', regra: 'R' }])).toEqual([{ inicio: 1, fim: 3, lido: 'x', regra: 'R' }])
   })
 
+  it('dividirEmFrases: o número da lista fica com a frase que ele abre; o ano no fim de uma frase corta', () => {
+    expect(dividirEmFrases('1. Suportes-modelo retangulares (TESTE 1). São os mais comuns.')).toEqual(['1. Suportes-modelo retangulares (TESTE 1).', 'São os mais comuns.'])
+    expect(dividirEmFrases('II. Um tipo-modelo. Outro.')).toEqual(['II. Um tipo-modelo.', 'Outro.'])
+    expect(dividirEmFrases('Achado em 1999. Outra frase.')).toEqual(['Achado em 1999.', 'Outra frase.'])
+  })
+
   it('dividirEmFrases: não corta nas abreviações («Abb. 1a», «vgl. Pl. 3», «cf.», iniciais)', () => {
     expect(dividirEmFrases('Ein Probesiegel (Abb. 1a); vgl. Pl. 3. Der Testlöwe steht. Siehe O. Probe 1999.')).toEqual([
       'Ein Probesiegel (Abb. 1a); vgl. Pl. 3.',

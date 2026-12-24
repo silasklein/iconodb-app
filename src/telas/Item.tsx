@@ -36,7 +36,7 @@ import { PainelHipotese, type OrdemNoTexto } from '../item/PainelHipotese'
 import { LARGURA_DO_PAINEL_LATERAL } from '../item/CascaDoPainel'
 import { LivrosDivergem } from '../item/LivrosDivergem'
 import { caminhoNoLivroEmTexto, NoLivro } from '../item/NoLivro'
-import { dataDoCapitulo, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
+import { dataDoCapitulo, livroDoDado, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
 import { nomeDaHipotese } from '../item/rotulos'
 import { useFormasEmUso } from '../glossario/doUsuario'
@@ -1311,7 +1311,9 @@ function Ficha({
     // dois itens do mesmo livro no objeto: a marca diz qual («IPIAO II: 423»)
     return repetida(sigla) ? (d.itens.find((i) => i.id === itemId)?.origem ?? sigla) : sigla
   }
-  const siglaPrincipal = d.itens.find((i) => i.tipo !== 'figura')?.publicacao ?? d.itens[0]?.publicacao ?? ''
+  const siglaPrincipal = livroDoDado(d, undefined)
+  const siglaDaData = livroDoDado(d, d.datacoes[0]?.itemId)
+  const siglaDasMedidas = livroDoDado(d, d.catalogo.find((c) => c.categoria === 6)?.itemId)
   const doCampo = (categoria: number): ValorDoLivro[] =>
     doCatalogo
       .filter((c) => c.categoria === categoria)
@@ -1346,11 +1348,11 @@ function Ficha({
   // a data: a do capítulo (a marca diz o livro; a dica, que veio do texto do capítulo) ou o campo 4, senão a das afirmações
   const doCapitulo = capitulos ? dataDoCapitulo(d) : null
   const dataDoLivro: ValorDoLivro[] = doCapitulo
-    ? [{ chave: 'capitulo', texto: doCapitulo, marca: siglaPrincipal, dica: 'do texto do capítulo', testId: 'marca-do-capitulo', conteudo: doCapitulo }]
+    ? [{ chave: 'capitulo', texto: doCapitulo, marca: siglaDaData, dica: 'do texto do capítulo', testId: 'marca-do-capitulo', conteudo: doCapitulo }]
     : doCampo(4).length > 0
       ? doCampo(4)
       : data
-        ? [{ chave: 'data', texto: data, marca: siglaPrincipal, conteudo: data }]
+        ? [{ chave: 'data', texto: data, marca: siglaDaData, conteudo: data }]
         : []
   const dataNaFicha = linha(dataDoLivro, 'datacao')
   if (dataNaFicha) linhas.push(['Data', dataNaFicha, false])
@@ -1388,11 +1390,11 @@ function Ficha({
   // as medidas: no livro em capítulos, com a escala da prancha; senão o campo 6, ou as das afirmações
   const medidas: ValorDoLivro[] =
     capitulos && d.medidas?.texto
-      ? [{ chave: 'medidas', texto: null, marca: siglaPrincipal, conteudo: <MedidasDoCapitulo texto={(idioma === 'pt' ? d.medidas.portugues : null) ?? d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} /> }]
+      ? [{ chave: 'medidas', texto: null, marca: siglaDasMedidas, conteudo: <MedidasDoCapitulo texto={(idioma === 'pt' ? d.medidas.portugues : null) ?? d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} /> }]
       : doCampo(6).length > 0
         ? doCampo(6)
         : d.medidas?.texto
-          ? [{ chave: 'medidas', texto: null, marca: siglaPrincipal, conteudo: semPonto(d.medidas.texto) }]
+          ? [{ chave: 'medidas', texto: null, marca: siglaDasMedidas, conteudo: semPonto(d.medidas.texto) }]
           : []
   const medidasNaFicha = linha(medidas, null)
   if (medidasNaFicha) linhas.push(['Medidas', medidasNaFicha, false])
