@@ -9,6 +9,7 @@ import { Link } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import type { GrupoNoCaminho, ObjetoResumo, ParteDaTrilha } from '../banco/tipos'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
+import { numeroNaTela } from '../leitura/rotulos'
 import { useSitiosVivos } from '../sitios/doUsuario'
 import { Icon } from '../ui/Icon'
 import { LINGUA_PADRAO, nomeDaLinguaMaiusculo, normalizarLingua, siglaDaLingua } from '../banco/linguas'
@@ -143,7 +144,7 @@ export function FigurasCitadas({ figuras, titulo = 'Figuras citadas', limite }: 
           return (
             <LinkComOrigem key={f.numero} className="paragrafo-figura" to={`/item/${encodeURIComponent(f.numero)}`}>
               <span className="paragrafo-figura-imagem">
-                <MiniaturaDoObjeto numero={f.numero} caminho={f.miniatura} alt={f.tipo ?? `Objeto ${f.numero}`} />
+                <MiniaturaDoObjeto numero={f.numero} caminho={f.miniatura} alt={f.tipo ?? `Objeto ${numeroNaTela(f.numero)}`} />
               </span>
               <span className="paragrafo-figura-rotulo">{f.origem}</span>
               <span className="paragrafo-figura-sitio">{[s.nome, s.marca].filter(Boolean).join(' · ') || 'sem sítio'}</span>

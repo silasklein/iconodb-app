@@ -15,16 +15,10 @@ import {
   procurarAgora,
   procurarNaAbertura,
   procurarNovidade,
-  rotulosDosLivros,
   usarProcura,
 } from './novidade'
 
 const MANIFESTO = 'nucleo/manifest.json'
-/**
- * Os rótulos dos livros do pacote sintético (pacote 11: o TESTE, o livro em parágrafos e a tradução dele; pacote 12: o TESTEN),
- * na ordem do tipo de cada livro no manifesto (Tarefa 23 da Nunn): catálogo, parágrafos, capítulos, tradução.
- */
-const ROTULOS = ['TESTE I', 'TESTEG', 'TESTEN', 'TESTEGEN']
 const codificar = (texto: string) => Uint8Array.from(new TextEncoder().encode(texto))
 
 /** A Fonte de teste com o manifesto alterado (e, se dado, um arquivo trocado e anunciado nele). */
@@ -83,9 +77,9 @@ describe('compararComODropbox: o pacote do Dropbox é outro que o do aparelho?',
     expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'em-dia' })
   })
 
-  it('um arquivo mudou de sha256: nova, com os rótulos dos livros', async () => {
+  it('um arquivo mudou de sha256: nova', async () => {
     await comPacoteSintetico()
-    expect(await compararComODropbox(await pacoteMaisNovo(), armazem)).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(await compararComODropbox(await pacoteMaisNovo(), armazem)).toEqual({ tipo: 'nova' })
   })
 
   it('um arquivo a mais (ou a menos) também é outro pacote', async () => {
@@ -101,7 +95,7 @@ describe('compararComODropbox: o pacote do Dropbox é outro que o do aparelho?',
   })
 
   it('sem pacote no aparelho: nova (o download também trata a falta de estado como mudança)', async () => {
-    expect(await compararComODropbox(fonteDeTeste(), armazem)).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(await compararComODropbox(fonteDeTeste(), armazem)).toEqual({ tipo: 'nova' })
   })
 
   it('schema que o app não abre: incompatível (não é novidade nem erro)', async () => {
@@ -127,57 +121,6 @@ describe('compararComODropbox: o pacote do Dropbox é outro que o do aparelho?',
     await comPacoteSintetico()
     const offline: Fonte = { listar: async () => [], baixar: async () => Promise.reject(new ErroDeRede()) }
     await expect(compararComODropbox(offline, armazem)).rejects.toBeInstanceOf(ErroDeRede)
-  })
-})
-
-describe('rotulosDosLivros', () => {
-  const pub = (p: object) => ({ sigla: 'IPIAO', ...p })
-  it('na ordem dos livros do app (revisão da Tarefa 22 da Nunn): o que a ordem não tem vem depois, na ordem do manifesto', () => {
-    const manifesto = { publicacoes: ['GGG', 'GGIG', 'IPIAO', 'NOVO', 'NUNN'].map((sigla) => ({ sigla })) }
-    expect(rotulosDosLivros(manifesto, ['IPIAO', 'GGG', 'NUNN', 'GGIG'])).toEqual(['IPIAO', 'GGG', 'NUNN', 'GGIG', 'NOVO'])
-    expect(rotulosDosLivros(manifesto)).toEqual(['GGG', 'GGIG', 'IPIAO', 'NOVO', 'NUNN'])
-  })
-  it('compararComODropbox e procurarNovidade: o tipo de cada livro no manifesto (Tarefa 23 da Nunn) ganha da ordem do banco aberto', async () => {
-    expect(await compararComODropbox(fonteDeTeste(), armazemMemoria(), ['TESTEGEN', 'TESTEN'])).toEqual({
-      tipo: 'nova',
-      rotulos: ['TESTE I', 'TESTEG', 'TESTEN', 'TESTEGEN'],
-    })
-    const n = await procurarNovidade({ obterFonte: async () => fonteDeTeste(), armazem: armazemMemoria(), ordemDosLivros: async () => ['TESTEN'] })
-    expect(n).toEqual({ tipo: 'nova', rotulos: ['TESTE I', 'TESTEG', 'TESTEN', 'TESTEGEN'] })
-  })
-  it('o tipo no manifesto ordena antes de abrir o banco: catálogo, parágrafos, capítulos, tradução; no mesmo tipo, o manifesto', () => {
-    const manifesto = {
-      publicacoes: [
-        { sigla: 'GGG', tipo: 'paragrafos' },
-        { sigla: 'GGIG', tipo: 'traducao' },
-        { sigla: 'IPIAO', tipo: 'catalogo' },
-        { sigla: 'NUNN', tipo: 'capitulos' },
-        { sigla: 'OUTRO', tipo: 'catalogo' },
-      ],
-    }
-    expect(rotulosDosLivros(manifesto)).toEqual(['IPIAO', 'OUTRO', 'GGG', 'NUNN', 'GGIG'])
-    expect(rotulosDosLivros(manifesto, ['NUNN', 'GGIG'])).toEqual(['IPIAO', 'OUTRO', 'GGG', 'NUNN', 'GGIG'])
-  })
-  it('sem o tipo em algum livro (pacote de antes), ou com um tipo desconhecido: a ordem do banco aberto, como antes', () => {
-    const semUm = { publicacoes: [{ sigla: 'GGIG', tipo: 'traducao' }, { sigla: 'IPIAO' }, { sigla: 'NUNN', tipo: 'capitulos' }] }
-    expect(rotulosDosLivros(semUm, ['IPIAO', 'NUNN', 'GGIG'])).toEqual(['IPIAO', 'NUNN', 'GGIG'])
-    const estranho = { publicacoes: [{ sigla: 'GGIG', tipo: 'traducao' }, { sigla: 'IPIAO', tipo: 'outro' }] }
-    expect(rotulosDosLivros(estranho)).toEqual(['GGIG', 'IPIAO'])
-  })
-  it('vários volumes: a sigla e o primeiro–último', () => {
-    const volumes = ['I', 'II', 'III', 'IV'].map((v) => ({ volume: v, rotulo: `IPIAO ${v}`, ano: 2000 }))
-    expect(rotulosDosLivros({ publicacoes: [pub({ volume: '', rotulo: 'IPIAO', volumes })] })).toEqual(['IPIAO I–IV'])
-  })
-  it('um volume: o rótulo dele', () => {
-    expect(rotulosDosLivros({ publicacoes: [pub({ volume: 'I', rotulo: 'IPIAO I', volumes: [{ volume: 'I', rotulo: 'IPIAO I', ano: 2006 }] })] })).toEqual(['IPIAO I'])
-  })
-  it('sem `volumes` (pacote antigo) ou com `volumes` estranho: o rótulo da publicação, ou a sigla', () => {
-    expect(rotulosDosLivros({ publicacoes: [pub({ rotulo: 'IPIAO I' }), { sigla: 'GGIG' }, pub({ sigla: 'X', volumes: 'lixo' }), pub({ sigla: 'Y', volumes: [null, 3] })] })).toEqual([
-      'IPIAO I',
-      'GGIG',
-      'X',
-      'Y',
-    ])
   })
 })
 
@@ -216,7 +159,7 @@ describe('procurarNovidade: nunca lança', () => {
   it('com a Fonte e o pacote: a resposta da comparação', async () => {
     await comPacoteSintetico()
     expect(await procurarNovidade({ obterFonte: async () => fonteDeTeste(), armazem })).toEqual({ tipo: 'em-dia' })
-    expect(await procurarNovidade({ obterFonte: async () => pacoteMaisNovo(), armazem })).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(await procurarNovidade({ obterFonte: async () => pacoteMaisNovo(), armazem })).toEqual({ tipo: 'nova' })
   })
 })
 
@@ -276,7 +219,7 @@ describe('a procura da abertura e a de pedido', () => {
     expect(novidadeAtual()).toBeNull()
     const [a, b] = await Promise.all([procurarNaAbertura(), procurarNaAbertura()])
     await procurarNaAbertura()
-    expect(a).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(a).toEqual({ tipo: 'nova' })
     expect(b).toBe(a)
     expect(f.manifestos).toBe(1)
     expect(novidadeAtual()).toEqual(a)
@@ -289,8 +232,8 @@ describe('a procura da abertura e a de pedido', () => {
     await procurarNaAbertura()
     expect(novidadeAtual()).toEqual({ tipo: 'em-dia' })
     usarProcura({ obterFonte: async () => f, armazem })
-    expect(await procurarAgora()).toEqual({ tipo: 'nova', rotulos: ROTULOS })
-    expect(novidadeAtual()).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(await procurarAgora()).toEqual({ tipo: 'nova' })
+    expect(novidadeAtual()).toEqual({ tipo: 'nova' })
     // A da abertura não roda de novo.
     await procurarNaAbertura()
     expect(f.manifestos).toBe(1)
@@ -314,7 +257,7 @@ describe('a procura da abertura e a de pedido', () => {
     marcarEmDia()
     expect(ouvinte).toHaveBeenCalledTimes(1)
     soltar()
-    expect(await procura).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(await procura).toEqual({ tipo: 'nova' })
     expect(novidadeAtual()).toEqual({ tipo: 'em-dia' })
     expect(ouvinte).toHaveBeenCalledTimes(1)
     parar()
@@ -345,40 +288,40 @@ describe('o atalho da identidade do manifesto (auditoria de 04/12/2026): «há l
     const f = comIdentidade(fonteDeTeste(), () => 'A')
     await sincronizarPacote(f, () => undefined, { armazem, cache: cacheMemoria() })
     const baixadosNoDownload = f.manifestos
-    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'em-dia' })
+    expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'em-dia' })
     expect(f.manifestos).toBe(baixadosNoDownload)
   })
 
   it('o manifesto mudou: baixa uma vez e guarda a resposta; a próxima abertura não baixa de novo', async () => {
     await sincronizarPacote(comIdentidade(fonteDeTeste(), () => 'A'), () => undefined, { armazem, cache: cacheMemoria() })
     const f = comIdentidade(await pacoteMaisNovo(), () => 'B')
-    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'nova' })
     expect(f.manifestos).toBe(1)
-    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'nova', rotulos: ROTULOS })
+    expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'nova' })
     expect(f.manifestos).toBe(1)
   })
 
   it('depois de baixar o pacote novo: em dia, e a resposta «nova» guardada deixa de valer', async () => {
     await sincronizarPacote(comIdentidade(fonteDeTeste(), () => 'A'), () => undefined, { armazem, cache: cacheMemoria() })
     const f = comIdentidade(await pacoteMaisNovo(), () => 'B')
-    expect((await compararComODropbox(f, armazem, [])).tipo).toBe('nova')
+    expect((await compararComODropbox(f, armazem)).tipo).toBe('nova')
     await sincronizarPacote(f, () => undefined, { armazem, cache: cacheMemoria() })
     const antes = f.manifestos
-    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'em-dia' })
+    expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'em-dia' })
     expect(f.manifestos).toBe(antes)
   })
 
   it('o mesmo conteúdo com outra identidade (o arquivo foi regravado igual): confere uma vez e passa a lembrar', async () => {
     await sincronizarPacote(comIdentidade(fonteDeTeste(), () => 'A'), () => undefined, { armazem, cache: cacheMemoria() })
     const f = comIdentidade(fonteDeTeste(), () => 'A2')
-    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'em-dia' })
-    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'em-dia' })
+    expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'em-dia' })
+    expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'em-dia' })
     expect(f.manifestos).toBe(1)
   })
 
   it('sem pacote no aparelho, a identidade não basta: nova', async () => {
     const f = comIdentidade(fonteDeTeste(), () => 'A')
-    expect((await compararComODropbox(f, armazem, [])).tipo).toBe('nova')
+    expect((await compararComODropbox(f, armazem)).tipo).toBe('nova')
   })
 
   it('pacote incompatível: a resposta também fica guardada para aquela identidade', async () => {
@@ -389,8 +332,8 @@ describe('o atalho da identidade do manifesto (auditoria de 04/12/2026): «há l
       }),
       () => 'X',
     )
-    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'incompativel' })
-    expect(await compararComODropbox(f, armazem, [])).toEqual({ tipo: 'incompativel' })
+    expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'incompativel' })
+    expect(await compararComODropbox(f, armazem)).toEqual({ tipo: 'incompativel' })
     expect(f.manifestos).toBe(1)
   })
 
@@ -402,7 +345,7 @@ describe('o atalho da identidade do manifesto (auditoria de 04/12/2026): «há l
       baixar: (c) => base.baixar(c),
       identidade: () => Promise.reject(new ErroDeRede('sem rede')),
     }
-    await expect(compararComODropbox(f, armazem, [])).rejects.toBeInstanceOf(ErroDeRede)
-    expect(await procurarNovidade({ obterFonte: async () => f, armazem, ordemDosLivros: async () => [] })).toEqual({ tipo: 'desconhecida' })
+    await expect(compararComODropbox(f, armazem)).rejects.toBeInstanceOf(ErroDeRede)
+    expect(await procurarNovidade({ obterFonte: async () => f, armazem })).toEqual({ tipo: 'desconhecida' })
   })
 })

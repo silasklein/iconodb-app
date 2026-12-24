@@ -1,3 +1,4 @@
+import { numeroNaTela } from '../leitura/rotulos'
 import { PACOTE_VAZIO, resolverSitios, type Conflito } from './resolucao'
 import { conteudoDoSitio, nomeDoDesfazer, sugestaoDeQualFica, textoDaMescla, textoDoConflito, textoDoDesfazer, type Contagens, type FontesDoConteudo } from './textos'
 import { ev } from '../../tests/suporte/eventosDeTeste'
@@ -55,6 +56,9 @@ describe('nomeDoDesfazer (M6: o nome acessível de cada «desfazer» em «Mescla
   it('um sítio dos livros: o livro e o número, que distinguem dois absorvidos de mesmo nome', () => {
     expect(nomeDoDesfazer('TESTEG-2', 'Tell Probe Teste', false)).toBe('Desfazer a mescla de TESTEG 2')
     expect(nomeDoDesfazer('TESTE-4', 'Tell Probe Teste', false)).toBe('Desfazer a mescla de TESTE 4')
+    // as publicações do usuário são «SKC» na tela
+    expect(nomeDoDesfazer('KLEIN-91', 'Tell Probe Teste', false)).toBe('Desfazer a mescla de SKC 91')
+    expect(['KLEIN-91', 'MAQII-3', 'IPIAO-1135', 'SI-a1b2c3d4-1', 'F202149'].map(numeroNaTela)).toEqual(['SKC-91', 'MAQ II-3', 'IPIAO-1135', 'SI-a1b2c3d4-1', 'F202149'])
   })
   it('um sítio seu (também o publicado com id de livro): o nome', () => {
     expect(nomeDoDesfazer('SI-teste123-2', 'Tell Absorvido Teste', true)).toBe('Desfazer a mescla de Tell Absorvido Teste')

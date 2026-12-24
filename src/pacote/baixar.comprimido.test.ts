@@ -8,12 +8,12 @@ import { ErroDePacoteAusente } from '../dropbox/tentativas'
 import { armazemMemoria, type Armazem } from './armazem'
 import { lerArquivoDoPacote, sincronizarPacote } from './baixar'
 import { cacheMemoria } from './imagens'
-import { ErroDeRede, validarPacote, type Fonte, type Manifesto } from './manifesto'
+import { ErroDeIntegridade, ErroDeRede, validarPacote, type Fonte, type Manifesto } from './manifesto'
 
 const MANIFESTO = 'nucleo/manifest.json'
 const COMUM = 'nucleo/comum.sqlite'
 
-async function comprimida(quebra: { semCopia?: string; estragada?: string; cortada?: string; cairUmaVez?: string; semRede?: string } = {}) {
+async function comprimida(quebra: { semCopia?: string; estragada?: string; cortada?: string; cairUmaVez?: string; semRede?: string; outroBanco?: string } = {}) {
   const base = fonteDeTeste()
   const m = JSON.parse(new TextDecoder().decode(await base.baixar(MANIFESTO))) as Manifesto
   const copias = new Map<string, Uint8Array>()
@@ -33,6 +33,7 @@ async function comprimida(quebra: { semCopia?: string; estragada?: string; corta
       if (quebra.semCopia === c) throw new ErroDePacoteAusente(c)
       if (quebra.semRede === c) throw new ErroDeRede()
       let b = (copias.get(c) ?? new Uint8Array(await base.baixar(c))).slice()
+      if (quebra.outroBanco === c) b = new Uint8Array(gzipSync(Buffer.from('outro banco')))
       if (quebra.estragada === c) b.fill(0xff, 200, 400)
       if (quebra.cortada === c) b = b.slice(0, b.length >> 1)
       for (;;) {
@@ -66,6 +67,16 @@ describe('os bancos comprimidos', () => {
       .filter(([c]) => c.startsWith('nucleo/'))
       .reduce((s, [, a]) => s + (a.gz?.bytes ?? a.bytes), 0)
     expect(passos.at(-1)).toEqual([esperado, esperado])
+  })
+
+  it('a cópia é de outro banco (uma entrega no meio do caminho): com `semReserva` para ali, sem baixar o inteiro; sem ela, o inteiro', async () => {
+    const { fonte, pedidos } = await comprimida({ outroBanco: `${COMUM}.gz` })
+    await expect(sincronizarPacote(fonte, () => undefined, { ...opcoes(armazemMemoria()), semReserva: true })).rejects.toMatchObject({ name: new ErroDeIntegridade(COMUM).name, caminho: COMUM })
+    expect(pedidos).not.toContain(COMUM)
+    const armazem = armazemMemoria()
+    await sincronizarPacote(fonte, () => undefined, opcoes(armazem))
+    expect(pedidos).toContain(COMUM)
+    expect(await igualAoDoPacote(armazem, COMUM)).toBe(true)
   })
 
   it('a rede cai no meio: recomeça e confere', async () => {

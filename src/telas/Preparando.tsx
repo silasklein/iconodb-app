@@ -7,6 +7,7 @@ import { MSG_SEM_PACOTE_NO_DROPBOX, MSG_SEM_PERMISSAO } from '../dropbox/mensage
 import { Logo } from '../ui/Logo'
 import { armazemPadrao, type Armazem } from '../pacote/armazem'
 import { arquivoDoErro, sincronizarPacote, type Etapa } from '../pacote/baixar'
+import { esperarEntrega } from '../pacote/esperarEntrega'
 import type { CacheImagens } from '../pacote/imagens'
 import { gravarPreferencias, lerEstado, lerPreferencias } from '../pacote/local'
 import { marcarAtualizando, marcarEmDia } from '../pacote/novidade'
@@ -34,13 +35,14 @@ const MSG_SEM_CONEXAO_NO_MEIO = 'Sem conexão. O que já foi baixado fica guarda
 const MSG_PACOTE =
   'O pacote no Dropbox está com defeito e foi recusado; o que já estava no aparelho foi mantido. Gere-o de novo com `app-export`.'
 const MSG_INTEGRIDADE = 'Um arquivo não passou na conferência e foi descartado; o que já estava no aparelho foi mantido.'
+const MSG_ESPERANDO = 'Os livros novos ainda estão chegando ao Dropbox. O app tenta de novo sozinho.'
 export const MSG_EM_ANDAMENTO = 'Já há uma sincronização em andamento em outra janela do app. Espere terminar e tente de novo.'
 export const MSG_SEM_ESPACO =
   'Falta espaço neste aparelho para guardar os livros. O que já foi baixado fica guardado: libere espaço e toque em «Tentar de novo».'
 const MSG_GERAL = 'Não foi possível baixar o pacote; tente de novo'
 export { MSG_SEM_PACOTE_NO_DROPBOX, MSG_SEM_PERMISSAO }
 
-type Fase = 'baixando' | 'pronto' | 'erro'
+type Fase = 'baixando' | 'esperando' | 'pronto' | 'erro'
 type Erro = 'sem-conexao' | 'schema' | 'pacote' | 'integridade' | 'em-andamento' | 'sem-pacote-no-dropbox' | 'sem-permissao' | 'sem-espaco' | 'geral'
 type Andamento = Partial<Record<Etapa, { feito: number; total: number }>>
 
@@ -135,6 +137,8 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
   const [altaResolucao, setAltaResolucao] = useState(false)
   const montada = useRef(false)
   const iniciou = useRef(false)
+  // Cada tentativa tem o seu número: a espera de uma tentativa antiga não recomeça nada (esperarEntrega).
+  const tentativa = useRef(0)
   // Na primeira vez (sem nada do usuário neste aparelho), a camada do usuário é baixada depois do pacote.
   const [usuario, setUsuario] = useState<EtapaDoUsuario | null>(null)
   // O pacote que já estava no aparelho ao abrir a tela (null: primeira vez). Lido uma vez.
@@ -162,7 +166,8 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
 
   const guardado = useCallback(() => armazem ?? armazemPadrao(), [armazem])
 
-  const sincronizar = useCallback(async () => {
+  const sincronizar = useCallback(async function sincronizar(recusas = 0, comReserva = false): Promise<void> {
+    const minha = ++tentativa.current
     const ativa = () => montada.current
     setErro(null)
     setFase('baixando')
@@ -202,10 +207,19 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
         (etapa, feito, total) => {
           if (ativa()) setAndamento((a) => ({ ...a, [etapa]: { feito, total } }))
         },
-        { armazem: guardado(), cache },
+        { armazem: guardado(), cache, semReserva: !comReserva },
       )
     } catch (e) {
       marcarAtualizando(false)
+      if (e instanceof ErroDeIntegridade && !comReserva && ativa()) {
+        // Uma entrega no meio do caminho: espera que ela acabe e tenta de novo; se nada chega, uma última vez, com os bancos inteiros.
+        setTemPacote(await lerEstado(guardado()).then((m) => m !== null, () => false))
+        setFase('esperando')
+        const parou = () => !ativa() || tentativa.current !== minha
+        const resposta = await esperarEntrega(fonte, e.caminho, { primeira: recusas === 0, parou })
+        if (parou()) return
+        return sincronizar(recusas + 1, resposta === 'cansou')
+      }
       await falhou(e)
       return
     }
@@ -273,7 +287,7 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
 
   // Enquanto baixa, a tela não se bloqueia sozinha (no iPhone, a tela bloqueada suspende o app e o download).
   useEffect(() => {
-    if (fase !== 'baixando') return
+    if (fase !== 'baixando' && fase !== 'esperando') return
     return manterTelaAcesa()
   }, [fase])
 
@@ -379,15 +393,14 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
           <input type="checkbox" checked={altaResolucao} onChange={(e) => mudarAltaResolucao(e.target.checked)} />
         </label>
 
-        {fase === 'baixando' && <p className="preparando-aviso">Mantenha o app aberto até terminar</p>}
-        {fase === 'baixando' && (
-          <p className="preparando-aviso">
-            O app tenta manter a tela acesa enquanto baixa. Se ela se bloquear, o download pausa e continua de onde parou quando você
-            voltar ao app.
-          </p>
-        )}
         {fase === 'pronto' && usuario === 'baixando' && (
           <p className="preparando-aviso">Suas notas e coleções continuam sendo baixadas em segundo plano; o indicador de sincronização mostra o andamento.</p>
+        )}
+
+        {fase === 'esperando' && (
+          <p role="status" className="preparando-aviso">
+            {MSG_ESPERANDO}
+          </p>
         )}
 
         {fase === 'erro' && (
@@ -425,7 +438,12 @@ export function Preparando({ armazem, cache, obterFonte = fonteDropbox, camadaDo
               Tentar de novo
             </button>
           )}
-          {(fase === 'pronto' || (fase === 'erro' && temPacote)) && (
+          {fase === 'esperando' && (
+            <button type="button" className="preparando-botao" onClick={() => void sincronizar()}>
+              Tentar agora
+            </button>
+          )}
+          {(fase === 'pronto' || ((fase === 'erro' || fase === 'esperando') && temPacote)) && (
             <button type="button" className="preparando-botao" onClick={() => navegar('/', { replace: true })}>
               Abrir o app
             </button>

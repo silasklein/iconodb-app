@@ -20,6 +20,7 @@ import {
 import { reabrirBanco } from '../banco/cliente'
 import { ErroDePacoteAusente, ErroDePermissao } from '../dropbox/fonte'
 import { sair } from '../dropbox/auth'
+import { esperarEntrega } from '../pacote/esperarEntrega'
 import { atualizandoOsLivros, esquecerNovidade, novidadeAtual } from '../pacote/novidade'
 import { MSG_SEM_PACOTE_NO_DROPBOX, MSG_SEM_PERMISSAO, Preparando } from './Preparando'
 
@@ -37,6 +38,8 @@ vi.mock('../pacote/baixar', async (original) => ({
   ...(await original<typeof import('../pacote/baixar')>()),
   sincronizarPacote: vi.fn(),
 }))
+
+vi.mock('../pacote/esperarEntrega', () => ({ esperarEntrega: vi.fn() }))
 
 const FONTE: Fonte = { listar: async () => [], baixar: async () => new ArrayBuffer(0) }
 const MSG_SEM_CONEXAO = 'Sem conexão: o app abre com o que já está no aparelho'
@@ -279,7 +282,7 @@ describe('Preparando: atualizar os livros (já há pacote no aparelho)', () => {
 })
 
 describe('Preparando', () => {
-  it('mostra o título, as etapas aguardando, a preferência, o aviso e o botão', async () => {
+  it('mostra o título, as etapas aguardando, a preferência e o botão, sem recados', async () => {
     sincronizacaoManual()
     montar()
     expect(screen.getByRole('heading', { level: 1, name: 'Preparando este aparelho' })).toBeInTheDocument()
@@ -288,7 +291,8 @@ describe('Preparando', () => {
     expect(itens[0]).toHaveTextContent('Banco de dados')
     expect(itens[0]).toHaveTextContent('aguardando')
     expect(itens[1]).toHaveTextContent('Miniaturas')
-    expect(screen.getByText('Mantenha o app aberto até terminar')).toBeInTheDocument()
+    // o usuário é um só, e já sabe que o download pausa com a tela bloqueada (pedido de 24/12/2026)
+    expect(screen.queryByText(/Mantenha o app aberto|manter a tela acesa/)).toBeNull()
     expect(screen.getByRole('checkbox', { name: 'Imagens em alta resolução offline' })).not.toBeChecked()
     expect(screen.getByRole('button', { name: 'Abrir assim que terminar' })).toHaveAttribute('aria-pressed', 'false')
     await waitFor(() => expect(sincronizarPacote).toHaveBeenCalledTimes(1))
@@ -308,7 +312,6 @@ describe('Preparando', () => {
     await s.progredir('Miniaturas', 0, 2_500_000)
     expect(banco).toHaveTextContent('pronto')
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('0 de 2,5 MB')
-    expect(screen.queryByText('Mantenha o app aberto até terminar')).toBeInTheDocument()
   })
 
   it('enquanto baixa, pede para manter a tela acesa e solta ao terminar', async () => {
@@ -318,10 +321,8 @@ describe('Preparando', () => {
     const s = sincronizacaoManual()
     montar()
     await waitFor(() => expect(request).toHaveBeenCalledWith('screen'))
-    expect(screen.getByText(/O app tenta manter a tela acesa enquanto baixa/)).toBeInTheDocument()
     await s.terminar()
     await waitFor(() => expect(release).toHaveBeenCalled())
-    expect(screen.queryByText(/O app tenta manter a tela acesa enquanto baixa/)).not.toBeInTheDocument()
     vi.unstubAllGlobals()
   })
 
@@ -345,7 +346,6 @@ describe('Preparando', () => {
     await s.progredir('Banco de dados', 10, 10)
     await s.progredir('Miniaturas', 5, 5)
     await s.terminar()
-    expect(screen.queryByText('Mantenha o app aberto até terminar')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Abrir assim que terminar' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Abrir o app' }))
     expect(screen.getByText('Início do app')).toBeInTheDocument()
@@ -469,13 +469,78 @@ describe('Preparando', () => {
     expect(alerta.querySelector('code')).toHaveTextContent('app-export')
   })
 
-  it('arquivo que não confere: avisa que o anterior foi mantido', async () => {
-    const s = sincronizacaoManual()
-    montar()
-    await waitFor(() => expect(sincronizarPacote).toHaveBeenCalled())
-    await s.falhar(new ErroDeIntegridade('nucleo/comum.sqlite'))
-    expect(screen.getByRole('alert')).toHaveTextContent('não passou na conferência')
-    expect(screen.getByRole('alert')).toHaveTextContent('o que já estava no aparelho foi mantido')
+  describe('arquivo que não confere (os livros estão chegando ao Dropbox agora: o app apanhou a entrega no meio)', () => {
+    /** A espera que o teste conduz: o app espera a entrega; `mudou` diz que chegou algo, `cansou` que não chegou nada. */
+    function esperaManual() {
+      const respostas: ((r: 'mudou' | 'cansou') => void)[] = []
+      vi.mocked(esperarEntrega).mockImplementation(() => new Promise((ok) => respostas.push(ok)))
+      return { responder: (r: 'mudou' | 'cansou') => act(async () => respostas.at(-1)!(r)) }
+    }
+
+    it('espera, diz por quê, e tenta de novo sozinho; ao dar certo, segue como sempre', async () => {
+      await comEstado()
+      const espera = esperaManual()
+      const s = sincronizacaoManual()
+      montar()
+      await waitFor(() => expect(sincronizarPacote).toHaveBeenCalled())
+      await s.falhar(new ErroDeIntegridade('nucleo/comum.sqlite'))
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByText(/Os livros novos ainda estão chegando ao Dropbox/)).toHaveTextContent('tenta de novo sozinho')
+      expect(esperarEntrega).toHaveBeenCalledWith(FONTE, 'nucleo/comum.sqlite', expect.objectContaining({ primeira: true }))
+      expect(screen.getByRole('button', { name: 'Abrir o app' })).toBeInTheDocument()
+
+      const nova = sincronizacaoManual()
+      await espera.responder('mudou')
+      await waitFor(() => expect(sincronizarPacote).toHaveBeenCalledTimes(2))
+      expect(screen.queryByText(/ainda estão chegando/)).toBeNull()
+      // na segunda vez, só volta a baixar quando algo mudar
+      await nova.falhar(new ErroDeIntegridade('nucleo/busca.sqlite'))
+      expect(esperarEntrega).toHaveBeenLastCalledWith(FONTE, 'nucleo/busca.sqlite', expect.objectContaining({ primeira: false }))
+      const ultima = sincronizacaoManual()
+      await espera.responder('mudou')
+      await ultima.terminar()
+      expect(await screen.findByText('Início do app')).toBeInTheDocument()
+    })
+
+    it('«Tentar agora» não espera', async () => {
+      esperaManual()
+      const s = sincronizacaoManual()
+      montar()
+      await waitFor(() => expect(sincronizarPacote).toHaveBeenCalled())
+      await s.falhar(new ErroDeIntegridade('nucleo/comum.sqlite'))
+      expect(screen.queryByRole('button', { name: 'Abrir o app' })).toBeNull() // sem pacote no aparelho, não há o que abrir
+      await userEvent.click(screen.getByRole('button', { name: 'Tentar agora' }))
+      await waitFor(() => expect(sincronizarPacote).toHaveBeenCalledTimes(2))
+    })
+
+    it('nada chega no tempo da espera: uma última vez, com os arquivos inteiros; depois, a mensagem de sempre', async () => {
+      const espera = esperaManual()
+      const s = sincronizacaoManual()
+      montar()
+      await waitFor(() => expect(sincronizarPacote).toHaveBeenCalled())
+      await s.falhar(new ErroDeIntegridade('nucleo/comum.sqlite'))
+      expect(vi.mocked(sincronizarPacote).mock.lastCall![2]).toMatchObject({ semReserva: true })
+      const ultima = sincronizacaoManual()
+      await espera.responder('cansou')
+      await waitFor(() => expect(sincronizarPacote).toHaveBeenCalledTimes(2))
+      expect(vi.mocked(sincronizarPacote).mock.lastCall![2]).toMatchObject({ semReserva: false })
+      await ultima.falhar(new ErroDeIntegridade('nucleo/comum.sqlite'))
+      expect(esperarEntrega).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('alert')).toHaveTextContent('não passou na conferência')
+      expect(screen.getByRole('alert')).toHaveTextContent('o que já estava no aparelho foi mantido')
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+    })
+
+    it('a tela fechada no meio da espera não baixa mais nada', async () => {
+      const espera = esperaManual()
+      const s = sincronizacaoManual()
+      const { unmount } = montar()
+      await waitFor(() => expect(sincronizarPacote).toHaveBeenCalled())
+      await s.falhar(new ErroDeIntegridade('nucleo/comum.sqlite'))
+      unmount()
+      await espera.responder('mudou')
+      expect(sincronizarPacote).toHaveBeenCalledTimes(1)
+    })
   })
 
   it.each([

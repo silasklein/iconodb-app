@@ -17,16 +17,14 @@
  * - Só lê: não grava nada no aparelho nem no Dropbox.
  */
 import { useEffect, useSyncExternalStore } from 'react'
-import { siglasNaOrdemDosLivros } from '../banco/cliente'
-import { ordenarPorTipoDeLivro, type TipoDoLivro } from '../banco/arquivos'
 import { ErroDePacoteAusente, ErroDePermissao, fonteDropbox } from '../dropbox/fonte'
 import { armazemPadrao, type Armazem } from './armazem'
 import { ARQUIVO_ESTADO, ARQUIVO_NOVIDADE, ARQUIVO_ORIGEM, gravarJson, lerEstado, lerJson, lerOrigem } from './local'
 import { assinatura, CAMINHO_DO_MANIFESTO, ErroDeManifesto, ErroDePacote, ErroDeSchema, lerManifesto, validarPacote, type Fonte, type Manifesto } from './manifesto'
 
 export type Novidade =
-  /** O Dropbox tem outro pacote; `rotulos` nomeia os livros dele (ex.: «IPIAO I–IV»). */
-  | { tipo: 'nova'; rotulos: string[] }
+  /** O Dropbox tem outro pacote. */
+  | { tipo: 'nova' }
   /** O mesmo pacote do aparelho. */
   | { tipo: 'em-dia' }
   /** O pacote do Dropbox não abre nesta versão do app (outro schema, manifesto ilegível ou pacote com defeito). */
@@ -37,59 +35,17 @@ export type Novidade =
    */
   | { tipo: 'desconhecida'; motivo?: 'sem-pacote' | 'sem-permissao' }
 
+const NOVA: Novidade = { tipo: 'nova' }
 const EM_DIA: Novidade = { tipo: 'em-dia' }
 const INCOMPATIVEL: Novidade = { tipo: 'incompativel' }
 const DESCONHECIDA: Novidade = { tipo: 'desconhecida' }
-
-const eTexto = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
-
-const TIPOS_DO_LIVRO: readonly TipoDoLivro[] = ['catalogo', 'paragrafos', 'capitulos', 'traducao']
-
-/** O tipo do livro no manifesto (`publicacoes[].tipo`, pacote da Tarefa 23 da Nunn em diante); null sem ele ou desconhecido. */
-const tipoDoManifesto = (p: unknown): TipoDoLivro | null => {
-  const tipo = (p as { tipo?: unknown } | null)?.tipo
-  return TIPOS_DO_LIVRO.find((t) => t === tipo) ?? null
-}
-
-/**
- * O nome de cada livro do pacote: com vários volumes, a sigla e o primeiro–último («IPIAO I–IV»); com um, o rótulo
- * dele; sem `volumes` (pacotes antigos) ou com eles fora do formato, o rótulo da publicação ou a sigla.
- *
- * A ordem é a dos livros no app (`ordenarPorTipoDeLivro`: catálogos, livros em parágrafos, em capítulos, traduções;
- * decisão do controlador na revisão da Tarefa 22 da Nunn). O pacote da Tarefa 23 da Nunn em diante diz o tipo de cada livro
- * no manifesto (`publicacoes[].tipo`): com ele em todos os livros, a ordem vem dele, sem abrir banco nenhum (um livro novo
- * entra no lugar certo). Sem ele em algum (pacote de antes), a ordem é `ordem` (as siglas do pacote aberto nessa ordem), e os
- * livros que ela não tem (um livro novo, ou sem banco aberto) vêm depois, na ordem do manifesto.
- */
-export function rotulosDosLivros(m: { publicacoes: readonly unknown[] }, ordem: readonly string[] = []): string[] {
-  const tipos = m.publicacoes.map((p) => tipoDoManifesto(p))
-  const posicao = (p: unknown) => {
-    const sigla = (p as { sigla?: unknown } | null)?.sigla
-    const i = typeof sigla === 'string' ? ordem.indexOf(sigla) : -1
-    return i < 0 ? ordem.length : i
-  }
-  const publicacoes = tipos.every((t): t is TipoDoLivro => t !== null)
-    ? ordenarPorTipoDeLivro(
-        m.publicacoes.map((p, i) => ({ p, tipo: tipos[i]! })),
-        (x) => x.tipo,
-      ).map((x) => x.p)
-    : m.publicacoes.map((p, i) => ({ p, i })).sort((a, b) => posicao(a.p) - posicao(b.p) || a.i - b.i).map((x) => x.p)
-  return publicacoes.map((p) => {
-    const pub = (p ?? {}) as { sigla?: unknown; rotulo?: unknown; volumes?: unknown }
-    const sigla = eTexto(pub.sigla) ? pub.sigla : ''
-    const volumes = Array.isArray(pub.volumes) ? pub.volumes.filter((v): v is { volume: string; rotulo?: unknown } => eTexto((v as { volume?: unknown } | null)?.volume)) : []
-    if (volumes.length > 1) return `${sigla} ${volumes[0]!.volume}–${volumes[volumes.length - 1]!.volume}`.trim()
-    if (volumes.length === 1 && eTexto(volumes[0]!.rotulo)) return volumes[0]!.rotulo
-    return eTexto(pub.rotulo) ? pub.rotulo : sigla
-  }).filter(eTexto)
-}
 
 /**
  * O pacote da Fonte é outro que o do aparelho? Erros da Fonte (rede, login, pacote ausente, permissão) sobem; um pacote
  * que o app não abriria é «incompativel». Sem pacote no aparelho, «nova» (o download também trata a falta de estado como
  * mudança).
  */
-export async function compararComODropbox(fonte: Fonte, armazem: Armazem, ordem: readonly string[] = []): Promise<Novidade> {
+export async function compararComODropbox(fonte: Fonte, armazem: Armazem): Promise<Novidade> {
   // O atalho (auditoria de 04/12/2026): a identidade do manifesto no Dropbox é um pedido pequeno; o manifesto tem ~10 MB.
   // Igual à do pacote que está no aparelho: em dia, sem baixar nada. Igual à de uma resposta já guardada: a mesma resposta.
   const id = fonte.identidade ? await fonte.identidade(CAMINHO_DO_MANIFESTO) : null
@@ -104,7 +60,7 @@ export async function compararComODropbox(fonte: Fonte, armazem: Armazem, ordem:
   try {
     novo = await lerManifesto(fonte)
     validarPacote(novo)
-    resposta = local !== null && assinatura(local) === assinatura(novo) ? EM_DIA : { tipo: 'nova', rotulos: rotulosDosLivros(novo, ordem) }
+    resposta = local !== null && assinatura(local) === assinatura(novo) ? EM_DIA : NOVA
   } catch (e) {
     if (!(e instanceof ErroDeSchema || e instanceof ErroDeManifesto || e instanceof ErroDePacote)) throw e
     resposta = INCOMPATIVEL
@@ -115,12 +71,9 @@ export async function compararComODropbox(fonte: Fonte, armazem: Armazem, ordem:
 
 /** A resposta guardada para o manifesto `id` do Dropbox (só «nova» e «incompativel»; «em-dia» vira a origem), ou null. */
 async function lerRespostaGuardada(armazem: Armazem, id: string): Promise<Novidade | null> {
-  const g = await lerJson<{ id?: unknown; resposta?: { tipo?: unknown; rotulos?: unknown } }>(armazem, ARQUIVO_NOVIDADE)
-  if (!g || g.id !== id || !g.resposta) return null
-  if (g.resposta.tipo === 'incompativel') return INCOMPATIVEL
-  const rotulos = g.resposta.rotulos
-  if (g.resposta.tipo === 'nova' && Array.isArray(rotulos) && rotulos.every((r) => typeof r === 'string')) return { tipo: 'nova', rotulos: [...rotulos] }
-  return null
+  const g = await lerJson<{ id?: unknown; resposta?: { tipo?: unknown } }>(armazem, ARQUIVO_NOVIDADE)
+  if (!g || g.id !== id) return null
+  return g.resposta?.tipo === 'incompativel' ? INCOMPATIVEL : g.resposta?.tipo === 'nova' ? NOVA : null
 }
 
 /** Guarda a resposta para o manifesto `id`: «em-dia» quer dizer que o aparelho tem esse manifesto (a origem). */
@@ -134,8 +87,6 @@ export interface OpcoesDaProcura {
   obterFonte?: () => Promise<Fonte | null>
   /** O armazém do aparelho (padrão: o do app, o OPFS). */
   armazem?: Armazem
-  /** As siglas na ordem dos livros, para os rótulos (padrão: as do banco aberto, `siglasNaOrdemDosLivros`). */
-  ordemDosLivros?: () => Promise<readonly string[]>
 }
 
 /** A procura em si; nunca lança. */
@@ -144,8 +95,7 @@ export async function procurarNovidade(opcoes: OpcoesDaProcura = {}): Promise<No
     const armazem = opcoes.armazem ?? armazemPadrao()
     const fonte = await (opcoes.obterFonte ?? fonteDropbox)()
     if (!fonte) return DESCONHECIDA
-    const ordem = await (opcoes.ordemDosLivros ?? siglasNaOrdemDosLivros)().catch(() => [])
-    return await compararComODropbox(fonte, armazem, ordem)
+    return await compararComODropbox(fonte, armazem)
   } catch (e) {
     if (e instanceof ErroDePacoteAusente) return { tipo: 'desconhecida', motivo: 'sem-pacote' }
     if (e instanceof ErroDePermissao) return { tipo: 'desconhecida', motivo: 'sem-permissao' }

@@ -5,6 +5,7 @@
  *
  * Os textos só citam o que existe (nunca «0 notas»): «o objeto», «os 3 objetos»; um item só, no singular, «passa a contar».
  */
+import { rotuloDoLivro } from '../leitura/rotulos'
 import { compararPorPontoDeCodigo as cp } from '../usuario/eventos'
 import { contagemDoSitio } from './contagem'
 import type { Conflito, Resolucao } from './resolucao'
@@ -145,7 +146,7 @@ export function textoDaMescla(fica: string, entra: string, nomes: readonly strin
  */
 export function nomeDoDesfazer(id: string, nome: string, doUsuario: boolean): string {
   const traco = id.lastIndexOf('-')
-  return `Desfazer a mescla de ${doUsuario || traco < 0 ? nome : `${id.slice(0, traco)} ${id.slice(traco + 1)}`}`
+  return `Desfazer a mescla de ${doUsuario || traco < 0 ? nome : `${rotuloDoLivro(id.slice(0, traco))} ${id.slice(traco + 1)}`}`
 }
 
 /** A confirmação de «desfazer» na linha «Mesclado aqui» (telas aprovadas §2). */

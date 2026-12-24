@@ -43,6 +43,9 @@ export const PUBLICACOES_SKC = 'KLEIN'
 
 export const rotuloDoLivro = (sigla: string): string => NOME_DO_LIVRO[sigla] ?? sigla
 
+/** O número de um sítio ou de uma figura como se lê na tela, com o nome do livro: «SKC-91», e não «KLEIN-91» (24/12/2026). */
+export const numeroNaTela = (id: string): string => id.replace(/^[A-Z]+(?=-)/, rotuloDoLivro)
+
 /**
  * O livro de que uma publicação do pacote é um volume (pedido do usuário, 23/12/2026, 22:03): o MAQ II (Muller 2016) tem banco
  * próprio, mas nas Coleções é o segundo volume da MAQ. As outras são o seu próprio livro.

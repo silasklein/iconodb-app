@@ -21,6 +21,7 @@ import { nasClasses, nomesDasClasses, nosPeriodos, useClassesDoEndereco, useClas
 import { nomeDoPeriodo } from '../objetos-skc/numeracao'
 import { campoEscrito, grafiasDoSitio, grafiasProprias, PACOTE_VAZIO, type GrafiaVista } from '../sitios/resolucao'
 import { useRascunhoDaCoordenada } from '../sitios/rascunho'
+import { numeroNaTela } from '../leitura/rotulos'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { useCarregar } from '../ui/useCarregar'
@@ -391,7 +392,7 @@ function Pagina({ id, livro, ehNovo, pagina, voltar, voltarPara, computador }: P
         pagina={pagina}
         etiqueta={`${ehNovo ? 'Sítio SKC' : 'Sítio'}${regiaoAgora ? ` · ${regiaoAgora}` : ''}`}
         titulo={nomeAgora}
-        codigo={`${id} · ${nObjetos}`}
+        codigo={`${numeroNaTela(id)} · ${nObjetos}`}
         acoes={acoes}
         tituloRef={tituloRef}
         antesDoTitulo={sobre && !excluido ? <CaminhoDoSitio id={id} sobre={sobre} /> : null}

@@ -72,6 +72,11 @@ export interface OpcoesDeSincronizacao {
   concorrenciaMiniaturas?: number
   /** A partir de quantos bytes um arquivo do núcleo vai aos pedaços (padrão: BAIXAR_AOS_PEDACOS_DESDE). */
   aosPedacosDesde?: number
+  /**
+   * A cópia comprimida que não confere para a atualização, em vez de baixar o banco inteiro no lugar dela: numa entrega no meio do
+   * caminho o inteiro também não conferiria, e são mais de cem MB (esperarEntrega.ts).
+   */
+  semReserva?: boolean
 }
 
 /** Miniaturas baixadas ao mesmo tempo (o Dropbox pede pausa com 429, que tentativas.ts respeita). */
@@ -347,7 +352,7 @@ async function sincronizar(
     try {
       await aosPedacos(c, a, aoReceber)
     } catch (erro) {
-      const oComprimidoNaoServe = erro instanceof ErroDeIntegridade || erro instanceof TypeError || (erro instanceof Error && erro.name === 'ErroDePacoteAusente')
+      const oComprimidoNaoServe = (erro instanceof ErroDeIntegridade && !opcoes.semReserva) || erro instanceof TypeError || (erro instanceof Error && erro.name === 'ErroDePacoteAusente')
       if (!comprimidos.has(c) || !oComprimidoNaoServe) throw erro
       aoReceber(0)
       comprimidos.delete(c)

@@ -60,11 +60,11 @@ export interface Publicacao {
   sigla: string
   volume?: string
   rotulo?: string
-  /** Os volumes, na ordem da obra (pacotes do schema 7 em diante; o app só os lê para nomear os livros). */
+  /** Os volumes, na ordem da obra (pacotes do schema 7 em diante; o app os lê para nomear os livros). */
   volumes?: VolumeDaPublicacao[]
   /**
-   * O tipo do livro ('catalogo' | 'paragrafos' | 'capitulos' | 'traducao'; pacotes da Tarefa 23 da Nunn em diante): a ordem
-   * dos livros antes de abrir o banco (`rotulosDosLivros`). Lido sem confiar: o valor desconhecido vale como ausente.
+   * O tipo do livro ('catalogo' | 'paragrafos' | 'capitulos' | 'traducao'; pacotes da Tarefa 23 da Nunn em diante). O app o sabe
+   * pelo banco aberto (`tipoDoLivro`).
    */
   tipo?: string
 }

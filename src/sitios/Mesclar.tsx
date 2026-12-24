@@ -14,6 +14,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useEsteAparelho } from '../imagens-usuario/exibicao'
 import { CampoDeEscolha, dobrar, type OpcaoDeEscolha } from '../objetos-skc/CampoDeEscolha'
+import { numeroNaTela } from '../leitura/rotulos'
 import { useIndiceDeNotas } from '../notas/useIndiceDeNotas'
 import type { IndiceDeNotas } from '../notas/indiceDeNotas'
 import { origensDe, useRedirecionamentos, type Redirecionamentos } from '../pacote/redirecionamentos'
@@ -280,7 +281,7 @@ function QualFica({ id, outro, sobre, aoFechar }: { id: string; outro: string; s
                 <span className="sitio-mesclar-nome">{sobre.nome(x)}</span>
               </span>
               <span className="sitio-mesclar-apoio">{sobre.resolucao.eDoUsuario(x) ? 'seu' : 'dos livros'}</span>
-              <span className="sitio-mesclar-apoio codigo">{x}</span>
+              <span className="sitio-mesclar-apoio codigo">{numeroNaTela(x)}</span>
               <span className="sitio-mesclar-apoio">{objetos(sobre.conteudo(x).objetos)}</span>
             </label>
           ))}
@@ -355,7 +356,7 @@ export function MescladoAqui({ id, sobre, aoAbrir, aoDesfazer }: { id: string; s
               {!sobre.resolucao.eDoUsuario(x) && (
                 <span className="sitio-mesclado-id">
                   <span aria-hidden="true">· </span>
-                  <span className="codigo">{x}</span>
+                  <span className="codigo">{numeroNaTela(x)}</span>
                 </span>
               )}
               <button
