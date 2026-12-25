@@ -1203,7 +1203,7 @@ function textoDasImagens(livro: number, doUsuario: readonly ImagemDoUsuario[]): 
 }
 
 /** A marca de um livro na ficha: a sigla; nas publicações do usuário, «SKC», e não «KLEIN». */
-const marcaDoLivro = (publicacao: string): string => (publicacao === PUBLICACOES_SKC ? nomeDoLivro(publicacao) : publicacao)
+const marcaDoLivro = (publicacao: string): string => (publicacao === PUBLICACOES_SKC || publicacao === 'KEEL' ? nomeDoLivro(publicacao) : publicacao)
 
 /** De quem é o sítio: as publicações do usuário (KLEIN) nomeiam a peça pelo registro da CSSL, e o achado dela é o da CSSL; sem registro, é delas. */
 const fonteDoSitio = (publicacao: string, daCssl: boolean): string => (publicacao === PUBLICACOES_SKC && daCssl ? 'CSSL' : marcaDoLivro(publicacao))

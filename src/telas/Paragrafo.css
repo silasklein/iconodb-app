@@ -151,6 +151,13 @@
 .paragrafo-no-artigo dd + dt {
   margin-top: 8px;
 }
+/* a chamada de nota sobrescrita não afasta as linhas */
+.paragrafo-trecho sup {
+  line-height: 0;
+}
+.paragrafo-no-artigo .paragrafo-o-que-muda {
+  margin-top: 8px;
+}
 .paragrafo-ler-no-artigo {
   display: inline-block;
   margin-top: 10px;

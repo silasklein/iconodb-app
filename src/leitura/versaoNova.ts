@@ -12,9 +12,9 @@ import { executar, publicacoesAbertas } from '../banco/cliente'
 import { temTabela } from '../banco/consultas/base'
 
 /** O que cada obra é, para os textos do sinal: «No artigo», «Na tese», «No livro». */
-export type NomeDaObra = 'artigo' | 'tese' | 'livro'
-export const NA_OBRA: Record<NomeDaObra, string> = { artigo: 'no artigo', tese: 'na tese', livro: 'no livro' }
-export const A_OBRA: Record<NomeDaObra, string> = { artigo: 'o artigo', tese: 'a tese', livro: 'o livro' }
+export type NomeDaObra = 'artigo' | 'tese' | 'livro' | 'edicaoInglesa'
+export const NA_OBRA: Record<NomeDaObra, string> = { artigo: 'no artigo', tese: 'na tese', livro: 'no livro', edicaoInglesa: 'na edição inglesa' }
+export const A_OBRA: Record<NomeDaObra, string> = { artigo: 'o artigo', tese: 'a tese', livro: 'o livro', edicaoInglesa: 'a edição inglesa' }
 
 export interface DiferencaDoArtigo {
   /** «2021b»: a obra que diz de outro modo. */
@@ -32,6 +32,8 @@ export interface DiferencaDoArtigo {
   de: string
   /** No artigo está numa nota. */
   numaNota: boolean
+  /** O que muda, em português (a edição inglesa): no lugar das palavras daqui. */
+  comentario?: string
 }
 
 /** Um artigo de que um capítulo do livro é a versão nova, com o que mudou no geral. */
@@ -54,7 +56,15 @@ const EM_IDS = '(SELECT value FROM json_each($ids))'
 /** As diferenças destes trechos (e dos grupos deles, para os títulos), por id, na ordem do texto. */
 export async function diferencasDe(esq: string, de: readonly string[]): Promise<Map<string, DiferencaDoArtigo[]>> {
   const saida = new Map<string, DiferencaDoArtigo[]>()
-  if (de.length === 0 || !(await temTabela(esq, 'diferenca'))) return saida
+  if (de.length === 0) return saida
+  // o que a edição inglesa diz de outro modo, corrige ou acrescenta (o Keel, 25/12/2026)
+  if (await temTabela(esq, 'diferenca_da_traducao'))
+    for (const l of await executar<L>(`SELECT em, edicao, inicio, fim, livro, texto, nota FROM ${esq}.diferenca_da_traducao WHERE em IN ${EM_IDS} ORDER BY em, ordinal`, { $ids: ids(de) })) {
+      const em = String(l.em)
+      const d: DiferencaDoArtigo = { artigo: String(l.edicao), nome: 'edicaoInglesa', aqui: 'livro', inicio: Number(l.inicio), fim: Number(l.fim), livro: String(l.livro), texto: String(l.texto), de: em, numaNota: false, comentario: String(l.nota) }
+      saida.set(em, [...(saida.get(em) ?? []), d])
+    }
+  if (!(await temTabela(esq, 'diferenca'))) return saida
   const nomes = await nomesDasParalelas(esq)
   for (const l of await executar<L>(`SELECT em, artigo, inicio, fim, livro, texto, de, nota FROM ${esq}.diferenca WHERE em IN ${EM_IDS} ORDER BY em, ordinal`, { $ids: ids(de) })) {
     const em = String(l.em)

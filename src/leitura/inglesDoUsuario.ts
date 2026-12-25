@@ -22,6 +22,19 @@ export async function inglesDosTrechos(esq: string, ids: readonly string[]): Pro
   return new Map(linhas.map((l) => [l.passage_id, { texto: l.texto, italico: (JSON.parse(l.italico) as [number, number][]).map(([inicio, fim]) => ({ inicio, fim })) }]))
 }
 
+/** A edição inglesa publicada de um livro que o app tem em alemão (o Keel, 25/12/2026): o ano e a referência. */
+export interface EdicaoInglesa {
+  ano: string
+  referencia: string
+}
+
+/** A edição inglesa do volume (`edicao_inglesa`); null quando o inglês é tradução feita para o app, ou não há. */
+export async function edicaoInglesa(esq: string, volume: string): Promise<EdicaoInglesa | null> {
+  if (!(await temTabela(esq, 'edicao_inglesa'))) return null
+  const [l] = await executar<{ ano: string; referencia: string }>(`SELECT ano, referencia FROM ${esq}.edicao_inglesa WHERE volume = $volume`, { $volume: volume })
+  return l ?? null
+}
+
 /** O título em inglês do grupo (a seção ou o artigo); null sem ele. */
 export async function tituloEmIngles(esq: string, grupo: string | null): Promise<string | null> {
   if (!grupo || !(await temTabela(esq, 'titulo_em_ingles'))) return null

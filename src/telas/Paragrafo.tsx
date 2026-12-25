@@ -572,7 +572,7 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
           {emSup ? <sup>{peca.numero}</sup> : peca.texto}
         </Salto>
       ) : (
-        <>{peca.texto}</>
+        <>{emSup ? <sup>{peca.numero}</sup> : peca.texto}</>
       )
     case 'link':
       if (peca.intervalo) return <LinkDoIntervalo className={`paragrafo-fig${proprios && !peca.deFora ? ' paragrafo-fig-proprio' : ''}`} texto={peca.texto} rotulo={peca.rotulo ?? peca.texto} intervalo={peca.intervalo} />
@@ -758,17 +758,21 @@ function NaOutraObra({ d }: { d: DiferencaDoArtigo }) {
           {maiuscula(NA_OBRA[d.nome])} <span className="codigo">{d.artigo}</span>
           {d.numaNota && ', numa nota'}
         </dt>
-        <dd>{d.texto ? `«${comecoDoTexto(d.texto)}»` : `Estas palavras não estão ${NA_OBRA[d.nome]}.`}</dd>
-        {d.livro && (
+        {d.texto ? <dd lang={d.comentario ? 'en' : undefined}>«{comecoDoTexto(d.texto)}»</dd> : !d.comentario && <dd>Estas palavras não estão {NA_OBRA[d.nome]}.</dd>}
+        {d.comentario && <dd className="paragrafo-o-que-muda">{d.comentario}</dd>}
+        {d.livro && !d.comentario && (
           <>
             <dt>{maiuscula(NA_OBRA[d.aqui])}</dt>
             <dd>«{comecoDoTexto(d.livro)}»</dd>
           </>
         )}
       </dl>
-      <LinkComOrigem className="paragrafo-ler-no-artigo" to={rotaDoTrecho(siglaDoTrecho(d.de), d.de)}>
-        Ler {NA_OBRA[d.nome]}
-      </LinkComOrigem>
+      {/* a edição inglesa está ao lado, na coluna ou na aba do inglês */}
+      {d.nome !== 'edicaoInglesa' && (
+        <LinkComOrigem className="paragrafo-ler-no-artigo" to={rotaDoTrecho(siglaDoTrecho(d.de), d.de)}>
+          Ler {NA_OBRA[d.nome]}
+        </LinkComOrigem>
+      )}
     </>
   )
 }

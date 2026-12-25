@@ -198,10 +198,11 @@ export function referenciaDe(l: L): ReferenciaDeFonte {
     l.emCapitulos !== true
       ? null
       : (apelidoDoRotulo(l.kind, l.apelidos as string[] | undefined) ?? (l.kind === 'intro_figure' ? `Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}` : null))
-  // a figura da YAV traz o volume também no apelido («I Fig. 1.1»: há uma Fig. 1.1 em cada volume), e ele não se diz duas vezes
+  // a figura da YAV e a do Keel trazem o volume também no apelido («I Fig. 1.1», «1972, fig. 9»), e ele não se diz duas vezes
   const volume = s(l.volume) ?? ''
-  const semVolume = volume && apelido?.startsWith(`${volume} `) ? apelido.slice(volume.length + 1) : apelido
-  const rotulo = semVolume ? `${`${rotuloDoLivro(s(l.publication) ?? '')} ${volume}`.trim()} ${semVolume}` : null
+  const comEle = volume && (apelido?.startsWith(`${volume} `) || apelido?.startsWith(`${volume}, `))
+  const livro = rotuloDoLivro(s(l.publication) ?? '')
+  const rotulo = apelido ? (comEle ? `${livro} ${apelido}` : `${`${livro} ${volume}`.trim()} ${apelido}`) : null
   return { obra, numero: n(l.number) ?? 0, sufixo: s(l.suffix) ?? '', abb: l.kind === 'intro_figure', ...(rotulo ? { rotulo } : {}) }
 }
 
