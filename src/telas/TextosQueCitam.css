@@ -1,0 +1,40 @@
+/* «Textos que a citam» (25/12/2026): o livro e o capítulo, e embaixo os lugares, cada um com o link. */
+.textos-que-citam,
+.texto-que-cita-lugares {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.textos-que-citam > li + li {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--filete);
+}
+.texto-que-cita {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.texto-que-cita .codigo {
+  font-size: 12px;
+  color: var(--secundario);
+}
+.texto-que-cita-titulo {
+  font-family: var(--fonte-titulo);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.texto-que-cita-lugares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.texto-que-cita-lugares a {
+  display: inline-block;
+  padding: 9px 0;
+  font-size: 14px;
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+}

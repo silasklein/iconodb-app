@@ -29,8 +29,9 @@ import { useJanelaDaLista } from '../ui/useJanelaDaLista'
 import { AvisoDeCopia, useCopiar } from '../ui/useCopiar'
 import { numeroPtBr } from '../ui/numero'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
-import { CabecalhoDoDetalhe, ErroNoDetalhe, MolduraDoDetalhe, NaoEncontrado, SecaoDeObjetos, useVoltarDoDetalhe } from './detalhe'
+import { CabecalhoDoDetalhe, ErroNoDetalhe, MolduraDoDetalhe, NaoEncontrado, useVoltarDoDetalhe } from './detalhe'
 import { agrupar, filtrar, indexar, inicialDe, type Entrada } from './lista'
+import { QuemCitaAObra } from './TextosQueCitam'
 import { useFiltroNaUrl } from './useFiltroNaUrl'
 import { VeioDeVoce } from './VeioDeVoce'
 import './Lista.css'
@@ -438,7 +439,7 @@ export function ObraDetalhe({ id, pagina, voltarPara, computador }: Props) {
           </Link>
         </div>
       )}
-      <SecaoDeObjetos rotulo="Objetos que citam esta obra" titulo="Objetos que a citam" objetos={(o.id === id ? comLigados : null) ?? o.objetos} computador={computador} />
+      <QuemCitaAObra obraId={o.id} objetos={(o.id === id ? comLigados : null) ?? o.objetos} computador={computador} />
       {/* key: no computador a tela fica montada entre uma obra e outra; o estado do bloco é de cada obra (NB-1). O nome é o dos
           livros (o do pacote): é o que fica guardado para «Excluídos» (P5) */}
       <VeioDeVoce key={o.id} tipo="obra" id={o.id} nomeDoLivro={o.curta ?? o.titulo ?? undefined} />
