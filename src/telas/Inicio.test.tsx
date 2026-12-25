@@ -84,7 +84,7 @@ describe('Início', () => {
     expect(screen.getByTestId('onde')).toHaveTextContent('/busca?q=le%C3%A3o')
   })
 
-  it('oferece as entradas Coleções, Glossário, Sítios, Bibliografia e Notas, cada uma com o seu ícone', () => {
+  it('oferece as entradas Coleções, Glossário, Sítios, Bibliografia, Bíblia e Notas, cada uma com o seu ícone', () => {
     abrir()
     const nav = screen.getByRole('navigation', { name: 'Entradas' })
     const esperado: [string, string][] = [
@@ -92,6 +92,7 @@ describe('Início', () => {
       ['Glossário', '/glossario'],
       ['Sítios', '/sitios'],
       ['Bibliografia', '/bibliografia'],
+      ['Bíblia', '/biblia'],
       ['Notas', '/notas'],
     ]
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(esperado.map(([nome]) => nome))

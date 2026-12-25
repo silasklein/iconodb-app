@@ -47,6 +47,7 @@ export const IR_PARA: Record<string, { caminho: string; descricao: string }> = {
   l: { caminho: '/glossario', descricao: 'Ir ao Glossário' },
   s: { caminho: '/sitios', descricao: 'Ir aos Sítios' },
   b: { caminho: '/bibliografia', descricao: 'Ir à Bibliografia' },
+  p: { caminho: '/biblia', descricao: 'Ir às Passagens bíblicas' },
   r: { caminho: '/revisao', descricao: 'Ir à Revisão' },
 }
 

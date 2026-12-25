@@ -27,7 +27,7 @@ describe('Menu', () => {
     vi.mocked(linhasDaFila).mockResolvedValue(linhasDeTeste(4248))
   })
 
-  it('é um diálogo modal "Menu"; em cima, as cinco seções com o ícone e o nome (navegação A, 22/12/2026), e a Revisão diz quantas pendências há', async () => {
+  it('é um diálogo modal "Menu"; em cima, as seis seções com o ícone e o nome (navegação A, 22/12/2026), e a Revisão diz quantas pendências há', async () => {
     abrir()
     const dialogo = screen.getByRole('dialog', { name: 'Menu' })
     expect(dialogo).toHaveAttribute('aria-modal', 'true')
@@ -37,6 +37,7 @@ describe('Menu', () => {
       ['Glossário', '/glossario', 1],
       ['Sítios', '/sitios', 1],
       ['Bibliografia', '/bibliografia', 1],
+      ['Bíblia', '/biblia', 1],
       ['Revisão', '/revisao', 1],
     ])
     expect(await within(dialogo).findByRole('link', { name: 'Revisão, 4.248 pendências' })).toHaveAttribute('href', '/revisao')

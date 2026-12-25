@@ -31,6 +31,7 @@ describe('atalhos "g" + letra', () => {
       l: '/glossario',
       s: '/sitios',
       b: '/bibliografia',
+      p: '/biblia',
       r: '/revisao',
     })
   })

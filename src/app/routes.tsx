@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactElement } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { Biblia } from '../telas/Biblia'
 import { Busca } from '../telas/Busca'
 import { Bibliografia } from '../telas/Bibliografia'
 import { Colecoes } from '../telas/Colecoes'
@@ -78,6 +79,10 @@ export const ROTAS: Rota[] = [
   // A obra nova do usuário (Parte 2C, bloco 3). `?citacao=<chave>&volta=<caminho>` vem da Revisão: liga a citação ao salvar.
   { path: '/obra/nova', elemento: <NovaObra /> },
   { path: '/obra/:id/editar', elemento: <EditarObra /> },
+  // Passagens bíblicas (25/12/2026): os livros da Bíblia, os capítulos de um e o que os livros dizem de um capítulo
+  { path: '/biblia', elemento: <Biblia /> },
+  { path: '/biblia/:livro', elemento: <Biblia /> },
+  { path: '/biblia/:livro/:capitulo', elemento: <Biblia /> },
   { path: '/sitios', elemento: <Sitios /> },
   // Criar um sítio do usuário (Tarefa 12). `?nome=` e `?para=<objeto>` vêm de "Novo sítio com mais dados…" na ficha de um objeto.
   { path: '/sitios/novo', elemento: <NovoSitio /> },

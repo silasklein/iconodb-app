@@ -67,7 +67,7 @@ test('da peça a outra seção pelo Menu, sem passar pelo Início', async ({ pag
   await page.goto('#/item/CA00001')
   await page.getByRole('button', { name: 'Abrir o menu' }).click()
   const menu = page.getByRole('dialog', { name: 'Menu' })
-  await expect(menu.locator('.menu-secao')).toHaveText(['Coleções', 'Glossário', 'Sítios', 'Bibliografia', 'Revisão'])
+  await expect(menu.locator('.menu-secao')).toHaveText(['Coleções', 'Glossário', 'Sítios', 'Bibliografia', 'Bíblia', 'Revisão'])
   await expect(menu.getByRole('button', { name: 'Salvar e sincronizar' })).toBeInViewport()
   await menu.getByRole('link', { name: 'Glossário' }).click()
   await expect(menu).toHaveCount(0)
