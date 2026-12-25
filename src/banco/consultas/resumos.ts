@@ -22,7 +22,7 @@ import {
   tipoCurto,
   titulosDasPecas,
 } from './base'
-import { PREFIXO_DO_ITEM_DA_CSSL, resumosDaCssl } from './cssl'
+import { itensDeAgora, PREFIXO_DO_ITEM_DA_CSSL, resumosDaCssl } from './cssl'
 
 
 /** A miniatura (caminho no pacote) de uma imagem dos livros, pelo id; null se nenhum livro aberto a tem (a capa da ordem escolhida). */
@@ -35,6 +35,11 @@ export async function miniaturaDaImagemDoLivro(id: string): Promise<string | nul
 export async function numerosDosItens(itens: readonly string[]): Promise<Map<string, Numero>> {
   const mapa = new Map<string, Numero>(itens.map((i) => [i, i]))
   if (itens.length === 0) return mapa
+  const deAgora = await itensDeAgora(itens)
+  if (itens.some((i) => deAgora.get(i) !== i)) {
+    const numeros = await numerosDosItens([...new Set(deAgora.values())])
+    return new Map(itens.map((i) => [i, numeros.get(deAgora.get(i)!)!]))
+  }
   const linhas = await executar<L>(`SELECT item_id, object_id FROM main.object_member WHERE item_id IN ${EM_IDS}`, { $ids: ids(itens) })
   for (const l of linhas) mapa.set(s(l.item_id)!, s(l.object_id)!)
   // as peças só da CSSL: o número da ligação do item `CSSL-<uuid>`
@@ -213,6 +218,8 @@ async function tipoDeOutraFonte(resumos: ObjetoResumo[]): Promise<void> {
  */
 export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 'fonte'): Promise<ObjetoResumo[]> {
   if (itens.length === 0) return []
+  const deAgora = await itensDeAgora(itens)
+  itens = [...new Set(itens.map((i) => deAgora.get(i)!))]
   // as peças só da CSSL (item `CSSL-<uuid>`, CSSL inteira): o resumo vem do registro
   if (itens.some((id) => id.startsWith(PREFIXO_DO_ITEM_DA_CSSL))) {
     const daCssl = new Map((await resumosDaCssl(itens.filter((id) => id.startsWith(PREFIXO_DO_ITEM_DA_CSSL)))).map((r) => [r.itemId, r]))

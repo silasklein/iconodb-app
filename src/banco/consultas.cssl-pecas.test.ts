@@ -13,10 +13,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { RAIZ_DO_PACOTE_SINTETICO } from '../../tests/suporte/fonteDeTeste'
 import { abrirBanco, usarMotor } from './cliente'
-import { chaveDoSitio, contagens, grupo, grupos, item, numerosDosObjetos, objetosDosSitios, objetosDosSitiosPorPeriodo, primeiraFrase, redirecionamentos, resumosDosObjetos, sitio, sitios } from './consultas'
+import { chaveDoSitio, contagens, grupo, grupos, item, numerosDosItens, numerosDosObjetos, objetosDosSitios, objetosDosSitiosPorPeriodo, primeiraFrase, redirecionamentos, resumosDosItens, resumosDosObjetos, sitio, sitios } from './consultas'
 
 const U = '0000C551-0000-4000-8000-0000000000AA'
 const ITEM = `CSSL-${U}`
+/** A peça que era só da CSSL e que um livro posto depois também traz: a ligação aponta para o item do livro. */
+const V = '0000C551-0000-4000-8000-0000000000BB'
 
 function trocarSha(raiz: string, arquivo: string) {
   const bytes = readFileSync(join(raiz, 'nucleo', arquivo))
@@ -42,6 +44,10 @@ describe('a peça só da CSSL', () => {
                'Unknown.', NULL, NULL, NULL, NULL, 'Ein Löwe.', 'de');
              INSERT INTO cssl_texto_pt VALUES ('${U}', 'objeto', 'Escaravelho, tipo A1 (Tufnell/Keel). Material: esteatita.', '[]', 'machine', 0);
              INSERT INTO cssl_ligacao VALUES ('${U}', '${ITEM}', 'SD00001', '[]', '[]', 'confirmada', NULL);
+             INSERT INTO cssl_registro (uuid, identificador, doi, sitio, sitio_uuid, objeto, contexto, datacao, datacao_inicio, datacao_fim,
+               acervo, bibliografia, iconografia, iconografia_lingua)
+             VALUES ('${V}', 'Tell Novo 8', NULL, 'Tell Novo', 'S-NOVO', 'Scarab.', NULL, 'Unknown.', NULL, NULL, NULL, NULL, 'Ein Löwe.', 'de');
+             INSERT INTO cssl_ligacao VALUES ('${V}', 'TESTE-0001', 'CA00001', '[]', '[]', 'confirmada', NULL);
              CREATE TABLE cssl_sitio (numero INTEGER PRIMARY KEY, uuid TEXT NOT NULL UNIQUE, nome TEXT NOT NULL, lat REAL, lon REAL, fonte TEXT, alvo TEXT);
              INSERT INTO cssl_sitio VALUES (7777, 'S-NOVO', 'Tell Novo', 32.5, 35.1, 'CSAPI I', NULL);
              INSERT INTO cssl_sitio VALUES (1, 'S-TESTE', 'Tell Probe Teste', 32.0, 35.0, 'CSSL BD 2024', 'TESTE-1');`)
@@ -62,6 +68,13 @@ describe('a peça só da CSSL', () => {
     expect(d.tipo).toBe('Escaravelho')
     expect((await item(ITEM))!.numero).toBe('SD00001')
     expect(await item('SD00002')).toBeNull()
+  })
+
+  it('o endereço da peça continua a abrir depois de um livro a trazer também', async () => {
+    const doLivro = (await item('TESTE-0001'))!
+    expect((await item(`CSSL-${V}`))!.numero).toBe(doLivro.numero)
+    expect((await numerosDosItens([`CSSL-${V}`, ITEM])).get(`CSSL-${V}`)).toBe('CA00001')
+    expect((await resumosDosItens([ITEM, `CSSL-${V}`], 'dada')).map((r) => r.itemId)).toEqual([ITEM, 'TESTE-0001'])
   })
 
   it('os resumos, os números do pacote e a contagem', async () => {

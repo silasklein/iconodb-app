@@ -14,10 +14,24 @@ import { nomeDeSitioParaExibir } from './sitios'
 /** O item de uma peça que só está na CSSL: `CSSL-<uuid>` (o registro). */
 export const PREFIXO_DO_ITEM_DA_CSSL = 'CSSL-'
 /**
- * As peças das coleções da CSSL: as que só ela tem e as que, além dela, só os artigos do usuário leem (a ligação aponta então para o
- * item do artigo, `KLEIN-…`; SKC 3, 24/12/2026). Ler uma peça num artigo não a tira do sítio dela na CSSL.
+ * As peças das coleções da CSSL: as que só ela tem e as que, além dela, só leem os artigos do usuário ou o Keel, postos depois dela (a
+ * ligação aponta então para o item deles, `KLEIN-…`, `KEEL-…`; SKC 3, 24/12/2026). Outro livro que lê uma peça não a tira do sítio dela na CSSL.
  */
-export const DAS_COLECOES_DA_CSSL = `(g.item_id LIKE 'CSSL-%' OR g.item_id LIKE '${PUBLICACOES_SKC}-%')`
+export const DAS_COLECOES_DA_CSSL = `(${['CSSL', PUBLICACOES_SKC, 'KEEL'].map((sigla) => `g.item_id LIKE '${sigla}-%'`).join(' OR ')})`
+/**
+ * O item de agora de cada `CSSL-<uuid>` pedido: ele próprio ou, quando um livro posto depois também traz a peça, o item do livro. O
+ * endereço antigo (um link, uma coleção do usuário) continua a abrir a peça. O id que a CSSL não conhece fica como veio.
+ */
+export async function itensDeAgora(itens: readonly string[]): Promise<Map<string, string>> {
+  const mapa = new Map(itens.map((i) => [i, i]))
+  const daCssl = itens.filter((i) => i.startsWith(PREFIXO_DO_ITEM_DA_CSSL))
+  if (daCssl.length === 0 || !(await temTabelaDaCssl('cssl_ligacao'))) return mapa
+  const linhas = await executar<L>(`SELECT uuid, min(item_id) AS item_id FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE uuid IN ${EM_IDS} GROUP BY uuid`, {
+    $ids: ids(daCssl.map((i) => i.slice(PREFIXO_DO_ITEM_DA_CSSL.length))),
+  })
+  for (const l of linhas) if (s(l.item_id)) mapa.set(PREFIXO_DO_ITEM_DA_CSSL + s(l.uuid)!, s(l.item_id)!)
+  return mapa
+}
 /** O id do grupo de um sítio da CSSL nas Coleções: `CSSL-SITIO-<uuid do sítio>`. */
 export const PREFIXO_DO_GRUPO_DA_CSSL = 'CSSL-SITIO-'
 /** O sítio da CSSL na tela Sítios e no mapa: `CSSL-<número do registro de sítios>` (a tabela `cssl_sitio`). */
