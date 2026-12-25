@@ -178,6 +178,12 @@ describe('Item', () => {
       expect(await titulo()).toHaveTextContent('Placa de prova')
     })
 
+    it('o endereço de uma peça que era só da CSSL (`CSSL-<uuid>`) leva à página dela depois de um livro a trazer', async () => {
+      abrir('/item/CSSL-0000C551-0000-4000-8000-000000000001')
+      await waitFor(() => expect(local()).toBe('/item/PE00005'))
+      expect(await titulo()).toBeInTheDocument()
+    })
+
     it('número que não existe: aviso e caminho de volta', async () => {
       abrir('/item/XX99999')
       expect(await screen.findByText('Objeto não encontrado.')).toBeInTheDocument()

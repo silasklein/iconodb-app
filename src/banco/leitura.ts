@@ -667,7 +667,8 @@ const tituloDoPasso = (sigla: string, p: PassoDaLeitura) =>
   p.tipo === 'texto'
     ? (p.titulo ?? `${rotuloDoVolume(sigla, p.volume)}, p. ${p.pagina}`)
     : p.apelido
-      ? `${rotuloDoVolume(sigla, p.volume)} ${p.apelido}`
+      ? // o apelido que já começa pelo volume («1972, vinheta final», a peça do Keel sem texto) não o repete
+        `${p.volume && p.apelido.startsWith(`${p.volume},`) ? rotuloDoLivro(sigla) : rotuloDoVolume(sigla, p.volume)} ${p.apelido}`
       : rotuloDaEntrada(sigla, p)
 
 /**

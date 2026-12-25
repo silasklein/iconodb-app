@@ -5,7 +5,7 @@ import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/Ori
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { useAtalhos } from '../app/useAtalhos'
-import { elementosDoObjeto, fontesDosObjetos, item, PREFIXO_DO_GRUPO_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
+import { elementosDoObjeto, fontesDosObjetos, item, PREFIXO_DO_GRUPO_DA_CSSL, PREFIXO_DO_ITEM_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
 import { rotaDoTrecho } from '../banco/leitura'
 import type { ContextoDeNavegacao, Hipotese, ItemDetalhe, ReferenciaBibliografica, Regiao } from '../banco/tipos'
 import { motivosPrincipais } from '../banco/certeza'
@@ -171,7 +171,8 @@ function ItemDoLivro({ numero, ligados, ligadoDe }: { numero: string; ligados: r
   }
   if (d.numero !== numero) {
     // O id de um item deste objeto: troca pelo número. Senão é a carga anterior (o número acabou de mudar).
-    if (d.itens.some((i) => i.id === numero)) return <Navigate to={`/item/${encodeURIComponent(d.numero)}${search}`} replace state={state} />
+    // Também o `CSSL-<uuid>` de uma peça que era só da CSSL e que um livro trouxe depois (`itensDeAgora`).
+    if (d.itens.some((i) => i.id === numero) || numero.startsWith(PREFIXO_DO_ITEM_DA_CSSL)) return <Navigate to={`/item/${encodeURIComponent(d.numero)}${search}`} replace state={state} />
     // o número que o usuário uniu a este (CSSL, 30/11/2026): o endereço antigo leva ao que ficou
     if (d.numerosUnidos?.includes(numero)) return <Navigate to={`/item/${encodeURIComponent(d.numero)}${search}`} replace state={state} />
     return <div className="item" aria-busy="true" />

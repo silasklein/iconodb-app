@@ -31,6 +31,17 @@ export async function miniaturaDaImagemDoLivro(id: string): Promise<string | nul
   return l ? s(l.thumb_path) : null
 }
 
+/** A miniatura e o modo de exibição de uma imagem do pacote (de um livro ou da CSSL), pelo id; null se nenhum a tem. */
+export async function imagemDoPacotePeloId(id: string): Promise<{ miniatura: string; modo: ModoDeExibicao | null } | null> {
+  const daCssl = id.startsWith('CSSL-')
+  if (daCssl && !(await temTabelaDaCssl('cssl_imagem'))) return null
+  const [l] = daCssl
+    ? await executar<L>(`SELECT thumb_path, display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem WHERE id = $id`, { $id: id })
+    : await linhasPorPublicacao((esq) => `SELECT thumb_path, display_mode FROM ${esq}.image WHERE id = $id`, { $id: id })
+  const miniatura = l ? s(l.thumb_path) : null
+  return miniatura ? { miniatura, modo: s(l!.display_mode) as ModoDeExibicao | null } : null
+}
+
 /** Item → número do objeto (o próprio id quando o item ainda não tem número). */
 export async function numerosDosItens(itens: readonly string[]): Promise<Map<string, Numero>> {
   const mapa = new Map<string, Numero>(itens.map((i) => [i, i]))

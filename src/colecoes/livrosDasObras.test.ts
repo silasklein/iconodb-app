@@ -45,6 +45,12 @@ it('sem capa no primeiro volume, a do seguinte; um volume só fica como está (�
   expect(livrosDasObras([obra('TESTE', 'I', '2000', [])])[0]).toMatchObject({ chave: 'TESTE-I', rotulo: 'TESTE I' })
 })
 
+it('o livro que só tem o ano como volume (Keel) aparece só com o nome, com um livro ou com vários', () => {
+  const keel = (ano: string) => obra('KEEL', ano, ano, ['Keel, Othmar'], { rotulo: `Keel ${ano}` })
+  expect(livrosDasObras([keel('1972')])[0]).toMatchObject({ chave: 'KEEL-1972', rotulo: 'Keel', ano: '1972' })
+  expect(livrosDasObras([keel('1972'), keel('1992')])[0]).toMatchObject({ chave: 'KEEL', rotulo: 'Keel', ano: '1972–1992' })
+})
+
 it('no seletor, a MAQ e o MAQ II são os volumes I e II', () => {
   expect([volumeNoLivro('MAQ', ''), volumeNoLivro('MAQII', ''), volumeNoLivro('IPIAO', 'III'), volumeNoLivro('GGG', '')]).toEqual(['I', 'II', 'III', ''])
 })

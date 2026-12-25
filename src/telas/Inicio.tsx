@@ -7,6 +7,8 @@ import { IconButton } from '../ui/IconButton'
 import { ImagemDeCapa } from '../ui/ImagemDeCapa'
 import { MarcasDeSincronizacao } from '../ui/IconeDeSincronizacao'
 import { Logo } from '../ui/Logo'
+import { useCapaDoInicio } from '../imagens-usuario/capaDoInicio'
+import { useUrlDoUsuario } from '../imagens-usuario/urls'
 import { useNovidadeDosLivros } from '../pacote/novidade'
 import { FaixaDosLivros } from '../ui/FaixaDosLivros'
 import { useBreakpoint } from '../ui/useBreakpoint'
@@ -27,10 +29,23 @@ const ENTRADAS: { rotulo: string; para: string; icone: IconName }[] = [
   { rotulo: 'Notas', para: '/notas', icone: 'notas' },
 ]
 
+/** A lista a partir de um lugar sorteado: a primeira é a capa; as seguintes, na ordem, se ela não tiver desenho para mostrar. */
+function emOrdemDeSorteio<T>(lista: readonly T[]): T[] {
+  const i = Math.floor(Math.random() * lista.length)
+  return [...lista.slice(i), ...lista.slice(0, i)]
+}
+
+/** O desenho que o usuário pôs na peça e escolheu como primeiro. */
+function ImagemDeCapaDoUsuario({ id }: { id: string }) {
+  const r = useUrlDoUsuario(id, 'miniatura')
+  return r.estado === 'ok' ? <img className="imagem-capa" src={r.url} alt="" decoding="async" /> : null
+}
+
 /**
  * O Início (Main.dc.html no celular, PC-Inicio.dc.html no computador). Um só componente:
  * no celular o topo (logo, lupa, menu) é da tela; no computador é a barra superior.
- * A imagem é a capa de um grupo do pacote, sorteada a cada abertura (dado do pacote, nunca do código); um clique nela abre a peça.
+ * A imagem é a capa de um grupo do pacote, sorteada a cada abertura (dado do pacote, nunca do código), com a imagem que o usuário
+ * pôs em primeiro lugar nessa peça (`useCapaDoInicio`); um clique nela abre a peça.
  */
 export function Inicio() {
   const computador = useBreakpoint() === 'computador'
@@ -52,25 +67,24 @@ export function Inicio() {
     // uma capa diferente a cada abertura: sorteada entre as capas dos grupos (pedido do usuário de 18/12/2026), só desenhos
     // de traço de peças — nem foto, nem tabela, mapa ou planta do livro (pedido do usuário de 18/12/2026, 12:28)
     // e só as que sabem a peça, para a capa sempre levar a ela (19/12/2026)
-    const capas = g.flatMap((x) => (x.capa && x.capa.peca && x.capa.display_mode === 'traco' && x.capa.item ? [x.capa] : []))
-    return { contagens: c, capa: capas.length > 0 ? capas[Math.floor(Math.random() * capas.length)]! : null }
+    const capas = g.flatMap((x) => (x.capa && x.capa.peca && x.capa.display_mode === 'traco' && x.capa.item ? [{ miniatura: x.capa.miniatura, item: x.capa.item }] : []))
+    return { contagens: c, capas: emOrdemDeSorteio(capas) }
   })
   const dados = carga.fase === 'ok' ? carga.dados : null
+  const capa = useCapaDoInicio(dados?.capas ?? null)
   const [guardadas] = useState(lerContagens)
   const totais = dados?.contagens ?? (carga.fase === 'carregando' ? guardadas : null)
   const valor = (n: number | undefined) => (n === undefined ? '—' : numeroPtBr(n))
 
   return (
     <div className="inicio">
-      {dados?.capa?.item ? (
+      {capa ? (
         // a capa leva à peça que ela mostra (pedido do usuário de 19/12/2026)
-        <Link className="inicio-capa inicio-capa-link" to={`/item/${encodeURIComponent(dados.capa.item)}`} aria-label="Abrir a peça da imagem">
-          <ImagemDeCapa caminho={dados.capa.miniatura} />
+        <Link className="inicio-capa inicio-capa-link" to={`/item/${encodeURIComponent(capa.item)}`} aria-label="Abrir a peça da imagem">
+          {capa.imagem.tipo === 'usuario' ? <ImagemDeCapaDoUsuario id={capa.imagem.id} /> : <ImagemDeCapa caminho={capa.imagem.caminho} />}
         </Link>
       ) : (
-        <div className="inicio-capa" aria-hidden="true">
-          <ImagemDeCapa caminho={dados?.capa?.miniatura ?? null} />
-        </div>
+        <div className="inicio-capa" aria-hidden="true" />
       )}
 
       {!computador && (

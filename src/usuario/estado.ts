@@ -89,7 +89,17 @@ export function assinarEstado(avisar: () => void): () => void {
  * Funde a base guardada com todos os eventos do IndexedDB e publica, salvo se uma carga iniciada depois
  * desta já publicou (então devolve o estado atual). Se a leitura falha, rejeita e o estado publicado não muda.
  */
-export async function carregarEstado(): Promise<Estado> {
+export function carregarEstado(): Promise<Estado> {
+  const carga = carregar()
+  emCurso = carga
+  return carga
+}
+let emCurso: Promise<Estado> | null = null
+
+/** O estado depois da primeira carga deste aparelho, para quem o lê uma vez só: a carga em curso serve, sem fundir tudo de novo. */
+export const estadoCarregado = (): Promise<Estado> => (ultimaPublicada > 0 ? Promise.resolve(estado) : (emCurso ?? carregarEstado()))
+
+async function carregar(): Promise<Estado> {
   obterCanal()
   const minha = ++geracao
   const durante: Evento[] = []
