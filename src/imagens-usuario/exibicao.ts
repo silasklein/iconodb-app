@@ -119,3 +119,7 @@ export function useEsteAparelho(): string | null {
   }, [vez])
   return id
 }
+
+/** O livro da imagem e o crédito dela; o crédito que já começa pelo livro («Keel 1972, fig. 41 · desenho de …») não o repete. */
+export const comAFonte = (fonte: string | null | undefined, credito: string | null | undefined): string =>
+  (fonte && credito && (credito === fonte || credito.startsWith(`${fonte} · `)) ? [credito] : [fonte, credito]).filter(Boolean).join(' · ')

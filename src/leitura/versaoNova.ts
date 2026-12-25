@@ -13,8 +13,8 @@ import { temTabela } from '../banco/consultas/base'
 
 /** O que cada obra é, para os textos do sinal: «No artigo», «Na tese», «No livro». */
 export type NomeDaObra = 'artigo' | 'tese' | 'livro' | 'edicaoInglesa'
-export const NA_OBRA: Record<NomeDaObra, string> = { artigo: 'no artigo', tese: 'na tese', livro: 'no livro', edicaoInglesa: 'na edição inglesa' }
-export const A_OBRA: Record<NomeDaObra, string> = { artigo: 'o artigo', tese: 'a tese', livro: 'o livro', edicaoInglesa: 'a edição inglesa' }
+export const NA_OBRA: Record<NomeDaObra, string> = { artigo: 'no artigo', tese: 'na tese', livro: 'no livro', edicaoInglesa: 'na tradução inglesa' }
+export const A_OBRA: Record<NomeDaObra, string> = { artigo: 'o artigo', tese: 'a tese', livro: 'o livro', edicaoInglesa: 'a tradução inglesa' }
 
 export interface DiferencaDoArtigo {
   /** «2021b»: a obra que diz de outro modo. */

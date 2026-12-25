@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { useAtalhos } from '../app/useAtalhos'
 import type { Regiao } from '../banco/tipos'
 import { nomeDaVista, vistaDaImagemCssl } from '../cssl/integracao'
-import { creditoDaImagem, type ImagemExibida } from '../imagens-usuario/exibicao'
+import { comAFonte, creditoDaImagem, type ImagemExibida } from '../imagens-usuario/exibicao'
 import { consumirPedidoDeFoco } from '../imagem/estado'
 import { DesenhoDeRegiao } from '../imagem/DesenhoDeRegiao'
 import { desfazer, fechar, novaEdicao, type Edicao, type PontoRelativo } from '../imagem/desenhar'
@@ -356,7 +356,7 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
       {!atual.skc && !daCssl && (atual.credito || fonteDaImagem?.(atual.itemId, atual.id)) && (
         // a legenda traduzida (KAM) no lugar da impressa, que fica no title
         <p className="imagem-item-credito" title={atual.creditoPt && atual.credito ? atual.credito : undefined}>
-          {[fonteDaImagem?.(atual.itemId, atual.id), atual.creditoPt ?? atual.credito].filter(Boolean).join(' · ')}
+          {comAFonte(fonteDaImagem?.(atual.itemId, atual.id), atual.creditoPt ?? atual.credito)}
         </p>
       )}
     </div>
