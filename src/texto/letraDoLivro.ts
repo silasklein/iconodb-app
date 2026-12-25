@@ -11,6 +11,8 @@ import type { TrechoEmItalico } from './italico'
 export interface LetraDoLivro {
   pt: readonly TrechoEmItalico[]
   original: readonly TrechoEmItalico[]
+  /** O itálico da tradução inglesa (os artigos do usuário; src/leitura/inglesDoUsuario.ts). */
+  en?: readonly TrechoEmItalico[]
   /** O parágrafo é uma citação recuada no artigo (a letra «c» no trecho inteiro; as publicações do usuário, 24/12/2026). */
   recuada?: true
 }

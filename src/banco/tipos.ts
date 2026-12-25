@@ -969,6 +969,8 @@ export interface SecaoDetalhe {
   tituloDaSecao: string | null
   /** 'apendice': o sítio do Anhang. */
   rotulo: 'secao' | 'apendice'
+  /** O título da seção em inglês, no artigo do usuário que tem tradução inglesa. */
+  tituloEmIngles?: string
   /** O caminho de títulos impresso, sem a sigla, do capítulo à seção. */
   caminho: string[]
   /** Os grupos da autora da seção (o capítulo e a subcoleção), em português, para a trilha. */

@@ -11,6 +11,7 @@ import { ehListaDeLiteratura, type ObraDaLista } from '../leitura/listaDeLiterat
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
 import { linguaDaObra } from './linguas'
 import { diferencasDe, paralelosDaSecao, versaoDaSecao } from '../leitura/versaoNova'
+import { inglesDosTrechos, tituloEmIngles } from '../leitura/inglesDoUsuario'
 import { letrasDosTrechos } from '../texto/letraDoLivro'
 import {
   apelidosDosItens,
@@ -1527,7 +1528,9 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
   const doCaminho: string[] = []
   for (let g = p.grupo; g; g = ordem.grupos.get(g)?.paiId ?? null) doCaminho.push(g)
   const primeiraDe = (g: string) => !ordem.passos.slice(0, i).some((q) => q.tipo === 'texto' && dentroDoGrupo(ordem, q.grupo, g))
-  const [diferencas, versao, paralelos] = await Promise.all([
+  const [ingles, emIngles, diferencas, versao, paralelos] = await Promise.all([
+    inglesDosTrechos(esq, p.trechos),
+    tituloEmIngles(esq, p.grupo),
     diferencasDe(esq, [...p.trechos, ...(p.grupo ? [p.grupo] : [])]),
     // a 1ª seção do capítulo: a de antes é de outro capítulo
     versaoDaSecao(esq, doCaminho, p.trechos, primeiraDe),
@@ -1538,6 +1541,8 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     const letra = letras.get(t.id)
     const difs = diferencas.get(t.id)
     const obras = citadas.flatMap((c) => (s(c.passage_id) === t.id ? [{ bruto: s(c.raw)!, bibId: s(c.bib_entry_id)! }] : []))
+    const en = ingles.get(t.id)
+    if (en) return { ...t, ingles: en.texto, letra: { ...(letra ?? { pt: [], original: [] }), en: en.italico }, ...(obras.length > 0 ? { obras } : {}), ...(difs ? { diferencas: difs } : {}) }
     return letra || obras.length > 0 || difs ? { ...t, ...(letra ? { letra } : {}), ...(obras.length > 0 ? { obras } : {}), ...(difs ? { diferencas: difs } : {}) } : t
   })
   const kindDe = new Map(kinds.map((l) => [s(l.id)!, s(l.kind)]))
@@ -1590,6 +1595,7 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     rota: rotaDoTrecho(ordem.sigla, p.chave),
     anterior,
     seguinte,
+    ...(ingles.size > 0 && emIngles ? { tituloEmIngles: emIngles } : {}),
     ...(versao ? { versao } : {}),
     ...(paralelos.length > 0 ? { paralelos } : {}),
     ...(p.grupo && diferencas.has(p.grupo) ? { diferencasDoTitulo: diferencas.get(p.grupo)! } : {}),

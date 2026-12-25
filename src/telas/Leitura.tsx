@@ -223,10 +223,11 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
     ultimaAba = l
     setAbaAgora(l)
   }
-  const mudarAberta = (aberta: boolean) => {
-    setAbertas({ de: aberta })
-    gravarColunasDaLeitura({ de: aberta })
-    if (!aberta) mostrarCorrigido(false)
+  const mudarAberta = (l: 'de' | 'en', aberta: boolean) => {
+    const novas = { ...abertas, [l]: aberta }
+    setAbertas(novas)
+    gravarColunasDaLeitura(novas)
+    if (l === 'de' && !aberta) mostrarCorrigido(false)
   }
   const raiz = useRef<HTMLDivElement>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
@@ -267,8 +268,11 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
 
   // o artigo do usuário escrito em português é o original: uma coluna só, sem abas nem trilho
   const soPortugues = p.lingua === 'pt'
-  const atual: Lingua = aba === 'de' && !soPortugues ? 'de' : 'pt'
-  const visiveis: Lingua[] = soPortugues ? ['pt'] : computador ? (abertas.de ? ['de', 'pt'] : ['pt']) : [atual]
+  // salvo o que tem tradução inglesa: o português e, ao lado (ou na outra aba), o inglês
+  const comIngles = soPortugues && [...(p.secao?.trechos ?? []), ...(p.secao?.notas ?? [])].some((t) => t.ingles !== null)
+  const enAberto = comIngles && computador && abertas.en === true
+  const atual: Lingua = aba === 'de' && !soPortugues ? 'de' : aba === 'en' && comIngles ? 'en' : 'pt'
+  const visiveis: Lingua[] = !computador ? [atual] : soPortugues ? (enAberto ? ['pt', 'en'] : ['pt']) : abertas.de ? ['de', 'pt'] : ['pt']
   // as linhas da grade: o cabeçalho e uma por linha do passo, mais uma sob cada legenda com mapa (§ 9) e uma antes de cada linha
   // onde começa uma parte (os títulos dela; q6); na seção do livro em capítulos, as dela (`linhasDaSecao`)
   const linhas = p.secao
@@ -355,10 +359,11 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
           p.figuras.length > 0 && <FigurasCitadas figuras={p.figuras} limite={limite} />
         )}
 
-        {!computador && !soPortugues && <AbasDasLinguas linguas={['pt', 'de']} atual={atual} aoEscolher={setAba} id={idAba} original={p.lingua} />}
+        {!computador && (!soPortugues || comIngles) && <AbasDasLinguas linguas={comIngles ? ['pt', 'en'] : ['pt', 'de']} atual={atual} aoEscolher={setAba} id={idAba} original={p.lingua} />}
 
-        <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de && !soPortugues} enAberto={false} classe={soPortugues ? 'ler-linguas ler-so-pt' : 'ler-linguas'} id={idAba} atual={atual}>
-          {computador && !abertas.de && !soPortugues && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta(true)} original={p.lingua} />}
+        <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de && !soPortugues} enAberto={enAberto} classe={soPortugues ? `ler-linguas ler-so-pt${comIngles ? ' ler-com-ingles' : ''}` : 'ler-linguas'} id={idAba} atual={atual}>
+          {computador && !abertas.de && !soPortugues && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta('de', true)} original={p.lingua} />}
+          {computador && comIngles && !enAberto && <Trilho lingua="en" fonte="tradução" linhas={linhas} aoAbrir={() => mudarAberta('en', true)} />}
           {visiveis.map((l) =>
             p.secao ? (
               <ColunaDaSecao
@@ -368,14 +373,14 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
                 secao={p.secao}
                 computador={computador}
                 linhas={linhas}
-                aoFechar={l === 'de' ? () => mudarAberta(false) : undefined}
+                aoFechar={l === 'pt' ? undefined : () => mudarAberta(l, false)}
                 corrigido={l === 'de' && corrigido}
                 aoMostrarCorrigido={mostrarCorrigido}
                 cartao={cartao}
-                hipoteses={l === 'de' || soPortugues ? hipoteses : null}
+                hipoteses={l === 'de' || (soPortugues && l === 'pt') ? hipoteses : null}
               />
             ) : (
-              <Coluna key={l} lingua={l} p={p} computador={computador} linhas={linhas} aoFechar={l === 'de' ? () => mudarAberta(false) : undefined} />
+              <Coluna key={l} lingua={l} p={p} computador={computador} linhas={linhas} aoFechar={l === 'de' ? () => mudarAberta('de', false) : undefined} />
             ),
           )}
           {/* No computador, o mapa de cada legenda na linha da grade logo abaixo dela, na largura das colunas (§ 9); as colunas
@@ -644,7 +649,9 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   const quantas = lingua === 'de' ? todos.reduce((n, t) => n + correcoesDe(t, 'de').length, 0) : 0
   const paginas = paginasDaSecao(secao.paginas)
   const fonte =
-    lingua === 'de'
+    lingua === 'en'
+      ? 'tradução automática'
+      : lingua === 'de'
       ? `${obraComAno(p)}${paginas ? `, ${paginas}` : ''}`
       : p.lingua === 'pt'
         ? ['original', paginas].filter(Boolean).join(', ')
@@ -692,8 +699,9 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
               <b lang="pt-BR">{nomeDaColuna(lingua, p.lingua)}</b>
               <small lang="pt-BR">{fonte}</small>
             </span>
-            {computador && aoFechar && <IconButton icon="fechar" label={`Fechar ${comArtigo(p.lingua)}`} size={18} onClick={aoFechar} />}
+            {computador && aoFechar && <IconButton icon="fechar" label={`Fechar ${comArtigo(lingua === 'en' ? 'en' : p.lingua)}`} size={18} onClick={aoFechar} />}
           </div>
+          {lingua === 'en' && secao.tituloEmIngles && <p className="ler-titulo-ingles">{secao.tituloEmIngles}</p>}
           {quantas > 0 && (
             <button type="button" role="switch" aria-checked={corrigido} className="paragrafo-chave" lang="pt-BR" onClick={() => aoMostrarCorrigido(!corrigido)}>
               <span className="paragrafo-chave-trilho" aria-hidden="true" />
