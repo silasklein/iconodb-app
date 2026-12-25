@@ -605,13 +605,16 @@ const linhasDaSecao = (s: SecaoDetalhe) => 1 + paragrafosDaLeitura(s.trechos).le
 /** O rótulo da legenda de uma Abb. na seção. */
 const ROTULO_DA_LEGENDA = 'Legenda'
 
+const romano = (n: number): string => 'X'.repeat(Math.floor(n / 10)) + ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][n % 10]!
+
 /** «Legenda»; no Keel, a figura de que ela é («Fig. 9»), que leva à peça: a legenda impressa não repete o número. */
 function RotuloDaLegenda({ t, referencias }: { t: TrechoDoParagrafo; referencias: readonly ReferenciaDaSecao[] }) {
-  const figura = /^PA-KEEL-\d+-f(\d+[a-z]?)-cap-/.exec(t.id)?.[1]
-  const peca = figura && referencias.find((r) => r.apelidos.some((a) => a.endsWith(`fig. ${figura}`)))
+  const [, figura, prancha, letra = ''] = /^PA-KEEL-\d+-(?:f(\d+[a-z]?)|T(\d+)([a-z]?))-cap-/.exec(t.id) ?? []
+  const rotulo = figura ? `Fig. ${figura}` : prancha ? `Taf. ${romano(Number(prancha))}${letra.toUpperCase()}` : null
+  const peca = rotulo && referencias.find((r) => r.apelidos.some((a) => a.toLowerCase().endsWith(`, ${rotulo.toLowerCase()}`)))
   return (
     <span className="ler-rotulo" lang="pt-BR">
-      {peca ? <LinkComOrigem to={`/item/${encodeURIComponent(peca.objeto)}`}>Fig. {figura}</LinkComOrigem> : figura ? `Fig. ${figura}` : ROTULO_DA_LEGENDA}
+      {peca ? <LinkComOrigem to={`/item/${encodeURIComponent(peca.objeto)}`}>{rotulo}</LinkComOrigem> : (rotulo ?? ROTULO_DA_LEGENDA)}
     </span>
   )
 }
