@@ -957,7 +957,9 @@ async function extrasDoPasso(ordem: OrdemDaObra, p: PassoDaLeitura, corpo: Corpo
   if (caminhoDaSecao && secao) {
     const ultimo = caminhoDaSecao.length - 1
     // o sítio do Anhang já está no título do passo («Anhang · Tell X»)
-    if (secao.tituloDaSecao && secao.rotulo !== 'apendice') extras.subtitulo = tituloDe(caminhoDaSecao, ultimo)
+    // o capítulo sem número é o próprio título impresso («Farbbilder auf dem Umschlag»): embaixo, o português
+    const soOTitulo = ultimo === 0 && secao.titulo === caminhoDaSecao[0]
+    if ((secao.tituloDaSecao || soOTitulo) && secao.rotulo !== 'apendice') extras.subtitulo = tituloDe(caminhoDaSecao, ultimo)
     if (ultimo > 0) extras.conjunto = tituloDe(caminhoDaSecao, ultimo - 1)
   }
   if (itemDaEntrada && p.tipo === 'entrada') {
@@ -1488,10 +1490,10 @@ export async function referenciasDasLeituras(leituras: readonly { publicacao: st
   return saida
 }
 
-/** A leitura cujas citações abrem a obra: a dos artigos do usuário, no português dele ou na tradução do que ele publicou em inglês. */
-export const comObrasCitadas = (l: { publicacao: string; lingua?: string }): boolean => l.lingua === 'pt' || l.publicacao === PUBLICACOES_SKC
+/** A leitura cujas citações abrem a obra: a dos artigos do usuário, no português dele ou na tradução do que ele publicou em inglês, e a do Keel, que cita pelo título. */
+export const comObrasCitadas = (l: { publicacao: string; lingua?: string }): boolean => l.lingua === 'pt' || l.publicacao === PUBLICACOES_SKC || FIGURAS_MARCADAS.has(l.publicacao)
 
-/** As obras que as leituras citam, por trecho, para a página da peça (os artigos do usuário: «(STAUBLI, 2009)»). */
+/** As obras que as leituras citam, por trecho, para a página da peça (os artigos do usuário, «(Staubli 2009)»; o Keel, «Frankfort CS 132»). */
 export async function obrasDasLeituras(leituras: readonly { publicacao: string; passagemId: string; lingua?: string }[]): Promise<Map<string, ObraDaLista[]>> {
   const saida = new Map<string, ObraDaLista[]>()
   const dosArtigos = leituras.filter(comObrasCitadas)

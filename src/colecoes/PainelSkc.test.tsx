@@ -30,15 +30,12 @@ afterEach(() => instalarMatchMedia(375))
 
 // Os testes compartilham a camada do usuário do arquivo: o primeiro vê tudo vazio.
 describe('a aba SKC das Coleções: meus objetos e minhas coleções', () => {
-  it('vazia: "Meus objetos" com o cartão "Novo objeto" e o estado vazio, e "Minhas coleções" que diz como criar a primeira', async () => {
+  it('vazia: "Meus objetos" com o «+» e o estado vazio, e "Minhas coleções" que diz como criar a primeira', async () => {
     abrir()
     const objetos = regiao('Meus objetos')
     expect(within(objetos).getByRole('heading', { level: 2, name: 'Meus objetos' })).toBeInTheDocument()
-    expect(within(objetos).getByText('0 · SKC')).toBeInTheDocument()
-    expect(within(objetos).getByText(/Nenhum objeto SKC ainda/)).toBeInTheDocument()
-    const novo = within(objetos).getByRole('link', { name: /Novo objeto/ })
-    expect(novo).toHaveAttribute('href', '/objeto/novo')
-    expect(novo).toHaveTextContent('de artigo, relatório ou achado')
+    expect(within(objetos).getByText('Nenhum objeto ainda.')).toBeInTheDocument()
+    expect(within(objetos).getByRole('link', { name: 'Novo objeto' })).toHaveAttribute('href', '#/objeto/novo')
     const colecoes = regiao('Minhas coleções')
     expect(within(colecoes).getByRole('heading', { level: 2, name: 'Minhas coleções' })).toBeInTheDocument()
     expect(within(colecoes).getByText(/Nenhuma coleção ainda/)).toBeInTheDocument()
@@ -117,9 +114,9 @@ describe('a aba SKC das Coleções: meus objetos e minhas coleções', () => {
     expect(cartao).toHaveTextContent('Cabeça de maça')
     expect(within(objetos).getByRole('link', { name: /BA00125/ })).toBeInTheDocument()
     expect(within(objetos).queryByRole('link', { name: /BI00049/ })).toBeNull()
-    expect(within(objetos).getByText('2 · SKC')).toBeInTheDocument()
-    expect(within(objetos).queryByText(/Nenhum objeto SKC ainda/)).toBeNull()
-    // o cartão "Novo objeto" continua ali, antes dos objetos
+    expect(within(objetos).getByRole('heading', { level: 2, name: 'Meus objetos 2' })).toBeInTheDocument()
+    expect(within(objetos).queryByText(/Nenhum objeto ainda/)).toBeNull()
+    // o «+» continua ali, antes dos objetos
     const novo = within(objetos).getByRole('link', { name: /Novo objeto/ })
     expect(novo.compareDocumentPosition(cartao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -153,10 +150,10 @@ describe('a aba SKC das Coleções: meus objetos e minhas coleções', () => {
     expect(screen.queryByRole('region', { name: 'Minhas coleções' })).toBeNull()
   })
 
-  it('no computador a mesma aba, com o cartão "Novo objeto" ao lado dos objetos', async () => {
+  it('no computador a mesma aba, com o «+» no título dos objetos', async () => {
     instalarMatchMedia(1280)
     abrir()
-    expect(within(regiao('Meus objetos')).getByRole('link', { name: /Novo objeto/ })).toHaveAttribute('href', '/objeto/novo')
+    expect(within(regiao('Meus objetos')).getByRole('link', { name: /Novo objeto/ })).toHaveAttribute('href', '#/objeto/novo')
     expect(within(regiao('Minhas coleções')).getByRole('button', { name: 'Criar coleção' })).toBeInTheDocument()
   })
 })

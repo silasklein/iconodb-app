@@ -302,7 +302,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
             </div>
             {/* o título da seção abaixo do título do passo (decisão 110, q1 A) */}
             {/* «2026a · Resumo» já diz o título da seção: não se repete embaixo */}
-            {p.subtitulo && !p.titulo.endsWith(` · ${p.subtitulo.texto}`) && (
+            {p.subtitulo && p.titulo !== p.subtitulo.texto && !p.titulo.endsWith(` · ${p.subtitulo.texto}`) && (
               <p className="ler-subtitulo" lang={p.subtitulo.lang}>
                 {semONumero(p.titulo, p.subtitulo.texto)}
                 {p.secao?.diferencasDoTitulo && <SinalDaDiferenca diferencas={p.secao.diferencasDoTitulo} chave="titulo" lingua="pt" cartao={cartao} />}

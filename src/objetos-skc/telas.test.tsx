@@ -585,7 +585,7 @@ describe('Meus objetos, Revisão e Menu', () => {
     // Decisão 38: o SKC, Nr. pequeno sob o número (o rascunho não tem).
     expect(within(secao).getAllByText('SKC: 1')).toHaveLength(1)
     expect(secao).toHaveTextContent(/sem número/i)
-    expect(within(secao).getByRole('link', { name: /Novo objeto/ })).toHaveAttribute('href', '/objeto/novo')
+    expect(within(secao).getByRole('link', { name: /Novo objeto/ })).toHaveAttribute('href', '#/objeto/novo')
   })
 
   it('revisão 3: um registro OB-pipeline-… que só recebeu a testemunha (o criar do pipeline ainda não chegou) não aparece em Meus objetos nem na Revisão', async () => {

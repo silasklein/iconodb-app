@@ -62,8 +62,10 @@ describe('o livro em capítulos nas Coleções (Tarefa 24a da Nunn)', () => {
       expect(within(anhang).getByText(/^pp\. 208–209$/)).toBeInTheDocument()
       expect(screen.queryByRole('heading', { level: 2, name: /Período persa/ })).toBeNull()
       expect(await screen.findByRole('link', { name: 'Ler o livro' })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2-txt-1'))
-      // o Apêndice não tem figura: «§» no lugar da miniatura
-      expect(anhang.querySelector('.obra-grupo-sem-figura')).toHaveTextContent('§')
+      // o Apêndice não tem figura: uma linha só, sem o quadro do desenho (25/12/2026)
+      expect(anhang.querySelector('.obra-grupo-capa')).toBeNull()
+      expect(anhang.closest('.obra-textos')).not.toBeNull()
+      expect(cap3.querySelector('.obra-grupo-capa')).not.toBeNull()
     })
 
     it('o capítulo (tela 5b): «TESTEN · Capítulo 3», a linha, «Ler o capítulo», as seções e, abaixo do cabeçalho do catálogo, os blocos', async () => {

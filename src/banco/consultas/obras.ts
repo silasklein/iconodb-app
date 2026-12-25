@@ -10,6 +10,20 @@ import { numerosDosItens, resumosDosItens } from './resumos'
 
 export const primeiraCitacao = (c: Record<string, string[]>) => Object.values(c).flat()[0] ?? null
 const todasAsCitacoes = (c: Record<string, string[]>) => [...new Set(Object.values(c).flat())]
+/**
+ * O nome curto da obra: o da primeira citação. O Keel cita pelas primeiras palavras do título («Yadin, Solomon’s City Wall»): aí valem o autor e o ano,
+ * como nas outras obras («Yadin 1958», «Blackman e Apted 1914–1953», «Nelson et al. 1930»).
+ */
+export function curtaDaObra(citadaComo: Record<string, string[]>, csl: Record<string, unknown> | null): string | null {
+  const primeira = primeiraCitacao(citadaComo)
+  if (primeira === null || !/, /.test(primeira) || /\d{4}/.test(primeira)) return primeira
+  const pessoas = (['author', 'editor'] as const).map((k) => csl?.[k]).find((x): x is { family?: string; literal?: string }[] => Array.isArray(x) && x.length > 0) ?? []
+  const nomes = pessoas.flatMap((p) => p.family ?? [])
+  const anos = ((csl?.issued as { 'date-parts'?: unknown[][] } | undefined)?.['date-parts'] ?? []).flatMap((d) => (typeof d[0] === 'number' ? [d[0]] : []))
+  if (nomes.length === 0 || anos.length === 0) return primeira
+  const quem = nomes.length > 3 || pessoas.some((p) => p.literal === 'et al.') ? `${nomes[0]} et al.` : nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0]
+  return `${quem} ${anos.join('–')}`
+}
 export const tituloDoCsl = (csl: Record<string, unknown> | null) => (csl && typeof csl.title === 'string' ? csl.title : null)
 
 const SQL_REFS = (esq: string) => `SELECT bib_entry_id, item_id FROM ${esq}.bib_ref WHERE bib_entry_id IS NOT NULL AND item_id IS NOT NULL`
@@ -47,7 +61,7 @@ export async function obras(): Promise<ObraResumo[]> {
     .map((l): ObraResumo => {
       const csl = json<Record<string, unknown> | null>(l.csl_json, null)
       const citadaComo = citadaComoDe(l.short_cites)
-      return { id: s(l.id)!, curta: primeiraCitacao(citadaComo), titulo: tituloDoCsl(csl), origem: s(l.origin), objetos: n(l.objetos) ?? 0, curtas: todasAsCitacoes(citadaComo), csl }
+      return { id: s(l.id)!, curta: curtaDaObra(citadaComo, csl), titulo: tituloDoCsl(csl), origem: s(l.origin), objetos: n(l.objetos) ?? 0, curtas: todasAsCitacoes(citadaComo), csl }
     })
     .sort((x, y) => (x.curta ?? x.id).localeCompare(y.curta ?? y.id, 'pt'))
 }
@@ -91,7 +105,7 @@ export async function obra(bibId: string): Promise<Obra | null> {
   ]
   return {
     id: s(l.id)!,
-    curta: primeiraCitacao(citadaComo),
+    curta: curtaDaObra(citadaComo, csl),
     titulo: tituloDoCsl(csl),
     chicago: s(l.chicago),
     chicagoHtml: s(l.chicago_html),

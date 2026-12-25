@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { Link } from 'react-router'
 import { resumoDosCapitulos, type ResumoNoCapitulo } from '../banco/leitura'
 import type { AbbildungDoGrupo, GrupoDetalhe, SubcolecaoResumo } from '../banco/tipos'
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, rotuloDoLivro } from '../leitura/rotulos'
 import { Icon } from '../ui/Icon'
 import { numeroPtBr } from '../ui/numero'
 import { numeroComoImpresso, rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
@@ -29,6 +29,8 @@ export const textoDasPaginas = (p: NonNullable<ResumoNoCapitulo['paginas']>) => 
 
 /** Todas as peças do grupo (o catálogo e as figuras). */
 export const pecasDe = (r: ResumoNoCapitulo) => r.catalogo + r.figuras
+/** As peças do capítulo: no Keel, os objetos, como na lista delas (a mesma peça pode estar em duas figuras, e a planta e o mapa não são peças). */
+export const pecasDoCapitulo = (g: { publicacao: string; objetos: number }, r: ResumoNoCapitulo) => (FIGURAS_MARCADAS.has(g.publicacao) && g.objetos > 0 ? g.objetos : pecasDe(r))
 
 /**
  * A linha do capítulo na aba da obra e no alto da página dele: com catálogo, «41 peças · 3 seções · catálogo Gl. 1–40»; o
@@ -79,7 +81,7 @@ export function rotuloDaSubcolecaoNoLivro(sigla: string, numeroDoCapitulo: strin
 /** O grupo de cima é um livro inteiro do usuário, com capítulos que têm as suas seções («2025b. O código devorado»)? */
 export const ehLivro = (g: Pick<GrupoDetalhe, 'emCapitulos' | 'subcolecoes'>): boolean => !!g.emCapitulos && g.subcolecoes.some((s) => s.texto)
 
-/** A linha de uma publicação do usuário: «72 peças · 12 capítulos · pp. 13–416» (o número de figura não é um catálogo). */
+/** A linha de uma publicação do usuário, e a de um capítulo do Keel: «72 peças · 12 capítulos · pp. 13–416» (o número de figura não é um catálogo). */
 export const textoDaPublicacao = (g: Pick<GrupoDetalhe, 'objetos' | 'emCapitulos' | 'subcolecoes'>, r: ResumoNoCapitulo): string =>
   [
     g.objetos > 0 ? textoDePecas(g.objetos) : null,

@@ -24,7 +24,7 @@ import {
 import { citadaComoDe } from './glossario'
 import { rotuloDoGrupoDaLinha, SQL_COLUNAS_DA_SUBCOLECAO } from './grupos'
 import { membros } from './item'
-import { primeiraCitacao, tituloDoCsl } from './obras'
+import { curtaDaObra, tituloDoCsl } from './obras'
 import { correcoesDosTrechos } from './paragrafos'
 import { numerosDosItens, resumosDosItens } from './resumos'
 
@@ -113,7 +113,7 @@ export async function alvosDoPacote(refs: readonly string[]): Promise<Map<string
   for (const l of verbetesL) achados.set(s(l.id)!, { ref: s(l.id)!, tipo: 'verbete', rotulo: s(l.rotulo)!, codigo: null })
   for (const l of obrasL) {
     const csl = json<Record<string, unknown> | null>(l.csl_json, null)
-    const rotulo = primeiraCitacao(citadaComoDe(l.short_cites)) ?? tituloDoCsl(csl) ?? s(l.id)!
+    const rotulo = curtaDaObra(citadaComoDe(l.short_cites), csl) ?? tituloDoCsl(csl) ?? s(l.id)!
     achados.set(s(l.id)!, { ref: s(l.id)!, tipo: 'obra', rotulo, codigo: null })
   }
   if (objetosL.length > 0) {

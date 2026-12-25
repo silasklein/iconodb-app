@@ -31,7 +31,7 @@ test('criar uma coleção pela folha do item, pôr outros dois objetos, reordena
   await page.getByRole('button', { name: 'Abrir o app' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })).toBeVisible()
 
-  // 1. A página SKC, ainda vazia: "Meus objetos" com o cartão "Novo objeto" e "Minhas coleções" com o estado vazio.
+  // 1. A página SKC, ainda vazia: "Meus objetos" com o «+» («Novo objeto») e "Minhas coleções" com o estado vazio.
   await page.goto('#/colecoes?obra=SKC')
   await expect(page.getByRole('region', { name: 'Meus objetos' }).getByRole('link', { name: /Novo objeto/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Minhas coleções' }).getByText(/Nenhuma coleção ainda/)).toBeVisible()
