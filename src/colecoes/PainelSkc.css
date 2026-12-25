@@ -11,38 +11,14 @@
 .painel-skc-secao + .painel-skc-secao {
   padding-top: 8px;
 }
+.painel-skc-titulo-com-acao {
+  align-items: center;
+}
 .painel-skc-grade {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin-top: 8px;
-}
-.painel-skc-novo {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  min-height: 120px;
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px dashed var(--texto);
-  color: inherit;
-  text-decoration: none;
-}
-.painel-skc-novo-titulo {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-}
-.painel-skc-novo-apoio {
-  display: block;
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--secundario);
-}
-.painel-skc-novo:hover .painel-skc-novo-titulo {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .painel-skc-colecoes {
   display: flex;
@@ -134,8 +110,5 @@
   .painel-skc-grade {
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     gap: 16px;
-  }
-  .painel-skc-novo {
-    min-height: 150px;
   }
 }

@@ -253,6 +253,31 @@
   padding: 12px;
 }
 
+/* No celular, o desenho baixo e o texto logo abaixo: as seções do capítulo começam na primeira tela. */
+@media (max-width: 767px) {
+  .grupo-alto {
+    min-height: 0;
+  }
+  .grupo-capa {
+    flex: none;
+    height: 172px;
+    min-height: 0;
+    margin-top: 4px;
+  }
+  .grupo-apresentacao {
+    margin-top: 0;
+    gap: 14px;
+    padding: 18px 24px 22px;
+  }
+  .grupo-titulo h1 {
+    font-size: 30px;
+  }
+  .grupo-filete,
+  .grupo-descer {
+    display: none;
+  }
+}
+
 /* Computador: texto à esquerda, capa à direita, grade larga. A trilha substitui o Voltar. */
 @media (min-width: 768px) {
   .grupo {

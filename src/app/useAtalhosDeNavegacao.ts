@@ -26,7 +26,7 @@ export function useAtalhosDeNavegacao(): void {
 }
 
 /** As linhas que as teclas J e K (e as setas) percorrem: cartões de objeto, linhas das listas e grupos das coleções. */
-export const LINHAS_DA_LISTA = '.cartao-objeto, .lista-linha, .colecoes-grupo'
+export const LINHAS_DA_LISTA = '.cartao-objeto, .lista-linha, .colecoes-grupo, .obra-grupo'
 
 /** Move o foco ao item seguinte (+1) ou anterior (-1) da lista ou da grade. Sem item para ir, não toma a tecla. */
 function mover(passo: 1 | -1, soComFoco: boolean): void | false {

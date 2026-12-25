@@ -5,7 +5,7 @@ import { grupo, type GrupoDetalhe, type ObjetoResumo, type SubcolecaoResumo, typ
 import { passoDoGrupo } from '../banco/leitura'
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
 import { OutraVersao } from '../leitura/OutraVersao'
-import { PUBLICACOES_SKC } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, PUBLICACOES_SKC } from '../leitura/rotulos'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
@@ -273,7 +273,7 @@ function LateralDoCapitulo({
       </nav>
       <span className="grupo-dividido-periodo">{rotuloDoCapituloNoLivro(g.publicacao, g.numero)}</span>
       <h1>{tituloDoGrupo(g).texto}</h1>
-      <span className="grupo-dividido-contagem">{!r ? textoDePecas(g.objetos) : g.publicacao === PUBLICACOES_SKC ? textoDaPublicacao(g, r) : textoDoCapitulo(r)}</span>
+      <span className="grupo-dividido-contagem">{!r ? textoDePecas(g.objetos) : g.publicacao === PUBLICACOES_SKC || FIGURAS_MARCADAS.has(g.publicacao) ? textoDaPublicacao(g, r) : textoDoCapitulo(r)}</span>
       <LerNoCapitulo rota={r?.leitura ?? null} rotulo={ehLivro(g) ? 'Ler o livro' : 'Ler o capítulo'} paginas={r?.paginas ?? null} />
       <OutraVersao v={g.versao} paralelos={g.paralelos} sigla={g.publicacao} />
       <nav className={g.subcolecoes.some((s) => s.numero) ? 'grupo-dividido-lista' : 'grupo-dividido-lista lista-sem-numeros'} aria-label="Seções e blocos">

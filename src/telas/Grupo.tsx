@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { PUBLICACOES_SKC } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, PUBLICACOES_SKC } from '../leitura/rotulos'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { estadoDoGrupo, estadoVindoDoPai, type EstadoVindoDoGrupo } from '../app/origem'
 import { grupo, type GrupoDetalhe, type SubcolecaoResumo } from '../banco/consultas'
@@ -23,7 +23,7 @@ import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
 import { caminhoNoGrupo, chaveDaObra, rotuloDaObra, rotuloDaSubcolecao, tituloDoGrupo } from './obras'
 import { LerOsParagrafos, numeroDaSecao, rotuloDaSecaoNaLista, rotuloDoCapitulo, textoDeFiguras, textoDoIntervalo } from './LivroEmParagrafos'
-import { AbbildungenDoGrupo, LerNoCapitulo, detalheDaSubcolecao, capitulosDoLivro, ehLivro, numeroNaLista, partesDaLista, pecasDe, rotuloDoCapituloNoLivro, textoDasPaginas, textoDePecas, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
+import { AbbildungenDoGrupo, LerNoCapitulo, detalheDaSubcolecao, capitulosDoLivro, ehLivro, numeroNaLista, partesDaLista, pecasDe, pecasDoCapitulo, rotuloDoCapituloNoLivro, textoDasPaginas, textoDePecas, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
 import type { ResumoNoCapitulo } from '../banco/leitura'
 import './Grupo.css'
 
@@ -302,9 +302,12 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
   const descer = () => grade.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const catalogo = !!r && r.catalogo > 0
   // as publicações do usuário não têm catálogo: as figuras que elas leem, e as páginas (23/12/2026)
-  const comFaixa = catalogo && g.publicacao !== PUBLICACOES_SKC
+  const comFaixa = catalogo && g.publicacao !== PUBLICACOES_SKC && !FIGURAS_MARCADAS.has(g.publicacao)
   // o Apêndice (os sítios do Anhang) não tem peças: os sítios no lugar delas, e sem a grade vazia
   const sitios = !!r && r.sitios > 0 && pecasDe(r) === 0
+  // o que o capítulo não tem não aparece (nada de «Figuras 0»)
+  const quantas = r && g.publicacao !== PUBLICACOES_SKC ? (catalogo ? pecasDoCapitulo(g, r) : sitios ? r.sitios : r.figuras) : g.objetos
+  const divisoes = ehLivro(g) ? capitulosDoLivro(g) : (r?.secoes ?? g.subcolecoes.length)
   return (
     <div className="grupo">
       <div className="grupo-alto">
@@ -325,14 +328,18 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
             <span className="grupo-filete" aria-hidden="true" />
           </div>
           <dl className="grupo-contagens" role="group" aria-label="O que há no capítulo">
-            <div>
-              <dt>{catalogo || !r ? 'Peças' : sitios ? 'Sítios' : 'Figuras'}</dt>
-              <dd>{numeroPtBr(r && g.publicacao !== PUBLICACOES_SKC ? (catalogo ? pecasDe(r) : sitios ? r.sitios : r.figuras) : g.objetos)}</dd>
-            </div>
-            <div>
-              <dt>{ehLivro(g) ? 'Capítulos' : 'Seções'}</dt>
-              <dd>{numeroPtBr(ehLivro(g) ? capitulosDoLivro(g) : (r?.secoes ?? g.subcolecoes.length))}</dd>
-            </div>
+            {quantas > 0 && (
+              <div>
+                <dt>{catalogo || !r ? 'Peças' : sitios ? 'Sítios' : 'Figuras'}</dt>
+                <dd>{numeroPtBr(quantas)}</dd>
+              </div>
+            )}
+            {divisoes > 0 && (
+              <div>
+                <dt>{ehLivro(g) ? 'Capítulos' : 'Seções'}</dt>
+                <dd>{numeroPtBr(divisoes)}</dd>
+              </div>
+            )}
             {r && (comFaixa ? r.faixa : r.paginas) && (
               <div>
                 <dt>{comFaixa ? 'Catálogo' : 'Páginas'}</dt>

@@ -147,7 +147,7 @@ test('excluir o objeto SKC: a confirmação no lugar, o aviso, o que some e o qu
   const meus = page.getByRole('region', { name: 'Meus objetos' })
   await expect(meus.getByRole('link', { name: /Novo objeto/ })).toBeVisible()
   await expect(meus).not.toContainText('CA00005')
-  await expect(meus).toContainText('Nenhum objeto SKC ainda')
+  await expect(meus).toContainText('Nenhum objeto ainda')
   await foto(page, 'excluir-objeto-4-meus-objetos', meus)
   const colecoes = page.getByRole('region', { name: 'Minhas coleções' })
   await expect(colecoes.getByRole('link', { name: /Selos de excluir/ })).toContainText('0')

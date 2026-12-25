@@ -4,8 +4,8 @@ import { estadoDoGrupo } from '../app/origem'
 import { primeiraPecaDaCssl, type Grupo } from '../banco/consultas'
 import { obrasDeLeitura } from '../banco/leitura'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
-import { volumeNoLivro } from '../leitura/rotulos'
-import { textoDasPaginas, textoDePecas, pecasDe, useResumoDosCapitulos } from '../telas/LivroEmCapitulos'
+import { livroDaPublicacao, rotuloDoLivro, volumeNoLivro } from '../leitura/rotulos'
+import { pecasDe, pecasDoCapitulo, textoDasPaginas, textoDePecas, useResumoDosCapitulos } from '../telas/LivroEmCapitulos'
 import { textoDoIntervalo } from '../telas/LivroEmParagrafos'
 import { tituloDoGrupo } from '../telas/obras'
 import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
@@ -13,7 +13,7 @@ import { Icon } from '../ui/Icon'
 import { Miniatura } from '../ui/Miniatura'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
-import { caminhoDaObra, type Obra, type ObraNaTela } from './obrasNaTela'
+import { caminhoDaObra, type ObraNaTela } from './obrasNaTela'
 import '../ui/Tooltip.css'
 import '../ui/IconButton.css'
 import './PaginaDaObra.css'
@@ -21,11 +21,14 @@ import './PaginaDaObra.css'
 /**
  * A página de uma obra nas Coleções (o desenho «depois do clique», aprovado em 23/12/2026, 17:44): o desenho da obra, a sigla, o
  * título publicado, os autores e o ano, o livro aberto (ler), os volumes, e os capítulos com uma imagem cada.
+ * No celular o desenho fica ao lado do nome, e o capítulo só de texto é uma linha com as páginas (aprovado em 25/12/2026, 20:23).
  */
-export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; volumes: readonly Obra[]; children: ReactNode }) {
+export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; volumes: readonly ObraNaTela[]; children: ReactNode }) {
   const computador = useBreakpoint() === 'computador'
   const ler = useLerAObra(obra)
   const { ficha } = obra
+  // o volume está no seletor, e o ano, debaixo do nome: «IPIAO», e não «IPIAO I»; «Keel», e não «Keel 1972»
+  const soONome = volumes.length > 1 || (obra.volume !== '' && obra.volume === obra.ano)
   const autores = [ficha?.autores.join('; '), obra.chave === 'CSSL' ? obra.apoio.replace(/^Selos, /, '') : null, obra.ano].filter(Boolean).join(' · ')
   return (
     <div className="obra-pagina">
@@ -40,13 +43,15 @@ export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; vo
           {obra.capa && <Miniatura caminho={obra.capa} alt="" />}
         </div>
         <div className="obra-identidade">
-          <h1>{obra.rotulo}</h1>
+          <div className="obra-nome">
+            <h1>{soONome ? rotuloDoLivro(livroDaPublicacao(obra.sigla)) : obra.rotulo}</h1>
+            {autores && <p className="obra-autores">{autores}</p>}
+          </div>
           {ficha?.titulo && (
             <p className="obra-titulo" lang={ficha.lingua}>
               {semQuebraNosSinais(ficha.titulo)}
             </p>
           )}
-          {autores && <p className="obra-autores">{autores}</p>}
         </div>
         {(ler || volumes.length > 1) && (
           <div className="obra-acoes">
@@ -59,7 +64,8 @@ export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; vo
               <nav className="obra-volumes" aria-label="Volumes">
                 {volumes.map((v) => (
                   <Link key={v.chave} to={caminhoDaObra(v.chave)} replace aria-label={v.rotulo} aria-current={v.chave === obra.chave ? 'page' : undefined}>
-                    {volumeNoLivro(v.sigla, v.volume)}
+                    <span>{volumeNoLivro(v.sigla, v.volume)}</span>
+                    {v.ano && v.ano !== v.volume && <span className="obra-volume-ano">{v.ano}</span>}
                   </Link>
                 ))}
               </nav>
@@ -126,6 +132,18 @@ function porPeriodo(lista: readonly Grupo[]): { periodo: string | null; grupos: 
   return secoes
 }
 
+/** Na ordem do livro, os capítulos seguidos com desenho e os seguidos só de texto: estes são linhas, sem o quadro vazio do desenho. */
+export function emBlocos(grupos: readonly Grupo[]): { comImagem: boolean; grupos: Grupo[] }[] {
+  const blocos: { comImagem: boolean; grupos: Grupo[] }[] = []
+  for (const g of grupos) {
+    const comImagem = g.capa !== null
+    const ultimo = blocos[blocos.length - 1]
+    if (ultimo?.comImagem === comImagem) ultimo.grupos.push(g)
+    else blocos.push({ comImagem, grupos: [g] })
+  }
+  return blocos
+}
+
 /** Os capítulos (ou grupos) da obra, cada um com uma imagem dele; a CSSL, os sítios em linhas (são mais de duzentos). */
 export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
   const computador = useBreakpoint() === 'computador'
@@ -137,7 +155,7 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
   const contagem = (g: Grupo): string => {
     if (g.texto) return g.texto.paginas ? textoDasPaginas(g.texto.paginas) : ''
     const r = resumo.get(g.id)
-    if (r) return pecasDe(r) > 0 ? textoDePecas(pecasDe(r)) : r.paginas ? textoDasPaginas(r.paginas) : ''
+    if (r) return pecasDe(r) > 0 ? textoDePecas(pecasDoCapitulo(g, r)) : r.paginas ? textoDasPaginas(r.paginas) : ''
     if (g.objetos > 0 || !g.paragrafos) return g.emCapitulos ? '' : textoDePecas(g.objetos)
     return textoDoIntervalo(g.paragrafos)
   }
@@ -145,22 +163,24 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
     <section className={cssl ? 'obra-capitulos obra-sitios' : 'obra-capitulos'} aria-label={cssl ? `Sítios de ${obra.rotulo}` : `Capítulos de ${obra.rotulo}`}>
       {porPeriodo(obra.grupos).map((p) => (
         <Fragment key={p.grupos[0]!.id}>
-          {p.periodo !== null && <h2>{p.periodo}</h2>}
-          <div className="obra-grupos">
-            {p.grupos.map((g) => (
-              <Link key={g.id} className="obra-grupo" to={`/grupo/${encodeURIComponent(g.id)}`}>
-                {(!cssl || computador) && (
-                  <span className="obra-grupo-capa" aria-hidden="true">
-                    {g.capa ? <Miniatura caminho={g.capa.miniatura} alt="" /> : <span className="obra-grupo-sem-figura">§</span>}
+          {p.periodo !== null && !(p.grupos.length === 1 && nome(p.grupos[0]!) === p.periodo) && <h2>{p.periodo}</h2>}
+          {emBlocos(p.grupos).map((b) => (
+            <div key={b.grupos[0]!.id} className={b.comImagem ? 'obra-grupos' : 'obra-grupos obra-textos'}>
+              {b.grupos.map((g) => (
+                <Link key={g.id} className="obra-grupo" to={`/grupo/${encodeURIComponent(g.id)}`}>
+                  {b.comImagem && (!cssl || computador) && (
+                    <span className="obra-grupo-capa" aria-hidden="true">
+                      <Miniatura caminho={g.capa!.miniatura} alt="" />
+                    </span>
+                  )}
+                  <span className="obra-grupo-texto">
+                    <span className="obra-grupo-nome">{nome(g)}</span>
+                    <span className="obra-grupo-n">{contagem(g)}</span>
                   </span>
-                )}
-                <span className="obra-grupo-texto">
-                  <span className="obra-grupo-nome">{nome(g)}</span>
-                  <span className="obra-grupo-n">{contagem(g)}</span>
-                </span>
-              </Link>
-            ))}
-          </div>
+                </Link>
+              ))}
+            </div>
+          ))}
         </Fragment>
       ))}
     </section>
