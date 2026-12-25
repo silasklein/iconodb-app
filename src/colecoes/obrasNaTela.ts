@@ -80,7 +80,8 @@ export function livrosDasObras(obras: readonly ObraNaTela[]): ObraNaTela[] {
   }
   return [...livros].map(([livro, volumes]) => {
     const [primeiro] = volumes
-    if (volumes.length === 1) return primeiro!
+    // o volume que é um ano (os livros de Keel) não entra no nome do quadro: «Keel», com o ano embaixo (pedido do usuário, 25/12/2026)
+    if (volumes.length === 1) return /^\d{4}$/.test(primeiro!.volume) ? { ...primeiro!, rotulo: rotuloDoLivro(livro) } : primeiro!
     const anos = [...new Set(volumes.flatMap((v) => (v.ano === null ? [] : [v.ano])))].sort()
     const contas = primeiro!.ficha?.livro
     return {

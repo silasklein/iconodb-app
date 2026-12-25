@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from '../banco/cliente'
-import { grupos } from '../banco/consultas'
+import { grupos, numerosDosItens } from '../banco/consultas'
 import { urlImagem } from '../pacote/imagens'
 import { instalarMatchMedia } from '../test/larguraDeTela'
+import { esquecerMiniaturasDaOrdem } from '../imagens-usuario/ordem'
+import { registrar } from '../usuario/estado'
 import { definirSync, zerarSync } from '../../tests/suporte/syncSimulada'
 import { Inicio } from './Inicio'
 
@@ -120,6 +122,36 @@ describe('Início', () => {
       expect(screen.getByRole('link', { name: 'Abrir a peça da imagem' })).toHaveAttribute('href', `/item/${encodeURIComponent(ultima.item!)}`)
     } finally {
       sorteio.mockRestore()
+    }
+  })
+
+  // pedido do usuário, 25/12/2026: a ordem das imagens que ele escolheu vale também para a capa do Início
+  it('a peça com a ordem das imagens mudada: a capa é a primeira que ele escolheu; se ela é uma foto, sai outra peça', async () => {
+    const capas = (await grupos()).flatMap((g) => (g.capa && g.capa.peca && g.capa.display_mode === 'traco' && g.capa.item ? [g.capa] : []))
+    const numeros = await numerosDosItens(capas.map((c) => c.item!))
+    const da = (item: string) => numeros.get(item)!
+    const ultima = capas[capas.length - 1]!
+    const outra = capas.find((c) => da(c.item!) !== da(ultima.item!))!
+    const src = () => document.querySelector('.inicio-capa img')?.getAttribute('src')
+    const sorteio = vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    try {
+      // a primeira escolhida é outro desenho de traço (aqui, o de outra peça do pacote sintético, que só tem um por peça)
+      await registrar('ordem', da(ultima.item!), 'criar', { imagens: ['IMG-TESTE-0003-1'] })
+      const tela = abrir()
+      await waitFor(() => expect(src()).toBe('blob:imagens/TESTE/TESTE-0003/thumb-1.webp'))
+      expect(screen.getByRole('link', { name: 'Abrir a peça da imagem' })).toHaveAttribute('href', `/item/${encodeURIComponent(ultima.item!)}`)
+      tela.unmount()
+      // uma foto em primeiro lugar: o Início só mostra desenhos (18/12/2026), e a peça fica fora do sorteio
+      await registrar('ordem', da(ultima.item!), 'alterar', { imagens: ['IMG-TESTE-0001-2'] })
+      abrir()
+      await waitFor(() => expect(src()).toBeTruthy())
+      expect(src()).not.toBe('blob:imagens/TESTE/TESTE-0001/thumb-2.webp')
+      expect(screen.getByRole('link', { name: 'Abrir a peça da imagem' })).not.toHaveAttribute('href', `/item/${encodeURIComponent(ultima.item!)}`)
+      expect(outra).toBeTruthy()
+    } finally {
+      sorteio.mockRestore()
+      await registrar('ordem', da(ultima.item!), 'excluir')
+      esquecerMiniaturasDaOrdem()
     }
   })
 

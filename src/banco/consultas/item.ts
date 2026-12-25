@@ -50,6 +50,7 @@ import {
 import { SQL_COLUNAS_DA_SUBCOLECAO } from './grupos'
 import { ALVO_ITEM, hipotesesDaCsslOnde, hipotesesOnde, ordenarHipoteses, porNivel } from './hipoteses'
 import { livrosEmParagrafos } from './paragrafos'
+import { itensDeAgora } from './cssl'
 import { numerosDosItens, SQL_ITEM } from './resumos'
 
 
@@ -76,6 +77,8 @@ export function compararNoLivro(a: ChaveDoNoLivro, b: ChaveDoNoLivro): number {
 export async function membros(numeroOuItem: string): Promise<{ numero: Numero; itens: L[] } | null> {
   // o número unido a outro (o usuário confirmou a mesma peça) abre o que ficou
   numeroOuItem = (await objetosUnidos()).get(numeroOuItem) ?? numeroOuItem
+  // o item que era só da CSSL e que um livro também traz agora
+  numeroOuItem = (await itensDeAgora([numeroOuItem])).get(numeroOuItem)!
   const linhas = await executar<L>(
     `SELECT object_id, item_id FROM main.object_member
      WHERE object_id = $n OR object_id = (SELECT object_id FROM main.object_member WHERE item_id = $n)`,
