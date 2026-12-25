@@ -528,7 +528,7 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
       {semTraducao && <small className="paragrafo-sem-traducao" lang="pt-BR">sem tradução ainda; o original: </small>}
       {antes}
       {/* no texto escrito em português (os artigos do usuário), o itálico é o do artigo, e não o da lista de palavras estrangeiras */}
-      <TextoEmItalico texto={lingua === 'pt' && !semTraducao && original !== 'pt' ? texto : null} doLivro={lingua === 'pt' ? t.letra?.pt : lingua === 'de' ? t.letra?.original : undefined}>
+      <TextoEmItalico texto={lingua === 'pt' && !semTraducao && original !== 'pt' ? texto : null} doLivro={lingua === 'pt' ? t.letra?.pt : lingua === 'de' ? t.letra?.original : t.letra?.en}>
         {temQuadro(texto) ? <TextoComQuadro pecas={pecas.map((peca, i) => [{ ...peca, i }, inicios[i]!] as const)} desenhar={(peca, b) => desenhar(peca, peca.i, b)} /> : pecas.map((peca, i) => desenhar(peca, i))}
       </TextoEmItalico>
     </Tag>

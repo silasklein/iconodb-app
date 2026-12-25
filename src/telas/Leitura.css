@@ -45,6 +45,14 @@
 .ler-titulo-bloco {
   min-width: 0;
 }
+/* o título da seção na coluna do inglês */
+.ler-titulo-ingles {
+  margin: 10px 0 0;
+  font-family: var(--fonte-titulo);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+}
 .ler-subtitulo {
   margin: 2px 0 0;
   font-family: var(--fonte-titulo);
@@ -286,6 +294,17 @@
   }
   .ler-so-pt .paragrafo-coluna-pt {
     grid-column: 1;
+  }
+  /* o artigo em português com tradução inglesa: o inglês à direita, no trilho ou aberto, metade a metade */
+  .paragrafo-linguas.ler-linguas.ler-com-ingles:not(.en-aberto) {
+    grid-template-columns: minmax(0, 760px) 48px;
+  }
+  .paragrafo-linguas.ler-linguas.ler-com-ingles.en-aberto {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ler-com-ingles .paragrafo-coluna-en,
+  .ler-com-ingles .paragrafo-trilho-en {
+    grid-column: 2;
   }
   .ler-mapa-palco {
     height: 460px;
