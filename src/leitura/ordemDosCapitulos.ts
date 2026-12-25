@@ -87,11 +87,13 @@ export const abreviaturaDoCapitulo = (lingua: string): string => (lingua === 'de
  */
 export function tituloDaSecao(localizador: string, caminho: readonly string[], lingua: string = 'de', pagina: number | null = null): string {
   // as publicações do usuário (KLEIN): cada uma é um capítulo, com o ano e a letra («KC2026a.11.5.1» → «2026a · § 11.5.1»); o
-  // resumo pelo nome («KC2026a.resumo» → «2026a · Resumo»); a seção que o artigo não numera («KC2020a.x3»), pela página
+  // resumo e os agradecimentos pelo nome («KC2026a.resumo» → «2026a · Resumo»); a seção que o artigo não numera («KC2020a.x3»), pela página
   const publicacao = /^KC(\d{4}[a-z]?)(?:\.(.+))?$/.exec(localizador)
   if (publicacao) {
     const [, ano, secao = ''] = publicacao
-    const onde = /^\d/.test(secao) ? `§ ${secao}` : (NOME_DA_SECAO[secao] ?? (pagina !== null ? `p. ${pagina}` : ''))
+    // a peça que é uma seção do catálogo da tese de 2019 («KC2019.elJib.5» → «2019 · El-Jîb 5»)
+    const peca = /^([A-Za-z]+)\.(\d.*)$/.exec(secao)
+    const onde = /^\d/.test(secao) ? `§ ${secao}` : (NOME_DA_SECAO[secao] ?? (peca && NOME_DA_PECA[peca[1]!] ? `${NOME_DA_PECA[peca[1]!]} ${peca[2]}` : pagina ? `p. ${pagina}` : ''))
     return [ano, onde].filter(Boolean).join(' · ')
   }
   const [comVolume, ...todas] = localizador.split('.')
@@ -109,8 +111,10 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   return [capitulo, partes, onde].filter(Boolean).join(' · ')
 }
 
-/** As seções que as publicações do usuário têm sem número nem título próprio no localizador. */
-const NOME_DA_SECAO: Readonly<Record<string, string>> = { resumo: 'Resumo', referencias: 'Referências' }
+/** As seções que as publicações do usuário têm sem número: o nome, no lugar da página. */
+const NOME_DA_SECAO: Readonly<Record<string, string>> = { resumo: 'Resumo', referencias: 'Referências', agradecimentos: 'Agradecimentos', apresentacao: 'Apresentação', prefacio: 'Prefácio', apendiceA: 'Apêndice A', apendiceB: 'Apêndice B' }
+/** Os sítios do catálogo da tese de 2019, como ela os escreve, e os dois apêndices. */
+const NOME_DA_PECA: Readonly<Record<string, string>> = { Beitin: 'Beitin', elJib: 'El-Jîb', Nisieh: 'Kh. Nisieh', Nasbeh: 'En-Nasḅeh', Artefato: 'Artefato', apendiceA: 'Apêndice A,', apendiceB: 'Apêndice B,' }
 
 /** A chave (e o endereço) do passo de uma entrada com série: ('G', 13, 'a') → 'G13a'. */
 export function chaveDaEntradaComSerie(serie: string, numero: number, sufixo: string): string {

@@ -341,7 +341,7 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
             )}
           </dl>
           <LerNoCapitulo rota={r?.leitura ?? null} rotulo={ehLivro(g) ? 'Ler o livro' : 'Ler o capítulo'} paginas={r?.paginas ?? null} />
-          {g.versao && <OutraVersao v={g.versao} sigla={g.publicacao} />}
+          <OutraVersao v={g.versao} paralelos={g.paralelos} sigla={g.publicacao} />
           {g.objetos > 0 && (
             <button type="button" className="grupo-descer" onClick={descer}>
               <Icon name="descer" size={18} />

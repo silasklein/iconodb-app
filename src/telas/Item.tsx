@@ -1084,7 +1084,7 @@ function NosArtigos({ versoes }: { versoes: readonly VersaoAntiga[] }) {
           </LinkComOrigem>
         </Fragment>
       ))}
-      , a versão anterior deste texto
+      {versoes.length > 1 ? ', versões anteriores deste texto' : ', a versão anterior deste texto'}
     </p>
   )
 }
@@ -1202,8 +1202,11 @@ function textoDasImagens(livro: number, doUsuario: readonly ImagemDoUsuario[]): 
   return `${livro + doUsuario.length} · ${livro ? `${livro} do livro; ` : ''}${skc}`
 }
 
-/** De quem é o sítio: as publicações do usuário (KLEIN) nomeiam a peça pelo registro da CSSL, e o achado dela é o da CSSL. */
-const fonteDoSitio = (publicacao: string): string => (publicacao === PUBLICACOES_SKC ? 'CSSL' : publicacao)
+/** A marca de um livro na ficha: a sigla; nas publicações do usuário, «SKC», e não «KLEIN». */
+const marcaDoLivro = (publicacao: string): string => (publicacao === PUBLICACOES_SKC ? nomeDoLivro(publicacao) : publicacao)
+
+/** De quem é o sítio: as publicações do usuário (KLEIN) nomeiam a peça pelo registro da CSSL, e o achado dela é o da CSSL; sem registro, é delas. */
+const fonteDoSitio = (publicacao: string, daCssl: boolean): string => (publicacao === PUBLICACOES_SKC && daCssl ? 'CSSL' : marcaDoLivro(publicacao))
 
 /**
  * O sítio na ficha (Tarefa 12): o nome de agora (corrigido, ou o do sítio que a pessoa escolheu para o objeto), com "no livro:
@@ -1248,7 +1251,7 @@ function SitioDaFicha({ d, figura = null, daCssl = [] }: { d: ItemDetalhe; figur
         {s.marca && <span className="marca-excluido">{s.marca}</span>}
         {s.trocado && <small className="item-ficha-no-livro">no livro: {d.sitio?.nome ?? 'sem sítio'}</small>}
         {/* A fonte do sítio (pedido do usuário, 29/11): o livro do item que deu o sítio; o sítio escolhido pela pessoa, não. */}
-        {d.sitio && s.id && !s.trocado && <MarcaDaFonte texto={fonteDoSitio(d.itens.find((i) => i.id === d.sitio!.itemId)?.publicacao ?? d.itens[0]?.publicacao ?? '')} />}
+        {d.sitio && s.id && !s.trocado && <MarcaDaFonte texto={fonteDoSitio(d.itens.find((i) => i.id === d.sitio!.itemId)?.publicacao ?? d.itens[0]?.publicacao ?? '', daCssl.length > 0)} />}
         {/* O achado «do texto» (decisão 90.1) é do sítio do livro: com o sítio trocado pela pessoa, a marca sai. */}
         {d.sitio && !s.trocado && <MarcaDoTexto sitio={d.sitio} figura={figura} />}
       </span>
@@ -1333,11 +1336,11 @@ function Ficha({
   const marcaDoItem = (itemId: string) => {
     const sigla = siglas.get(itemId) ?? ''
     // dois itens do mesmo livro no objeto: a marca diz qual («IPIAO II: 423»)
-    return repetida(sigla) ? (d.itens.find((i) => i.id === itemId)?.origem ?? sigla) : sigla
+    return repetida(sigla) ? (d.itens.find((i) => i.id === itemId)?.origem ?? sigla) : marcaDoLivro(sigla)
   }
-  const siglaPrincipal = livroDoDado(d, undefined)
-  const siglaDaData = livroDoDado(d, d.datacoes[0]?.itemId)
-  const siglaDasMedidas = livroDoDado(d, d.catalogo.find((c) => c.categoria === 6)?.itemId)
+  const siglaPrincipal = marcaDoLivro(livroDoDado(d, undefined))
+  const siglaDaData = marcaDoLivro(livroDoDado(d, d.datacoes[0]?.itemId))
+  const siglaDasMedidas = marcaDoLivro(livroDoDado(d, d.catalogo.find((c) => c.categoria === 6)?.itemId))
   const doCampo = (categoria: number): ValorDoLivro[] =>
     doCatalogo
       .filter((c) => c.categoria === categoria)

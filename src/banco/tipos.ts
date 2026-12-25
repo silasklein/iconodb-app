@@ -10,7 +10,7 @@ import type { Motivo } from './certeza'
 import type { ReferenciaDeFonte } from './referencias'
 import type { TipoDeTexto } from '../leitura/ordem'
 import type { ObraDaLista } from '../leitura/listaDeLiteratura'
-import type { DiferencaDoArtigo, VersaoAntiga, VersaoDaSecao } from '../leitura/versaoNova'
+import type { CapituloParalelo, DiferencaDoArtigo, VersaoAntiga, VersaoDaSecao } from '../leitura/versaoNova'
 import type { LetraDoLivro } from '../texto/letraDoLivro'
 
 /** O "número" de um objeto (CA00001); um item sem objeto atribuído usa o id do item. */
@@ -503,6 +503,8 @@ export interface GrupoDetalhe extends Omit<Grupo, 'subcolecoes'> {
   abbildungen?: AbbildungDoGrupo[]
   /** A outra versão do capítulo (o artigo de que ele veio, ou o capítulo que substitui o artigo; src/leitura/versaoNova.ts). */
   versao?: VersaoDaSecao | null
+  /** O da outra obra que diz quase o mesmo (a tese e o livro; 24/12/2026). */
+  paralelos?: CapituloParalelo[]
   /** As subcoleções do grupo, em ordem (vazio numa subcoleção e num pacote 5–8). */
   subcolecoes: SubcolecaoResumo[]
   /** O grupo de cima, numa subcoleção (com `numero` e `subcolecoes` para `tituloDoGrupo`). */
@@ -1004,6 +1006,8 @@ export interface SecaoDetalhe {
   seguinte: VizinhoDaLeitura | null
   /** A outra versão do texto (o artigo de que o capítulo veio, ou o capítulo que o substitui) e o que o título dele diz de outro modo. */
   versao?: VersaoDaSecao | null
+  /** O da outra obra que diz quase o mesmo (a tese e o livro; 24/12/2026). */
+  paralelos?: CapituloParalelo[]
   diferencasDoTitulo?: readonly DiferencaDoArtigo[]
 }
 

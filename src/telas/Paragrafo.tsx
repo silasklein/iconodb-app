@@ -11,7 +11,7 @@ import { nomeDaHipotese, type ResumoDaHipotese } from '../item/rotulos'
 import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
 import type { LinkNoTexto } from '../item/trechos'
 import { rotaDoTrecho } from '../banco/leitura'
-import type { DiferencaDoArtigo } from '../leitura/versaoNova'
+import { A_OBRA, NA_OBRA, type DiferencaDoArtigo } from '../leitura/versaoNova'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
@@ -487,8 +487,8 @@ export function TextoNaLingua({ t, lingua, referencias, corrigido, cartao, class
   const citacoes: readonly Ancora[] = (lingua === (original === 'pt' ? 'pt' : 'de') && hipoteses?.ancoras.get(t.id)) || NENHUM
   const comCitacoes = useComCitacoes()
   const pecas = useMemo(
-    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: comCitacoes(t.id, texto, links ? links(texto, t.id) : linksDasFiguras(texto, referencias, siglaDoTrecho(t.id))), correcoes, notas, ancoras: citacoes, diferencas: t.diferencas })),
-    [texto, termos, referencias, correcoes, notas, links, citacoes, comCitacoes, t.id, t.diferencas],
+    () => (texto === null ? [] : pecasDoParagrafo(texto, { termos, links: comCitacoes(t.id, texto, links ? links(texto, t.id) : linksDasFiguras(texto, referencias, siglaDoTrecho(t.id))), correcoes, notas, ancoras: citacoes, diferencas: lingua === 'pt' ? t.diferencas : undefined })),
+    [texto, termos, referencias, correcoes, notas, links, citacoes, comCitacoes, t.id, t.diferencas, lingua],
   )
   // onde cada peça começa no texto (o `data-b` das partes da âncora, como na leitura)
   const inicios = useMemo(() => {
@@ -585,7 +585,7 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
       // a citação de uma hipótese (q8): a âncora da leitura do IPIAO, que leva à figura
       return <AncoraNoTexto peca={peca} b={b} ativa={null} destino={hipoteses?.destino} resumoDaHipotese={hipoteses?.resumo} />
     case 'diferenca':
-      return <SinalDaDiferenca diferenca={peca.diferenca} chave={chave} lingua={lingua} cartao={cartao} />
+      return <SinalDaDiferenca diferencas={peca.diferencas} chave={chave} lingua={lingua} cartao={cartao} />
     case 'correcao': {
       const aberto = cartao.aberto?.chave === chave
       return (
@@ -604,10 +604,14 @@ function PecaNoTexto({ peca, chave, lingua, cartao, saltos, ancora = false, prop
   }
 }
 
-/** O sinal «≠» depois das palavras que o artigo diz de outro modo; o toque abre o que ele diz (src/leitura/versaoNova.ts). */
-export function SinalDaDiferenca({ diferenca, chave, lingua, cartao }: { diferenca: DiferencaDoArtigo; chave: string; lingua: Lingua; cartao: CartaoDoLido }) {
+/** «o artigo (2099a)»; «o artigo (2099a) e a tese (2099c)»: quem diz de outro modo. */
+const quemDiz = (ds: readonly DiferencaDoArtigo[]) => [...new Set(ds.map((d) => `${A_OBRA[d.nome]} (${d.artigo})`))].join(' e ')
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
+/** O sinal «≠» depois das palavras que a outra obra (o artigo, a tese, o livro) diz de outro modo; o toque abre o que ela diz. */
+export function SinalDaDiferenca({ diferencas, chave, lingua, cartao }: { diferencas: readonly DiferencaDoArtigo[]; chave: string; lingua: Lingua; cartao: CartaoDoLido }) {
   const aberto = cartao.aberto?.chave === chave
-  const alternar = (gatilho: HTMLElement) => (aberto ? cartao.fechar() : cartao.abrir({ chave, lingua, diferenca }, gatilho))
+  const alternar = (gatilho: HTMLElement) => (aberto ? cartao.fechar() : cartao.abrir({ chave, lingua, diferencas }, gatilho))
   // um <button> é sempre um bloco na linha, e a quebra o deixaria sozinho na linha de baixo; o <span> fica colado à palavra
   return (
     <span
@@ -615,7 +619,7 @@ export function SinalDaDiferenca({ diferenca, chave, lingua, cartao }: { diferen
       tabIndex={0}
       lang="pt-BR"
       className={`paragrafo-diferenca${aberto ? ' paragrafo-diferenca-aberta' : ''}`}
-      aria-label={`O que o artigo (${diferenca.artigo}) diz aqui`}
+      aria-label={`O que ${quemDiz(diferencas)} ${new Set(diferencas.map((d) => d.artigo)).size > 1 ? 'dizem' : 'diz'} aqui`}
       aria-haspopup="dialog"
       aria-expanded={aberto}
       aria-controls={aberto ? cartao.id : undefined}
@@ -635,7 +639,7 @@ export function SinalDaDiferenca({ diferenca, chave, lingua, cartao }: { diferen
 // O cartão «Lido · Corrigido · Regra»; e o do que o artigo diz de outro modo
 // ---------------------------------------------------------------------------
 
-type LidoAberto = { chave: string; lingua: Lingua } & ({ lido: string; corrigido: string; regra: string; diferenca?: undefined } | { diferenca: DiferencaDoArtigo })
+type LidoAberto = { chave: string; lingua: Lingua } & ({ lido: string; corrigido: string; regra: string; diferencas?: undefined } | { diferencas: readonly DiferencaDoArtigo[] })
 
 export interface CartaoDoLido {
   id: string
@@ -715,11 +719,11 @@ export function CartaoDoLido({ cartao }: { cartao: CartaoDoLido }) {
       role="dialog"
       id={cartao.id}
       lang="pt-BR"
-      aria-label={aberto.diferenca ? `No artigo (${aberto.diferenca.artigo})` : 'O que foi lido'}
+      aria-label={aberto.diferencas ? [...new Set(aberto.diferencas.map((d) => `${maiuscula(NA_OBRA[d.nome])} (${d.artigo})`))].join('; ') : 'O que foi lido'}
       style={cartao.posicao ? { top: cartao.posicao.top, left: cartao.posicao.left } : undefined}
     >
-      {aberto.diferenca ? (
-        <NoArtigo d={aberto.diferenca} />
+      {aberto.diferencas ? (
+        aberto.diferencas.map((d, i) => <NaOutraObra key={i} d={d} />)
       ) : (
         <>
           <dl>
@@ -745,25 +749,25 @@ function comecoDoTexto(texto: string): string {
   return t.length <= LETRAS_NO_CARTAO ? t : `${t.slice(0, LETRAS_NO_CARTAO).replace(/\s+\S*$/, '')} […]`
 }
 
-/** O que o artigo diz: as palavras dele e as do livro, com o link ao lugar do artigo. */
-function NoArtigo({ d }: { d: DiferencaDoArtigo }) {
+/** O que a outra obra diz: as palavras dela e as desta, com o link ao lugar dela. */
+function NaOutraObra({ d }: { d: DiferencaDoArtigo }) {
   return (
     <>
       <dl className="paragrafo-no-artigo">
         <dt>
-          No artigo <span className="codigo">{d.artigo}</span>
+          {maiuscula(NA_OBRA[d.nome])} <span className="codigo">{d.artigo}</span>
           {d.numaNota && ', numa nota'}
         </dt>
-        <dd>{d.texto ? `«${comecoDoTexto(d.texto)}»` : 'Estas palavras não estão no artigo.'}</dd>
+        <dd>{d.texto ? `«${comecoDoTexto(d.texto)}»` : `Estas palavras não estão ${NA_OBRA[d.nome]}.`}</dd>
         {d.livro && (
           <>
-            <dt>No livro</dt>
+            <dt>{maiuscula(NA_OBRA[d.aqui])}</dt>
             <dd>«{comecoDoTexto(d.livro)}»</dd>
           </>
         )}
       </dl>
       <LinkComOrigem className="paragrafo-ler-no-artigo" to={rotaDoTrecho(siglaDoTrecho(d.de), d.de)}>
-        Ler no artigo
+        Ler {NA_OBRA[d.nome]}
       </LinkComOrigem>
     </>
   )

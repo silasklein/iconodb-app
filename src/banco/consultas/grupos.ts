@@ -1,7 +1,7 @@
 /** Os grupos das Coleções, as subcoleções, a introdução e os vizinhos. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
 import { rotuloDoLivro } from '../../leitura/rotulos'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../../ui/tituloDoGrupo'
-import { versaoDaSecao } from '../../leitura/versaoNova'
+import { paralelosDaSecao, versaoDaSecao } from '../../leitura/versaoNova'
 import { capitulosAninhados } from '../capitulosAninhados'
 import { capitulosDeTexto, type TextoDoGrupo } from '../capitulosDeTexto'
 import { executar, publicacoesAbertas } from '../cliente'
@@ -356,6 +356,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
         ? (await capitulosDeTexto(emCapitulos, [id])).get(id)
         : undefined
   const versao = capitulos && esquema ? await versaoDaSecao(esquema, [id], [], () => true) : null
+  const paralelos = capitulos && esquema ? await paralelosDaSecao(esquema, [id], () => true) : []
   const [introducao, itens, subcolecoes, irmas, paiL, frases, abbildungen] = await Promise.all([
     trechosDaIntroducao(id),
     itensDoGrupo(id).then((lista) => resumosDosItens(lista, 'dada')),
@@ -383,6 +384,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
     paragrafosDaSecao: proprios.map((numero) => ({ numero, frase: frases.get(numero) ?? null })),
     ...(capitulos ? { abbildungen } : {}),
     ...(versao ? { versao } : {}),
+    ...(paralelos.length > 0 ? { paralelos } : {}),
   }
 }
 

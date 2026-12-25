@@ -7,7 +7,8 @@
  *   «nºs 95 a 98») é um link só, que abre a folha com todas (passo 2 do plano geral, 23/12/2026);
  * - os outros apelidos como impressos («AI/Nr. 907», «pl. VII»);
  * - «Abb. 1» à figura de introdução (série vazia), pela regra das figuras do § (`linksDasFiguras`);
- * - a remissão a outro livro (`passage_ref`, com rota), como impressa («Autorin 2021, 6»), ao § ou ao passo de destino.
+ * - a remissão a outro livro (`passage_ref`, com rota), como impressa («Autorin 2021, 6»), ao § ou ao passo de destino; e a do
+ *   livro às próprias seções («cf. §4.3.2.3», nas publicações do usuário).
  * E as medidas da entrada (campo 6): a escala da prancha que o processamento junta a elas sai à parte. Posições em UTF-16.
  */
 import type { ReferenciaDaSecao } from '../banco/tipos'
@@ -172,8 +173,9 @@ export function linksDaSecao(texto: string, referencias: readonly ReferenciaDaSe
 
   for (const rem of remissoes) {
     if (!rem.rota || rem.bruto.trim() === '') continue
-    const i = texto.indexOf(rem.bruto)
-    if (i >= 0) link(i, i + rem.bruto.length, rem.rota)
+    // onde quer que esteja, inteira: «§3.1» não é o começo de «§3.1.2»
+    const re = new RegExp(`(?<![\\p{L}\\p{N}.])${escapar(rem.bruto.trim())}(?!\\p{Nd}|\\.\\d)`, 'gu')
+    for (const m of texto.matchAll(re)) link(m.index, m.index + m[0].length, rem.rota)
   }
 
   // na ordem do texto; o que cruza um link já posto (o mais cedo, e no empate o mais longo) fica de fora
