@@ -25,7 +25,7 @@ export async function capitulosCitados(): Promise<Map<string, Map<number, number
   return m
 }
 
-export interface LugarBiblico { rotulo: string; rota: string }
+export interface LugarBiblico { livro: string; rotulo: string; rota: string }
 export interface VersosCitados { versos: string; lugares: LugarBiblico[] }
 export interface FiguraDoVerso { versos: string; objeto: ObjetoResumo }
 const EM_VOLUMES = /^([IVX]+)[.-](?:S\.(\d+))?/
@@ -48,7 +48,7 @@ export async function lugaresDoCapitulo(livro: string, capitulo: number): Promis
     const id = s(r.trecho)!
     const l = porId.get(id)
     if (!l) continue
-    const versos = s(r.versos) ?? ''
+    const versos = (s(r.versos) ?? '').replace(/^(\d+)[-–](\d+)\.(\d+)$/, '$1–$2,$3').replace(/-/g, '–')
     const sigla = s(l.sigla)!
     const paragrafo = emParagrafos.has(sigla) ? numeroDoParagrafo(s(l.locator)) : null
     const [, volume = '', impressa] = EM_VOLUMES.exec(s(l.locator) ?? '') ?? []
@@ -58,10 +58,12 @@ export async function lugaresDoCapitulo(livro: string, capitulo: number): Promis
     if (deste.length > 0) continue
     const nota = /-nota-(\d+)$/.exec(id)?.[1]
     const onde = paragrafo !== null ? `§ ${paragrafo}` : nota ? `nota ${nota}` : `p. ${impressa ?? n(l.page) ?? '?'}`
-    const lugar = { rotulo: `${[rotuloDoLivro(sigla), ano ?? volume].filter(Boolean).join(' ')}, ${onde}`, rota: paragrafo !== null ? caminhoDoParagrafo(sigla, paragrafo) : rotaDoTrecho(sigla, id) }
+    const lugar = { livro: [rotuloDoLivro(sigla), ano ?? volume].filter(Boolean).join(' '), rotulo: onde, rota: paragrafo !== null ? caminhoDoParagrafo(sigla, paragrafo) : rotaDoTrecho(sigla, id) }
     const g = porVersos.get(versos) ?? { versos, lugares: [] }
-    if (!g.lugares.some((x) => x.rotulo === lugar.rotulo)) g.lugares.push(lugar)
+    if (!g.lugares.some((x) => x.livro === lugar.livro && x.rotulo === lugar.rotulo)) g.lugares.push(lugar)
     porVersos.set(versos, g)
   }
+  const daSkc = (x: LugarBiblico) => (x.livro.startsWith('SKC') ? 0 : 1)
+  for (const v of porVersos.values()) v.lugares.sort((a, b) => daSkc(a) - daSkc(b))
   return { versos: [...porVersos.values()], figuras }
 }

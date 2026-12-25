@@ -101,10 +101,19 @@ function Capitulo({ livro, capitulo, caps }: { livro: string; capitulo: number; 
               <div key={v.versos}>
                 <dt>{v.versos ? `${capitulo},${v.versos}` : `${capitulo}`}</dt>
                 <dd>
-                  {v.lugares.map((l) => (
-                    <Link key={l.rota + l.rotulo} to={l.rota}>
-                      {l.rotulo}
-                    </Link>
+                  {[...new Set(v.lugares.map((l) => l.livro))].map((livro) => (
+                    <span key={livro} className="biblia-lugar">
+                      <b>{livro}</b>
+                      <span>
+                      {v.lugares
+                        .filter((l) => l.livro === livro)
+                        .map((l, k) => (
+                          <Link key={l.rota + l.rotulo} to={l.rota}>
+                            {k > 0 ? l.rotulo.replace(/^(?:p\.|§) /, '') : l.rotulo}
+                          </Link>
+                        ))}
+                      </span>
+                    </span>
                   ))}
                 </dd>
               </div>
