@@ -58,10 +58,10 @@
   display: flex;
   flex-direction: column;
 }
-/* As cinco seções, em cima: o ícone e o nome embaixo dele (navegação A, 22/12/2026). */
+/* As seis seções, em cima: o ícone e o nome embaixo dele (navegação A, 22/12/2026). */
 .menu-secoes {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, auto);
   margin: 0 -10px 14px;
 }
 .menu-secao {

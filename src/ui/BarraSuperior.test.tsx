@@ -294,13 +294,13 @@ describe('BarraSuperior', () => {
     abrir('/', { busca: false })
     expect(screen.queryByRole('combobox', { name: 'Buscar' })).not.toBeInTheDocument()
     // nem os quatro ícones que o Início já tem como links embaixo da busca (I-1, 04/12/2026); Revisão e Menu ficam
-    for (const nome of ['Coleções', 'Glossário', 'Sítios', 'Bibliografia']) expect(screen.queryByRole('link', { name: nome })).not.toBeInTheDocument()
+    for (const nome of ['Coleções', 'Glossário', 'Sítios', 'Bibliografia', 'Bíblia']) expect(screen.queryByRole('link', { name: nome })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Revisão/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument()
   })
 
   it('fora do Início, os quatro ícones das seções continuam', () => {
     abrir('/glossario')
-    for (const nome of ['Coleções', 'Glossário', 'Sítios', 'Bibliografia']) expect(screen.getByRole('link', { name: nome })).toBeInTheDocument()
+    for (const nome of ['Coleções', 'Glossário', 'Sítios', 'Bibliografia', 'Bíblia']) expect(screen.getByRole('link', { name: nome })).toBeInTheDocument()
   })
 })

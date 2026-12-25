@@ -113,7 +113,8 @@
 
 .inicio-entradas {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* seis entradas (a Bíblia, desde 25/12/2026): cada uma com a largura do nome, e o que sobra repartido */
+  grid-template-columns: repeat(6, auto);
   margin: 0 -8px;
 }
 .inicio-entradas a {
@@ -125,6 +126,7 @@
   font-size: 12px;
   line-height: 16px;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 /* Computador: texto à esquerda, a capa inteira à direita; o topo é a barra superior. */
@@ -182,7 +184,7 @@
     max-width: 34em;
   }
   .inicio-entradas {
-    grid-template-columns: repeat(5, 104px);
+    grid-template-columns: repeat(6, minmax(0, 96px));
     margin: 0 -21px;
   }
   .inicio-entradas a {

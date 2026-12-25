@@ -48,6 +48,7 @@ const ICONES: { titulo: string; itens: [IconName, string][] }[] = [
       ['glossario', 'Glossário'],
       ['sitios', 'Sítios'],
       ['bibliografia', 'Bibliografia'],
+      ['biblia', 'Bíblia: as passagens que os livros citam'],
       ['revisao', 'Revisão'],
       ['notas', 'Minhas notas'],
       ['sincronizar', 'Sincronizar'],

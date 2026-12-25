@@ -107,6 +107,17 @@ const GLIFOS = {
       <path d="M12 6.5v13" />
     </>
   ),
+  /** Bíblia (Passagens bíblicas): o rolo aberto, com linhas de escrita (25/12/2026). */
+  biblia: (
+    <>
+      <path d="M5.5 3.5v17" />
+      <path d="M18.5 3.5v17" />
+      <path d="M5.5 6.500h13" />
+      <path d="M5.5 17.500h13" />
+      <path d="M9 10.300h6" />
+      <path d="M9 13.700h6" />
+    </>
+  ),
   /** Sítios (PC-*). */
   sitios: (
     <>

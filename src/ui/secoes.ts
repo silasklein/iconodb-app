@@ -1,13 +1,14 @@
 import type { IconName } from './Icon'
 
-/** As cinco seções do app, com o ícone de cada uma: a barra do computador e o Menu usam a mesma lista. */
-export type Secao = 'colecoes' | 'glossario' | 'sitios' | 'bibliografia' | 'revisao'
+/** As seis seções do app, com o ícone de cada uma: a barra do computador, o Início e o Menu usam a mesma lista (a Bíblia, desde 25/12/2026). */
+export type Secao = 'colecoes' | 'glossario' | 'sitios' | 'bibliografia' | 'biblia' | 'revisao'
 
 export const SECOES: readonly { chave: Secao; icone: IconName; rotulo: string; atalho: string }[] = [
   { chave: 'colecoes', icone: 'colecoes', rotulo: 'Coleções', atalho: 'g c' },
   { chave: 'glossario', icone: 'glossario', rotulo: 'Glossário', atalho: 'g l' },
   { chave: 'sitios', icone: 'sitios', rotulo: 'Sítios', atalho: 'g s' },
   { chave: 'bibliografia', icone: 'bibliografia', rotulo: 'Bibliografia', atalho: 'g b' },
+  { chave: 'biblia', icone: 'biblia', rotulo: 'Bíblia', atalho: 'g p' },
   { chave: 'revisao', icone: 'revisao', rotulo: 'Revisão', atalho: 'g r' },
 ]
 
@@ -23,6 +24,7 @@ export function secaoDoCaminho(pathname: string): Secao | null {
     sitio: 'sitios',
     bibliografia: 'bibliografia',
     obra: 'bibliografia',
+    biblia: 'biblia',
     revisao: 'revisao',
   }
   return mapa[primeiro] ?? null

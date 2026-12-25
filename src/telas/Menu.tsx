@@ -29,7 +29,7 @@ const FOCAVEIS = 'a[href], button:not([disabled]), input, select, textarea, [tab
  * Um diálogo modal: o foco começa nele e não sai (Tab dá a volta), Esc fecha, tocar no fundo fecha,
  * o resto da tela fica inerte e o foco volta ao gatilho ao fechar.
  *
- * Em cima, as cinco seções, com os ícones da barra do computador (navegação A, 22/12/2026; o ponto na Revisão diz que há casos);
+ * Em cima, as seis seções, com os ícones da barra do computador (navegação A, 22/12/2026; o ponto na Revisão diz que há casos);
  * embaixo, o resto, cada linha com o seu ícone, e a seção Sincronização (2B).
  */
 /** A seção Sincronização do Menu (Menu.dc.html): o link para a tela, o estado e "Salvar e sincronizar". */
