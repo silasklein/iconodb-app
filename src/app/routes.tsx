@@ -17,6 +17,7 @@ import { Preparando } from '../telas/Preparando'
 import { Sitios } from '../telas/Sitios'
 import { BarraSuperior } from '../ui/BarraSuperior'
 import { Espera } from '../ui/Espera'
+import { Biblia } from '../telas/Biblia'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { RotaInicial } from './RotaInicial'
 import { Contencao } from './Contencao'
@@ -59,6 +60,9 @@ export const ROTAS: Rota[] = [
   { path: '/preparando', elemento: <Preparando /> },
   { path: '/busca', elemento: <Busca /> },
   { path: '/colecoes', elemento: <Colecoes /> },
+  { path: '/biblia', elemento: <Biblia /> },
+  { path: '/biblia/:livro', elemento: <Biblia /> },
+  { path: '/biblia/:livro/:capitulo', elemento: <Biblia /> },
   { path: '/grupo/:id', elemento: <Grupo /> },
   { path: '/item/:numero', elemento: <Item /> },
   // A página do § do livro em parágrafos (o GGG; Etapa 4, Tarefa 25): o português com o alemão e o inglês ao lado.

@@ -1,0 +1,33 @@
+.biblia { background: var(--fundo); color: var(--texto); min-height: 100vh; }
+.biblia-corpo { padding: 8px 24px 48px; max-width: 1080px; margin: 0 auto; }
+.biblia h1 { margin: 0; font-family: var(--fonte-titulo); font-weight: 600; font-size: 34px; letter-spacing: -0.02em; }
+.biblia h2 { margin: 26px 0 0; padding: 0 0 8px; border-bottom: 2px solid var(--texto); font-family: var(--fonte-texto); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.biblia h2 .codigo { color: var(--secundario); }
+.biblia a { color: inherit; text-decoration: none; }
+.biblia a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.biblia-livros { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 0 12px; }
+.biblia-livros a { display: flex; align-items: baseline; justify-content: space-between; min-height: 44px; padding-top: 12px; box-sizing: border-box; border-bottom: 1px solid var(--filete); font-size: 17px; font-weight: 600; }
+.biblia-livros small { font-size: 12px; font-weight: 400; color: var(--secundario); }
+.biblia-capitulos { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; margin-top: 22px; }
+.biblia-capitulos a { display: flex; align-items: center; justify-content: center; height: 46px; box-sizing: border-box; border: 1px solid var(--filete); font-size: 15px; }
+.biblia-capitulos a[data-peso='2'] { border-color: var(--texto); font-weight: 600; }
+.biblia-capitulos a[data-peso='3'] { background: var(--texto); border-color: var(--texto); color: var(--fundo); font-weight: 600; }
+.biblia-titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.biblia-vizinhos { display: flex; gap: 18px; font-size: 15px; white-space: nowrap; }
+.biblia-figuras { display: flex; gap: 12px; overflow-x: auto; padding: 14px 0 4px; margin-right: -24px; }
+.biblia-figuras a { flex: 0 0 116px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.3; color: var(--secundario); }
+.biblia-figuras strong { color: var(--texto); font-size: 14px; }
+.biblia-figura { height: 116px; padding: 8px; box-sizing: border-box; border: 1px solid var(--filete); display: flex; align-items: center; justify-content: center; margin-bottom: 5px; }
+.biblia-figura img { max-width: 100%; max-height: 100%; }
+.biblia-versos { margin: 0; }
+.biblia-versos > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); border-bottom: 1px solid var(--filete); padding: 4px 0; }
+.biblia-versos dt { padding: 9px 0; font-weight: 600; font-size: 15px; }
+.biblia-versos dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0 18px; }
+.biblia-versos dd a { padding: 9px 0; font-size: 15px; text-decoration: underline; text-decoration-color: var(--controle); text-underline-offset: 3px; }
+@media (min-width: 768px) {
+  .biblia-corpo { padding: 40px 48px 64px; }
+  .biblia h1 { font-size: 46px; }
+  .biblia-figuras { flex-wrap: wrap; margin-right: 0; gap: 18px; }
+  .biblia-figuras a { flex-basis: 150px; }
+  .biblia-figura { height: 140px; }
+}
