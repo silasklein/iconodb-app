@@ -11,7 +11,7 @@ import { ehListaDeLiteratura, type ObraDaLista } from '../leitura/listaDeLiterat
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
 import { linguaDaObra } from './linguas'
 import { diferencasDe, paralelosDaSecao, versaoDaSecao } from '../leitura/versaoNova'
-import { inglesDosTrechos, tituloEmIngles } from '../leitura/inglesDoUsuario'
+import { edicaoInglesa, inglesDosTrechos, tituloEmIngles } from '../leitura/inglesDoUsuario'
 import { letrasDosTrechos } from '../texto/letraDoLivro'
 import {
   apelidosDosItens,
@@ -48,7 +48,7 @@ import type {
   VizinhoDaLeitura,
 } from './tipos'
 import { escalaDasMedidas, medidaEmPortugues } from '../leitura/linksDaSecao'
-import { PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotulos'
 import { cabecalhosQueComecam, prefixoComum, trilhaDoPasso, type GrupoDaTrilha } from '../leitura/trilha'
 import { numeroComoImpresso } from '../ui/tituloDoGrupo'
 import { entradasDoMapa, MAPAS_DO_LIVRO } from '../leitura/mapasDoLivro'
@@ -394,10 +394,10 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
          WHERE pi.item_id = i.id AND pi.role = 'describes' AND p.kind = 'catalog_description'))`,
       { $sigla: sigla },
     ),
-    // as peças de catálogo que o texto corrido lê, sem descrição de catálogo à parte
+    // as peças de catálogo que o texto corrido (ou a legenda da figura: o Keel) lê, sem descrição de catálogo à parte
     executar<L>(
       `SELECT pi.item_id, pi.passage_id FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id JOIN ${esq}.item i ON i.id = pi.item_id
-       WHERE pi.role = 'describes' AND p.kind = 'running_text' AND i.kind = 'catalog' AND i.publication = $sigla AND NOT EXISTS (
+       WHERE pi.role = 'describes' AND p.kind IN ('running_text', 'caption') AND i.kind = 'catalog' AND i.publication = $sigla AND NOT EXISTS (
          SELECT 1 FROM ${esq}.passage_item x JOIN ${esq}.passage d ON d.id = x.passage_id
          WHERE x.item_id = i.id AND x.role = 'describes' AND d.kind = 'catalog_description')`,
       { $sigla: sigla },
@@ -1482,7 +1482,7 @@ export async function referenciasDasLeituras(leituras: readonly { publicacao: st
   const saida: ReferenciaDaSecao[] = []
   for (const pub of await publicacoesAbertas()) {
     const dele = leituras.filter((l) => l.publicacao === pub.sigla).map((l) => l.passagemId)
-    if (dele.length > 0 && emCapitulos.has(pub.sigla)) saida.push(...(await referenciasDosTrechos(pub.esquema, dele)))
+    if (dele.length > 0 && emCapitulos.has(pub.sigla) && !FIGURAS_MARCADAS.has(pub.sigla)) saida.push(...(await referenciasDosTrechos(pub.esquema, dele)))
   }
   return saida
 }
@@ -1528,9 +1528,10 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
   const doCaminho: string[] = []
   for (let g = p.grupo; g; g = ordem.grupos.get(g)?.paiId ?? null) doCaminho.push(g)
   const primeiraDe = (g: string) => !ordem.passos.slice(0, i).some((q) => q.tipo === 'texto' && dentroDoGrupo(ordem, q.grupo, g))
-  const [ingles, emIngles, diferencas, versao, paralelos] = await Promise.all([
+  const [ingles, emIngles, edicao, diferencas, versao, paralelos] = await Promise.all([
     inglesDosTrechos(esq, p.trechos),
     tituloEmIngles(esq, p.grupo),
+    edicaoInglesa(esq, p.volume),
     diferencasDe(esq, [...p.trechos, ...(p.grupo ? [p.grupo] : [])]),
     // a 1ª seção do capítulo: a de antes é de outro capítulo
     versaoDaSecao(esq, doCaminho, p.trechos, primeiraDe),
@@ -1596,6 +1597,7 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     anterior,
     seguinte,
     ...(ingles.size > 0 && emIngles ? { tituloEmIngles: emIngles } : {}),
+    ...(ingles.size > 0 && edicao ? { edicaoInglesa: edicao } : {}),
     ...(versao ? { versao } : {}),
     ...(paralelos.length > 0 ? { paralelos } : {}),
     ...(p.grupo && diferencas.has(p.grupo) ? { diferencasDoTitulo: diferencas.get(p.grupo)! } : {}),

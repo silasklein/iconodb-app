@@ -971,6 +971,8 @@ export interface SecaoDetalhe {
   rotulo: 'secao' | 'apendice'
   /** O título da seção em inglês, no artigo do usuário que tem tradução inglesa. */
   tituloEmIngles?: string
+  /** O inglês é o da edição publicada (o Keel), e não uma tradução feita para o app. */
+  edicaoInglesa?: { ano: string; referencia: string }
   /** O caminho de títulos impresso, sem a sigla, do capítulo à seção. */
   caminho: string[]
   /** Os grupos da autora da seção (o capítulo e a subcoleção), em português, para a trilha. */

@@ -34,12 +34,18 @@ export const ROTULO_DO_CAMPO: Record<number, string> = {
  * O nome do livro onde uma pessoa o lê (Tarefa 23 da Nunn): os títulos, a trilha e as linhas da fonte da leitura. A Nunn é
  * «Nunn», como nas telas aprovadas, não a sigla `NUNN`; o MAQ II (Muller 2016) é «MAQ II», com espaço (pedido do usuário,
  * 17/12/2026), não a sigla `MAQII`; os outros livros são a sigla (no pacote sintético, o `TESTEN` faz as
- * vezes da Nunn e fica `TESTEN`).
+ * vezes da Nunn e fica `TESTEN`). Os livros só de Othmar Keel são «Keel» (pedido do usuário, 24/12/2026), cada um um volume, pelo ano.
  */
-const NOME_DO_LIVRO: Record<string, string> = { NUNN: 'Nunn', MAQII: 'MAQ II', KLEIN: 'SKC' }
+const NOME_DO_LIVRO: Record<string, string> = { NUNN: 'Nunn', KEEL: 'Keel', MAQII: 'MAQ II', KLEIN: 'SKC' }
 
 /** As publicações do próprio usuário no pacote (cada uma é um capítulo): aparecem como «SKC» (pedido dele, 23/12/2026), na aba SKC. */
 export const PUBLICACOES_SKC = 'KLEIN'
+
+/**
+ * Os livros em que as figuras citadas vêm todas marcadas do pacote (`citacao_de_peca`): no Keel, o número em itálico, sem «Abb.», nas
+ * três línguas. O texto deles não é lido à procura de «fig. 4».
+ */
+export const FIGURAS_MARCADAS: ReadonlySet<string> = new Set(['KEEL'])
 
 export const rotuloDoLivro = (sigla: string): string => NOME_DO_LIVRO[sigla] ?? sigla
 

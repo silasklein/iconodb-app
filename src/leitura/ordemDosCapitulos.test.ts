@@ -98,6 +98,9 @@ describe('ordemDoLivroEmCapitulos', () => {
       ['CS47', 'II'],
     ])
     expect(tituloDaSecao('II-K4.3.3', ['CHAPTER 4: A CLAY SHRINE MODEL'], 'en')).toBe('Cap. 4 · 3. 3')
+    // os livros de Keel: o ano na frente, e o capítulo com o número romano, como impresso (25/12/2026)
+    expect(tituloDaSecao('2098-K1.2.a', ['I. Teste', '2. Teste', 'a. Teste'], 'de')).toBe('Kap. I · 2. a')
+    expect(tituloDaSecao('2098-K4', ['IV. Teste'], 'de')).toBe('Kap. IV')
     // o título sem número no livro: o código nosso («x11») não aparece, e a página diz onde é
     expect(tituloDaSecao('K5.x11.x5', [], 'fr', 183)).toBe('Cap. 5 · p. 183')
     // as publicações do usuário: o ano com a letra, e a seção como impressa (23/12/2026)

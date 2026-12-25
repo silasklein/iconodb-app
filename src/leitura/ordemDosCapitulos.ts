@@ -72,6 +72,9 @@ export interface LivroParaOrdem {
 }
 
 const SEP = ' › '
+/** O volume na frente do capítulo: «II-K4», «1972-K1». */
+const RE_VOLUME = /^(?:[IVXLC]+|\d{4})-/
+const ROMANOS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 
 /**
  * A abreviatura de «capítulo» (10/12/2026): «Kap.» na Nunn, como o livro imprime (decisão 110, q8); nos livros que não são
@@ -98,15 +101,16 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   }
   const [comVolume, ...todas] = localizador.split('.')
   const resto = todas.filter((p) => !/^x\d+$/.test(p))
-  // o livro de vários volumes leva o volume na frente do capítulo («II-K4.3» = vol. II, cap. 4, seção 3; o YAV)
-  const cabeca = (comVolume ?? '').replace(/^[IVXLC]+-/, '')
+  // o livro de vários volumes leva o volume na frente do capítulo («II-K4.3» = vol. II, cap. 4, seção 3; o YAV); no Keel, o ano de
+  // cada livro («1972-K1.2.a»), e os capítulos dele têm número romano
+  const cabeca = (comVolume ?? '').replace(RE_VOLUME, '')
   const partes = resto.map((p) => (/^Typ\d/.test(p) ? `Typ ${p.slice(3)}` : p)).join('. ')
   if (cabeca === 'ANH') {
     const sitio = caminho.length > 1 ? caminho[caminho.length - 1] : null
     return sitio ? `${caminho[0] ?? 'Anhang'} · ${sitio}` : (caminho[0] ?? 'Anhang')
   }
   const m = /^K(\d+)$/.exec(cabeca ?? '')
-  const capitulo = m ? `${abreviaturaDoCapitulo(lingua)} ${m[1]}` : (caminho[0] ?? cabeca ?? localizador)
+  const capitulo = m ? `${abreviaturaDoCapitulo(lingua)} ${/^\d{4}-/.test(localizador) ? ROMANOS[Number(m[1])] ?? m[1] : m[1]}` : (caminho[0] ?? cabeca ?? localizador)
   const onde = resto.length < todas.length && pagina !== null ? `p. ${pagina}` : ''
   return [capitulo, partes, onde].filter(Boolean).join(' · ')
 }
@@ -288,7 +292,7 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
       trechos: [...s.corridos, ...s.notas, ...s.legendas],
       bloco: indiceDoConjunto.get(paiDe(s))!,
       grupo: s.grupo || null,
-      rotulo: s.localizador.split('.')[0]!.replace(/^[IVXLC]+-/, '') === 'ANH' ? 'apendice' : 'secao',
+      rotulo: s.localizador.split('.')[0]!.replace(RE_VOLUME, '') === 'ANH' ? 'apendice' : 'secao',
       posicao: { n: irmas.indexOf(s) + 1, total: irmas.length },
       localizador: s.localizador,
       titulo: tituloDaSecao(s.localizador, s.caminho, livro.lingua, s.pagina),

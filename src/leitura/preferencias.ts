@@ -13,6 +13,8 @@ export interface ColunasDaLeitura {
   de: boolean
   /** O inglês dos artigos do usuário escritos em português. */
   en?: boolean
+  /** A edição inglesa de um livro em alemão (o Keel): já vem aberta, e fechada fica fechada. */
+  edicao?: boolean
 }
 
 const CHAVE_DAS_COLUNAS = 'iconodb:leitura-linguas'
@@ -24,11 +26,14 @@ let posicoesNaMemoria: Record<string, string> | null = null
 
 const ler = (chave: string): unknown => JSON.parse(localStorage.getItem(chave) ?? 'null')
 
+/** Só o que difere do que vem de início: o alemão; o inglês, quando aberto; a edição inglesa, quando fechada. */
+const soAsColunas = (v: ColunasDaLeitura): ColunasDaLeitura => ({ de: v.de, ...(v.en === true ? { en: true } : {}), ...(v.edicao === false ? { edicao: false } : {}) })
+
 export function lerColunasDaLeitura(): ColunasDaLeitura {
   if (colunasNaMemoria) return colunasNaMemoria
   try {
     const v = ler(CHAVE_DAS_COLUNAS)
-    if (typeof v === 'object' && v !== null && typeof (v as Record<string, unknown>).de === 'boolean') return { de: (v as { de: boolean }).de, ...((v as { en?: unknown }).en === true ? { en: true } : {}) }
+    if (typeof v === 'object' && v !== null && typeof (v as Record<string, unknown>).de === 'boolean') return soAsColunas(v as ColunasDaLeitura)
   } catch {
     // sem localStorage ou valor estragado: o padrão
   }
@@ -37,10 +42,10 @@ export function lerColunasDaLeitura(): ColunasDaLeitura {
 
 export function gravarColunasDaLeitura(v: ColunasDaLeitura): void {
   try {
-    localStorage.setItem(CHAVE_DAS_COLUNAS, JSON.stringify({ de: v.de, ...(v.en ? { en: true } : {}) }))
+    localStorage.setItem(CHAVE_DAS_COLUNAS, JSON.stringify(soAsColunas(v)))
     colunasNaMemoria = null
   } catch {
-    colunasNaMemoria = { de: v.de, ...(v.en ? { en: true } : {}) }
+    colunasNaMemoria = soAsColunas(v)
   }
 }
 

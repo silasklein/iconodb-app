@@ -4,7 +4,7 @@ import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/Ori
 import { decidirRolagem, lerPosicoes } from '../app/rolagem'
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { passoDaLeitura, rotaDaEntrada, rotaDoTrecho } from '../banco/leitura'
-import type { LinhaDaLeitura, PassoDetalhe, ReferenciaDoParagrafo, SecaoDetalhe, Termo, TituloNaLingua, TrechoDoParagrafo, VizinhoDaLeitura } from '../banco/tipos'
+import type { LinhaDaLeitura, PassoDetalhe, ReferenciaDaSecao, ReferenciaDoParagrafo, SecaoDetalhe, Termo, TituloNaLingua, TrechoDoParagrafo, VizinhoDaLeitura } from '../banco/tipos'
 import { comArtigo } from '../banco/linguas'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
@@ -18,9 +18,9 @@ import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
 import { linksDaSecao } from '../leitura/linksDaSecao'
 import { comObras, linksDasObras } from '../leitura/listaDeLiteratura'
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, rotuloDoLivro } from '../leitura/rotulos'
 import { paragrafosDaLeitura } from '../leitura/viradaDePagina'
-import { comLinhasDoLivro } from '../ui/linhasDoLivro'
+import { comLinhasDoLivro, comVersos } from '../ui/linhasDoLivro'
 import { MapaDaLegenda } from '../leitura/MapaDaLegenda'
 import { OutraVersao } from '../leitura/OutraVersao'
 import type { TipoDeTexto } from '../leitura/ordem'
@@ -48,7 +48,7 @@ import { useBreakpoint } from '../ui/useBreakpoint'
 import { temQuadro } from '../ui/quadro'
 import { TextoComQuadro } from '../ui/Quadro'
 import { useCarregar } from '../ui/useCarregar'
-import { pecasDoParagrafo } from './textoDoParagrafo'
+import { chamadasDeNota, pecasDoParagrafo } from './textoDoParagrafo'
 import './Leitura.css'
 
 export const ROTA_DA_LEITURA_DO_TRECHO = '/ler/:sigla/trecho/:id'
@@ -199,7 +199,7 @@ const obraComAno = (p: PassoDetalhe) => {
   // nas publicações do usuário (KLEIN), o ano é o do capítulo, com a letra («2026a · § 11.5.1»), não o do livro
   const daPublicacao = /^(\d{4}[a-z]?) · /.exec(p.titulo ?? '')?.[1]
   const ano = daPublicacao ?? p.ano
-  return ano !== null ? `${p.obra} ${ano}` : p.obra
+  return ano !== null && !p.obra.endsWith(` ${ano}`) ? `${p.obra} ${ano}` : p.obra
 }
 
 /** O vizinho no pé: a etiqueta do tipo antes da frase quando ele é de outro tipo. */
@@ -224,7 +224,8 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
     setAbaAgora(l)
   }
   const mudarAberta = (l: 'de' | 'en', aberta: boolean) => {
-    const novas = { ...abertas, [l]: aberta }
+    // o inglês de um livro em alemão é o da edição publicada, à parte do dos artigos em português
+    const novas = { ...abertas, [l === 'en' && p.lingua !== 'pt' ? 'edicao' : l]: aberta }
     setAbertas(novas)
     gravarColunasDaLeitura(novas)
     if (l === 'de' && !aberta) mostrarCorrigido(false)
@@ -268,11 +269,12 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
 
   // o artigo do usuário escrito em português é o original: uma coluna só, sem abas nem trilho
   const soPortugues = p.lingua === 'pt'
-  // salvo o que tem tradução inglesa: o português e, ao lado (ou na outra aba), o inglês
-  const comIngles = soPortugues && [...(p.secao?.trechos ?? []), ...(p.secao?.notas ?? [])].some((t) => t.ingles !== null)
-  const enAberto = comIngles && computador && abertas.en === true
+  // com o inglês (a tradução dos artigos em português; a edição inglesa do Keel): ele fica à direita do português, ou na outra aba
+  const comIngles = [...(p.secao?.trechos ?? []), ...(p.secao?.notas ?? [])].some((t) => t.ingles !== null)
+  // nos livros em alemão com edição inglesa, as três línguas já vêm abertas, como no GGG
+  const enAberto = comIngles && computador && (soPortugues ? abertas.en === true : abertas.edicao !== false)
   const atual: Lingua = aba === 'de' && !soPortugues ? 'de' : aba === 'en' && comIngles ? 'en' : 'pt'
-  const visiveis: Lingua[] = !computador ? [atual] : soPortugues ? (enAberto ? ['pt', 'en'] : ['pt']) : abertas.de ? ['de', 'pt'] : ['pt']
+  const visiveis: Lingua[] = !computador ? [atual] : [...(abertas.de && !soPortugues ? (['de'] as const) : []), 'pt', ...(enAberto ? (['en'] as const) : [])]
   // as linhas da grade: o cabeçalho e uma por linha do passo, mais uma sob cada legenda com mapa (§ 9) e uma antes de cada linha
   // onde começa uma parte (os títulos dela; q6); na seção do livro em capítulos, as dela (`linhasDaSecao`)
   const linhas = p.secao
@@ -359,11 +361,11 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
           p.figuras.length > 0 && <FigurasCitadas figuras={p.figuras} limite={limite} />
         )}
 
-        {!computador && (!soPortugues || comIngles) && <AbasDasLinguas linguas={comIngles ? ['pt', 'en'] : ['pt', 'de']} atual={atual} aoEscolher={setAba} id={idAba} original={p.lingua} />}
+        {!computador && (!soPortugues || comIngles) && <AbasDasLinguas linguas={['pt', ...(soPortugues ? [] : (['de'] as const)), ...(comIngles ? (['en'] as const) : [])]} atual={atual} aoEscolher={setAba} id={idAba} original={p.lingua} />}
 
-        <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de && !soPortugues} enAberto={enAberto} classe={soPortugues ? `ler-linguas ler-so-pt${comIngles ? ' ler-com-ingles' : ''}` : 'ler-linguas'} id={idAba} atual={atual}>
+        <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de && !soPortugues} enAberto={enAberto} classe={soPortugues ? `ler-linguas ler-so-pt${comIngles ? ' ler-com-ingles' : ''}` : comIngles ? 'ler-tres-linguas' : 'ler-linguas'} id={idAba} atual={atual}>
           {computador && !abertas.de && !soPortugues && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta('de', true)} original={p.lingua} />}
-          {computador && comIngles && !enAberto && <Trilho lingua="en" fonte="tradução" linhas={linhas} aoAbrir={() => mudarAberta('en', true)} />}
+          {computador && comIngles && !enAberto && <Trilho lingua="en" fonte={p.secao?.edicaoInglesa ? `edição de ${p.secao.edicaoInglesa.ano}` : 'tradução'} linhas={linhas} aoAbrir={() => mudarAberta('en', true)} />}
           {visiveis.map((l) =>
             p.secao ? (
               <ColunaDaSecao
@@ -469,6 +471,7 @@ function linhasDosMapas(p: PassoDetalhe): { linha: LinhaDaLeitura; fila: number 
 }
 
 const NENHUM: readonly never[] = []
+const NENHUM_NUMERO: number[] = []
 
 /**
  * Uma linha numa língua: o rótulo do campo em cima (a descrição e os campos 3–5 da entrada), ou a etiqueta «Mapa» na própria
@@ -602,6 +605,17 @@ const linhasDaSecao = (s: SecaoDetalhe) => 1 + paragrafosDaLeitura(s.trechos).le
 /** O rótulo da legenda de uma Abb. na seção. */
 const ROTULO_DA_LEGENDA = 'Legenda'
 
+/** «Legenda»; no Keel, a figura de que ela é («Fig. 9»), que leva à peça: a legenda impressa não repete o número. */
+function RotuloDaLegenda({ t, referencias }: { t: TrechoDoParagrafo; referencias: readonly ReferenciaDaSecao[] }) {
+  const figura = /^PA-KEEL-\d+-f(\d+[a-z]?)-cap-/.exec(t.id)?.[1]
+  const peca = figura && referencias.find((r) => r.apelidos.some((a) => a.endsWith(`fig. ${figura}`)))
+  return (
+    <span className="ler-rotulo" lang="pt-BR">
+      {peca ? <LinkComOrigem to={`/item/${encodeURIComponent(peca.objeto)}`}>Fig. {figura}</LinkComOrigem> : figura ? `Fig. ${figura}` : ROTULO_DA_LEGENDA}
+    </span>
+  )
+}
+
 interface PropsDaColunaDaSecao {
   lingua: Lingua
   p: PassoDetalhe
@@ -637,10 +651,13 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   const notas = useMemo(() => secao.notas.map((n) => n.ordinal), [secao.notas])
   const saltos = useMemo(() => saltosDasNotas(secao.trechos, lingua, notas, idNotas), [secao.trechos, lingua, notas, idNotas])
   const todos: readonly TrechoDoParagrafo[] = useMemo(() => [...secao.trechos, ...secao.legendas, ...secao.notas], [secao])
+  // as notas da edição inglesa têm a numeração dela e vêm no fim de cada parágrafo: as chamadas ficam sobrescritas, sem salto
+  const daEdicao = lingua === 'en' && secao.edicaoInglesa !== undefined
+  const chamadasDaEdicao = useMemo(() => new Map(daEdicao ? todos.map((t) => [t.id, chamadasDeNota(t.ingles ?? '').map((c) => c.numero)] as const) : []), [daEdicao, todos])
   const obras = useMemo(() => new Map(todos.flatMap((t) => (t.obras ? [[t.id, t.obras] as const] : []))), [todos])
   const links = useCallback(
     (texto: string, trechoId: string) => {
-      const daSecao = linksDaSecao(texto, secao.referencias, secao.remissoes, { trechoId, obra: rotuloDoLivro(secao.sigla) })
+      const daSecao = linksDaSecao(texto, FIGURAS_MARCADAS.has(secao.sigla) ? [] : secao.referencias, secao.remissoes, { trechoId, obra: rotuloDoLivro(secao.sigla) })
       const dele = obras.get(trechoId)
       return dele ? comObras(daSecao, linksDasObras(texto, dele)) : daSecao
     },
@@ -650,7 +667,9 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   const paginas = paginasDaSecao(secao.paginas)
   const fonte =
     lingua === 'en'
-      ? 'tradução automática'
+      ? secao.edicaoInglesa
+        ? `edição inglesa, ${secao.edicaoInglesa.ano}`
+        : 'tradução automática'
       : lingua === 'de'
       ? `${obraComAno(p)}${paginas ? `, ${paginas}` : ''}`
       : p.lingua === 'pt'
@@ -677,8 +696,8 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
       cartao={cartao}
       classe={classe}
       nota={nota || pedaco}
-      notas={nota ? undefined : notas}
-      saltos={nota ? undefined : saltos}
+      notas={nota ? undefined : daEdicao ? (chamadasDaEdicao.get(t.id) ?? NENHUM_NUMERO) : notas}
+      saltos={nota || daEdicao ? undefined : saltos}
       links={links}
       chamadaEmSup
       hipoteses={hipoteses}
@@ -715,7 +734,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
         if (partes.length === 1)
           return (
             <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
-              {texto(t, t.letra?.recuada ? 'paragrafo-trecho ler-citacao' : 'paragrafo-trecho')}
+              {texto(t, comVersos(t.letra?.recuada ? 'paragrafo-trecho ler-citacao' : 'paragrafo-trecho', t.id))}
             </div>
           )
         // o parágrafo que a virada da página corta: um só na leitura, cada trecho com o seu id (o alvo de um link é a parte dele)
@@ -736,9 +755,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
       })}
       {secao.legendas.map((t) => (
         <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
-          <span className="ler-rotulo" lang="pt-BR">
-            {ROTULO_DA_LEGENDA}
-          </span>
+          <RotuloDaLegenda t={t} referencias={secao.referencias} />
           {texto(t, comLinhasDoLivro('paragrafo-trecho', t.id))}
         </div>
       ))}

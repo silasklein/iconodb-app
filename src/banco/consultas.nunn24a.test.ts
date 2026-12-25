@@ -34,6 +34,8 @@ describe('o rótulo como o livro imprime (o item carregado da Tarefa 22, concern
     expect(referenciaDe({ ...l, apelidos: ['I Fig. 1.1'] }).rotulo).toBe('TESTEN I Fig. 1.1')
     expect(referenciaDe({ ...l, apelidos: ['CAT1'] }).rotulo).toBe('TESTEN I CAT1')
     expect(referenciaDe({ ...l, volume: '', apelidos: ['I Fig. 1.1'] }).rotulo).toBe('TESTEN I Fig. 1.1')
+    // o Keel, com o ano: «Keel 1972, fig. 9»
+    expect(referenciaDe({ ...l, volume: '2098', apelidos: ['2098, fig. 9'] }).rotulo).toBe('TESTEN 2098, fig. 9')
   })
 
   it('apelidoDoRotulo: a peça de catálogo pelo de catálogo, a figura pelo de prancha', () => {
