@@ -162,7 +162,8 @@ describe('ordenar as imagens (27/11/2026)', () => {
     expect(within(dialogo).queryByRole('button', { name: 'Ordem padrão' })).toBeNull()
     await userEvent.click(within(linhas()[1]!).getByRole('button', { name: 'Pôr em primeiro' }))
     await waitFor(() => expect(within(linhas()[0]!).getByText('Sua imagem')).toBeInTheDocument())
-    expect(within(dialogo).getByTestId('anuncio-ordem')).toHaveTextContent('Sua imagem posta em primeiro, de 2')
+    // o aviso vem depois de gravar, um instante depois de a lista mudar
+    await waitFor(() => expect(within(dialogo).getByTestId('anuncio-ordem')).toHaveTextContent('Sua imagem posta em primeiro, de 2'))
     const [id] = imagensDoObjeto(estadoAtual(), 'F200001').map((i) => i.id)
     expect(estadoAtual().registro('ordem', 'F200001')?.campos.imagens).toEqual([id, 'IMG-TESTEG-0001a-1'])
     // a imagem à vista no painel continua a mesma; a lista agora começa na do usuário

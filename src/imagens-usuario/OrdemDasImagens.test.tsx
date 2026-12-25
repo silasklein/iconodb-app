@@ -63,7 +63,7 @@ describe('o diálogo', () => {
     expect(screen.queryByRole('button', { name: 'Ordem padrão' })).toBeNull()
     await userEvent.click(within(linhas()[3]!).getByRole('button', { name: 'Pôr em primeiro' }))
     await waitFor(() => expect(nomes()[0]).toBe('Desenho do livro 2'))
-    expect(screen.getByTestId('anuncio-ordem')).toHaveTextContent('Desenho do livro 2 posto em primeiro, de 4')
+    await waitFor(() => expect(screen.getByTestId('anuncio-ordem')).toHaveTextContent('Desenho do livro 2 posto em primeiro, de 4'))
     await userEvent.click(screen.getByRole('button', { name: 'Ordem padrão' }))
     await waitFor(() => expect(nomes()).toEqual(['Desenho do livro 1', 'Foto do livro', 'Desenho da CSSL', 'Desenho do livro 2']))
     expect(screen.queryByRole('button', { name: 'Ordem padrão' })).toBeNull()
