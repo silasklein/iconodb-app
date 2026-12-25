@@ -21,8 +21,8 @@ export function linksDasObras(texto: string, obras: readonly ObraDaLista[]): Lin
   let desde = 0
   for (const { bruto, bibId } of obras) {
     const impressa = bruto.split(/\s*:/)[0]!
-    // na tradução inglesa dos artigos do usuário, «Keel e Uehlinger (1998» é «Keel and Uehlinger (1998»
-    const citacao = texto.includes(impressa) ? impressa : impressa.replace(/ e (?=\p{Lu})/gu, ' and ')
+    // nas traduções das publicações do usuário, «Keel e Uehlinger (1998» é «Keel and Uehlinger (1998», e o contrário
+    const citacao = [impressa, impressa.replace(/(, [^,;]+) e (?=\p{L})/gu, '$1, and '), impressa.replace(/ e (?=\p{L})/gu, ' and '), impressa.replace(/,? and (?=\p{L})/gu, ' e ')].find((c) => texto.includes(c, desde)) ?? impressa
     const inicio = texto.indexOf(citacao, desde)
     if (inicio < 0) continue
     desde = inicio + citacao.length

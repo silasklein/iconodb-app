@@ -365,7 +365,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
 
         <GradeDasLinguas computador={computador} linhas={linhas} deAberto={abertas.de && !soPortugues} enAberto={enAberto} classe={soPortugues ? `ler-linguas ler-so-pt${comIngles ? ' ler-com-ingles' : ''}` : comIngles ? 'ler-tres-linguas' : 'ler-linguas'} id={idAba} atual={atual}>
           {computador && !abertas.de && !soPortugues && <Trilho lingua="de" fonte={obraComAno(p)} linhas={linhas} aoAbrir={() => mudarAberta('de', true)} original={p.lingua} />}
-          {computador && comIngles && !enAberto && <Trilho lingua="en" fonte={p.secao?.edicaoInglesa ? `edição de ${p.secao.edicaoInglesa.ano}` : 'tradução'} linhas={linhas} aoAbrir={() => mudarAberta('en', true)} />}
+          {computador && comIngles && !enAberto && <Trilho lingua="en" fonte={p.secao?.edicaoInglesa ? `tradução, ${p.secao.edicaoInglesa.ano}` : 'tradução'} linhas={linhas} aoAbrir={() => mudarAberta('en', true)} />}
           {visiveis.map((l) =>
             p.secao ? (
               <ColunaDaSecao
@@ -657,6 +657,8 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   // as notas da edição inglesa têm a numeração dela e vêm no fim de cada parágrafo: as chamadas ficam sobrescritas, sem salto
   const daEdicao = lingua === 'en' && secao.edicaoInglesa !== undefined
   const chamadasDaEdicao = useMemo(() => new Map(daEdicao ? todos.map((t) => [t.id, chamadasDeNota(t.ingles ?? '').map((c) => c.numero)] as const) : []), [daEdicao, todos])
+  // o alemão com edição inglesa publicada (o Keel): ele é o original, com o título impresso da seção; o inglês, uma tradução (25/12/2026)
+  const doOriginal = lingua === 'de' && secao.edicaoInglesa !== undefined
   const obras = useMemo(() => new Map(todos.flatMap((t) => (t.obras ? [[t.id, t.obras] as const] : []))), [todos])
   const links = useCallback(
     (texto: string, trechoId: string) => {
@@ -671,10 +673,10 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
   const fonte =
     lingua === 'en'
       ? secao.edicaoInglesa
-        ? `edição inglesa, ${secao.edicaoInglesa.ano}`
+        ? `tradução, edição de ${secao.edicaoInglesa.ano}`
         : 'tradução automática'
       : lingua === 'de'
-      ? `${obraComAno(p)}${paginas ? `, ${paginas}` : ''}`
+      ? `${doOriginal ? 'original, ' : ''}${obraComAno(p)}${paginas ? `, ${paginas}` : ''}`
       : p.lingua === 'pt'
         ? ['original', paginas].filter(Boolean).join(', ')
       : todos.some((t) => t.portugues !== null && t.estado === 'machine')
@@ -723,6 +725,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
             </span>
             {computador && aoFechar && <IconButton icon="fechar" label={`Fechar ${comArtigo(lingua === 'en' ? 'en' : p.lingua)}`} size={18} onClick={aoFechar} />}
           </div>
+          {doOriginal && <p className="ler-titulo-original" lang={langDaColuna(lingua, p.lingua)}>{secao.tituloDaSecao ?? secao.caminho[secao.caminho.length - 1]}</p>}
           {lingua === 'en' && secao.tituloEmIngles && <p className="ler-titulo-ingles">{secao.tituloEmIngles}</p>}
           {quantas > 0 && (
             <button type="button" role="switch" aria-checked={corrigido} className="paragrafo-chave" lang="pt-BR" onClick={() => aoMostrarCorrigido(!corrigido)}>

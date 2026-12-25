@@ -46,12 +46,25 @@
   min-width: 0;
 }
 /* o título da seção na coluna do inglês */
+.ler-titulo-original,
 .ler-titulo-ingles {
   margin: 10px 0 0;
   font-family: var(--fonte-titulo);
   font-size: 18px;
   font-weight: 500;
   line-height: 1.3;
+}
+/* As três línguas de um livro em alemão (o Keel): o original com o peso do português; a tradução inglesa, atrás deles (pedido de 25/12/2026). */
+.ler-tres-linguas .paragrafo-coluna-de .paragrafo-trecho {
+  color: var(--texto);
+}
+.ler-tres-linguas .paragrafo-coluna-en .paragrafo-trecho {
+  font-size: 14.5px;
+}
+.ler-tres-linguas .ler-titulo-ingles {
+  font-family: inherit;
+  font-size: 14.5px;
+  color: var(--corpo-consulta);
 }
 .ler-subtitulo {
   margin: 2px 0 0;
@@ -308,6 +321,20 @@
   }
   .ler-mapa-palco {
     height: 460px;
+  }
+  /* o original e o português dividem a largura; a tradução inglesa fica com menos, sob um filete fino */
+  .paragrafo-linguas.ler-tres-linguas.de-aberto.en-aberto {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.86fr);
+  }
+  .ler-tres-linguas.de-aberto .paragrafo-coluna-de .paragrafo-trecho {
+    font-size: 16px;
+  }
+  .ler-tres-linguas .paragrafo-coluna-en .paragrafo-cab {
+    padding-top: 13px;
+    border-top: 1px solid var(--filete);
+  }
+  .ler-tres-linguas .paragrafo-coluna-en .paragrafo-cab-nome b {
+    font-weight: 500;
   }
   .ler-linguas.de-aberto .paragrafo-coluna-pt .ler-linha:not(.ler-linha-mapa) .paragrafo-trecho {
     font-size: 16.5px;

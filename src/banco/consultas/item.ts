@@ -184,7 +184,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
       p,
     ),
     linhasPorPublicacao(
-      (esq) => `SELECT pi.item_id, p.id, p.publication, p.text, p.language, p.ordinal, p.translation_state, p.translation_stale,
+      (esq) => `SELECT pi.item_id, p.id, p.publication, p.text, p.language, p.ordinal, p.kind, p.rowid AS linha, p.translation_state, p.translation_stale,
                   r.texto, r.termos
                 FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
                 LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id
@@ -209,7 +209,10 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
 
   // Hipóteses: as do objeto (sobre um item dele ou sobre um elemento de um item dele) e as que os
   // textos dele sustentam sobre outros alvos.
-  passagens.sort((x, y) => porItem(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
+  // o texto corrido de um livro em seções conta os parágrafos de novo em cada uma: vale a ordem em que o livro os traz (a legenda da peça, antes)
+  const corrido = (l: L) => s(l.kind) === 'running_text' || s(l.kind) === 'footnote'
+  const naOrdemDoTexto = (x: L, y: L) => (corrido(x) && corrido(y) ? (n(x.linha) ?? 0) - (n(y.linha) ?? 0) : corrido(x) !== corrido(y) && (s(x.kind) === 'caption' || s(y.kind) === 'caption') ? (corrido(x) ? 1 : -1) : 0)
+  passagens.sort((x, y) => porItem(x, y) || naOrdemDoTexto(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
   const idsDasPassagens = passagens.map((l) => s(l.id)!)
   // as da CSSL: as das descrições dos registros ligados aos itens do objeto (segunda passada da CSSL). São do objeto mesmo
   // quando o registro também se liga a outro objeto (o item do alvo é o da primeira ligação; final review, item 4).

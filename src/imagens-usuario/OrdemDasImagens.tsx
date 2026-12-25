@@ -12,7 +12,7 @@ import { Camada } from '../ui/Camada'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { Miniatura } from '../ui/Miniatura'
-import { creditoDaImagem, type ImagemExibida } from './exibicao'
+import { comAFonte, creditoDaImagem, type ImagemExibida } from './exibicao'
 import { MiniaturaDoUsuario } from './MiniaturaDoObjeto'
 import { moverImagemPara, ocultarImagem, restaurarImagem, useImagensNaOrdem, voltarAOrdemPadrao } from './ordem'
 import './OrdemDasImagens.css'
@@ -101,7 +101,7 @@ export function OrdemDasImagens({ alvo, numero, imagens, escolhida, ocultas = []
     }
   }
   const creditoDe = (img: ImagemExibida) =>
-    img.skc ? creditoDaImagem(img.skc) : [fonteDaImagem?.(img.itemId, img.id), img.creditoPt ?? img.credito].filter(Boolean).join(' · ')
+    img.skc ? creditoDaImagem(img.skc) : comAFonte(fonteDaImagem?.(img.itemId, img.id), img.creditoPt ?? img.credito)
   const padrao = async () => {
     setErro(null)
     try {

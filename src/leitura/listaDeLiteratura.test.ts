@@ -29,6 +29,14 @@ describe('os links das obras', () => {
       ])
     }
   })
+  it('nas publicações do usuário, os dois autores ligam nas duas línguas: «e» e «and»', () => {
+    const texto = { pt: '(Fulano e Beltrano 1998, 21; Fulano, Beltrano e Sicrano 2001)', en: '(Fulano and Beltrano 1998, 21; Fulano, Beltrano, and Sicrano 2001)' }
+    for (const de of [['Fulano e Beltrano 1998, 21', 'Fulano, Beltrano e Sicrano 2001'], ['Fulano and Beltrano 1998, 21', 'Fulano, Beltrano, and Sicrano 2001']])
+      for (const t of de[0]!.includes(' and ') ? [texto.pt, texto.en] : [texto.pt]) expect(linksDasObras(t, de.map((bruto, i) => ({ bruto, bibId: `BIB-${i}` })))).toHaveLength(2)
+    expect(linksDasObras(texto.en, [{ bruto: 'Fulano e Beltrano 1998, 21', bibId: 'BIB-1' }])).toHaveLength(1)
+    expect(linksDasObras(texto.en, [{ bruto: 'Fulano, Beltrano e Sicrano 2001', bibId: 'BIB-1' }])).toHaveLength(1)
+    expect(linksDasObras('see Fulano and de Beltrano 1998', [{ bruto: 'Fulano e de Beltrano 1998', bibId: 'BIB-1' }])).toHaveLength(1)
+  })
   it('a obra repetida liga as duas vezes; a que não está no texto não liga nada', () => {
     const texto = 'Literatura: Fulano 1965; Beltrano 1990; Fulano 1965.'
     const f = { bruto: 'Fulano 1965', bibId: 'BIB-000001' }
