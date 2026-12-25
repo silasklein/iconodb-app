@@ -4,6 +4,8 @@ import { tituloDoGrupo } from '../telas/obras'
 import { Link } from 'react-router'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { Icon } from '../ui/Icon'
+import { IconButton } from '../ui/IconButton'
+import { Miniatura } from '../ui/Miniatura'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { numeroPtBr } from '../ui/numero'
 import { caminhoDaColecao } from './origem'
@@ -38,21 +40,21 @@ function MinhasPublicacoes({ publicacoes }: { publicacoes: readonly Grupo[] }) {
     <section className="colecoes-corpo painel-skc-secao" aria-label="Minhas publicações">
       <div className="colecoes-secao-titulo">
         <h2>Minhas publicações</h2>
-        <span className="codigo">{numeroPtBr(publicacoes.length)} · SKC</span>
+        <span className="codigo">{numeroPtBr(publicacoes.length)}</span>
       </div>
-      <div className="painel-skc-colecoes">
+      <div className="obra-grupos painel-skc-publicacoes">
         {[...publicacoes].reverse().map((g) => {
           const titulo = tituloDoGrupo(g)
           return (
-            <Link key={g.id} className="colecoes-grupo" to={`/grupo/${encodeURIComponent(g.id)}`}>
-              <span className="colecoes-grupo-texto">
-                <span className="colecoes-grupo-nome" lang={titulo.lang}>
+            <Link key={g.id} className="obra-grupo" to={`/grupo/${encodeURIComponent(g.id)}`}>
+              <span className="obra-grupo-capa" aria-hidden="true">
+                {g.capa && g.capa.peca && g.capa.display_mode === 'traco' ? <Miniatura caminho={g.capa.miniatura} alt="" /> : <Icon name="livro" size={22} />}
+              </span>
+              <span className="obra-grupo-texto">
+                <span className="obra-grupo-nome" lang={titulo.lang}>
                   {titulo.texto}
                 </span>
-                <span className="colecoes-grupo-n codigo">
-                  {numeroPtBr(g.objetos)}
-                  <span className="so-leitor"> {g.objetos === 1 ? 'peça' : 'peças'}</span>
-                </span>
+                {g.objetos > 0 && <span className="obra-grupo-n">{g.objetos === 1 ? '1 peça' : `${numeroPtBr(g.objetos)} peças`}</span>}
               </span>
             </Link>
           )
@@ -69,19 +71,10 @@ function MeusObjetos() {
     <section className="colecoes-corpo painel-skc-secao" aria-label="Meus objetos">
       <div className="colecoes-secao-titulo">
         <h2>Meus objetos</h2>
-        <span className="codigo">{numeroPtBr(objetos.length)} · SKC</span>
+        <IconButton icon="adicionar" label="Novo objeto" href={`#${CAMINHO_DO_NOVO_OBJETO}`} />
       </div>
-      {objetos.length === 0 && <p className="colecoes-vazio">Nenhum objeto SKC ainda. Os que você criar, de um artigo, relatório ou achado, aparecem aqui.</p>}
+      {objetos.length === 0 && <p className="colecoes-vazio">Nenhum objeto ainda.</p>}
       <div className="painel-skc-grade">
-        <Link className="painel-skc-novo" to={CAMINHO_DO_NOVO_OBJETO}>
-          <span className="painel-skc-novo-mais" aria-hidden="true">
-            <Icon name="adicionar" size={20} />
-          </span>
-          <span className="painel-skc-novo-texto">
-            <span className="painel-skc-novo-titulo">Novo objeto</span>
-            <span className="painel-skc-novo-apoio">de artigo, relatório ou achado</span>
-          </span>
-        </Link>
         {objetos.map((o) => (
           <CartaoDeObjeto key={o.itemId} objeto={o} grande={computador} />
         ))}

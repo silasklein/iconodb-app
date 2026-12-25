@@ -1,3 +1,31 @@
+/* Os capítulos só de texto: linhas baixas, o nome à esquerda e as páginas à direita. */
+.obra-textos .obra-grupo {
+  display: block;
+}
+.obra-textos .obra-grupo-texto {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--alvo-toque);
+  box-sizing: border-box;
+  padding: 12px 0;
+}
+.obra-textos .obra-grupo-n {
+  flex: none;
+}
+.obra-grupos + .obra-grupos {
+  border-top: 0;
+}
+.obra-volumes a {
+  flex-direction: column;
+}
+.obra-volume-ano {
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 400;
+  opacity: 0.75;
+}
 /* A página de uma obra: no computador, a obra à esquerda (fica à vista) e os capítulos à direita; no celular, em sequência. */
 .obra-cabeca {
   display: flex;
@@ -135,6 +163,35 @@
   }
 }
 
+@media (max-width: 767px) {
+  /* no celular, o desenho ao lado do nome: os capítulos começam na primeira tela */
+  .obra-cabeca {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 16px 20px;
+    align-items: center;
+    padding: 8px 24px 22px;
+  }
+  .obra-capa {
+    height: 124px;
+  }
+  .obra-identidade {
+    display: contents;
+  }
+  .obra-nome {
+    min-width: 0;
+  }
+  .obra-identidade h1 {
+    font-size: 38px;
+  }
+  .obra-titulo {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .obra-acoes {
+    grid-column: 1 / -1;
+  }
+}
 @media (min-width: 768px) {
   .obra-pagina {
     display: grid;
@@ -236,5 +293,19 @@
   }
   .obra-sitios .obra-grupo-nome {
     font-size: 15px;
+  }
+  .obra-textos.obra-grupos {
+    display: block;
+    padding-top: 0;
+  }
+  .obra-textos .obra-grupo {
+    border-bottom: 1px solid var(--filete);
+  }
+  .obra-textos + .obra-grupos {
+    padding-top: 24px;
+  }
+  .obra-grupos + .obra-textos {
+    margin-top: 24px;
+    border-top: 1px solid var(--filete);
   }
 }

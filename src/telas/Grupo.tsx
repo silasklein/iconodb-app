@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { PUBLICACOES_SKC } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, PUBLICACOES_SKC } from '../leitura/rotulos'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { estadoDoGrupo, estadoVindoDoPai, type EstadoVindoDoGrupo } from '../app/origem'
 import { grupo, type GrupoDetalhe, type SubcolecaoResumo } from '../banco/consultas'
@@ -302,7 +302,7 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
   const descer = () => grade.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const catalogo = !!r && r.catalogo > 0
   // as publicações do usuário não têm catálogo: as figuras que elas leem, e as páginas (23/12/2026)
-  const comFaixa = catalogo && g.publicacao !== PUBLICACOES_SKC
+  const comFaixa = catalogo && g.publicacao !== PUBLICACOES_SKC && !FIGURAS_MARCADAS.has(g.publicacao)
   // o Apêndice (os sítios do Anhang) não tem peças: os sítios no lugar delas, e sem a grade vazia
   const sitios = !!r && r.sitios > 0 && pecasDe(r) === 0
   return (
