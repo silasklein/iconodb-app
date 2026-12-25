@@ -4,12 +4,15 @@
  * protegida e a memória de reserva (modo privado, dados do site bloqueados: vale até recarregar). Não é da camada do
  * usuário, nunca vira evento nem vai ao Dropbox.
  * - As colunas abertas no computador: o alemão ao lado do português, aberto por padrão (q2 A), à parte da escolha do §.
+ * - O inglês ao lado do português, nos artigos do usuário escritos em português (25/12/2026): fechado por padrão.
  * - A última posição de cada obra (`{ [sigla]: rota }`), para o «Continuar» das Coleções.
  */
 
 /** O alemão aberto ao lado do português, no computador. */
 export interface ColunasDaLeitura {
   de: boolean
+  /** O inglês dos artigos do usuário escritos em português. */
+  en?: boolean
 }
 
 const CHAVE_DAS_COLUNAS = 'iconodb:leitura-linguas'
@@ -25,7 +28,7 @@ export function lerColunasDaLeitura(): ColunasDaLeitura {
   if (colunasNaMemoria) return colunasNaMemoria
   try {
     const v = ler(CHAVE_DAS_COLUNAS)
-    if (typeof v === 'object' && v !== null && typeof (v as Record<string, unknown>).de === 'boolean') return { de: (v as { de: boolean }).de }
+    if (typeof v === 'object' && v !== null && typeof (v as Record<string, unknown>).de === 'boolean') return { de: (v as { de: boolean }).de, ...((v as { en?: unknown }).en === true ? { en: true } : {}) }
   } catch {
     // sem localStorage ou valor estragado: o padrão
   }
@@ -34,10 +37,10 @@ export function lerColunasDaLeitura(): ColunasDaLeitura {
 
 export function gravarColunasDaLeitura(v: ColunasDaLeitura): void {
   try {
-    localStorage.setItem(CHAVE_DAS_COLUNAS, JSON.stringify({ de: v.de }))
+    localStorage.setItem(CHAVE_DAS_COLUNAS, JSON.stringify({ de: v.de, ...(v.en ? { en: true } : {}) }))
     colunasNaMemoria = null
   } catch {
-    colunasNaMemoria = { de: v.de }
+    colunasNaMemoria = { de: v.de, ...(v.en ? { en: true } : {}) }
   }
 }
 
