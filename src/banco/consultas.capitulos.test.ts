@@ -43,6 +43,9 @@ describe('o catálogo em que cada entrada é uma seção (26/12/2026)', () => {
     ['1997-B.2.0', ['B. Mustergruppe', '2. Musterreihe', 'Introductory Remarks'], 71, 'p. 71'],
     ['1997-0.1', ['Foreword'], null, 'Foreword'],
     ['1999-2.1', ['2.1 Muster'], 140, '§ 2.1'],
+    ['2009-C2', ['II. Muster'], 9, 'Cap. II'],
+    ['2009-C2.s9', ['II. Muster', 'Musterreihe', 'Musterort'], 14, 'Cap. II · p. 14'],
+    ['2009-EP', ['[Epigraph]'], null, '[Epigraph]'],
   ] as const)('%s → %s', (localizador, caminho, pagina, titulo) => {
     expect(tituloDaSecao(localizador, caminho, 'en', pagina)).toBe(titulo)
   })

@@ -163,7 +163,7 @@ const trechoDaFonteDe = (l: L): TrechoDaFonte => ({ id: s(l.id)!, texto: s(l.tex
 
 /**
  * Os apelidos de cada item (`item_alias`, pacote 7+; a Nunn: «Tf. 44,12», «Gl. 12», «AI/Nr. 907»): o de prancha primeiro, depois
- * o de catálogo. Item sem apelido (ou pacote sem a tabela) fica fora do mapa.
+ * o de catálogo; a peça de vários números, o dela antes (o que o livro lhe dá primeiro, na ordem da tabela). Item sem apelido (ou pacote sem a tabela) fica fora do mapa.
  */
 export async function apelidosDosItens(itens: readonly string[]): Promise<Map<string, string[]>> {
   const saida = new Map<string, string[]>()
@@ -172,12 +172,15 @@ export async function apelidosDosItens(itens: readonly string[]): Promise<Map<st
   for (const p of await publicacoesAbertas()) if (await temTabela(p.esquema, 'item_alias')) pubs.push(p)
   if (pubs.length === 0) return saida
   const linhas = await executar<L>(
-    pubs.map((p) => `SELECT item_id, alias, kind FROM ${p.esquema}.item_alias WHERE item_id IN ${EM_IDS}`).join(' UNION ALL '),
+    pubs.map((p) => `SELECT item_id, alias, kind, rowid AS ordem FROM ${p.esquema}.item_alias WHERE item_id IN ${EM_IDS}`).join(' UNION ALL '),
     { $ids: ids(itens) },
   )
-  // pelo número, e não pela letra: a fig. 28 antes da 167
+  // depois do número da própria peça, os outros pelo número, e não pela letra: a fig. 28 antes da 167
   const chave = (l: L) => s(l.alias)!.replace(/\d+/g, (d) => d.padStart(5, '0'))
-  linhas.sort((x, y) => Number(x.kind !== 'prancha') - Number(y.kind !== 'prancha') || (chave(x) < chave(y) ? -1 : 1))
+  const primeiro = new Map<string, number>()
+  for (const l of linhas) primeiro.set(`${l.item_id} ${l.kind}`, Math.min(n(l.ordem) ?? 0, primeiro.get(`${l.item_id} ${l.kind}`) ?? Infinity))
+  const doItem = (l: L) => Number((n(l.ordem) ?? 0) !== primeiro.get(`${l.item_id} ${l.kind}`))
+  linhas.sort((x, y) => Number(x.kind !== 'prancha') - Number(y.kind !== 'prancha') || doItem(x) - doItem(y) || (chave(x) < chave(y) ? -1 : 1))
   for (const l of linhas) saida.set(s(l.item_id)!, [...(saida.get(s(l.item_id)!) ?? []), s(l.alias)!])
   return saida
 }

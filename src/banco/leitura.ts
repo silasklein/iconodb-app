@@ -391,7 +391,7 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     ),
     executar<L>(
       `SELECT i.id, i.number, i.suffix, i.series, coalesce(i.text_page, 0) AS pagina, ${comCaminho ? 'i.heading_path' : 'NULL'} AS heading_path,
-         (SELECT a.alias FROM ${esq}.item_alias a WHERE a.item_id = i.id AND a.kind = 'catalogo' ORDER BY a.alias LIMIT 1) AS apelido
+         (SELECT a.alias FROM ${esq}.item_alias a WHERE a.item_id = i.id AND a.kind = 'catalogo' ORDER BY a.rowid LIMIT 1) AS apelido
        FROM ${esq}.item i WHERE i.publication = $sigla AND (i.kind = 'catalog' OR EXISTS (
          SELECT 1 FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
          WHERE pi.item_id = i.id AND pi.role = 'describes' AND p.kind = 'catalog_description'))`,
