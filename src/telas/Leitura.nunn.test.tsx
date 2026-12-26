@@ -126,7 +126,7 @@ describe('a leitura da Nunn e os títulos das partes do IPIAO (Tarefa 23 da Nunn
       expect(await titulo('TESTEN Gl. 13a')).toBeInTheDocument()
       const painel = document.querySelector('.ler-peca-sem-figura')!
       expect(painel).toHaveTextContent('Sem figura no livro')
-      expect(painel).toHaveTextContent('O catálogo descreve este selo só em texto.')
+      expect(painel).toHaveTextContent('O catálogo descreve esta peça só em texto.')
       expect(screen.queryByRole('link', { name: /A peça de TESTEN Gl\. 13a/ })).toBeNull()
       expect(screen.getByRole('link', { name: 'Abrir a ficha completa' })).toBeInTheDocument()
     })

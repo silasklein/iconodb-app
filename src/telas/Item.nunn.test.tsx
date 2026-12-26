@@ -48,7 +48,7 @@ describe.each([
     expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^TESTEN Gl\. 13a$/)
     const painel = await within(screen.getByRole('region', { name: 'Imagem' })).findByText('Sem figura no livro')
     expect(painel.closest('.imagem-item')).toHaveClass('imagem-item-sem-figura')
-    expect(screen.getByText('O catálogo da TESTEN descreve este selo só em texto.')).toBeInTheDocument()
+    expect(screen.getByText('TESTEN descreve esta peça só em texto.')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Imagem' })).getByRole('button', { name: 'Adicionar imagem' })).toBeInTheDocument()
     expect(container.querySelector('.miniatura-aviso, .imagem-item-aviso:not(.sem-figura-aviso)')).toBeNull()
   })

@@ -28,7 +28,7 @@ test('a peça sem figura (tela 2): o painel tracejado no lugar da imagem, o rót
   await expect(page.getByTestId('numeros-nas-fontes')).toHaveText(/^TESTEN Gl\. 13a( · CSSL .*)?$/)
   const painel = page.locator('.imagem-item-sem-figura .imagem-item-painel')
   await expect(painel).toContainText('Sem figura no livro')
-  await expect(painel).toContainText('O catálogo da TESTEN descreve este selo só em texto.')
+  await expect(painel).toContainText('TESTEN descreve esta peça só em texto.')
   await expect(painel).toHaveCSS('border-top-style', 'dashed')
   await expect(painel.getByRole('button', { name: 'Adicionar imagem' })).toBeVisible()
   // a marca da data diz o livro (o objeto pode ser aberto de fora da leitura do livro); «do texto do capítulo» fica na dica

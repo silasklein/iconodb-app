@@ -2,7 +2,7 @@
  * A linha da seção abre logo o texto (relato do usuário, 26/12/2026: a página da seção abria vazia no celular, e no computador não
  * abria nada). O capítulo com seções e o bloco do catálogo continuam com a página deles. Só os dados inventados do modelo TESTEN.
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
@@ -10,6 +10,7 @@ import { executar, publicacoesAbertas, usarMotor } from '../banco/cliente'
 import { grupo } from '../banco/consultas'
 import { resumoDosCapitulos, secoesDeTexto } from '../banco/leitura'
 import { instalarMatchMedia } from '../test/larguraDeTela'
+import { Colecoes } from './Colecoes'
 import { Grupo } from './Grupo'
 
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
@@ -70,4 +71,39 @@ it.each([375, 1280])('tocar na seção abre o texto dela (%i px)', async (largur
   abrir(g.id)
   await userEvent.click(await screen.findByRole('link', { name: new RegExp(s.titulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }))
   expect(await screen.findByTestId('onde')).toHaveTextContent(s.leitura!)
+})
+
+// relato do usuário, 26/12/2026, 19:40: em Uehlinger e Leith, cujos títulos são todos da página da obra, tocar num deles abria uma tela sem texto
+describe('na página da obra', () => {
+  const daObra = async (chave: string) => {
+    render(
+      <MemoryRouter initialEntries={[`/colecoes?obra=${chave}`]}>
+        <Routes>
+          <Route path="/colecoes" element={<Colecoes />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const lista = await screen.findByRole('region', { name: /^Capítulos de / })
+    await waitFor(() => expect(within(lista).getAllByRole('link').some((l) => l.getAttribute('href')!.startsWith('/ler/'))).toBe(true))
+    return new Map(within(lista).getAllByRole('link').map((l) => [l.querySelector('.obra-grupo-nome')!.textContent!.replace(/^[\dA-Z]+\. /, ''), l.getAttribute('href')!]))
+  }
+
+  it('o capítulo só de texto, sem peça e sem seções, abre logo o texto; o que tem seções continua com a página dele', async () => {
+    const linhas = await daObra('TESTEN')
+    expect(linhas.get('Apêndice: sítios-modelo')).toMatch(/^\/ler\/TESTEN\/trecho\//)
+    expect(linhas.get('As terracotas-modelo')).toBe('/grupo/GR-TESTEN-01')
+    expect(linhas.get('A glíptica-modelo')).toBe('/grupo/GR-TESTEN-02')
+  })
+
+  it('no artigo, que não tem seções dentro de seções, todo título abre o texto, também o que lê peças', async () => {
+    usarMotor(await bancoDeTeste({ escrita: true }))
+    const esq = (await publicacoesAbertas()).find((p) => p.sigla === 'TESTEN')!.esquema
+    await executar(`DELETE FROM ${esq}.author_group WHERE id IN ('GR-TESTEN-01', 'GR-TESTEN-02')`)
+    await executar(`UPDATE ${esq}.author_group SET ordinal = ordinal + 100 * CAST(substr(id, 11, 2) AS INTEGER), parent_id = NULL`)
+    const linhas = await daObra('TESTEN')
+    expect(linhas.get('A fabricação-modelo')).toMatch(/^\/ler\/TESTEN\/trecho\//)
+    expect(linhas.get('Os tipos-modelo')).toMatch(/^\/ler\/TESTEN\/trecho\//)
+    // o bloco do catálogo, que são só as peças, continua com a página dele
+    expect(linhas.get('O primeiro grupo-modelo')).toBe('/grupo/GR-TESTEN-02-03')
+  })
 })

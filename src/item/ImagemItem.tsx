@@ -202,7 +202,7 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
           {semFiguraNoLivro ? (
             <span className="imagem-item-aviso sem-figura-aviso">
               <b>Sem figura no livro</b>
-              <span>O catálogo da {semFiguraNoLivro} descreve este selo só em texto.</span>
+              <span>{semFiguraNoLivro} descreve esta peça só em texto.</span>
             </span>
           ) : (
             <span className="imagem-item-aviso">Sem imagem</span>

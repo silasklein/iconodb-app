@@ -113,6 +113,12 @@ describe('ordemDoLivroEmCapitulos', () => {
     // as obras dos períodos persa e helenístico (26/12/2026): a seção com o número dela; a lista das figuras, pela página
     expect(tituloDaSecao('2099-2.1', ['2 Teste', '2.1 Teste'], 'en', 143)).toBe('§ 2.1')
     expect(tituloDaSecao('2099-F', ['Teste'], 'en', 182)).toBe('p. 182')
+    // os números romanos (Wyssmann 2019), o subtítulo sem número e o catálogo em que cada tipo de moeda é uma seção
+    expect(tituloDaSecao('2099-VI.2.1.1.a', ['VI Teste', 'a) Teste'], 'de', 127)).toBe('§ VI.2.1.1.a')
+    expect(tituloDaSecao('2099-III.2.3.b.s11b', ['III Teste', 'Teste'], 'de', 59)).toBe('§ III.2.3.b · p. 59')
+    expect(tituloDaSecao('2099-KAT.TT049', ['Teste', 'TT 049 = T 1991: 048 [IIb] Teste'], 'de', 259)).toBe('TT 049')
+    expect(tituloDaSecao('2099-IND.2', ['Teste', '2. Teste incerto'], 'de', 239)).toBe('p. 239')
+    expect(tituloDaSecao('2099-0', ['Prefácio TESTE'], 'de')).toBe('Prefácio TESTE')
     expect(tituloDaSecao('2098-E', ['Teste'], 'de', 7)).toBe('Teste')
     expect(tituloDaSecao('K2.B.III.1.a.x1', [], 'fr', 40)).toBe('Cap. 2 · B. III. 1. a · p. 40')
     expect(tituloDaSecao('I-CAT1.1A', ['CATALOGUE 1: THE CULT STANDS', 'TYPE 1A'], 'en')).toBe('CATALOGUE 1: THE CULT STANDS · 1A')

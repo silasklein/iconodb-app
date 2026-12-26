@@ -167,7 +167,7 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
           {emBlocos(p.grupos).map((b) => (
             <div key={b.grupos[0]!.id} className={b.comImagem ? 'obra-grupos' : 'obra-grupos obra-textos'}>
               {b.grupos.map((g) => (
-                <Link key={g.id} className="obra-grupo" to={`/grupo/${encodeURIComponent(g.id)}`}>
+                <Link key={g.id} className="obra-grupo" to={g.leitura ?? `/grupo/${encodeURIComponent(g.id)}`}>
                   {b.comImagem && (!cssl || computador) && (
                     <span className="obra-grupo-capa" aria-hidden="true">
                       <Miniatura caminho={g.capa!.miniatura} alt="" />

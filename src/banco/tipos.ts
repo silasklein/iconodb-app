@@ -356,7 +356,8 @@ export interface NoLivro {
   periodo: string | null
   /** O grupo de cima: `numero` e `subcolecoes` para o número do livro antes do título (decisão 81, `tituloDoGrupo`). */
   grupo: { id: string; titulo: string; tituloDe: string; numero: string | null; subcolecoes: number }
-  subcolecao: { id: string; numero: string; titulo: string; tituloDe: string } | null
+  /** `soEla`: a seção é só desta peça (o catálogo em que cada tipo de moeda é uma; Wyssmann 2019): as setas da ficha andam pelo capítulo. */
+  subcolecao: { id: string; numero: string; titulo: string; tituloDe: string; soEla?: true } | null
   /** A linha é de um livro em parágrafos (o GGG): sem período, e a seção com o número e ponto («1. …», Tarefa 26). */
   emParagrafos: boolean
   /** A linha é de um livro em capítulos (a Nunn; Tarefa 24a): o caminho pelos títulos do livro, como na leitura. */
@@ -450,6 +451,8 @@ export interface Grupo {
   texto?: CapituloDeTexto
   /** O grupo é de um livro em capítulos (a Nunn; Tarefa 24a): as Coleções o mostram como capítulo, seção ou bloco do catálogo. */
   emCapitulos?: true
+  /** O título de cima que é só texto: a rota do texto dele, que a linha da página da obra abre logo (ver `leiturasDeCima`). */
+  leitura?: string
 }
 
 /** Uma subcoleção na lista do grupo e nas vizinhas («anterior», «próxima»). */
