@@ -42,6 +42,7 @@ import {
   textoDoCapitulo,
   ehLivro,
   tituloNaLista,
+  useLinhaDaSecao,
   useResumoDosCapitulos,
 } from './LivroEmCapitulos'
 import type { ResumoNoCapitulo } from '../banco/leitura'
@@ -248,21 +249,25 @@ function LateralDoCapitulo({
   const obra = chaveDaObra(g.publicacao, g.volume)
   const r = resumo.get(g.id)
   const { secoes, blocos } = partesDaLista(g.subcolecoes, resumo)
-  const linha = (s: SubcolecaoResumo) => (
+  const linhaDaSecao = useLinhaDaSecao(g.publicacao)
+  const linha = (s: SubcolecaoResumo) => {
+    // o capítulo de um livro tem a página dele, com as seções; a seção de texto, o texto; as outras se escolhem na lista
+    const daSecao = linhaDaSecao(s, s.texto ? caminhoNoGrupo(s.id) : caminhoNoGrupo(g.id, s.id)).to
+    return (
     <li key={s.id}>
       <Linha
-        // o capítulo de um livro tem a página dele, com as seções
-        to={s.texto ? caminhoNoGrupo(s.id) : caminhoNoGrupo(g.id, s.id)}
+        to={daSecao}
         numero={numeroNaLista(s.numero)}
         titulo={s.titulo}
         detalhe={detalheDaSubcolecao(resumo.get(s.id))}
         n={s.objetos}
         atual={escolhida === s.id}
-        onClick={(e) => !s.texto && aoEscolher(e, s.id)}
+        onClick={(e) => daSecao === caminhoNoGrupo(g.id, s.id) && aoEscolher(e, s.id)}
         rotulo={`${tituloNaLista(s)}, ${textoDePecas(s.objetos)}`}
       />
     </li>
-  )
+    )
+  }
   return (
     <div className="grupo-dividido-lateral">
       <nav aria-label="Trilha">

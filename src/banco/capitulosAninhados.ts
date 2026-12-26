@@ -15,17 +15,19 @@ const DENTRO = (esq: string) => `WITH RECURSIVE dentro(raiz, id) AS (
 /**
  * Dos grupos pedidos, os que têm um pai e têm filhos ou avô (o capítulo e as seções de um livro em três níveis ou mais), e a obra
  * em seções que não tem peça nenhuma (um artigo só de texto): a página dela não tem capa nem contagem de peças a mostrar. A figura do
- * texto (`intro_figure`: um gráfico, a fotografia de uma ficha) não é peça.
+ * texto (`intro_figure`: um gráfico, a fotografia de uma ficha) não é peça. Com `secoes`, também a seção sem peça nem figura: a página
+ * dela mostra o começo do texto, e não uma grade vazia (relato do usuário, 26/12/2026).
  */
-export async function capitulosAninhados(esq: string, ids: readonly string[]): Promise<Map<string, TextoDoGrupo>> {
+export async function capitulosAninhados(esq: string, ids: readonly string[], secoes = false): Promise<Map<string, TextoDoGrupo>> {
   const aninhados = await executar<Linha>(
     `SELECT g.id FROM ${esq}.author_group g LEFT JOIN ${esq}.author_group pai ON pai.id = g.parent_id
      WHERE g.id IN (SELECT value FROM json_each($ids))
        AND (pai.parent_id IS NOT NULL
          OR (EXISTS (SELECT 1 FROM ${esq}.author_group f WHERE f.parent_id = g.id)
            AND (pai.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM ${esq}.author_group x JOIN ${esq}.author_group_item gi ON gi.group_id = x.id
-             JOIN ${esq}.item i ON i.id = gi.item_id WHERE i.kind <> 'intro_figure' AND (x.id = g.id OR x.parent_id = g.id)))))`,
-    { $ids: JSON.stringify(ids) },
+             JOIN ${esq}.item i ON i.id = gi.item_id WHERE i.kind <> 'intro_figure' AND (x.id = g.id OR x.parent_id = g.id))))
+         OR ($secoes AND pai.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ${esq}.author_group_item gi WHERE gi.group_id = g.id)))`,
+    { $ids: JSON.stringify(ids), $secoes: secoes ? 1 : 0 },
   )
   if (aninhados.length === 0) return new Map()
   const $ids = JSON.stringify(aninhados.map((l) => l.id))

@@ -23,7 +23,7 @@ import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
 import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
 import { caminhoNoGrupo, chaveDaObra, rotuloDaObra, rotuloDaSubcolecao, tituloDoGrupo } from './obras'
 import { LerOsParagrafos, numeroDaSecao, rotuloDaSecaoNaLista, rotuloDoCapitulo, textoDeFiguras, textoDoIntervalo } from './LivroEmParagrafos'
-import { AbbildungenDoGrupo, LerNoCapitulo, detalheDaSubcolecao, capitulosDoLivro, ehLivro, numeroNaLista, partesDaLista, pecasDe, pecasDoCapitulo, rotuloDoCapituloNoLivro, textoDasPaginas, textoDePecas, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
+import { AbbildungenDoGrupo, LerNoCapitulo, detalheDaSubcolecao, capitulosDoLivro, ehLivro, numeroNaLista, partesDaLista, pecasDe, pecasDoCapitulo, rotuloDoCapituloNoLivro, textoDasPaginas, textoDePecas, tituloNaLista, useLinhaDaSecao, useResumoDosCapitulos } from './LivroEmCapitulos'
 import type { ResumoNoCapitulo } from '../banco/leitura'
 import './Grupo.css'
 
@@ -295,6 +295,7 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
   const { pathname, search } = useLocation()
   const grade = useRef<HTMLElement>(null)
   const resumo = useResumoDosCapitulos(g.publicacao)
+  const linhaDaSecao = useLinhaDaSecao(g.publicacao)
   const r: ResumoNoCapitulo | undefined = resumo.get(g.id)
   const caminhoDasColecoes = `/colecoes?obra=${encodeURIComponent(chaveDaObra(g.publicacao, g.volume))}`
   const estado = estadoDoGrupo(g.id, tituloDoGrupo(g).texto, `${pathname}${search}`)
@@ -358,9 +359,9 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
         </main>
       </div>
 
-      {secoes.length > 0 && <ListaDoCapitulo titulo={ehLivro(g) ? 'Capítulos' : 'Seções'} pai={g.id} subcolecoes={secoes} resumo={resumo} />}
+      {secoes.length > 0 && <ListaDoCapitulo titulo={ehLivro(g) ? 'Capítulos' : 'Seções'} pai={g.id} subcolecoes={secoes} resumo={resumo} linhaDaSecao={linhaDaSecao} />}
       {blocos.map((b) => (
-        <ListaDoCapitulo key={b.cabecalho.texto} titulo={b.cabecalho.texto} lang={b.cabecalho.lang} pai={g.id} subcolecoes={b.subcolecoes} resumo={resumo} />
+        <ListaDoCapitulo key={b.cabecalho.texto} titulo={b.cabecalho.texto} lang={b.cabecalho.lang} pai={g.id} subcolecoes={b.subcolecoes} resumo={resumo} linhaDaSecao={linhaDaSecao} />
       ))}
 
       {g.objetos > 0 && (
@@ -394,12 +395,14 @@ function ListaDoCapitulo({
   pai,
   subcolecoes,
   resumo,
+  linhaDaSecao,
 }: {
   titulo: string
   lang?: string
   pai: string
   subcolecoes: SubcolecaoResumo[]
   resumo: ReadonlyMap<string, ResumoNoCapitulo>
+  linhaDaSecao: ReturnType<typeof useLinhaDaSecao>
 }) {
   const id = useId()
   return (
@@ -414,7 +417,7 @@ function ListaDoCapitulo({
           const detalhe = detalheDaSubcolecao(resumo.get(s.id))
           return (
             <li key={s.id}>
-              <Link className="grupo-subcolecao" to={`/grupo/${encodeURIComponent(s.id)}`} state={estadoVindoDoPai(pai)} aria-label={`${tituloNaLista(s)}, ${textoDePecas(s.objetos)}`}>
+              <Link className="grupo-subcolecao" {...linhaDaSecao(s, `/grupo/${encodeURIComponent(s.id)}`, estadoVindoDoPai(pai))} aria-label={`${tituloNaLista(s)}, ${textoDePecas(s.objetos)}`}>
                 <span className="grupo-subcolecao-numero codigo">{numeroNaLista(s.numero)}</span>
                 <span className="grupo-subcolecao-titulo">
                   {s.titulo}

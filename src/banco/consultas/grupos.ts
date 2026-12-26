@@ -3,6 +3,7 @@ import { rotuloDoLivro } from '../../leitura/rotulos'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../../ui/tituloDoGrupo'
 import { paralelosDaSecao, versaoDaSecao } from '../../leitura/versaoNova'
 import { capitulosAninhados } from '../capitulosAninhados'
+import { rotaDoTrecho } from '../rotasDaLeitura'
 import { capitulosDeTexto, type TextoDoGrupo } from '../capitulosDeTexto'
 import { executar, publicacoesAbertas } from '../cliente'
 import { linguaDaObra } from '../linguas'
@@ -300,12 +301,27 @@ async function trechosDaIntroducao(id: string): Promise<TextoDaIntroducao[]> {
   return t ? [t] : []
 }
 
+/** O primeiro trecho do texto da seção, e se ela é só texto: sem seção dentro e sem peça (a peça pode ser do catálogo, com a entrada dela). */
+const SQL_DO_TEXTO = (esq: string) => `(SELECT ap.passage_id FROM ${esq}.author_group_passage ap JOIN ${esq}.passage p ON p.id = ap.passage_id
+        WHERE ap.group_id = g.id AND p.kind IN ('running_text', 'period_overview') AND p.locator NOT GLOB '§[0-9]*' ORDER BY ap.ordinal LIMIT 1) AS comeco,
+    NOT EXISTS (SELECT 1 FROM ${esq}.author_group f WHERE f.parent_id = g.id)
+      AND NOT EXISTS (SELECT 1 FROM ${esq}.author_group_item gi JOIN ${esq}.item i ON i.id = gi.item_id WHERE gi.group_id = g.id AND i.kind <> 'intro_figure') AS so_texto`
+
+/** A rota do texto da seção só de texto; a que é só um título («2 A iconografia…», com o texto na 2.1) leva ao da seguinte. */
+function leituraDaSecao(linhas: readonly L[], i: number): { leitura?: string } {
+  const l = linhas[i]!
+  if (!n(l.so_texto)) return {}
+  const comeco = s(l.comeco) ?? s(linhas[i + 1]?.comeco)
+  return comeco ? { leitura: rotaDoTrecho(s(l.sigla)!, comeco) } : {}
+}
+
 /** As subcoleções do grupo `pai`, na ordem do sumário. [] num pacote 5–8. */
 async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
   if (!(await temSubcolecoes())) return []
   const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao(
-    (esq, sigla) => `SELECT g.id, g.numero, g.title_pt, g.title_de, g.ordinal, ${SQL_OBJETOS_DO_GRUPO(esq, capitulos.has(sigla))} AS objetos
+    (esq, sigla) => `SELECT g.id, g.numero, g.title_pt, g.title_de, g.ordinal, ${SQL_OBJETOS_DO_GRUPO(esq, capitulos.has(sigla))} AS objetos, '${sigla}' AS sigla,
+                ${SQL_DO_TEXTO(esq)}
               FROM ${esq}.author_group g WHERE g.parent_id = $pai`,
     { $pai: pai },
   )
@@ -314,7 +330,7 @@ async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
   const textos = new Map([...doCatalogo, ...aninhados])
   return linhas
     .sort((x, y) => (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
-    .map((l) => ({
+    .map((l, i, emOrdem) => ({
       ...resumoDoTexto(textos.get(s(l.id)!)),
       id: s(l.id)!,
       numero: s(l.numero) ?? '',
@@ -323,6 +339,7 @@ async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
       // o capítulo de um livro do usuário conta as peças das seções dele
       objetos: aninhados.get(s(l.id)!)?.citadas ?? n(l.objetos) ?? 0,
       paragrafos: intervaloDe(doLivro.get(s(l.id)!)?.todos),
+      ...leituraDaSecao(emOrdem, i),
     }))
 }
 
@@ -350,7 +367,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
     ? undefined
     : capitulos
       ? esquema
-        ? (await capitulosAninhados(esquema, [id])).get(id)
+        ? (await capitulosAninhados(esquema, [id], true)).get(id)
         : undefined
       : g.objetos === 0
         ? (await capitulosDeTexto(emCapitulos, [id])).get(id)
