@@ -138,3 +138,31 @@
 .campo-busca-barra .campo-busca-caixa input {
   font-size: 15px;
 }
+
+/* O ícone dos filtros no fim do campo, com quantos há (busca avançada, 26/12/2026). */
+.campo-busca-filtro {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  align-self: stretch;
+}
+.campo-busca-filtro::before {
+  content: '';
+  width: 1px;
+  height: 22px;
+  background: var(--filete);
+}
+.campo-busca-filtro-n {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin: 0 10px 0 -6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--texto);
+  color: var(--fundo);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

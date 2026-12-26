@@ -1,0 +1,319 @@
+/* Os filtros da busca (FiltrosDaBusca.tsx, EscolhaDeMotivos.tsx): a lista do celular e a coluna do computador. */
+.filtros-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.filtros-linha {
+  display: grid;
+  grid-template-columns: 22px auto minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--filete);
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.filtros-linha > svg:last-child {
+  color: var(--controle);
+}
+.filtros-nome {
+  font-weight: 500;
+}
+.filtros-escolhido {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.filtros-grupo {
+  border-top: 1px solid var(--filete);
+}
+.filtros-grupo:last-child {
+  border-bottom: 1px solid var(--filete);
+}
+.filtros-grupo h3 {
+  margin: 0;
+  font: inherit;
+}
+.filtros-grupo-topo {
+  display: grid;
+  grid-template-columns: 20px auto minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.filtros-grupo-topo > svg:last-child {
+  grid-column: 4;
+}
+.filtros-grupo-topo .filtros-nome {
+  font-weight: 600;
+}
+.filtros-grupo-topo .filtros-escolhido {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--secundario);
+}
+.filtros-grupo-corpo {
+  padding-bottom: 14px;
+}
+.filtros-linha:focus-visible,
+.filtros-grupo-topo:focus-visible,
+.motivos-faceta-topo:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}
+
+.filtros-opcoes,
+.filtros-anos {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.filtros-subtitulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.filtros-opcoes .campo-filtro {
+  margin-bottom: 8px;
+}
+.filtros-opcao {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--filete);
+  font-size: 16px;
+  cursor: pointer;
+}
+.filtros-opcao input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--texto);
+}
+.filtros-opcao:has(input:checked) > span:not(.filtros-n) {
+  font-weight: 600;
+}
+.filtros-zero {
+  color: var(--secundario);
+}
+.filtros-n {
+  font-size: 14px;
+  color: var(--secundario);
+  font-variant-numeric: tabular-nums;
+}
+.filtros-espera {
+  margin: 12px 0;
+  font-size: 14px;
+  color: var(--secundario);
+}
+.filtros-mais {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  text-decoration: underline;
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.filtros-anos-campos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  font-size: 15px;
+}
+.filtros-anos-campos input {
+  width: 84px;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--controle);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px; /* 16 px: o iOS não amplia a tela ao focar */
+}
+
+/* Motivos */
+.motivos {
+  display: flex;
+  flex-direction: column;
+}
+.motivos-escolhidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.motivos-modo {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+.motivos-modo button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--controle);
+  border-radius: 6px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.motivos-modo button[aria-pressed='true'] {
+  border-color: var(--texto);
+  background: var(--texto);
+  color: var(--fundo);
+  font-weight: 600;
+}
+.motivos-faceta {
+  border-bottom: 1px solid var(--filete);
+}
+.motivos-faceta-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.motivos-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 44px 44px;
+  align-items: center;
+  min-height: 46px;
+  border-top: 1px solid var(--filete);
+  font-size: 16px;
+}
+.motivos-nome {
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  padding: 6px 8px 6px 0;
+}
+.motivos-botao {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--texto);
+  cursor: pointer;
+}
+.motivos-botao[aria-pressed='true'] {
+  background: var(--texto);
+  color: var(--fundo);
+}
+
+@media (min-width: 768px) {
+  .filtros-opcao {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 10px;
+    min-height: 32px;
+    border-bottom: 0;
+    font-size: 14px;
+  }
+  .filtros-opcao input {
+    width: 16px;
+    height: 16px;
+  }
+  .filtros-n {
+    font-size: 13px;
+  }
+  .filtros-mais {
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .filtros-subtitulo {
+    padding-top: 12px;
+  }
+  .filtros-anos-campos {
+    gap: 8px;
+    font-size: 14px;
+  }
+  .filtros-anos-campos input {
+    width: 68px;
+    height: 36px;
+    font-size: 14px;
+  }
+  /* na coluna, o rótulo do campo já está no nome do grupo */
+  .filtros-grupo .campo-filtro-rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .filtros-grupo .campo-filtro-caixa {
+    height: 36px;
+    padding: 0 10px;
+  }
+  .filtros-grupo .campo-filtro-caixa input {
+    font-size: 14px;
+  }
+  .motivos-modo {
+    margin: 10px 0 2px;
+  }
+  .motivos-modo button {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .motivos-faceta-topo {
+    min-height: 40px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .motivos-linha {
+    grid-template-columns: minmax(0, 1fr) auto 36px 36px;
+    min-height: 38px;
+    font-size: 14px;
+  }
+  .motivos-botao {
+    width: 36px;
+    height: 36px;
+  }
+}

@@ -249,6 +249,7 @@ export const camposIndexaveis: Record<Tipo, CampoIndexavel> = {
   },
   'item-sitio': () => null,
   classe: () => null,
+  busca: () => null,
   revisao: () => null,
   imagem: () => null,
   ligacao: () => null,

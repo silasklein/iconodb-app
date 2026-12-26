@@ -1,9 +1,10 @@
 /**
  * O endereço da busca: `#/busca?q=…&escopo=termo&publicacao=TESTE&sitio=TESTE-3`.
- * `escopo` some quando é "tudo"; cada filtro é uma chave repetida (uma por valor).
+ * `escopo` some quando é "tudo"; cada filtro é uma chave repetida (uma por valor); `motivos=qualquer` (sem ele, todos juntos).
  * O Início e a barra superior mandam para `caminhoDaBusca(texto)`.
  */
-import { CHAVES_DE_FILTRO, ESCOPOS, type ChaveDeFiltro, type Escopo, type Filtros } from './consulta'
+import { ESCOPOS, type Escopo } from './consulta'
+import { CHAVES_DE_FILTRO, type Filtros } from './filtros'
 import type { ContextoDeNavegacao } from '../banco/tipos'
 
 export interface ParametrosDaBusca {
@@ -19,6 +20,7 @@ export function lerParametros(params: URLSearchParams): ParametrosDaBusca {
     const valores = params.getAll(chave).filter((v) => v !== '')
     if (valores.length > 0) filtros[chave] = valores
   }
+  if (params.get('motivos') === 'qualquer') filtros.qualquerMotivo = true
   return {
     q: params.get('q') ?? '',
     escopo: (ESCOPOS as readonly string[]).includes(escopo ?? '') ? (escopo as Escopo) : 'tudo',
@@ -31,6 +33,7 @@ export function montarParametros({ q, escopo, filtros }: ParametrosDaBusca): URL
   params.set('q', q)
   if (escopo !== 'tudo') params.set('escopo', escopo)
   for (const chave of CHAVES_DE_FILTRO) for (const v of filtros[chave] ?? []) params.append(chave, v)
+  if (filtros.qualquerMotivo && (filtros.motivo?.length ?? 0) > 1) params.set('motivos', 'qualquer')
   return params
 }
 
@@ -39,9 +42,7 @@ export function caminhoDaBusca(q: string, resto: Partial<Omit<ParametrosDaBusca,
   return `/busca?${montarParametros({ q, escopo: resto.escopo ?? 'tudo', filtros: resto.filtros ?? {} }).toString()}`
 }
 
-export function temFiltros(filtros: Filtros): boolean {
-  return CHAVES_DE_FILTRO.some((c: ChaveDeFiltro) => (filtros[c]?.length ?? 0) > 0)
-}
+export { temFiltros } from './filtros'
 
 /**
  * O que um resultado da busca passa à tela do item pelo estado do roteador (`location.state`):

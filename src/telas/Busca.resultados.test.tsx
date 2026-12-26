@@ -42,7 +42,7 @@ describe('tela Busca: resultados', () => {
     contagensDoUsuario: { tudo: 0, texto: 0, termo: 0, local: 0, bibliografia: 0, colecao: 0 },
     paragrafos: [],
     facetas: [
-      { chave: 'publicacao', rotulo: 'Publicação', opcoes: [{ valor: 'TESTE', rotulo: 'TESTE I', n: 3, ativa: false }] },
+      { chave: 'publicacao', rotulo: 'Livro', opcoes: [{ valor: 'TESTE', rotulo: 'TESTE I', n: 3, ativa: false }] },
       {
         chave: 'nivel',
         rotulo: 'Nível',
@@ -154,11 +154,11 @@ describe('tela Busca: resultados', () => {
       resultado({
         total: 2,
         totalSemFiltros: 3,
-        facetas: [{ chave: 'publicacao', rotulo: 'Publicação', opcoes: [{ valor: 'TESTE', rotulo: 'TESTE I', n: 2, ativa: true }] }],
+        facetas: [{ chave: 'publicacao', rotulo: 'Livro', opcoes: [{ valor: 'TESTE', rotulo: 'TESTE I', n: 2, ativa: true }] }],
       }),
     )
     abrirComRota('/busca?q=leao&publicacao=TESTE&nivel=iconographic')
-    const tirar = await screen.findByRole('button', { name: 'Tirar o filtro Publicação: TESTE I' })
+    const tirar = await screen.findByRole('button', { name: 'Tirar o filtro Livro: TESTE I' })
     expect(screen.getByRole('button', { name: 'Tirar o filtro Nível: iconographic' })).toBeInTheDocument()
     expect(screen.getByText('3 sem filtros')).toBeInTheDocument()
 
@@ -190,19 +190,20 @@ describe('tela Busca: resultados', () => {
     expect(campo).toHaveValue('')
   })
 
-  it('no celular os filtros abrem numa folha, que fecha com o botão e o foco volta', async () => {
+  it('no celular o ícone do campo abre a lista de filtros; o grupo abre numa tela; «Ver N objetos» volta ao resultado', async () => {
     mock.mockResolvedValue(resultado())
     abrirComRota('/busca?q=leao')
-    const abrir = await screen.findByRole('button', { name: /^Filtrar resultados/ })
-    await userEvent.click(abrir)
-    const folha = screen.getByRole('dialog', { name: 'Filtros' })
-    // os grupos de filtros abrem e fecham (sanfonas, 18/12/2026): «Nível» começa fechado
-    expect(within(folha).queryByRole('checkbox', { name: /iconográfico/ })).toBeNull()
-    await userEvent.click(within(folha).getByRole('button', { name: 'Nível' }))
-    await userEvent.click(within(folha).getByRole('checkbox', { name: /iconográfico/ }))
+    await screen.findByRole('link', { name: /CA00001/ })
+    await userEvent.click(screen.getByRole('button', { name: 'Filtrar os objetos' }))
+    expect(await screen.findByText('3 de 3')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /CA00001/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Leitura' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Leitura' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: /iconográfico/ }))
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith('leao', expect.objectContaining({ filtros: { nivel: ['iconographic'] } })))
-    await userEvent.click(within(folha).getByRole('button', { name: 'Fechar os filtros' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver 3 objetos' }))
+    expect(await screen.findByRole('link', { name: /CA00001/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Tirar o filtro Nível/ })).toBeInTheDocument()
   })
 
   it('no computador as facetas ficam à esquerda, com a contagem de cada valor', async () => {
@@ -210,10 +211,10 @@ describe('tela Busca: resultados', () => {
     mock.mockResolvedValue(resultado())
     abrirComRota('/busca?q=leao')
     const facetas = await screen.findByRole('complementary', { name: 'Filtros' })
+    expect(within(facetas).getByRole('region', { name: 'Leitura' })).toBeInTheDocument()
+    await userEvent.click(within(facetas).getByRole('button', { name: 'Leitura' }))
     expect(within(facetas).getByRole('group', { name: 'Nível' })).toBeInTheDocument()
-    await userEvent.click(within(facetas).getByRole('button', { name: 'Nível' }))
     expect(within(facetas).getByRole('checkbox', { name: /iconológico/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Filtrar resultados/ })).not.toBeInTheDocument()
     await userEvent.click(within(facetas).getByRole('checkbox', { name: /iconográfico/ }))
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith('leao', expect.objectContaining({ filtros: { nivel: ['iconographic'] } })))
     instalarMatchMedia(375)
@@ -251,15 +252,16 @@ describe('tela Busca: resultados', () => {
     abrirComRota('/busca?q=nota')
     const facetas = await screen.findByRole('complementary', { name: 'Filtros' })
     expect(within(facetas).getByText('Não há o que filtrar nesta busca.')).toBeInTheDocument()
-    expect(within(facetas).queryByRole('group')).toBeNull()
+    expect(within(facetas).queryByRole('region')).toBeNull()
     instalarMatchMedia(375)
   })
 
   it('tocar numa aba logo depois de digitar não desfaz o que ainda não foi enviado (e vice-versa)', async () => {
     mock.mockResolvedValue(resultado())
-    abrirComRota('/busca')
-    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar' }), 'ma')
-    await userEvent.click(screen.getByRole('button', { name: 'Termo' })) // antes dos 250 ms de espera
+    abrirComRota('/busca?q=m')
+    await screen.findByRole('button', { name: /^Termo/ })
+    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar' }), 'a')
+    await userEvent.click(screen.getByRole('button', { name: /^Termo/ })) // antes dos 250 ms de espera
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith('ma', expect.objectContaining({ escopo: 'termo' })))
     // e a espera vencida depois não volta ao escopo antigo
     await new Promise((r) => setTimeout(r, 400))
@@ -273,7 +275,7 @@ describe('tela Busca: resultados', () => {
     abrirComBarra('/busca?q=leao')
     const facetas = await screen.findByRole('complementary', { name: 'Filtros' })
     expect(screen.getAllByRole('combobox', { name: 'Buscar' })).toHaveLength(1) // só o da barra
-    await userEvent.click(within(facetas).getByRole('button', { name: 'Nível' }))
+    await userEvent.click(within(facetas).getByRole('button', { name: 'Leitura' }))
     await userEvent.type(screen.getByRole('combobox', { name: 'Buscar' }), 's')
     await userEvent.click(within(facetas).getByRole('checkbox', { name: /iconográfico/ }))
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith('leaos', expect.objectContaining({ filtros: { nivel: ['iconographic'] } })))

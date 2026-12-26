@@ -101,11 +101,11 @@ test('Busca: o bloco «Nos §§» no «Tudo», a aba «Texto» e o § aberto com
   if (celular(page)) await expect(page.getByRole('link', { name: 'Voltar (Busca)' })).toBeVisible()
   else await expect(page.getByRole('link', { name: 'Busca', exact: true })).toBeVisible()
 
-  // «do texto» na faceta «Certeza do sítio» (no computador, a coluna dos filtros)
+  // «do texto» em «Certeza do sítio», no grupo «Sítio» (no computador, a coluna dos filtros)
   if (!celular(page)) {
     await page.goto('#/busca?q=Testkredit')
     const filtros = page.getByRole('complementary', { name: 'Filtros' })
-    await abrirSanfona(filtros, 'Certeza do sítio')
+    await abrirSanfona(filtros, 'Sítio')
     await expect(filtros.getByRole('checkbox', { name: /do texto/ })).toBeVisible()
   }
 })

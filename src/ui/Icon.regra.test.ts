@@ -36,8 +36,8 @@ describe('a regra dos ícones: uma função para cada um', () => {
     expect(onde(/name="mapa"/).sort()).toEqual(['telas/Sitio.tsx', 'telas/Sitios.tsx'])
   })
 
-  it('+ e − do zoom são o par adicionar e reduzir; ver o mapa inteiro é ajustar', () => {
-    expect(onde(/'reduzir'|icon="reduzir"/).sort()).toEqual(['sitios/Mapa.tsx', 'telas/Imagem.tsx'])
+  it('+ e − são o par adicionar e reduzir, no zoom e nos motivos da busca (com, sem); ver o mapa inteiro é ajustar', () => {
+    expect(onde(/'reduzir'|(icon|name)="reduzir"/).sort()).toEqual(['sitios/Mapa.tsx', 'telas/Atalhos.tsx', 'telas/EscolhaDeMotivos.tsx', 'telas/Imagem.tsx'])
     expect(onde(/name="ampliar"/)).toEqual([])
   })
 

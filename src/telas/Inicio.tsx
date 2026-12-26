@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { caminhoDaBusca } from '../busca/url'
 import { useIrParaBusca } from '../busca/useIrParaBusca'
 import { contagens, grupos } from '../banco/consultas'
 import { Icon, type IconName } from '../ui/Icon'
@@ -155,6 +156,7 @@ export function Inicio() {
             navegar={navegar}
             placeholder={PLACEHOLDER_DA_BUSCA}
             atalho
+            filtro={{ quantos: 0, aoTocar: () => navegar(`${caminhoDaBusca(texto)}${computador ? '' : '&filtrar=lista'}`) }}
           />
         </div>
 

@@ -38,6 +38,8 @@ interface Props {
    * "barra": o campo da barra superior, com o rótulo "Buscar" dentro da caixa e a dica "/".
    */
   variante?: 'pagina' | 'inicio' | 'barra'
+  /** O ícone dos filtros, no fim do campo (busca avançada, 25/12/2026, 23:58): quantos há, se a lista está aberta e o que faz ao tocar. */
+  filtro?: { quantos: number; aberto?: boolean; aoTocar: () => void }
 }
 
 /**
@@ -52,7 +54,7 @@ interface Props {
  * clicar numa opção age na hora; clicar fora fecha. As buscas escolhidas ou enviadas vão para as recentes (8, só
  * neste aparelho).
  */
-export function CampoDeBusca({ id, valor, aoMudar, aoEnviar, navegar, atalho = false, placeholder, variante = 'pagina' }: Props) {
+export function CampoDeBusca({ id, valor, aoMudar, aoEnviar, navegar, atalho = false, placeholder, variante = 'pagina', filtro }: Props) {
   const campo = useRef<HTMLInputElement>(null)
   const raiz = useRef<HTMLFormElement>(null)
   const comSugestoes = navegar !== undefined
@@ -294,6 +296,16 @@ export function CampoDeBusca({ id, valor, aoMudar, aoEnviar, navegar, atalho = f
         )}
         {valor !== '' && (
           <IconButton icon="fechar" label="Limpar a busca" shortcut="Escape" shortcutLabel="Esc" size={18} onClick={limpar} />
+        )}
+        {filtro && (
+          <span className="campo-busca-filtro">
+            <IconButton icon="filtro" label={filtro.quantos > 0 ? `Filtros: ${filtro.quantos} ${filtro.quantos === 1 ? 'escolhido' : 'escolhidos'}` : 'Filtrar os objetos'} expandido={filtro.aberto} onClick={filtro.aoTocar} />
+            {filtro.quantos > 0 && (
+              <span className="campo-busca-filtro-n" aria-hidden="true">
+                {filtro.quantos}
+              </span>
+            )}
+          </span>
         )}
       </div>
       {comSugestoes && (

@@ -330,23 +330,25 @@ export async function abaixoNaHierarquia(ids: readonly string[], pais?: Readonly
 /**
  * Os objetos de cada verbete de `ids` pelas hipóteses (dos livros e da CSSL): verbete → números de objeto (o próprio item,
  * se ainda não tem número). Para contar e ordenar os termos mais específicos; a busca acha os objetos por `itensDosTermos`.
+ * `semQuestionadas`: sem as que o livro só questiona, como na página do verbete.
  */
-export async function objetosDosTermos(ids: readonly string[]): Promise<Map<string, Set<string>>> {
+export async function objetosDosTermos(ids: readonly string[], semQuestionadas = false): Promise<Map<string, Set<string>>> {
   const mapa = new Map<string, Set<string>>()
   if (ids.length === 0) return mapa
   const p = { $ids: JSON.stringify(ids) }
+  const certas = semQuestionadas ? " AND h.modality <> 'questioned'" : ''
   const dosLivros = await linhasPorPublicacao(
     (esq) => `SELECT ht.glossary_id AS gl,
         CASE WHEN h.target_type = 'item' THEN h.target_id WHEN h.target_type = 'element' AND e.target_type = 'item' THEN e.target_id END AS item_id
       FROM ${esq}.hypothesis_term ht JOIN ${esq}.hypothesis h ON h.id = ht.hypothesis_id
       LEFT JOIN ${esq}.element e ON h.target_type = 'element' AND e.id = h.target_id
-      WHERE ht.glossary_id IN (SELECT value FROM json_each($ids))`,
+      WHERE ht.glossary_id IN (SELECT value FROM json_each($ids))${certas}`,
     p,
   )
   const daCssl = (await temHipotesesDaCssl())
     ? await executar<L>(
         `SELECT ht.glossary_id AS gl, l.item_id FROM ${ESQUEMA_DA_CSSL}.hypothesis_term ht JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.id = ht.hypothesis_id
-           JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid WHERE ht.glossary_id IN (SELECT value FROM json_each($ids))`,
+           JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao l ON l.uuid = h.uuid WHERE ht.glossary_id IN (SELECT value FROM json_each($ids))${certas}`,
         p,
       )
     : []

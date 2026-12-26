@@ -57,6 +57,7 @@ const TIPOS: Record<Tipo, { nome: string; feminino: boolean }> = {
   nivel: { nome: 'Nível revisto', feminino: false },
   ordem: { nome: 'Ordem das imagens', feminino: true },
   classe: { nome: 'Classe do artefato', feminino: true },
+  busca: { nome: 'Busca', feminino: true },
 }
 
 const PARTICIPIOS: Record<Op, [string, string]> = {
@@ -94,6 +95,7 @@ export function descreverRegistro(tipo: Tipo, reg: string, campos?: Readonly<Cam
       return onde ? `Nota em ${onde}` : padrao
     }
     case 'colecao':
+    case 'busca':
     case 'sitio': {
       const n = texto(campos.nome)
       return n ? `${nome} ${entreAspas(n)}` : padrao
@@ -177,6 +179,8 @@ export function caminhoDoRegistro(tipo: Tipo, reg: string, campos?: Readonly<Cam
       return objeto ? `/item/${encodeURIComponent(objeto)}` : null
     case 'obra':
       return `/obra/${id}`
+    case 'busca':
+      return texto(campos?.busca) ? `/busca?${texto(campos?.busca)}` : null
     default:
       return null
   }

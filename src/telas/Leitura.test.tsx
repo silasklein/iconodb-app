@@ -101,7 +101,8 @@ describe('a página de leitura (desenhos 1 e 2)', () => {
       expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
       expect(document.querySelectorAll('.ler-linha-alvo')).toHaveLength(0)
       expect(document.querySelectorAll('[data-trecho][tabindex]')).toHaveLength(0)
-      expect(lerPosicao('TESTE')).toBe(rotaDoTrecho('TESTE', P11))
+      // a posição guarda-se num efeito, um instante depois de o passo aparecer
+      await waitFor(() => expect(lerPosicao('TESTE')).toBe(rotaDoTrecho('TESTE', P11)))
     })
 
     it('a entrada: o foco no título; os dois vizinhos «p. 10» têm nomes diferentes', async () => {
@@ -171,7 +172,8 @@ describe('a página de leitura (desenhos 1 e 2)', () => {
       expect(await titulo('TESTE I: 2')).toBeInTheDocument()
       expect(local()).toBe(rotaDaEntrada('TESTE', '2'))
       expect(JSON.parse(screen.getByTestId('local').dataset.state!)).toEqual({ voltar })
-      expect(lerPosicao('TESTE')).toBe(rotaDaEntrada('TESTE', '2'))
+      // a posição guarda-se num efeito, um instante depois de o passo aparecer
+      await waitFor(() => expect(lerPosicao('TESTE')).toBe(rotaDaEntrada('TESTE', '2')))
     })
 
     it('o passo da p. 9: a legenda com a etiqueta «Mapa»; os números do catálogo citados são links ao objeto', async () => {
@@ -243,7 +245,8 @@ describe('a página de leitura (desenhos 1 e 2)', () => {
       expect(within(de).getByText('Descrição')).toBeInTheDocument()
       expect(within(de).getByText('3 · Local e contexto do achado')).toBeInTheDocument()
       expect(de).toHaveTextContent('Der Probeanhänger zeigt einen Testlöwen')
-      expect(lerPosicao('TESTE')).toBe(rotaDaEntrada('TESTE', '1'))
+      // a posição guarda-se num efeito, um instante depois de o passo aparecer
+      await waitFor(() => expect(lerPosicao('TESTE')).toBe(rotaDaEntrada('TESTE', '1')))
     })
 
     it('o passo que não existe: o aviso e o link às coleções', async () => {

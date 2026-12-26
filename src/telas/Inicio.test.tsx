@@ -84,6 +84,13 @@ describe('Início', () => {
     expect(screen.getByTestId('onde')).toHaveTextContent('/busca?q=le%C3%A3o')
   })
 
+  it('o ícone do campo leva aos filtros: no celular, à lista; no computador, à Busca', async () => {
+    abrir()
+    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar' }), 'íbex')
+    await userEvent.click(screen.getByRole('button', { name: 'Filtrar os objetos' }))
+    expect(screen.getByTestId('onde')).toHaveTextContent('/busca?q=%C3%ADbex&filtrar=lista')
+  })
+
   it('oferece as entradas Coleções, Glossário, Sítios, Bibliografia, Bíblia e Notas, cada uma com o seu ícone', () => {
     abrir()
     const nav = screen.getByRole('navigation', { name: 'Entradas' })

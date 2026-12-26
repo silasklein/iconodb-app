@@ -23,10 +23,14 @@ function abrir(url: string) {
 }
 
 describe('tela Busca: consulta vazia', () => {
-  it.each([['/busca'], ['/busca?q='], ['/busca?q=%20%20%20'], ['/busca?q=%22'], ['/busca?q=*']])('%s mostra o estado vazio, não um erro', async (url) => {
+  beforeAll(async () => usarMotor(await bancoDeTeste()))
+  afterAll(() => usarMotor(null))
+
+  it.each([['/busca'], ['/busca?q='], ['/busca?q=%20%20%20'], ['/busca?q=%22'], ['/busca?q=*']])('%s mostra os filtros, não um erro', async (url) => {
     abrir(url)
     expect(screen.getByRole('heading', { level: 1, name: 'Busca' })).toBeInTheDocument()
-    expect(await screen.findByText(/Digite um termo/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Filtros' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Período' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByText(/Nada encontrado/)).not.toBeInTheDocument()
   })
@@ -47,7 +51,7 @@ describe('tela Busca: consulta vazia', () => {
     abrir('/busca?q=%22')
     await userEvent.click(screen.getByRole('button', { name: 'Limpar a busca' }))
     expect(screen.getByRole('combobox', { name: 'Buscar' })).toHaveValue('')
-    await waitFor(() => expect(screen.getByText(/Digite um termo/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Filtros' })).toBeInTheDocument())
   })
 })
 

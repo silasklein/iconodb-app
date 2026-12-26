@@ -19,10 +19,11 @@ import { validoHlc } from './hlc'
  * src/revisao/ligacoes.ts) e `nivel` (o nível revisto de uma hipótese dos livros; o id é o `HY-…` do livro, campo `nivel`;
  * src/hipoteses/niveis.ts). `ordem` (27/11/2026): a ordem das imagens de um objeto escolhida pela pessoa (o id é o alvo, campo
  * `imagens`; src/imagens-usuario/ordem.ts). `classe` (04/12/2026): a classe do artefato escolhida pela pessoa para um objeto do
- * pacote (o id é o número do objeto, campo `classe`; excluir = voltar à do pacote; src/item/classe.ts). O porte em Python
- * (`iconodb/usuario.py`, `TIPOS`) já os tem, na mesma ordem.
+ * pacote (o id é o número do objeto, campo `classe`; excluir = voltar à do pacote; src/item/classe.ts). `busca` (26/12/2026):
+ * uma busca guardada com nome (`BU-<aparelho>-<n>`; src/busca/guardadas.ts). O porte em Python (`iconodb/usuario.py`, `TIPOS`) já
+ * os tem, na mesma ordem.
  */
-export const TIPOS = ['nota', 'colecao', 'hipotese', 'regiao', 'posicao', 'verbete', 'sitio', 'item-sitio', 'revisao', 'objeto', 'imagem', 'ligacao', 'comparar', 'obra', 'citacao', 'nivel', 'ordem', 'classe'] as const
+export const TIPOS = ['nota', 'colecao', 'hipotese', 'regiao', 'posicao', 'verbete', 'sitio', 'item-sitio', 'revisao', 'objeto', 'imagem', 'ligacao', 'comparar', 'obra', 'citacao', 'nivel', 'ordem', 'classe', 'busca'] as const
 export type Tipo = (typeof TIPOS)[number]
 
 export const OPS = ['criar', 'alterar', 'excluir', 'restaurar'] as const
@@ -30,12 +31,12 @@ export type Op = (typeof OPS)[number]
 
 /**
  * Prefixos dos ids de registro "<PREFIXO>-<aparelho>-<n>" (`GL`: os verbetes do usuário, decisão 41; src/glossario/modelo.ts;
- * `BIB`: as obras do usuário, bloco 3, src/bibliografia/modelo.ts).
+ * `BIB`: as obras do usuário, bloco 3, src/bibliografia/modelo.ts; `BU`: as buscas guardadas, src/busca/guardadas.ts).
  */
-export const PREFIXOS = ['NT', 'CO', 'HY', 'RG', 'SI', 'OB', 'IM', 'GL', 'BIB'] as const
+export const PREFIXOS = ['NT', 'CO', 'HY', 'RG', 'SI', 'OB', 'IM', 'GL', 'BIB', 'BU'] as const
 export type Prefixo = (typeof PREFIXOS)[number]
 /** O prefixo de cada tipo que cria registros com id próprio. */
-export const PREFIXO_DO_TIPO: Partial<Record<Tipo, Prefixo>> = { nota: 'NT', colecao: 'CO', hipotese: 'HY', regiao: 'RG', sitio: 'SI', objeto: 'OB', imagem: 'IM', verbete: 'GL', obra: 'BIB' }
+export const PREFIXO_DO_TIPO: Partial<Record<Tipo, Prefixo>> = { nota: 'NT', colecao: 'CO', hipotese: 'HY', regiao: 'RG', sitio: 'SI', objeto: 'OB', imagem: 'IM', verbete: 'GL', obra: 'BIB', busca: 'BU' }
 
 export type Json = null | boolean | number | string | Json[] | { [chave: string]: Json }
 export type Campos = { [campo: string]: Json }

@@ -34,7 +34,7 @@ import { caminhoDoRegistro, descreverRegistro, plural, quando } from '../usuario
  * Os tipos que a pessoa exclui como itens, na ordem dos grupos. Parte 2C, bloco 3: a obra do usuário, a ligação de uma citação
  * (a chave ou a exceção de uma ocorrência) e o nível revisto de uma hipótese dos livros («Voltar ao nível automático»).
  */
-export const TIPOS_EXCLUIVEIS = ['objeto', 'nota', 'colecao', 'hipotese', 'regiao', 'imagem', 'sitio', 'verbete', 'obra', 'citacao', 'nivel'] as const satisfies readonly Tipo[]
+export const TIPOS_EXCLUIVEIS = ['objeto', 'nota', 'colecao', 'hipotese', 'regiao', 'imagem', 'sitio', 'verbete', 'obra', 'citacao', 'nivel', 'busca'] as const satisfies readonly Tipo[]
 export type TipoExcluivel = (typeof TIPOS_EXCLUIVEIS)[number]
 
 const TITULOS: Record<TipoExcluivel, string> = {
@@ -49,6 +49,7 @@ const TITULOS: Record<TipoExcluivel, string> = {
   obra: 'Obras',
   citacao: 'Ligações de citação',
   nivel: 'Níveis revistos',
+  busca: 'Buscas guardadas',
 }
 
 export interface LinhaExcluida {
@@ -343,6 +344,10 @@ export function gruposDeExcluidos(estado: Estado, ctx: ContextoDosExcluidos): Gr
           caminho: null,
           alvo: null,
         }
+      }
+      case 'busca': {
+        const nome = texto(c.nome) ?? descreverRegistro('busca', r.id)
+        return { nome, onde: texto(c.resumo), descricao: `a busca ${aspas(nome)}`, caminho, alvo: null }
       }
       default:
         return { nome: descreverRegistro(r.tipo, r.id, c), onde: null, descricao: descreverRegistro(r.tipo, r.id, c), caminho, alvo: null }
