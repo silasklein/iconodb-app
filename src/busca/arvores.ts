@@ -1,5 +1,5 @@
 /**
- * As listas de filtros com um nível dentro (proposta de 26/12/2026): a região e os sítios dela, «Selo» e os seus tipos, a família e os
+ * As listas de filtros com um nível dentro (26/12/2026): a região e os sítios dela, «Selo» e os seus tipos, a família e os
  * materiais, a parte da Bíblia e os livros. O de cima é também um valor da mesma chave («sitio=levante-sul»): marcado, vale por tudo o que
  * está nele. Puro, sem banco.
  */

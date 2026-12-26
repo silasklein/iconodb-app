@@ -128,7 +128,8 @@ export function OpcoesDoGrupo({ grupo, resultado, filtros, aoMudar, naColuna = f
   const g = GRUPOS.find((x) => x.id === grupo)!
   if (grupo === 'motivos') return <EscolhaDeMotivos resultado={resultado} filtros={filtros} aoMudar={aoMudar} naColuna={naColuna} />
   if (!resultado) return <p className="filtros-espera">Abrindo os livros…</p>
-  const facetas = resultado.facetas.filter((f) => g.chaves.includes(f.chave))
+  // a caixa marca-se logo ao toque; as contagens vêm com o resultado novo
+  const facetas = resultado.facetas.filter((f) => g.chaves.includes(f.chave)).map((f) => ({ ...f, opcoes: f.opcoes.map((o) => ({ ...o, ativa: filtros[f.chave]?.includes(o.valor) ?? false })) }))
   // a primeira lista é a do grupo, sem nome; as outras têm o nome delas e, se tudo junto não cabe na tela, ficam atrás de uma seta
   const cabe = facetas.reduce((n, f) => n + f.opcoes.length, 0) <= CABEM_NA_TELA
   return (

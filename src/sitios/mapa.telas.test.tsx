@@ -55,7 +55,7 @@ async function abrir(url = '/sitios', largura = 1280) {
 }
 
 describe('o filtro por região (etiquetas que se combinam)', () => {
-  it('uma etiqueta por região, «Todas» e «Sem coordenada», com as contagens; região vazia é tracejada; a fora das regiões aparece', async () => {
+  it('uma etiqueta por região, «Todas» e «Sem coordenada», com as contagens; região vazia é tracejada; «Outros lugares» aparece', async () => {
     await abrir()
     const grupo = screen.getByRole('group', { name: 'Filtrar por região' })
     const nomes = within(grupo).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
@@ -72,8 +72,10 @@ describe('o filtro por região (etiquetas que se combinam)', () => {
       'Anatólia, 0 sítios (nenhum ainda)',
       'Chipre, 0 sítios (nenhum ainda)',
       'Irã, 1 sítio',
+      'Grécia e Egeu, 0 sítios (nenhum ainda)',
+      'Núbia, 0 sítios (nenhum ainda)',
+      'Outros lugares, 1 sítio',
       'Sem coordenada, 4 sítios',
-      'Fora das regiões, 1 sítio',
     ])
     expect(within(grupo).getByRole('button', { name: 'Todas, 16 sítios' })).toHaveAttribute('aria-pressed', 'true')
     expect(chip('Chipre')).toHaveClass('regiao-chip-vazia')
@@ -324,7 +326,7 @@ describe('teclado e botões do mapa', () => {
     // as arestas das regiões, traçadas uma vez só, e o nome de cada região
     expect(document.querySelectorAll('path[data-regiao="todas"]')).toHaveLength(1)
     expect(document.querySelectorAll('path.mapa-regiao-ativa')).toHaveLength(0)
-    expect(document.querySelectorAll('.mapa-rotulo-regiao')).toHaveLength(8)
+    expect(document.querySelectorAll('.mapa-rotulo-regiao')).toHaveLength(10)
     // a região do filtro ganha o contorno cheio
     await userEvent.click(chip('Egito'))
     await waitFor(() => expect(document.querySelectorAll('path.mapa-regiao-ativa[data-regiao="egito"]')).toHaveLength(1))

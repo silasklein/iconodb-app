@@ -25,6 +25,7 @@ import {
   ajustarA,
   aproximar,
   caixaDosPontos,
+  cabeNoMapa,
   caminhoDasArestas,
   caminhoDoPoligono,
   caminhoDosAneis,
@@ -800,7 +801,7 @@ export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDe
               <path className="mapa-costa" d={CAMINHOS.costa} />
             </g>
             {caixas.length > 0 &&
-              pontos.map((p) => {
+              pontos.filter((p) => cabeNoMapa(p.lat, p.lon)).map((p) => {
                 const b = projetar(p.lat, p.lon)
                 return <circle key={p.chave} className="mapa-mini-ponto" cx={mox + b.x * ESCALA_DA_MINI} cy={moy + b.y * ESCALA_DA_MINI} r={1.6} />
               })}

@@ -1,5 +1,5 @@
 /**
- * Onde fica cada sítio, para a busca (proposta de 26/12/2026: a região e o mapa do resultado): o nome, a coordenada e a região de agora,
+ * Onde fica cada sítio, para a busca (26/12/2026: a região e o mapa do resultado): o nome, a coordenada e a região de agora,
  * como a lista dos Sítios os mostra (`juntar`): a correção da pessoa vale por cima do livro, e o que falta ao destino de uma mescla vem do
  * absorvido. Sem React.
  */

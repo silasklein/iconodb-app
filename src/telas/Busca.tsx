@@ -348,12 +348,12 @@ export function Busca() {
           key={`${e.chave}:${e.valor}`}
           type="button"
           className="busca-etiqueta hit"
-          aria-label={`Tirar o filtro ${ROTULO_DA_CHAVE[e.chave]}: ${e.rotulo}`}
+          aria-label={`Tirar o filtro ${e.chave === 'sitio' && eRegiao(e.valor) ? 'Região' : ROTULO_DA_CHAVE[e.chave]}: ${e.rotulo}`}
           onClick={() => mudarFiltros(alternarFiltro(filtros, e.chave, e.valor))}
         >
           <span>
-            {/* o período e os anos dizem-se sozinhos */}
-            {e.chave !== 'periodo' && e.chave !== 'anos' && <span className="busca-etiqueta-chave">{e.chave === 'semMotivo' ? 'sem' : e.chave === 'sitio' && eRegiao(e.valor) ? 'Região:' : `${ROTULO_DA_CHAVE[e.chave]}:`}</span>} {e.rotulo}
+            {/* o período, os anos, «Sem sítio» e «Sem coordenada» dizem-se sozinhos */}
+            {e.chave !== 'periodo' && e.chave !== 'anos' && e.valor !== SEM_VALOR && e.valor !== CHAVE_SEM_COORDENADA && <span className="busca-etiqueta-chave">{e.chave === 'semMotivo' ? 'sem' : e.chave === 'sitio' && eRegiao(e.valor) ? 'Região:' : `${ROTULO_DA_CHAVE[e.chave]}:`}</span>} {e.rotulo}
           </span>
           <Icon name="fechar" size={16} />
         </button>
@@ -554,7 +554,8 @@ export function Busca() {
                               regioesAtivas={new Set(filtros.sitio)}
                               aoAlternarRegiao={(id) => mudarFiltros(alternarNaArvore(filtros, 'sitio', id, regiaoDoSitio))}
                               aoVerOsDe={(sitios) => ir({ filtros: { ...filtros, sitio: sitios }, vista: undefined }, false)}
-                              aoVerOsSemLugar={() => ir({ filtros: { ...filtros, sitio: [CHAVE_SEM_COORDENADA, SEM_VALOR] }, vista: undefined }, false)}
+                              aoVerOsDeFora={(sitios) => ir({ filtros: { ...filtros, sitio: sitios }, vista: undefined }, false)}
+                              comSitio={(filtros.sitio?.length ?? 0) > 0}
                             />
                           )}
                           {resultado.total > 0 && vista !== 'mapa' && (

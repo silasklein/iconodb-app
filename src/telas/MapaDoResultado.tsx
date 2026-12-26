@@ -1,15 +1,15 @@
 /**
- * O resultado da busca no mapa (proposta de 26/12/2026): um ponto por lugar, do tamanho do número de objetos achados ali. É o mapa dos
- * Sítios, com os objetos desta busca. Tocar num ponto mostra-os; «Ver estes N objetos» estreita a busca ao lugar. Os objetos sem lugar no
- * mapa ficam contados ao lado, e abrem numa lista.
+ * O resultado da busca no mapa (26/12/2026): um ponto por lugar, do tamanho do número de objetos achados ali. É o mapa dos
+ * Sítios, com os objetos desta busca. Tocar num ponto mostra-os; «Ver estes N objetos» estreita a busca ao lugar. Os que não
+ * estão no mapa (sem sítio, sem coordenada, ou a oeste do recorte) ficam contados ao lado, e abrem numa lista.
  */
 import { forwardRef, lazy, Suspense, useMemo, useState } from 'react'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import type { ObjetoResumo } from '../banco/tipos'
-import type { ResultadoDaBusca } from '../busca/consulta'
+import { SEM_VALOR, type ResultadoDaBusca } from '../busca/consulta'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
-import { agruparPontos, type PontoDoMapa, type SitioNoMapa } from '../sitios/mapa'
-import { nomeDaRegiao } from '../sitios/regioes'
+import { agruparPontos, cabeNoMapa, type PontoDoMapa, type SitioNoMapa } from '../sitios/mapa'
+import { CHAVE_SEM_COORDENADA, nomeDaRegiao } from '../sitios/regioes'
 import { Icon } from '../ui/Icon'
 import { numeroPtBr, textoDeObjetos } from '../ui/numero'
 import '../sitios/CartaoDoPonto.css'
@@ -28,10 +28,13 @@ interface Props {
   aoAlternarRegiao: (id: string) => void
   /** Estreita a busca a estes sítios, e mostra a lista. */
   aoVerOsDe: (sitios: readonly string[]) => void
-  aoVerOsSemLugar: () => void
+  /** A lista dos que não estão no mapa: os destes sítios (e «Sem sítio», «Sem coordenada»). */
+  aoVerOsDeFora: (sitios: readonly string[]) => void
+  /** A busca já está restrita a uns sítios ou regiões? */
+  comSitio: boolean
 }
 
-export function MapaDoResultado({ resultado, resumos, computador, estadoDoCartao, regioesAtivas, aoAlternarRegiao, aoVerOsDe, aoVerOsSemLugar }: Props) {
+export function MapaDoResultado({ resultado, resumos, computador, estadoDoCartao, regioesAtivas, aoAlternarRegiao, aoVerOsDe, aoVerOsDeFora, comSitio }: Props) {
   const [selecionada, setSelecionada] = useState<string | null>(null)
   const [destaque, setDestaque] = useState<ReadonlySet<string>>(NENHUM)
   const lugares = useMemo(() => new Map((resultado.lugares ?? []).map((l) => [l.id, l] as const)), [resultado.lugares])
@@ -39,7 +42,7 @@ export function MapaDoResultado({ resultado, resumos, computador, estadoDoCartao
     () =>
       agruparPontos(
         [...lugares.values()].flatMap((l): SitioNoMapa[] =>
-          l.lat === null || l.lon === null ? [] : [{ id: l.id, nome: l.nome, lat: l.lat, lon: l.lon, objetos: l.numeros.length, regiao: l.regiao, doUsuario: l.doUsuario, aproximada: l.aproximada }],
+          l.lat === null || l.lon === null || !cabeNoMapa(l.lat, l.lon) ? [] : [{ id: l.id, nome: l.nome, lat: l.lat, lon: l.lon, objetos: l.numeros.length, regiao: l.regiao, doUsuario: l.doUsuario, aproximada: l.aproximada }],
         ),
       ),
     [lugares],
@@ -48,6 +51,14 @@ export function MapaDoResultado({ resultado, resumos, computador, estadoDoCartao
   const assinatura = useMemo(() => pontos.map((p) => p.chave).join('|'), [pontos])
   const noMapa = pontos.reduce((n, p) => n + p.objetos, 0)
   const fora = resultado.total - noMapa
+  const deFora = () => {
+    const todos = [...lugares.values()]
+    const semCoordenada = todos.filter((l) => l.lat === null || l.lon === null)
+    const alem = todos.filter((l) => l.lat !== null && l.lon !== null && !cabeNoMapa(l.lat, l.lon))
+    const semSitio = resultado.total > todos.reduce((n, l) => n + l.numeros.length, 0)
+    // com um sítio já escolhido, só os dele; senão, «Sem coordenada» por todos
+    return [...(semSitio ? [SEM_VALOR] : []), ...(comSitio ? semCoordenada.map((l) => l.id) : semCoordenada.length > 0 ? [CHAVE_SEM_COORDENADA] : []), ...alem.map((l) => l.id)]
+  }
   return (
     <>
       <p className="mapa-resultado-conta">
@@ -55,8 +66,8 @@ export function MapaDoResultado({ resultado, resumos, computador, estadoDoCartao
           {numeroPtBr(noMapa)} em {pontos.length === 1 ? '1 lugar' : `${numeroPtBr(pontos.length)} lugares`}
         </span>
         {fora > 0 && (
-          <button type="button" className="busca-link" onClick={aoVerOsSemLugar}>
-            {numeroPtBr(fora)} sem lugar conhecido
+          <button type="button" className="busca-link" onClick={() => aoVerOsDeFora(deFora())}>
+            {numeroPtBr(fora)} fora do mapa
           </button>
         )}
       </p>

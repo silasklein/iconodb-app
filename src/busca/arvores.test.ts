@@ -1,0 +1,25 @@
+import { CLASSES } from '../banco/classes'
+import { alternarNaArvore, nomeDoGrupo, paiDoValor } from './arvores'
+
+const pai = (v: string) => ({ megido: 'levante-sul', laquis: 'levante-sul', mari: 'levante-norte' })[v]
+
+describe('as listas com um nível dentro', () => {
+  it('cada material e cada livro da Bíblia tem o seu grupo; a argila fica em cima', () => {
+    expect(paiDoValor('material', 'basalto')).toBe('fam-pedra')
+    expect(paiDoValor('material', 'argila')).toBeUndefined()
+    expect(nomeDoGrupo('material', 'fam-metal')).toBe('Metal')
+    expect(nomeDoGrupo('biblia', paiDoValor('biblia', 'Gn')!)).toBe('Pentateuco')
+    for (const c of CLASSES) expect(paiDoValor('classe', c.codigo)).toBe(c.pai)
+  })
+
+  it('marcar o de cima tira os de dentro; marcar um de dentro estreita a ele; o resto da lista fica', () => {
+    const f = alternarNaArvore({ sitio: ['megido', 'mari'], periodo: ['F2'] }, 'sitio', 'levante-sul', pai)
+    expect(f).toEqual({ sitio: ['mari', 'levante-sul'], periodo: ['F2'] })
+    expect(alternarNaArvore(f, 'sitio', 'laquis', pai).sitio).toEqual(['mari', 'laquis'])
+    expect(alternarNaArvore({ sitio: ['megido'] }, 'sitio', 'laquis', pai).sitio).toEqual(['megido', 'laquis'])
+  })
+
+  it('tocar de novo desmarca', () => {
+    expect(alternarNaArvore({ sitio: ['levante-sul'] }, 'sitio', 'levante-sul', pai).sitio ?? []).toEqual([])
+  })
+})

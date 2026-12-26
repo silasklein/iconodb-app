@@ -77,7 +77,20 @@ describe('buscar(): um sítio do livro corrigido acha os objetos dele pelo nome 
   it('a faceta Sítio usa o nome de agora', async () => {
     const r = await buscar('tell probe teste')
     const faceta = r.facetas.find((f) => f.chave === 'sitio')!
-    expect(faceta.opcoes.map((o) => [o.valor, o.rotulo])).toEqual([['TESTE-2', 'Tell Nova Grafia']])
+    expect(faceta.opcoes.map((o) => [o.valor, o.rotulo, o.pai])).toEqual([['levante-sul', 'Levante Sul', undefined], ['TESTE-2', 'Tell Nova Grafia', 'levante-sul']])
+  })
+})
+
+describe('buscar(): a região e o lugar de cada objeto (26/12/2026)', () => {
+  it('a coordenada da pessoa vale por cima da do livro: muda a região, na lista e no mapa', async () => {
+    const antes = await buscar('tell probe teste')
+    expect(antes.lugares!.map((l) => [l.id, l.regiao])).toEqual([['TESTE-2', 'levante-sul']])
+    expect([...antes.lugares![0]!.numeros].sort()).toEqual([...antes.numeros].sort())
+    await m.estado.receberEventos([e('sitio', 'TESTE-2', { lat: 35.1, lon: 33.4 })])
+    const depois = await buscar('tell probe teste')
+    expect(depois.lugares![0]).toMatchObject({ id: 'TESTE-2', lat: 35.1, lon: 33.4, regiao: 'chipre' })
+    expect((await m.consulta.buscar('tell probe teste', { ...opcoes, filtros: { sitio: ['chipre'] } })).numeros).toEqual(antes.numeros)
+    expect((await m.consulta.buscar('tell probe teste', { ...opcoes, filtros: { sitio: ['levante-sul'] } })).numeros).toEqual([])
   })
 })
 
@@ -102,7 +115,12 @@ describe('buscar(): um sítio do usuário', () => {
   it('o objeto trocado de sítio aparece na faceta sob o novo sítio, e o que não foi trocado sob o do livro', async () => {
     const r = await buscar('maḥteṣ teste')
     const faceta = r.facetas.find((f) => f.chave === 'sitio')!
-    expect(Object.fromEntries(faceta.opcoes.map((o) => [o.valor, [o.rotulo, o.n]]))).toEqual({ 'SI-aaaaaaaa-1': ['Tell Inventado', 1], 'TESTE-1': ['Maḥteṣ Teste', 2] })
+    expect(Object.fromEntries(faceta.opcoes.map((o) => [o.valor, [o.rotulo, o.n]]))).toEqual({
+      'levante-sul': ['Levante Sul', 2],
+      'TESTE-1': ['Maḥteṣ Teste', 2],
+      'sem-coordenada': ['Sem coordenada', 1],
+      'SI-aaaaaaaa-1': ['Tell Inventado', 1],
+    })
     // filtrar pelo sítio novo traz o objeto trocado
     const so = await m.consulta.buscar('maḥteṣ teste', { ...opcoes, filtros: { sitio: ['SI-aaaaaaaa-1'] } })
     expect(so.numeros).toEqual(['CA00001'])
@@ -180,7 +198,7 @@ describe('m1: um objeto SKC leva o nome de agora do sítio na busca e nas sugest
     expect(r.numeros).toContain('CA00005')
     const faceta = r.facetas.find((f) => f.chave === 'sitio')!
     // os 3 do catálogo, F200001 (do TESTEG-2 mesclado nele pelo número, M6) e o SKC
-    expect(faceta.opcoes.map((o) => [o.valor, o.rotulo, o.n])).toEqual([['TESTE-2', 'Tell Probe Teste', 5]])
+    expect(faceta.opcoes.map((o) => [o.valor, o.rotulo, o.n])).toEqual([['levante-sul', 'Levante Sul', 5], ['TESTE-2', 'Tell Probe Teste', 5]])
   })
 
   it('um sítio do usuário excluído: o objeto SKC diz o nome e «excluído»; restaurado, só o nome', async () => {

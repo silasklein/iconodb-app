@@ -39,7 +39,8 @@ describe('o mapa base (gerado por scripts/gerar-mapa.ts)', () => {
     for (const r of REGIOES) {
       for (const [lon, lat] of r.poligono) {
         // o Egito e o Irã chegam às bordas do recorte: o mapa cobre os vértices com folga ou na própria borda
-        expect(lon).toBeGreaterThanOrEqual(EXTENSAO.lon0)
+        // a Grécia segue para oeste do recorte (o Peloponeso ocidental não está desenhado)
+        if (r.id !== 'grecia') expect(lon).toBeGreaterThanOrEqual(EXTENSAO.lon0)
         expect(lon).toBeLessThanOrEqual(EXTENSAO.lon1)
         expect(lat).toBeGreaterThanOrEqual(EXTENSAO.lat0)
         expect(lat).toBeLessThanOrEqual(EXTENSAO.lat1)

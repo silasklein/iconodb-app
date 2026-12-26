@@ -56,3 +56,39 @@ test('filtrar sem palavra, guardar a busca e abri-la de novo', async ({ page }) 
     await expect(page.getByRole('heading', { level: 1, name: 'Iconografia do Levante antigo' })).toBeVisible()
   }
 })
+
+/** A região, as setas e o mapa do resultado (26/12/2026): a região vale pelos sítios dela; o mapa desenha o resultado e o cartão leva à lista. */
+test('a região, atrás de uma seta, e o resultado no mapa', async ({ page }) => {
+  const cel = (page.viewportSize()?.width ?? 0) < 768
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Entrar com o Dropbox' }).click()
+  await page.getByRole('button', { name: 'Abrir o app' }).click()
+  await page.getByRole('button', { name: 'Filtrar os objetos' }).click()
+  await page.getByRole('button', { name: 'Região e sítio' }).click()
+
+  const seta = page.getByRole('button', { name: /^Levante Sul: \d+$/ })
+  await expect(page.getByRole('checkbox', { name: /^Tell Probe Teste/ })).toHaveCount(0)
+  await seta.click()
+  await expect(page.getByRole('checkbox', { name: /^Tell Probe Teste/ })).toBeVisible()
+  await semRolagemHorizontal(page, 'a região com os sítios')
+  await page.getByRole('checkbox', { name: /^Levante Sul/ }).click()
+  await expect(page.getByRole('checkbox', { name: /^Levante Sul/ })).toBeChecked()
+  if (cel) await page.getByRole('button', { name: /^Ver \d+ objetos$/ }).click()
+  await expect(page).toHaveURL(/sitio=levante-sul/)
+  await expect(page.getByRole('button', { name: 'Tirar o filtro Região: Levante Sul' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Ver no mapa' }).click()
+  await expect(page).toHaveURL(/vista=mapa/)
+  const ponto = page.locator('.mapa-resultado [data-ponto]').first()
+  await expect(ponto).toBeVisible()
+  await semRolagemHorizontal(page, 'o mapa do resultado')
+  await ponto.click()
+  const cartao = page.getByRole('dialog', { name: /^Lugar selecionado/ })
+  await expect(cartao).toBeVisible()
+  await cartao.getByRole('button', { name: /^Ver este/ }).click()
+  await expect(page).not.toHaveURL(/vista=mapa/)
+  await expect(page.getByRole('heading', { name: /^\d+ objetos?$/ })).toBeVisible()
+  // «Voltar» devolve o mapa
+  await page.goBack()
+  await expect(page.locator('.mapa-resultado')).toBeVisible()
+})

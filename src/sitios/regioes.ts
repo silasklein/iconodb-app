@@ -1,6 +1,7 @@
 /**
  * As regiões dos sítios (decisão 36), deduzidas da coordenada por polígonos simples: Levante Sul, Levante Norte (até o médio Eufrates e o alto
- * Khabur), Transjordânia, Egito (com o Sinai), Mesopotâmia, Anatólia, Chipre e Irã, mais «Sem coordenada». Puro: sem React.
+ * Khabur), Transjordânia, Egito (com o Sinai, até a primeira catarata), Mesopotâmia, Anatólia, Chipre, Irã, Grécia e Egeu (com Creta, Samos e
+ * Rodes) e Núbia (da primeira catarata a Méroe), estas duas de 26/12/2026; mais «Outros lugares» e «Sem coordenada». Puro: sem React.
  *
  * Os polígonos seguem a malha proposta em PC-SitiosMapa.dc.html: as regiões vizinhas repartem as mesmas arestas, com os mesmos
  * vértices (cada vértice é definido uma vez, abaixo). Pontos [longitude, latitude] em graus. Não são fronteiras políticas: são
@@ -25,9 +26,9 @@ export interface Regiao {
 /** A chave de quem não tem coordenada (o último filtro). */
 export const CHAVE_SEM_COORDENADA = 'sem-coordenada'
 export const NOME_SEM_COORDENADA = 'Sem coordenada'
-/** Uma coordenada que não cai em nenhum polígono (um sítio do usuário fora da área): não some da lista. */
+/** Uma coordenada que não cai em nenhum polígono (Itália, Cartago, Arábia, um sítio do usuário): não some da lista. */
 export const CHAVE_FORA = 'fora'
-export const NOME_FORA = 'Fora das regiões'
+export const NOME_FORA = 'Outros lugares'
 
 // Os vértices compartilhados. Cada polígono os cita pelo nome, para que as arestas comuns sejam idênticas.
 const A: Ponto = [34.42, 33.28]
@@ -71,10 +72,32 @@ const AL: Ponto = [46.56, 29.08]
 const AM: Ponto = [44.76, 29.18]
 const AN: Ponto = [42.05, 30.98]
 const AO: Ponto = [26.0, 42.18]
-const AP: Ponto = [26.0, 35.58]
 const AQ: Ponto = [32.02, 35.93]
 const AR: Ponto = [44.86, 39.68]
 const AS: Ponto = [44.86, 42.18]
+/** Do delta do Evros à ponta de Rodes, entre as ilhas (Lesbos, Quios, Samos, Cós, Rodes) e a costa da Anatólia, de norte a sul. */
+const COSTA_DO_EGEU: readonly Ponto[] = [
+  [26.0, 40.5],
+  [25.9, 39.9],
+  [26.0, 39.44],
+  [26.55, 39.42],
+  [26.66, 39.2],
+  [26.2, 38.4],
+  [26.3, 38.1],
+  [27.08, 37.8],
+  [27.03, 37.69],
+  [26.95, 37.5],
+  [27.0, 37.0],
+  [27.36, 36.93],
+  [27.3, 36.7],
+  [28.2, 36.55],
+  [28.4, 36.4],
+  [28.4, 35.75],
+]
+/** A fronteira do Egito com a Núbia: a primeira catarata (File fica no Egito; Beit el-Wali, na Núbia). */
+const AT: Ponto = [36.0, 23.96]
+const AU: Ponto = [29.21, 23.96]
+const AV: Ponto = [29.21, 21.77]
 
 export const REGIOES: readonly Regiao[] = [
   {
@@ -99,7 +122,7 @@ export const REGIOES: readonly Regiao[] = [
     id: 'egito',
     nome: 'Egito',
     // Do Nilo e do deserto ocidental ao Sinai inteiro (até o golfo de Aqaba) e à costa do mar Vermelho.
-    poligono: [[24.49, 21.77], [24.49, 31.68], [29.01, 31.28], [32.02, 31.58], B, C, D, E, [34.95, 28.0], [36.0, 23.47]],
+    poligono: [[24.49, 21.77], [24.49, 31.68], [29.01, 31.28], [32.02, 31.58], B, C, D, E, [34.95, 28.0], AT, AU, AV],
     rotulo: { lon: 29.5, lat: 27.2, alinhar: 'meio' },
   },
   {
@@ -111,7 +134,7 @@ export const REGIOES: readonly Regiao[] = [
   {
     id: 'anatolia',
     nome: 'Anatólia',
-    poligono: [AO, AP, AQ, AA, Z, Y, X, W, V, AF, AR, AS],
+    poligono: [AO, ...COSTA_DO_EGEU, AQ, AA, Z, Y, X, W, V, AF, AR, AS],
     rotulo: { lon: 33.5, lat: 39.0, alinhar: 'meio' },
   },
   {
@@ -125,6 +148,18 @@ export const REGIOES: readonly Regiao[] = [
     nome: 'Irã',
     poligono: [AF, AG, AH, AI, AJ, [50.08, 29.48], [51.58, 27.58], [56.6, 26.58], [61.61, 25.17], [61.61, 37.48], [55.59, 38.18], [48.57, 38.58], AR],
     rotulo: { lon: 52.1, lat: 33.0, alinhar: 'meio' },
+  },
+  {
+    id: 'grecia',
+    nome: 'Grécia e Egeu',
+    poligono: [[19.2, 41.9], AO, ...COSTA_DO_EGEU, [27.0, 33.3], [23.2, 33.3], [19.2, 36.3]],
+    rotulo: { lon: 25.2, lat: 33.8, alinhar: 'meio' },
+  },
+  {
+    id: 'nubia',
+    nome: 'Núbia',
+    poligono: [AU, AT, [37.6, 19.5], [36.5, 15.0], [29.21, 15.0], AV],
+    rotulo: { lon: 33.0, lat: 20.6, alinhar: 'meio' },
   },
 ]
 
@@ -169,7 +204,7 @@ export function regiaoDe(lat: number | null | undefined, lon: number | null | un
   return REGIOES.find((r) => dentroDoPoligono(lon as number, lat, r.poligono))?.id ?? CHAVE_FORA
 }
 
-/** Os filtros, na ordem em que aparecem: as oito regiões e «Sem coordenada». «Fora das regiões» só aparece quando há sítio nela. */
+/** Os filtros, na ordem em que aparecem: as dez regiões e «Sem coordenada». «Outros lugares» só aparece quando há sítio nela. */
 export const FILTROS_DE_REGIAO: readonly { id: string; nome: string }[] = [...REGIOES.map((r) => ({ id: r.id, nome: r.nome })), { id: CHAVE_SEM_COORDENADA, nome: NOME_SEM_COORDENADA }]
 
 const IDS = new Set<string>([...REGIOES.map((r) => r.id), CHAVE_SEM_COORDENADA, CHAVE_FORA])
