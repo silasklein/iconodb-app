@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { vi } from 'vitest'
@@ -178,16 +178,45 @@ describe('tela Busca: resultados', () => {
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith(' xyzzy ', expect.objectContaining({ escopo: 'tudo' })))
   })
 
-  it('digitar busca depois de uma pequena espera; Esc limpa o campo', async () => {
-    mock.mockResolvedValue(resultado())
-    abrirComRota('/busca')
-    const campo = screen.getByRole('combobox', { name: 'Buscar' })
-    await userEvent.type(campo, 'mahtes')
-    expect(mock).not.toHaveBeenCalled()
-    await waitFor(() => expect(mock).toHaveBeenCalledTimes(1))
-    expect(mock).toHaveBeenCalledWith('mahtes', expect.anything())
-    await userEvent.keyboard('{Escape}')
-    expect(campo).toHaveValue('')
+  describe('escrever no campo, com o relógio do teste', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+    afterEach(() => vi.useRealTimers())
+    const passar = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+    const consultas = () => mock.mock.calls.map(([q]) => q)
+
+    it('digitar busca depois de uma pequena espera; Esc limpa o campo', async () => {
+      mock.mockResolvedValue(resultado())
+      abrirComRota('/busca')
+      const campo = screen.getByRole('combobox', { name: 'Buscar' })
+      fireEvent.change(campo, { target: { value: 'mahtes' } })
+      await passar(200)
+      expect(mock).not.toHaveBeenCalled()
+      await passar(100)
+      expect(consultas()).toEqual(['mahtes'])
+      fireEvent.keyDown(campo, { key: 'Escape' })
+      expect(campo).toHaveValue('')
+    })
+
+    it('quem escreve devagar não espera pela busca sem palavra: ela só começa com o campo vazio', async () => {
+      mock.mockResolvedValue(resultado())
+      abrirComRota('/busca')
+      const campo = screen.getByRole('combobox', { name: 'Buscar' })
+      for (const n of [1, 2, 3, 4, 5, 6]) {
+        await passar(200)
+        fireEvent.change(campo, { target: { value: 'mahtes'.slice(0, n) } })
+      }
+      await passar(300)
+      expect(consultas()).toEqual(['mahtes'])
+    })
+
+    it('com o campo vazio, a busca sem palavra começa depois da espera dela', async () => {
+      mock.mockResolvedValue(resultado())
+      abrirComRota('/busca')
+      await passar(300)
+      expect(mock).not.toHaveBeenCalled()
+      await passar(100)
+      expect(consultas()).toEqual([''])
+    })
   })
 
   it('no celular o ícone do campo abre a lista de filtros; o grupo abre numa tela; «Ver N objetos» volta ao resultado', async () => {
