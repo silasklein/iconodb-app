@@ -172,4 +172,7 @@ export function regiaoDe(lat: number | null | undefined, lon: number | null | un
 /** Os filtros, na ordem em que aparecem: as oito regiões e «Sem coordenada». «Fora das regiões» só aparece quando há sítio nela. */
 export const FILTROS_DE_REGIAO: readonly { id: string; nome: string }[] = [...REGIOES.map((r) => ({ id: r.id, nome: r.nome })), { id: CHAVE_SEM_COORDENADA, nome: NOME_SEM_COORDENADA }]
 
+const IDS = new Set<string>([...REGIOES.map((r) => r.id), CHAVE_SEM_COORDENADA, CHAVE_FORA])
+/** O valor é uma região (e não um sítio)? */
+export const eRegiao = (valor: string): boolean => IDS.has(valor)
 export const nomeDaRegiao = (id: string): string => (id === CHAVE_SEM_COORDENADA ? NOME_SEM_COORDENADA : id === CHAVE_FORA ? NOME_FORA : (REGIOES.find((r) => r.id === id)?.nome ?? id))

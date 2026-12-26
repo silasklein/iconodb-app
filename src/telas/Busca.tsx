@@ -1,3 +1,6 @@
+import { alternarNaArvore } from '../busca/arvores'
+import { CHAVE_SEM_COORDENADA, eRegiao } from '../sitios/regioes'
+import { MapaDoResultado } from './MapaDoResultado'
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { nomeDaLingua } from '../banco/linguas'
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router'
@@ -14,6 +17,7 @@ import {
   type Escopo,
   type ParagrafoAchado,
   type ResultadoDaBusca,
+  SEM_VALOR,
 } from '../busca/consulta'
 import { alternarFiltro, GRUPOS, grupoValido, quantosFiltros, ROTULO_DA_CHAVE, type Filtros, type GrupoDeFiltros } from '../busca/filtros'
 import { ROTULO_DO_TIPO_DO_USUARIO, rotaDoAcertoDoUsuario } from '../busca/rotasDoUsuario'
@@ -181,7 +185,7 @@ export function Busca() {
   const computador = useBreakpoint() === 'computador'
   const aoVoltar = useVoltar('#/')
   const atual = useMemo(() => lerParametros(params), [params])
-  const { q, escopo, filtros } = atual
+  const { q, escopo, filtros, vista } = atual
 
   const [texto, setTexto] = useState(q)
   const ultimoEnviado = useRef(q)
@@ -259,6 +263,10 @@ export function Busca() {
 
   const mudarFiltros = (novos: Filtros) => ir({ filtros: novos })
   const limparFiltros = () => ir({ filtros: {} })
+  // o mapa do resultado: todos os objetos, não só os da primeira página da lista
+  const lugares = estadoCompleto.fase === 'ok' ? estadoCompleto.resultado.lugares : undefined
+  const resumos = useMemo(() => new Map(estadoCompleto.fase === 'ok' ? estadoCompleto.resultado.objetos.map((o) => [o.numero, o] as const) : []), [estadoCompleto])
+  const regiaoDoSitio = (v: string) => lugares?.find((l) => l.id === v)?.regiao
 
   const resultado = estado.fase === 'ok' ? estado.resultado : null
   // Só §§ (o livro em parágrafos): os rótulos de sempre; com páginas de introdução, «No texto» e «N trechos» (Tarefa 5 da leitura).
@@ -345,7 +353,7 @@ export function Busca() {
         >
           <span>
             {/* o período e os anos dizem-se sozinhos */}
-            {e.chave !== 'periodo' && e.chave !== 'anos' && <span className="busca-etiqueta-chave">{e.chave === 'semMotivo' ? 'sem' : `${ROTULO_DA_CHAVE[e.chave]}:`}</span>} {e.rotulo}
+            {e.chave !== 'periodo' && e.chave !== 'anos' && <span className="busca-etiqueta-chave">{e.chave === 'semMotivo' ? 'sem' : e.chave === 'sitio' && eRegiao(e.valor) ? 'Região:' : `${ROTULO_DA_CHAVE[e.chave]}:`}</span>} {e.rotulo}
           </span>
           <Icon name="fechar" size={16} />
         </button>
@@ -412,7 +420,7 @@ export function Busca() {
             </aside>
           )}
 
-          <main className="busca-principal" aria-busy={estado.fase === 'buscando' || ocupado}>
+          <main className={vista === 'mapa' && !naLista ? 'busca-principal busca-no-mapa' : 'busca-principal'} aria-busy={estado.fase === 'buscando' || ocupado}>
             {campo}
             {q.trim() !== '' && !naLista && abas}
 
@@ -523,6 +531,9 @@ export function Busca() {
                           <span className="busca-contagem-lado">
                             {temFiltros(filtros) ? `${resultado.totalSemFiltros.toLocaleString('pt-BR')} sem filtros` : computador ? 'por número do banco' : ''}
                           </span>
+                          {lugares && (
+                            <IconButton icon="mapa" label={vista === 'mapa' ? 'Ver a lista' : 'Ver no mapa'} pressionado={vista === 'mapa'} onClick={() => ir({ vista: vista === 'mapa' ? undefined : 'mapa' })} />
+                          )}
                           <GuardarEstaBusca parametros={atual} resumo={resumo} />
                         </div>
                       )}
@@ -534,7 +545,19 @@ export function Busca() {
                         )
                       ) : (
                         <>
-                          {resultado.total > 0 && (
+                          {resultado.total > 0 && vista === 'mapa' && (
+                            <MapaDoResultado
+                              resultado={resultado}
+                              resumos={resumos}
+                              computador={computador}
+                              estadoDoCartao={estadoDoCartao}
+                              regioesAtivas={new Set(filtros.sitio)}
+                              aoAlternarRegiao={(id) => mudarFiltros(alternarNaArvore(filtros, 'sitio', id, regiaoDoSitio))}
+                              aoVerOsDe={(sitios) => ir({ filtros: { ...filtros, sitio: sitios }, vista: undefined }, false)}
+                              aoVerOsSemLugar={() => ir({ filtros: { ...filtros, sitio: [CHAVE_SEM_COORDENADA, SEM_VALOR] }, vista: undefined }, false)}
+                            />
+                          )}
+                          {resultado.total > 0 && vista !== 'mapa' && (
                             <>
                               <div className="busca-grade" ref={grade} inert={ocupado}>
                                 {resultado.objetos.map((o) => (

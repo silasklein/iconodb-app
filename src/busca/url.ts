@@ -11,6 +11,8 @@ export interface ParametrosDaBusca {
   q: string
   escopo: Escopo
   filtros: Filtros
+  /** O resultado no mapa, em vez da lista. */
+  vista?: 'mapa'
 }
 
 export function lerParametros(params: URLSearchParams): ParametrosDaBusca {
@@ -25,15 +27,17 @@ export function lerParametros(params: URLSearchParams): ParametrosDaBusca {
     q: params.get('q') ?? '',
     escopo: (ESCOPOS as readonly string[]).includes(escopo ?? '') ? (escopo as Escopo) : 'tudo',
     filtros,
+    ...(params.get('vista') === 'mapa' ? { vista: 'mapa' as const } : {}),
   }
 }
 
-export function montarParametros({ q, escopo, filtros }: ParametrosDaBusca): URLSearchParams {
+export function montarParametros({ q, escopo, filtros, vista }: ParametrosDaBusca): URLSearchParams {
   const params = new URLSearchParams()
   params.set('q', q)
   if (escopo !== 'tudo') params.set('escopo', escopo)
   for (const chave of CHAVES_DE_FILTRO) for (const v of filtros[chave] ?? []) params.append(chave, v)
   if (filtros.qualquerMotivo && (filtros.motivo?.length ?? 0) > 1) params.set('motivos', 'qualquer')
+  if (vista === 'mapa') params.set('vista', 'mapa')
   return params
 }
 

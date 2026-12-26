@@ -41,6 +41,9 @@ import { destinosDosSitios, pacoteDeSitiosOuVazio, resolucaoDeSitios } from '../
 import { eSitioSkc } from '../sitios/modelo'
 import { destinoDe, redirecionamentosOuNenhum, type Redirecionamentos } from '../pacote/redirecionamentos'
 import { sitiosDoPacote, type SitiosDoPacote } from '../sitios/pacote'
+import { lugaresDosSitios, type Lugar } from '../sitios/lugares'
+import { CHAVE_FORA, CHAVE_SEM_COORDENADA, eRegiao, nomeDaRegiao } from '../sitios/regioes'
+import { nomeDoGrupo, ordemDaParte, paiDoValor } from './arvores'
 import type { Trecho } from './destaque'
 import { CHAVES_DE_FACETA, CHAVES_DE_FILTRO, lerAnos, nosAnos, ROTULO_DA_CHAVE, type ChaveDeFaceta, type ChaveDeFiltro, type Filtros } from './filtros'
 import { fold, tabelaDoPacote, textoIndexado, type FoldTabela } from './fold'
@@ -91,12 +94,21 @@ export interface OpcaoDeFaceta {
   /** Objetos do escopo com este valor, contados com os demais filtros aplicados. */
   n: number
   ativa: boolean
+  /** O valor de cima, na lista com níveis (a região do sítio, «Selo» do selo de estampar). */
+  pai?: string
 }
 
 export interface Faceta {
   chave: ChaveDeFaceta
   rotulo: string
   opcoes: OpcaoDeFaceta[]
+}
+
+/** Um sítio do resultado, com os objetos dele. */
+export interface LugarDoResultado extends Lugar {
+  id: string
+  nome: string
+  numeros: string[]
 }
 
 /** Um acerto da camada do usuário que não pertence a um objeto: aparece num grupo à parte, com a marca SKC. */
@@ -195,6 +207,8 @@ export interface ResultadoDaBusca {
   motivos?: Readonly<Record<string, string>>
   /** Quantos teria sem os filtros. */
   totalSemFiltros: number
+  /** Os objetos do resultado por sítio, para o mapa; os sem sítio ficam de fora. */
+  lugares?: readonly LugarDoResultado[]
   /** Objetos de cada escopo, com os filtros (as abas). */
   contagens: Record<Escopo, number>
   facetas: Faceta[]
@@ -621,6 +635,8 @@ interface Candidato {
   publicacoes: Map<string, string>
   periodo: string | null
   sitio: { id: string; nome: string } | null
+  /** Onde fica o sítio (a coordenada, a região de agora). */
+  lugar?: Lugar
   certeza: string | null
   niveis: Set<string>
   modalidades: Set<string>
@@ -675,7 +691,8 @@ function valoresDe(c: Candidato, chave: ChaveDeFaceta): readonly string[] {
     case 'periodo':
       return [c.periodo ?? SEM_VALOR]
     case 'sitio':
-      return [c.sitio?.id ?? SEM_VALOR]
+      // a região vale pelos sítios dela: «sitio=levante-sul»
+      return c.sitio ? (c.lugar ? [c.sitio.id, c.lugar.regiao] : [c.sitio.id]) : [SEM_VALOR]
     case 'classe': {
       // a subclasse vale também pela classe de cima: «Selo» acha os de estampar e os cilíndricos
       const pai = CLASSES.find((x) => x.codigo === c.classe)?.pai
@@ -692,7 +709,10 @@ function valoresDe(c: Candidato, chave: ChaveDeFaceta): readonly string[] {
     case 'certeza':
       return c.certeza ? [c.certeza] : []
     case 'material':
-    case 'biblia':
+    case 'biblia': {
+      const valores = c.extras?.[chave] ?? []
+      return [...valores, ...new Set(valores.flatMap((v) => paiDoValor(chave, v) ?? []))]
+    }
     case 'inscricao':
     case 'imagem':
       return c.extras?.[chave] ?? []
@@ -1005,8 +1025,11 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
   }
   return CHAVES_DE_FACETA.filter((chave) => comTermo || chave !== 'termo').map((chave) => {
     const contagem = new Map<string, { rotulo: string; n: number }>()
+    const pais = new Map<string, string>()
     const rotuloDe = (valor: string, c?: Candidato): string => {
       if (valor === SEM_VALOR) return 'Sem sítio'
+      const grupo = nomeDoGrupo(chave, valor)
+      if (grupo) return grupo
       switch (chave) {
         case 'termo':
           return ROTULO_DA_ORIGEM[valor as OrigemNoTermo] ?? valor
@@ -1015,7 +1038,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
         case 'periodo':
           return PERIODOS[valor] ?? valor
         case 'sitio':
-          return c?.sitio?.nome ?? valor
+          return eRegiao(valor) ? nomeDaRegiao(valor) : (c?.sitio?.nome ?? valor)
         case 'classe':
           return classeValida(valor) ? rotuloDaClasse(valor, true) : valor
         case 'nivel':
@@ -1042,19 +1065,23 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
       for (const c of lista)
         for (const valor of valoresDe(c, chave)) {
           let entrada = contagem.get(valor)
-          if (!entrada) contagem.set(valor, (entrada = { rotulo: rotuloDe(valor, c), n: 0 }))
+          if (!entrada) {
+            contagem.set(valor, (entrada = { rotulo: rotuloDe(valor, c), n: 0 }))
+            const pai = chave === 'sitio' ? (valor === c.sitio?.id ? c.lugar?.regiao : undefined) : paiDoValor(chave, valor)
+            if (pai) pais.set(valor, pai)
+          }
           entrada.n++
         }
     const ativos = filtros[chave] ?? []
     for (const valor of ativos) if (!contagem.has(valor)) contagem.set(valor, { rotulo: rotuloDe(valor), n: 0 })
 
-    const opcoes = [...contagem].map(([valor, { rotulo, n: quantos }]): OpcaoDeFaceta => ({ valor, rotulo, n: quantos, ativa: ativos.includes(valor) }))
-    const fim = (o: OpcaoDeFaceta) => (o.valor === SEM_VALOR ? 1 : 0)
+    const opcoes = [...contagem].map(([valor, { rotulo, n: quantos }]): OpcaoDeFaceta => ({ valor, rotulo, n: quantos, ativa: ativos.includes(valor), ...(pais.has(valor) ? { pai: pais.get(valor)! } : {}) }))
+    const fim = (o: OpcaoDeFaceta) => (o.valor === SEM_VALOR ? 3 : o.valor === CHAVE_SEM_COORDENADA ? 2 : o.valor === CHAVE_FORA ? 1 : 0)
     if (chave === 'termo') opcoes.sort((a, b) => ORDEM_DAS_ORIGENS.indexOf(a.valor as OrigemNoTermo) - ORDEM_DAS_ORIGENS.indexOf(b.valor as OrigemNoTermo))
     else if (chave === 'periodo') opcoes.sort((a, b) => fim(a) - fim(b) || ORDEM_DOS_PERIODOS.indexOf(a.valor) - ORDEM_DOS_PERIODOS.indexOf(b.valor))
     else if (chave === 'nivel') opcoes.sort((a, b) => ['pre_iconographic', 'iconographic', 'iconological'].indexOf(a.valor) - ['pre_iconographic', 'iconographic', 'iconological'].indexOf(b.valor))
     else if (chave === 'classe') ordenarClasses(opcoes)
-    else if (chave === 'biblia') opcoes.sort((a, b) => ordemDoLivroBiblico(a.valor) - ordemDoLivroBiblico(b.valor))
+    else if (chave === 'biblia') opcoes.sort((a, b) => ordemDaParte(a.valor) - ordemDaParte(b.valor) || ordemDoLivroBiblico(a.valor) - ordemDoLivroBiblico(b.valor))
     else if (chave === 'papel') opcoes.sort((a, b) => ORDEM_DOS_PAPEIS.indexOf(a.valor) - ORDEM_DOS_PAPEIS.indexOf(b.valor))
     else if (chave === 'modalidade') opcoes.sort((a, b) => ['asserted', 'probable', 'possible', 'questioned'].indexOf(a.valor) - ['asserted', 'probable', 'possible', 'questioned'].indexOf(b.valor))
     else opcoes.sort((a, b) => fim(a) - fim(b) || b.n - a.n || comparar(a.rotulo, b.rotulo))
@@ -1307,6 +1334,22 @@ function comACamada(todos: ReadonlyMap<string, Candidato>, estado: Estado, livro
   }
 }
 
+/** A coordenada e a região do sítio de cada objeto. */
+function comOsLugares(todos: ReadonlyMap<string, Candidato>, lugar: (id: string) => Lugar): void {
+  for (const c of todos.values()) if (c.sitio) c.lugar = lugar(c.sitio.id)
+}
+
+function lugaresDoResultado(filtrados: readonly Candidato[]): LugarDoResultado[] {
+  const porSitio = new Map<string, LugarDoResultado>()
+  for (const c of filtrados) {
+    if (!c.sitio || !c.lugar) continue
+    const l = porSitio.get(c.sitio.id)
+    if (l) l.numeros.push(c.numero)
+    else porSitio.set(c.sitio.id, { id: c.sitio.id, nome: c.sitio.nome, ...c.lugar, numeros: [c.numero] })
+  }
+  return [...porSitio.values()]
+}
+
 let guardados: { motor: number; chaves: unknown[]; pedido: Promise<Map<string, Candidato>> } | null = null
 
 /** Todos os objetos do pacote como candidatos, lidos uma vez por pacote aberto (e de novo se a pessoa muda um nível ou uma classe). */
@@ -1345,6 +1388,7 @@ async function semPalavra(opcoes: OpcoesDaBusca): Promise<ResultadoDaBusca> {
   const todos = new Map([...doPacote].map(([nr, c]) => [nr, { ...c }] as const))
   for (const [nr, r] of objetosSkc(estado)) if (!todos.has(nr)) todos.set(nr, candidatoSkc(nr, r, estado, livro, destinos))
   comACamada(todos, estado, livro, destinos)
+  comOsLugares(todos, lugaresDosSitios(estado, livro, resolucao, redirecionamentos))
   const { extras, motivos } = await comExtrasEMotivos(todos, opcoes.filtros, estado)
   const lista = [...todos.values()]
   const filtrados = lista.filter((c) => passa(c, opcoes.filtros)).sort((a, b) => COLACAO.compare(a.numero, b.numero))
@@ -1358,6 +1402,7 @@ async function semPalavra(opcoes: OpcoesDaBusca): Promise<ResultadoDaBusca> {
     numeros: filtrados.map((c) => c.numero),
     total: filtrados.length,
     totalSemFiltros: lista.length,
+    lugares: lugaresDoResultado(filtrados),
     paraMotivos: paraMotivos(lista, opcoes.filtros),
     motivos,
     contagens: { ...nenhum, tudo: filtrados.length },
@@ -1478,6 +1523,7 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     if (r && !todos.has(nr)) todos.set(nr, candidatoSkc(nr, r, estadoDoUsuario, livro, destinos))
   }
   comACamada(todos, estadoDoUsuario, livro, destinos)
+  comOsLugares(todos, lugaresDosSitios(estadoDoUsuario, livro, resolucao, redirecionamentos))
   const { extras, motivos } = await comExtrasEMotivos(todos, opcoes.filtros, estadoDoUsuario)
   let verbeteDestaque: Verbete | undefined
   let relacionados = verbetes
@@ -1580,6 +1626,7 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     numeros,
     total: numeros.length,
     totalSemFiltros: noEscopo.length,
+    lugares: lugaresDoResultado(filtrados),
     paraMotivos: paraMotivos(noEscopo, opcoes.filtros),
     motivos,
     contagens,
