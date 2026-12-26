@@ -128,6 +128,22 @@ const GLIFOS = {
   // Os grupos dos filtros da busca (plano 3, 24/12/2026)
   /** A classe do artefato: um vaso. */
   classe: <path d="M9 4h6M10 4v3c-2.6 1-4.2 3-4.2 5.5C5.8 16.5 8.3 20 12 20s6.2-3.5 6.2-7.500C18.2 10 16.6 8 14 7V4" />,
+  /** O material da peça: uma pedra lapidada (26/12/2026). */
+  material: (
+    <>
+      <path d="M7 4.5h10l4 5-9 10-9-10z" />
+      <path d="M3 9.500h18" />
+      <path d="M9.500 9.500L12 19.500l2.500-10" />
+    </>
+  ),
+  /** O tipo da imagem, desenho ou fotografia: um quadro com um animal a traço (26/12/2026). */
+  imagem: (
+    <>
+      <path d="M4 5h16v14H4z" />
+      <path d="M8 15.500v-4c0-1 .7-1.700 1.700-1.700h4l1.800-1.800v3l-1 1v3.500" />
+      <path d="M8 13h6.500" />
+    </>
+  ),
   /** O nome na inscrição: um selo com linhas de escrita. */
   inscricao: (
     <>
@@ -229,6 +245,8 @@ const GLIFOS = {
   ),
   /** Filtrar resultados (Busca, Glossario). */
   filtro: <path d="M4 5h16l-6.2 7.4V19l-3.6-1.8v-4.8z" />,
+  /** Guardar esta busca com um nome, e as buscas guardadas: um marcador (26/12/2026). */
+  buscaGuardada: <path d="M7 4h10v16l-5-4-5 4z" />,
   /** Ordenar a lista (Bibliografia). */
   ordenar: (
     <>
@@ -247,7 +265,7 @@ const GLIFOS = {
       <path d="M5 12h14" />
     </>
   ),
-  /** Afastar: o par do + no zoom da imagem e do mapa (Imagem, SitiosMapa). */
+  /** O par do +: afastar, no zoom da imagem e do mapa (Imagem, SitiosMapa); excluir um motivo, na busca (EscolhaDeMotivos). */
   reduzir: <path d="M5 12h14" />,
   /** Confirmar, salvar, aprovado (Nota, Glossario, NovaHipotese). */
   confirmar: <path d="M5 12.5l4.5 4.5L19 7.5" />,

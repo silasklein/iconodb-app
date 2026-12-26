@@ -35,6 +35,9 @@ const NOMES: Record<string, string> = {
   '1Jo': '1 João', '2Jo': '2 João', '3Jo': '3 João', Jd: 'Judas', Ap: 'Apocalipse',
 }
 export const nomeDoLivroBiblico = (livro: string) => NOMES[livro] ?? livro
+const ORDEM = new Map(PARTES.flatMap((p) => p.livros).map((l, i) => [l, i] as const))
+/** O lugar do livro na ordem da Bíblia. */
+export const ordemDoLivroBiblico = (livro: string) => ORDEM.get(livro) ?? 99
 /** «Salmo 104», «1 Samuel 9». */
 export const nomeDoCapitulo = (livro: string, capitulo: number) => `${livro === 'Sl' ? 'Salmo' : nomeDoLivroBiblico(livro)} ${capitulo}`
 

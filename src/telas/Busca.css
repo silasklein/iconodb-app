@@ -336,8 +336,9 @@
 }
 .busca-contagem {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   border-top: 2px solid var(--texto);
   padding: 8px 0 14px;
 }
@@ -434,38 +435,43 @@ a.busca-usuario-rotulo {
   }
 }
 
-/* Folha de filtros (celular) */
-.busca-folha {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
+/* As telas dos filtros no celular: a lista e cada grupo (busca avançada, 26/12/2026) */
+.busca-painel {
   display: flex;
   flex-direction: column;
-  background: var(--fundo);
-  color: var(--texto);
 }
-.busca-folha-topo {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: max(12px, env(safe-area-inset-top)) 12px 0;
-}
-.busca-folha-topo h2 {
-  margin: 0;
-  font-size: 18px;
-}
-.busca-folha-corpo {
+.busca-painel > .busca-celular {
   flex: 1 1 auto;
-  overflow-y: auto;
-  padding: 12px 24px;
 }
-.busca-folha-pe {
+.busca-painel-corpo {
+  flex: 1 1 auto;
+  padding: 12px 24px 40px;
+}
+.busca-painel-corpo > h1 {
+  margin: 0 0 14px;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.busca-painel-topo {
+  margin-top: 22px;
+}
+/* «Ver N objetos» fica à mão no fim da tela, por cima da lista */
+.busca-painel-pe {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding: 12px 24px max(16px, env(safe-area-inset-bottom));
+  gap: 18px;
+  padding: 12px 24px max(20px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--filete);
+  background: var(--fundo);
+}
+.busca-painel-pe .busca-botao {
+  flex: 1;
+  min-height: 48px;
+  font-size: 16px;
 }
 .busca-botao {
   min-height: 44px;
@@ -630,4 +636,12 @@ a.busca-usuario-rotulo {
   line-height: 16px;
   color: var(--secundario);
   font-style: normal;
+}
+
+/* O marcador («Guardar esta busca») fica rente à margem, sem aumentar a linha da contagem. */
+.busca-contagem-lado {
+  margin-left: auto;
+}
+.busca-contagem > .icon-button {
+  margin: -10px -10px -10px 4px;
 }

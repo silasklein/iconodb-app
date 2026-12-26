@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { quantosFiltros } from '../busca/filtros'
 import { lerParametros, montarParametros, caminhoDaBusca } from '../busca/url'
 import { CampoDeBusca } from '../telas/CampoDeBusca'
 import { Menu } from '../telas/Menu'
@@ -77,6 +78,12 @@ export function BarraSuperior({ busca = true }: Props) {
     navegar(caminho)
   }
 
+  // Os filtros estão na coluna da Busca: noutra tela, leva a ela (com o que está escrito); nela, leva o foco à coluna.
+  const irAosFiltros = () => {
+    if (!naBusca) navegar(caminhoDaBusca(texto))
+    else document.querySelector<HTMLElement>('.busca-facetas button, .busca-facetas input')?.focus()
+  }
+
   const rotuloDaRevisao = pend && pend.total > 0 ? `Revisão, ${textoDePendencias(pend.total)}` : 'Revisão'
   return (
     <header className="barra-superior">
@@ -96,6 +103,7 @@ export function BarraSuperior({ busca = true }: Props) {
             navegar={irPara}
             placeholder={PLACEHOLDER_DA_BUSCA}
             atalho
+            filtro={{ quantos: naBusca ? quantosFiltros(lerParametros(params).filtros) : 0, aoTocar: irAosFiltros }}
           />
         )}
       </div>

@@ -1,24 +1,21 @@
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { nomeDaLingua } from '../banco/linguas'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { bancoJaAberto } from '../banco/cliente'
 import type { Verbete } from '../banco/tipos'
 import '../cssl/NomesNaFicha.css'
 import { comMarcasDasBases } from '../cssl/MarcaDaBase'
 import {
-  CHAVES_DE_FILTRO,
   ESCOPOS,
-  ROTULO_DA_CHAVE,
   ROTULO_DO_ESCOPO,
   buscar,
-  type ChaveDeFiltro,
   type AcertoDoUsuario,
   type Escopo,
-  type Filtros,
   type ParagrafoAchado,
   type ResultadoDaBusca,
 } from '../busca/consulta'
+import { alternarFiltro, GRUPOS, grupoValido, quantosFiltros, ROTULO_DA_CHAVE, type Filtros, type GrupoDeFiltros } from '../busca/filtros'
 import { ROTULO_DO_TIPO_DO_USUARIO, rotaDoAcertoDoUsuario } from '../busca/rotasDoUsuario'
 import { ROTULO_DO_TIPO } from '../leitura/rotulos'
 import { MAXIMO_DA_LISTA, estadoDoResultado, type EstadoVindoDaBusca, lerParametros, montarParametros, temFiltros, type ParametrosDaBusca } from '../busca/url'
@@ -35,18 +32,20 @@ import { useCarregar } from '../ui/useCarregar'
 import { buscarNaCssl, type AchadoCssl } from '../cssl/consultas'
 import { AchadosDaCssl } from '../cssl/AchadosDaCssl'
 import { CampoDeBusca } from './CampoDeBusca'
-import { Facetas } from './Facetas'
+import { GuardarEstaBusca, ListaDeGuardadas } from './BuscasGuardadas'
+import { ColunaDeFiltros, ListaDeFiltros, OpcoesDoGrupo, porExtenso, resumoDaBusca } from './FiltrosDaBusca'
 import './Busca.css'
 
 const OBJETOS_POR_PAGINA = 120
 const ESPERA_AO_DIGITAR_MS = 250
 
-export const MSG_VAZIA = 'Digite um termo, um sítio ou o número de um objeto (por exemplo CA00001).'
+export const MSG_VAZIA = 'Escolha um filtro, ou escreva um termo, um sítio ou o número de um objeto (por exemplo CA00001).'
+/** Sem palavra nem filtro, todos os objetos só se leem depois disto: quem abre a Busca para escrever não espera por eles. */
+const ESPERA_SEM_NADA_MS = 350
 export const MSG_CURTA = 'Digite ao menos 2 letras.'
 const MSG_ERRO = 'Não foi possível buscar agora. Tente de novo.'
 
 type Estado =
-  | { fase: 'vazia' }
   | { fase: 'curta' }
   | { fase: 'buscando' }
   | { fase: 'ok'; resultado: ResultadoDaBusca; ocupado: boolean }
@@ -78,7 +77,7 @@ const RESULTADO_VELHO_MS = 250
  * instante: ele responde a outra pergunta (plano 7, 24/12/2026).
  */
 function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
-  const [estado, setEstado] = useState<Estado>({ fase: q.trim() === '' ? 'vazia' : 'buscando' })
+  const [estado, setEstado] = useState<Estado>({ fase: 'buscando' })
   /** A consulta a que o resultado na tela responde. */
   const qDoResultado = useRef<string | null>(null)
   const [tentativa, setTentativa] = useState(0)
@@ -87,10 +86,6 @@ function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
   // A camada do usuário (notas, objetos SKC…) está na busca: uma gravação ou uma sincronização refaz o resultado.
   const doUsuario = useEstado((e) => e)
   useEffect(() => {
-    if (q.trim() === '') {
-      setEstado({ fase: 'vazia' })
-      return
-    }
     let vivo = true
     setEstado((e) => (e.fase === 'ok' ? { ...e, ocupado: true } : { fase: 'buscando' }))
     const velho = qDoResultado.current !== q ? setTimeout(() => setEstado({ fase: 'buscando' }), RESULTADO_VELHO_MS) : undefined
@@ -100,17 +95,78 @@ function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
       qDoResultado.current = q
       setEstado(novo)
     }
-    buscar(q, { escopo, filtros, limite: Number.POSITIVE_INFINITY }).then(
-      (resultado) => chegou(resultado.curta ? { fase: 'curta' } : resultado.vazia ? { fase: 'vazia' } : { fase: 'ok', resultado, ocupado: false }),
-      (erro: unknown) => chegou({ fase: 'erro', erro, tentarDeNovo }),
-    )
+    const pedir = () =>
+      buscar(q, { escopo, filtros, limite: Number.POSITIVE_INFINITY, semPalavra: true }).then(
+        (resultado) => chegou(resultado.curta ? { fase: 'curta' } : { fase: 'ok', resultado, ocupado: false }),
+        (erro: unknown) => chegou({ fase: 'erro', erro, tentarDeNovo }),
+      )
+    const nada = q.trim() === '' && !temFiltros(filtros)
+    const pedido = nada ? setTimeout(pedir, ESPERA_SEM_NADA_MS) : void pedir()
     return () => {
       vivo = false
       clearTimeout(velho)
+      if (pedido !== undefined) clearTimeout(pedido)
     }
     // `chave` resume q, escopo, filtros e as tentativas ("Tentar de novo"); `doUsuario`, o estado do usuário
   }, [chave, doUsuario])
   return estado
+}
+
+/**
+ * O painel dos filtros do celular, no endereço: `filtrar=lista`, ou o grupo aberto (`filtrar=periodo`). Assim o Voltar (o do app, o
+ * gesto do iPhone) fecha uma camada de cada vez: o grupo, a lista, o resultado.
+ */
+type Painel = 'lista' | GrupoDeFiltros | null
+/** O que o histórico sabe de quem abriu o painel: voltar, em vez de empilhar a mesma tela. */
+interface EstadoDoPainel {
+  daLista?: true
+  doResultado?: true
+}
+const painelDe = (params: URLSearchParams): Painel => {
+  const p = params.get('filtrar')
+  return p === 'lista' || grupoValido(p) ? p : null
+}
+
+function usePainel(atual: ParametrosDaBusca, computador: boolean) {
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const navegar = useNavigate()
+  const tipo = useNavigationType()
+  const noEndereco = painelDe(params)
+  const comParametros = useCallback((p: ParametrosDaBusca, painel: Painel) => {
+    const novo = montarParametros(p)
+    if (painel) novo.set('filtrar', painel)
+    return novo
+  }, [])
+  // A tela de baixo ficou no histórico com os filtros de antes: ao voltar a ela, recebe os de agora.
+  const antes = useRef({ chave: location.key, painel: noEndereco, parametros: atual })
+  useLayoutEffect(() => {
+    const a = antes.current
+    antes.current = { chave: location.key, painel: noEndereco, parametros: atual }
+    if (tipo !== 'POP' || a.chave === location.key || (a.painel === null && noEndereco === null)) return
+    const [velho, novo] = [comParametros(atual, noEndereco), comParametros(a.parametros, noEndereco)]
+    if (velho.toString() !== novo.toString()) setParams(novo, { replace: true, state: location.state })
+  })
+  const estado = (location.state ?? {}) as EstadoDoPainel
+  const abrir = (painel: Exclude<Painel, null>, de: EstadoDoPainel) => void navegar({ search: `?${comParametros(atual, painel)}` }, { state: de })
+  return {
+    painel: computador ? null : noEndereco,
+    abrirLista: () => abrir('lista', noEndereco === null && (atual.q.trim() !== '' || temFiltros(atual.filtros)) ? { doResultado: true } : {}),
+    abrirGrupo: (g: GrupoDeFiltros) => {
+      // a Busca aberta sem nada já mostra a lista: o endereço passa a dizê-lo, para o Voltar do grupo cair nela
+      if (noEndereco === null) void navegar({ search: `?${comParametros(atual, 'lista')}` }, { replace: true })
+      abrir(g, { ...(estado.doResultado ? { doResultado: true as const } : {}), daLista: true })
+    },
+    /** Do painel ao resultado: volta a ele, se foi de lá que se veio. */
+    verResultado: () => {
+      const passos = noEndereco === 'lista' ? 1 : estado.daLista ? 2 : 1
+      if (estado.doResultado) void navegar(-passos)
+      else if (noEndereco !== null && noEndereco !== 'lista' && estado.daLista) void navegar({ search: `?${comParametros(atual, null)}` }, { replace: true })
+      else void navegar({ search: `?${comParametros(atual, null)}` })
+    },
+    /** Do grupo à lista. */
+    fecharGrupo: () => (estado.daLista ? void navegar(-1) : void navegar({ search: `?${comParametros(atual, 'lista')}` }, { replace: true })),
+  }
 }
 
 const SEM_CSSL: AchadoCssl[] = []
@@ -127,9 +183,11 @@ export function Busca() {
   const [texto, setTexto] = useState(q)
   const ultimoEnviado = useRef(q)
   const [limite, setLimite] = useState(OBJETOS_POR_PAGINA)
-  const [folha, setFolha] = useState(false)
+  const { painel, abrirLista, abrirGrupo, verResultado, fecharGrupo } = usePainel(atual, computador)
 
   const estadoCompleto = useBusca(q, escopo, filtros)
+  // nem palavra (um «"» ou um «*» sozinhos não são) nem filtro
+  const semNada = !temFiltros(filtros) && (q.trim() === '' || (estadoCompleto.fase === 'ok' && estadoCompleto.resultado.semPalavra === true))
   // Os primeiros `limite` objetos do resultado em memória.
   const estado = useMemo<Estado>(
     () =>
@@ -154,6 +212,9 @@ export function Busca() {
 
   // Os parâmetros de agora, lidos na hora de agir: o temporizador de "digitar" e dois toques seguidos
   // (aba, faceta) não podem desfazer uma mudança que ainda não foi desenhada.
+  const { state } = useLocation()
+  const estadoDoPainel = useRef<unknown>(state)
+  estadoDoPainel.current = state
   const corrente = useRef<ParametrosDaBusca>(atual)
   corrente.current = atual
   const ir = useCallback(
@@ -161,7 +222,16 @@ export function Busca() {
       const proximo = { ...corrente.current, ...novo }
       corrente.current = proximo
       ultimoEnviado.current = proximo.q
-      setParams(montarParametros(proximo), { replace: substituir })
+      setParams(
+        (antes) => {
+          const params = montarParametros(proximo)
+          // os filtros mudam com o painel aberto; escrever uma palavra o fecha e mostra o resultado
+          const aberto = painelDe(antes)
+          if (aberto && (novo.q ?? '') === '') params.set('filtrar', aberto)
+          return params
+        },
+        { replace: substituir, state: estadoDoPainel.current },
+      )
     },
     [setParams],
   )
@@ -184,11 +254,7 @@ export function Busca() {
     navegar(caminho)
   }
 
-  const alternar = (chave: ChaveDeFiltro, valor: string) => {
-    const todos = corrente.current.filtros
-    const lista = todos[chave] ?? []
-    ir({ filtros: { ...todos, [chave]: lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor] } })
-  }
+  const mudarFiltros = (novos: Filtros) => ir({ filtros: novos })
   const limparFiltros = () => ir({ filtros: {} })
 
   const resultado = estado.fase === 'ok' ? estado.resultado : null
@@ -224,27 +290,20 @@ export function Busca() {
     if (!ativo || ativo === document.body) grade.current?.querySelectorAll<HTMLElement>('a')[indice]?.focus()
   }, [resultado, ocupado])
 
-  // Etiquetas dos filtros: o rótulo vem das facetas (que sempre trazem os valores ativos).
-  const etiquetas = CHAVES_DE_FILTRO.flatMap((chave) =>
-    (filtros[chave] ?? []).map((valor) => ({
-      chave,
-      valor,
-      rotulo: resultado?.facetas.find((f) => f.chave === chave)?.opcoes.find((o) => o.valor === valor)?.rotulo ?? valor,
-    })),
-  )
-
-  useEffect(() => {
-    if (!folha) return
-    const aoTeclar = (e: KeyboardEvent) => e.key === 'Escape' && setFolha(false)
-    document.addEventListener('keydown', aoTeclar)
-    return () => document.removeEventListener('keydown', aoTeclar)
-  }, [folha])
-  useEffect(() => {
-    if (computador) setFolha(false)
-  }, [computador])
+  const etiquetas = porExtenso(filtros, resultado)
 
   // No computador o campo é o da barra superior (BarraSuperior); aqui só o do celular.
-  const campo = computador ? null : <CampoDeBusca id="busca-q" valor={texto} aoMudar={aoDigitar} aoEnviar={aoEnviar} navegar={irPara} atalho />
+  const campo = computador ? null : (
+    <CampoDeBusca
+      id="busca-q"
+      valor={texto}
+      aoMudar={aoDigitar}
+      aoEnviar={aoEnviar}
+      navegar={irPara}
+      atalho
+      filtro={{ quantos: quantosFiltros(filtros), aberto: painel !== null || semNada, aoTocar: semNada ? () => {} : painel !== null ? verResultado : abrirLista }}
+    />
+  )
 
   const abas = (
     <div className="busca-escopos" role="group" aria-label="Escopo da busca">
@@ -273,17 +332,17 @@ export function Busca() {
 
   const filtrosAtivos = etiquetas.length > 0 && (
     <div className="busca-etiquetas">
-      {computador && <span className="busca-etiquetas-titulo">Filtros ativos</span>}
       {etiquetas.map((e) => (
         <button
           key={`${e.chave}:${e.valor}`}
           type="button"
           className="busca-etiqueta hit"
           aria-label={`Tirar o filtro ${ROTULO_DA_CHAVE[e.chave]}: ${e.rotulo}`}
-          onClick={() => alternar(e.chave, e.valor)}
+          onClick={() => mudarFiltros(alternarFiltro(filtros, e.chave, e.valor))}
         >
           <span>
-            <span className="busca-etiqueta-chave">{ROTULO_DA_CHAVE[e.chave]}:</span> {e.rotulo}
+            {/* o período e os anos dizem-se sozinhos */}
+            {e.chave !== 'periodo' && e.chave !== 'anos' && <span className="busca-etiqueta-chave">{e.chave === 'semMotivo' ? 'sem' : `${ROTULO_DA_CHAVE[e.chave]}:`}</span>} {e.rotulo}
           </span>
           <Icon name="fechar" size={16} />
         </button>
@@ -294,26 +353,44 @@ export function Busca() {
     </div>
   )
 
+  const resumo = resumoDaBusca(q, filtros, resultado)
+  const anuncio =
+    resultado && !semNada && (resultado.total > 0 || resultado.usuario.length > 0)
+      ? quantos(resultado.total, resultado.usuario.length) + (temFiltros(filtros) ? `, ${resultado.totalSemFiltros.toLocaleString('pt-BR')} sem filtros` : '')
+      : ''
+  const erroAoAbrir = estado.fase === 'erro' && <AvisoDeErro erro={estado.erro} aoTentar={estado.tentarDeNovo} mensagem={MSG_ERRO} />
+  const verObjetos = (
+    <button type="button" className="busca-botao" onClick={verResultado}>
+      {resultado ? `Ver ${objetos(resultado.total)}` : 'Ver os objetos'}
+    </button>
+  )
+
+  if (!computador && painel !== null && painel !== 'lista')
+    return (
+      <div className="busca-pagina busca-painel">
+        <div className="busca-cabecalho">
+          <IconButton icon="voltar" label="Voltar aos filtros" onClick={fecharGrupo} tipPosition="start" />
+        </div>
+        <main className="busca-painel-corpo" aria-busy={ocupado}>
+          <h1>{GRUPOS.find((g) => g.id === painel)!.rotulo}</h1>
+          {erroAoAbrir || <OpcoesDoGrupo grupo={painel} resultado={resultado} filtros={filtros} aoMudar={mudarFiltros} />}
+        </main>
+        <div className="busca-painel-pe">{verObjetos}</div>
+      </div>
+    )
+
+  // No celular, a lista de filtros e o resultado são a mesma tela com o mesmo campo: escrever nele não o troca (o teclado fica aberto).
+  const naLista = !computador && (painel === 'lista' || semNada)
+
   return (
     <OrigemDosLinks rotulo="Busca">
-      <div className="busca-pagina" inert={folha}>
+      <div className={naLista ? 'busca-pagina busca-painel' : 'busca-pagina'}>
         <h1 className="so-leitor">Busca</h1>
 
         {!computador && (
           <div className="busca-cabecalho">
             <IconButton icon="voltar" label="Voltar" href="#/" onClick={aoVoltar} tipPosition="start" />
-            <span className="busca-cabecalho-acoes">
-              {estado.fase === 'ok' && resultado!.facetas.length > 0 && (
-                <IconButton
-                  icon="filtro"
-                  label="Filtrar resultados: publicação, período, sítio, tipo, nome na inscrição, elemento teofórico, nível, certeza"
-                  expandido={folha}
-                  abre="dialog"
-                  onClick={() => setFolha(true)}
-                />
-              )}
-              <BotaoDoMenu />
-            </span>
+            <BotaoDoMenu />
           </div>
         )}
 
@@ -322,29 +399,46 @@ export function Busca() {
             <aside className="busca-facetas" aria-label="Filtros">
               <div className="busca-facetas-topo">
                 <h2>Filtros</h2>
-                {resultado && <span>contagem em {objetos(resultado.totalSemFiltros)}</span>}
+                {temFiltros(filtros) && (
+                  <button type="button" className="busca-limpar hit" onClick={limparFiltros}>
+                    Limpar
+                  </button>
+                )}
               </div>
-              {resultado && <Facetas facetas={resultado.facetas} aoAlternar={alternar} />}
-              {resultado && resultado.facetas.length === 0 && <p className="busca-facetas-vazio">Não há o que filtrar nesta busca.</p>}
+              <ColunaDeFiltros resultado={resultado} filtros={filtros} aoMudar={mudarFiltros} />
             </aside>
           )}
 
           <main className="busca-principal" aria-busy={estado.fase === 'buscando' || ocupado}>
             {campo}
-            {abas}
+            {q.trim() !== '' && !naLista && abas}
 
             {/* Sempre no DOM (região viva que aparece junto com o texto não é lida): anuncia a contagem. */}
             <p className="so-leitor" role="status" data-contagem="">
-              {resultado && (resultado.total > 0 || resultado.usuario.length > 0)
-                ? quantos(resultado.total, resultado.usuario.length) + (temFiltros(filtros) ? `, ${resultado.totalSemFiltros.toLocaleString('pt-BR')} sem filtros` : '')
-                : ''}
+              {anuncio}
             </p>
 
-            {estado.fase === 'vazia' && (
-              <div className="busca-aviso" role="status">
-                <p>{MSG_VAZIA}</p>
-                <p className="busca-aviso-menor">A busca ignora maiúsculas e acentos.</p>
-              </div>
+            {naLista && (
+              <>
+                <div className="busca-contagem busca-painel-topo">
+                  <h2>Filtros</h2>
+                  <span>{resultado && (semNada ? objetos(resultado.totalSemFiltros) : `${resultado.total.toLocaleString('pt-BR')} de ${resultado.totalSemFiltros.toLocaleString('pt-BR')}`)}</span>
+                </div>
+                <ListaDeFiltros resultado={resultado} filtros={filtros} aoAbrir={abrirGrupo} />
+                {semNada && <ListaDeGuardadas />}
+              </>
+            )}
+
+            {semNada && computador && (
+              <>
+                <div className="busca-aviso" role="status">
+                  <p>{MSG_VAZIA}</p>
+                  <p className="busca-aviso-menor">
+                    {resultado ? `${objetos(resultado.totalSemFiltros)}. ` : ''}A busca ignora maiúsculas e acentos.
+                  </p>
+                </div>
+                <ListaDeGuardadas />
+              </>
             )}
 
             {estado.fase === 'curta' && (
@@ -353,20 +447,16 @@ export function Busca() {
               </div>
             )}
 
-            {estado.fase === 'buscando' && (
+            {estado.fase === 'buscando' && !semNada && !naLista && (
               <p className="busca-aviso" role="status">
                 {/* Logo depois de abrir o app, a primeira busca espera os livros abrirem (I-3): diz o motivo. */}
                 {bancoJaAberto() ? 'Buscando…' : 'Abrindo os livros…'}
               </p>
             )}
 
-            {estado.fase === 'erro' && (
-              <div className="busca-aviso">
-                <AvisoDeErro erro={estado.erro} aoTentar={estado.tentarDeNovo} mensagem={MSG_ERRO} />
-              </div>
-            )}
+            {erroAoAbrir && <div className="busca-aviso">{erroAoAbrir}</div>}
 
-            {resultado && (
+            {resultado && !semNada && !naLista && (
               <>
                 {resultado.verbeteDestaque && (
                   <VerbeteEmDestaque
@@ -427,7 +517,10 @@ export function Busca() {
                       {resultado.total > 0 && (
                         <div className="busca-contagem">
                           <h2>{objetos(resultado.total)}</h2>
-                          <span>{temFiltros(filtros) ? `${resultado.totalSemFiltros.toLocaleString('pt-BR')} sem filtros` : computador ? 'por número do banco' : ''}</span>
+                          <span className="busca-contagem-lado">
+                            {temFiltros(filtros) ? `${resultado.totalSemFiltros.toLocaleString('pt-BR')} sem filtros` : computador ? 'por número do banco' : ''}
+                          </span>
+                          <GuardarEstaBusca parametros={atual} resumo={resumo} />
                         </div>
                       )}
 
@@ -470,9 +563,18 @@ export function Busca() {
             )}
           </main>
         </div>
-      </div>
 
-      {folha && resultado && <FolhaDeFiltros resultado={resultado} aoAlternar={alternar} aoLimpar={limparFiltros} aoFechar={() => setFolha(false)} />}
+        {naLista && !semNada && (
+          <div className="busca-painel-pe">
+            {temFiltros(filtros) && (
+              <button type="button" className="busca-link" onClick={limparFiltros}>
+                Limpar
+              </button>
+            )}
+            {verObjetos}
+          </div>
+        )}
+      </div>
     </OrigemDosLinks>
   )
 }
@@ -659,7 +761,7 @@ function SemResultado({ q, escopo, resultado, aoTudo, aoLimpar }: { q: string; e
   const noutroEscopo = escopo !== 'tudo' && resultado.contagens.tudo + resultado.contagensDoUsuario.tudo > 0
   return (
     <div className="busca-aviso" role="status">
-      <p className="busca-nada">Nada encontrado para «{q.trim()}»</p>
+      <p className="busca-nada">{q.trim() === '' ? 'Nenhum objeto com estes filtros' : `Nada encontrado para «${q.trim()}»`}</p>
       {filtrado && (
         <>
           <p>Sem os filtros há {objetos(resultado.totalSemFiltros)}.</p>
@@ -801,45 +903,5 @@ function VerbeteEmDestaque({
       </dl>
       )}
     </section>
-  )
-}
-
-/** Os filtros no celular: uma folha sobre a tela (o resto fica inerte). */
-function FolhaDeFiltros({
-  resultado,
-  aoAlternar,
-  aoLimpar,
-  aoFechar,
-}: {
-  resultado: ResultadoDaBusca
-  aoAlternar: (chave: ChaveDeFiltro, valor: string) => void
-  aoLimpar: () => void
-  aoFechar: () => void
-}) {
-  const fechar = useRef<HTMLDivElement>(null)
-  // Abre com o foco no botão de fechar; ao fechar, o foco volta a quem abriu.
-  useEffect(() => {
-    const anterior = document.activeElement as HTMLElement | null
-    fechar.current?.querySelector<HTMLElement>('button, a')?.focus()
-    return () => anterior?.focus?.()
-  }, [])
-  return (
-    <div className="busca-folha" role="dialog" aria-modal="true" aria-label="Filtros">
-      <div className="busca-folha-topo" ref={fechar}>
-        <IconButton icon="fechar" label="Fechar os filtros" shortcut="Escape" shortcutLabel="Esc" tipPosition="start" onClick={aoFechar} />
-        <h2>Filtros</h2>
-      </div>
-      <div className="busca-folha-corpo">
-        <Facetas facetas={resultado.facetas} aoAlternar={aoAlternar} />
-      </div>
-      <div className="busca-folha-pe">
-        <button type="button" className="busca-link" onClick={aoLimpar}>
-          Limpar filtros
-        </button>
-        <button type="button" className="busca-botao" onClick={aoFechar}>
-          Ver {objetos(resultado.total)}
-        </button>
-      </div>
-    </div>
   )
 }

@@ -1,0 +1,94 @@
+/* As buscas guardadas (BuscasGuardadas.tsx): a lista e o formulário do nome. */
+.guardadas {
+  margin-top: 36px;
+}
+.guardadas h2 {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--texto);
+  font-family: var(--fonte-texto);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.guardadas ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guardadas-linha {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--filete);
+  color: var(--texto);
+  text-decoration: none;
+}
+.guardadas-linha > svg:last-child {
+  color: var(--controle);
+}
+.guardadas-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.guardadas-nome {
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.guardadas-linha:hover .guardadas-nome {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guardadas-resumo {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secundario);
+}
+.guardadas-formulario {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 8px;
+}
+.guardadas-formulario label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.guardadas-formulario input {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--controle);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px;
+}
+.guardadas-formulario p {
+  margin: 0;
+  font-size: 13px;
+}
+.guardadas-acoes {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.guardadas-excluir {
+  margin-left: auto;
+}
+@media (min-width: 768px) {
+  .guardadas {
+    max-width: 640px;
+  }
+  .guardadas-formulario {
+    max-width: 520px;
+  }
+}

@@ -86,6 +86,9 @@ const ICONES: { titulo: string; itens: [IconName, string][] }[] = [
     itens: [
       ['buscar', 'Buscar'],
       ['filtro', 'Filtrar'],
+      ['adicionar', 'Com este motivo'],
+      ['reduzir', 'Sem este motivo'],
+      ['buscaGuardada', 'Guardar a busca com um nome'],
       ['ordenar', 'Ordenar'],
       ['proximo', 'Seguinte'],
       ['detalhe', 'Ir a outra tela'],

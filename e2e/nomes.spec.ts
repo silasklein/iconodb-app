@@ -57,7 +57,10 @@ test('a busca por «Javé» acha o objeto pelo nome em -yhw, com os filtros novo
   await page.goto('#/busca?q=Jav%C3%A9')
   await expect(page.getByRole('link', { name: /PE00005/ }).first()).toBeVisible()
   const telaPequena = (page.viewportSize()?.width ?? 0) < 768
-  if (telaPequena) await page.getByRole('button', { name: /^Filtrar resultados/ }).click()
+  // busca avançada (26/12/2026): os dois filtros ficam no grupo «Inscrição» (no celular, atrás do ícone do campo)
+  if (telaPequena) await page.getByRole('button', { name: 'Filtrar os objetos' }).click()
+  const inscricao = page.getByRole('button', { name: /^Inscrição/ }).first()
+  if ((await inscricao.getAttribute('aria-expanded')) !== 'true') await inscricao.click()
   await expect(page.getByText('Nome na inscrição').first()).toBeVisible()
   await expect(page.getByText('Elemento teofórico').first()).toBeVisible()
   await semRolagemHorizontal(page, 'a busca pelo nome')

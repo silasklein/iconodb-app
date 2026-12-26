@@ -66,7 +66,7 @@ export interface PlanoDeRestauracao {
 const comparar = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** I-1: os tipos que a tela «Excluídos» lista (src/excluidos/modelo.ts, TIPOS_EXCLUIVEIS; o objeto só se for SKC). */
-const LISTADOS_EM_EXCLUIDOS: readonly Tipo[] = ['objeto', 'nota', 'colecao', 'hipotese', 'regiao', 'imagem', 'sitio', 'verbete', 'obra', 'citacao', 'nivel']
+const LISTADOS_EM_EXCLUIDOS: readonly Tipo[] = ['objeto', 'nota', 'colecao', 'hipotese', 'regiao', 'imagem', 'sitio', 'verbete', 'obra', 'citacao', 'nivel', 'busca']
 const listadoEmExcluidos = (tipo: Tipo, id: string) => LISTADOS_EM_EXCLUIDOS.includes(tipo) && (tipo !== 'objeto' || id.startsWith('OB-'))
 
 /** A marca `a` vence `b`? Por (hlc, id do evento, op), como `compararMarcas` da fusão (`restaurar` > `excluir`). */
@@ -350,6 +350,7 @@ export const NOMES_DOS_TIPOS: readonly [Tipo, string, string][] = [
   ['sitio', 'sítio', 'sítios'],
   ['verbete', 'verbete', 'verbetes'],
   ['obra', 'obra', 'obras'],
+  ['busca', 'busca guardada', 'buscas guardadas'],
 ]
 /**
  * Os tipos sem nome próprio no resumo (posições, sítios de objetos, revisão, ligações, a bandeja de comparação; Parte 2C,

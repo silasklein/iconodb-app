@@ -8,12 +8,12 @@
  */
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { normalizarLingua } from '../banco/linguas'
-import { consultarUsuario, executar, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
+import { consultarUsuario, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
 import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
 import { CLASSES, classeDoTipoEmPortugues, classeValida, rotuloDaClasse, type Classe } from '../banco/classes'
 import { tesauroDoUsuario } from '../glossario/tesauroDoUsuario'
-import { abaixoNaHierarquia, classesDosObjetos, itensDosNomes, objetosDosTermos, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { abaixoNaHierarquia, classesDosObjetos, type Extras, extrasDosObjetos, type ExtrasDoObjeto, itensDosNomes, todosOsNumeros, objetosDosTermos, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import { comAsClassesDaCamada, type ClassesDaCamada } from '../item/classe'
@@ -24,6 +24,7 @@ import { caminhoDoParagrafo, numeroDoParagrafo } from '../banco/paragrafos'
 import { obrasDeLeitura, rotaDoTrecho, trechosNaLeitura } from '../banco/leitura'
 import type { TipoDeTexto } from '../leitura/ordem'
 import { rotuloDoLivro } from '../leitura/rotulos'
+import { nomeDoLivroBiblico, ordemDoLivroBiblico } from '../banco/passagensBiblicas'
 import { indiceDeNotas } from '../notas/indiceDeNotas'
 import { numeracaoDe, numeroDoObjeto, objetosComNumero } from '../objetos-skc/atual'
 import { garantirOsDonosDosTrechos } from '../hipoteses/garantirDonos'
@@ -33,7 +34,7 @@ import { lerFicha, textoDaOrigem, tipoCurtoDe } from '../objetos-skc/modelo'
 import { lerNomes } from '../objetos-skc/inscricao'
 import { edicoesDosVerbetes, formasEmUso } from '../glossario/doUsuario'
 import { eVerbeteSkc, formasDeOutrasLinguas, situacaoDoVerbete, type EdicaoDoVerbete, type StatusDoVerbete } from '../glossario/modelo'
-import { numerosNoTexto } from '../objetos-skc/numeracao'
+import { numerosNoTexto, PERIODOS as CODIGOS_DE_PERIODO } from '../objetos-skc/numeracao'
 import { nomeComMarcaDoSitio, nomeDeAgoraDoSitio, nomesQueAchamODestino, sitioDoObjetoDoPacote } from '../sitios/doUsuario'
 import type { Resolucao } from '../sitios/resolucao'
 import { destinosDosSitios, pacoteDeSitiosOuVazio, resolucaoDeSitios } from '../sitios/useResolucao'
@@ -41,7 +42,9 @@ import { eSitioSkc } from '../sitios/modelo'
 import { destinoDe, redirecionamentosOuNenhum, type Redirecionamentos } from '../pacote/redirecionamentos'
 import { sitiosDoPacote, type SitiosDoPacote } from '../sitios/pacote'
 import type { Trecho } from './destaque'
+import { CHAVES_DE_FACETA, CHAVES_DE_FILTRO, lerAnos, nosAnos, ROTULO_DA_CHAVE, type ChaveDeFaceta, type ChaveDeFiltro, type Filtros } from './filtros'
 import { fold, tabelaDoPacote, textoIndexado, type FoldTabela } from './fold'
+import { motivosDeAgora } from './motivos'
 import { recorteDoTrecho } from './recorte'
 
 // ---------------------------------------------------------------------------
@@ -77,24 +80,7 @@ export const ROTULO_DO_ESCOPO: Record<Escopo, string> = {
   colecao: 'Coleção',
 }
 
-// «Classe» (04/12/2026, B-3) no lugar do «Tipo» de texto livre: o vocabulário do pacote juntado em classes (src/banco/classes.ts)
-export const CHAVES_DE_FILTRO = ['termo', 'publicacao', 'periodo', 'sitio', 'classe', 'papel', 'elemento', 'nivel', 'modalidade', 'certeza'] as const
-export type ChaveDeFiltro = (typeof CHAVES_DE_FILTRO)[number]
-/** Dentro de uma chave os valores são alternativas (OU); entre chaves, todas valem (E). */
-export type Filtros = Partial<Record<ChaveDeFiltro, readonly string[]>>
-
-export const ROTULO_DA_CHAVE: Record<ChaveDeFiltro, string> = {
-  termo: 'Termo',
-  publicacao: 'Publicação',
-  periodo: 'Período',
-  sitio: 'Sítio',
-  classe: 'Classe do artefato',
-  papel: 'Nome na inscrição',
-  elemento: 'Elemento teofórico',
-  nivel: 'Nível',
-  modalidade: 'Modalidade',
-  certeza: 'Certeza do sítio',
-}
+export { CHAVES_DE_FILTRO, ROTULO_DA_CHAVE, type ChaveDeFaceta, type ChaveDeFiltro, type Filtros } from './filtros'
 
 /** Valor de filtro para "não tem" (sem sítio, sem tipo). */
 export const SEM_VALOR = '~sem'
@@ -108,7 +94,7 @@ export interface OpcaoDeFaceta {
 }
 
 export interface Faceta {
-  chave: ChaveDeFiltro
+  chave: ChaveDeFaceta
   rotulo: string
   opcoes: OpcaoDeFaceta[]
 }
@@ -168,6 +154,8 @@ export interface OpcoesDaBusca {
   limite?: number
   /** A tabela de dobra; sem ela, a do pacote aberto (nucleo/fold.json). */
   tabela?: FoldTabela
+  /** Sem palavra escrita, filtra todos os objetos (a busca avançada, 26/12/2026) em vez de devolver o resultado vazio. */
+  semPalavra?: boolean
 }
 
 export interface ResultadoDaBusca {
@@ -197,8 +185,14 @@ export interface ResultadoDaBusca {
   objetos: ObjetoResumo[]
   /** Os números de todos os objetos do escopo, filtrados, na mesma ordem (para vizinhos(), "lista"). */
   numeros: string[]
+  /** Nada do que foi escrito dá para procurar (ou nada foi escrito): só os filtros valeram, sobre todos os objetos. */
+  semPalavra?: boolean
   /** Quantos objetos o escopo tem com os filtros. */
   total: number
+  /** Os objetos em que se contam os motivos a escolher: os do resultado, ou, com «Qualquer um», os que cumprem os outros filtros. */
+  paraMotivos?: ReadonlySet<string>
+  /** Os motivos pedidos e os excluídos, com o nome de agora. */
+  motivos?: Readonly<Record<string, string>>
   /** Quantos teria sem os filtros. */
   totalSemFiltros: number
   /** Objetos de cada escopo, com os filtros (as abas). */
@@ -323,6 +317,9 @@ async function itensDosNumeros(numeros: readonly string[]): Promise<Map<string, 
 /** O item de uma hipótese: o próprio alvo, ou o item do elemento que ela anota. */
 const ITEM_DA_HIPOTESE = `CASE WHEN h.target_type = 'item' THEN h.target_id WHEN h.target_type = 'element' AND e.target_type = 'item' THEN e.target_id END`
 const JUNTA_ELEMENTO = (esq: string) => `LEFT JOIN ${esq}.element e ON h.target_type = 'element' AND e.id = h.target_id`
+
+/** O id, só de uma hipótese cujo nível a pessoa reviu (`$revistas`); null nas outras. */
+const SO_AS_REVISTAS = (id: string) => `CASE WHEN ${id} IN (SELECT value FROM json_each($revistas)) THEN ${id} END`
 
 interface Documento {
   tipo: string
@@ -599,21 +596,7 @@ async function notasQueCitam(digitado: string, estado: Estado): Promise<AcertoBr
 // O que cada objeto tem, para os filtros e as facetas
 // ---------------------------------------------------------------------------
 
-const PERIODOS: Record<string, string> = {
-  NT: 'Natufiano',
-  NE: 'Neolítico',
-  CA: 'Calcolítico',
-  BA: 'Bronze Antigo',
-  BI: 'Bronze Intermediário',
-  BM: 'Bronze Médio',
-  BT: 'Bronze Tardio',
-  F1: 'Ferro I',
-  F2: 'Ferro II',
-  F3: 'Ferro III',
-  PE: 'Persa',
-  HE: 'Helenístico',
-  RO: 'Romano',
-}
+const PERIODOS: Record<string, string> = Object.fromEntries(CODIGOS_DE_PERIODO.map((x) => [x.codigo, x.nome]))
 const ORDEM_DOS_PERIODOS = Object.keys(PERIODOS)
 
 const ROTULO_DO_NIVEL: Record<Nivel, string> = {
@@ -647,6 +630,10 @@ interface Candidato {
   elementos: Map<string, string>
   /** A classe do artefato (04/12/2026): «sem» para o objeto sem classe (e o SKC). */
   classe: Classe
+  /** O material, os anos, as passagens bíblicas… (`objeto_filtro` do pacote); ausente num objeto SKC. */
+  extras?: ExtrasDoObjeto
+  /** Dos motivos pedidos ou excluídos, os que o objeto tem. */
+  motivos?: ReadonlySet<string>
   /**
    * Por que o objeto está na aba «Termo» (busca hierárquica, 18/12/2026): o verbete em destaque, os termos ligados (os outros
    * verbetes que casam) ou só os termos mais específicos. Um valor por objeto; vazio fora da aba.
@@ -664,6 +651,9 @@ export const ROTULO_DA_ORIGEM: Record<OrigemNoTermo, string> = {
 }
 const ORDEM_DAS_CLASSES: readonly string[] = CLASSES.map((c) => c.codigo)
 
+const ROTULO_DA_INSCRICAO: Record<string, string> = { lida: 'com a inscrição lida' }
+const ROTULO_DA_IMAGEM: Record<string, string> = { desenho: 'com desenho', foto: 'só fotografia' }
+
 /** Os papéis do filtro «Nome na inscrição», na ordem dele. */
 const ROTULO_DO_PAPEL: Record<string, string> = {
   dono: 'dono / dona',
@@ -675,8 +665,8 @@ const ROTULO_DO_PAPEL: Record<string, string> = {
 }
 const ORDEM_DOS_PAPEIS = Object.keys(ROTULO_DO_PAPEL)
 
-/** O(s) valor(es) de um candidato para cada chave de filtro. */
-function valoresDe(c: Candidato, chave: ChaveDeFiltro): string[] {
+/** O(s) valor(es) de um candidato para cada chave com lista. */
+function valoresDe(c: Candidato, chave: ChaveDeFaceta): readonly string[] {
   switch (chave) {
     case 'termo':
       return c.termo ? [c.termo] : []
@@ -701,15 +691,53 @@ function valoresDe(c: Candidato, chave: ChaveDeFiltro): string[] {
       return [...c.elementos.keys()]
     case 'certeza':
       return c.certeza ? [c.certeza] : []
+    case 'material':
+    case 'biblia':
+    case 'inscricao':
+    case 'imagem':
+      return c.extras?.[chave] ?? []
   }
 }
 
-function passa(c: Candidato, filtros: Filtros, ignorar?: ChaveDeFiltro): boolean {
-  return CHAVES_DE_FILTRO.every((chave) => {
-    const pedido = filtros[chave]
-    if (chave === ignorar || !pedido || pedido.length === 0) return true
-    return valoresDe(c, chave).some((v) => pedido.includes(v))
-  })
+/** O candidato cumpre o filtro desta chave? */
+function cumpre(c: Candidato, filtros: Filtros, chave: ChaveDeFiltro): boolean {
+  const pedido = filtros[chave]
+  if (!pedido || pedido.length === 0) return true
+  switch (chave) {
+    case 'motivo': {
+      const tem = (m: string) => c.motivos?.has(m) ?? false
+      return filtros.qualquerMotivo ? pedido.some(tem) : pedido.every(tem)
+    }
+    case 'semMotivo':
+      return !pedido.some((m) => c.motivos?.has(m) ?? false)
+    case 'anos': {
+      const anos = lerAnos(pedido[0])
+      return anos === null || nosAnos(c.extras?.anos ?? [], anos)
+    }
+    default:
+      return valoresDe(c, chave).some((v) => pedido.includes(v))
+  }
+}
+
+const ativas = (filtros: Filtros) => CHAVES_DE_FILTRO.filter((chave) => (filtros[chave]?.length ?? 0) > 0)
+const passa = (c: Candidato, filtros: Filtros): boolean => CHAVES_DE_FILTRO.every((chave) => cumpre(c, filtros, chave))
+
+/** Põe em cada candidato o que só se lê com os filtros: os extras do pacote e, dos motivos pedidos, os que ele tem. Devolve os nomes dos motivos. */
+async function comExtrasEMotivos(todos: ReadonlyMap<string, Candidato>, filtros: Filtros, estado: Estado): Promise<{ extras: Extras; motivos: Record<string, string> }> {
+  const extras = await extrasDosObjetos()
+  for (const c of todos.values()) c.extras = extras.porObjeto.get(c.numero)
+  const pedidos = [...new Set([...(filtros.motivo ?? []), ...(filtros.semMotivo ?? [])])]
+  if (pedidos.length === 0) return { extras, motivos: {} }
+  const m = await motivosDeAgora(estado)
+  const conjuntos = pedidos.map((id) => [id, m.objetos(id)] as const)
+  for (const c of todos.values()) c.motivos = new Set(conjuntos.flatMap(([id, objetos]) => (objetos.has(c.numero) ? [id] : [])))
+  return { extras, motivos: Object.fromEntries(pedidos.map((id) => [id, m.nome(id)])) }
+}
+
+/** Os objetos em que se contam os motivos a escolher (`ResultadoDaBusca.paraMotivos`). */
+const paraMotivos = (candidatos: readonly Candidato[], filtros: Filtros): Set<string> => {
+  const outros: Filtros = filtros.qualquerMotivo ? { ...filtros, motivo: [] } : filtros
+  return new Set(candidatos.filter((c) => passa(c, outros)).map((c) => c.numero))
 }
 
 /** `niveis`: os níveis revistos da camada; a faceta Nível conta o nível que vale de cada hipótese do livro (Tarefa 13). */
@@ -725,6 +753,8 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
 
   const p = { $ids: lista(todosOsItens) }
   const nivelAuto = await temNivelAutomatico()
+  // Um objeto tem dezenas de hipóteses e só três níveis: vêm uma vez cada nível e certeza. O id só interessa nas que a pessoa reviu.
+  const comRevistas = { ...p, $revistas: lista([...(niveis?.keys() ?? [])]) }
   const [itens, hipoteses, periodos] = await Promise.all([
     porPublicacao(
       pubs,
@@ -743,11 +773,11 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
     porPublicacao(
       pubs,
       (esq) => `
-        SELECT item_id, id, level, level_auto, modality FROM (
-          SELECT ${ITEM_DA_HIPOTESE} AS item_id, h.id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality
+        SELECT DISTINCT item_id, id, level, level_auto, modality FROM (
+          SELECT ${ITEM_DA_HIPOTESE} AS item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality
           FROM ${esq}.hypothesis h ${JUNTA_ELEMENTO(esq)}
         ) WHERE item_id IN ${EM_IDS}`,
-      p,
+      comRevistas,
     ),
     tabelaDosObjetos().then((t) => executar<L>(`SELECT id, period_code FROM ${t} WHERE id IN (SELECT value FROM json_each($ids))`, { $ids: lista(numeros) })),
   ])
@@ -760,7 +790,8 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
   }
   for (const l of periodos) {
     const c = mapa.get(s(l.id)!)
-    if (c) c.periodo = s(l.period_code)
+    // um código que não é um dos períodos («F», o Ferro sem mais): vale o do número do objeto (F1, F2, F3)
+    if (c) c.periodo = s(l.period_code)! in PERIODOS ? s(l.period_code) : c.numero.slice(0, 2)
   }
   for (const l of itens) {
     const c = mapa.get(donoDoItem.get(s(l.item_id)!) ?? '')
@@ -795,15 +826,15 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
   // as hipóteses da CSSL dos itens (segunda passada da CSSL), nas facetas Nível e Modalidade
   const daCsslH = (await temHipotesesDaCssl())
     ? await executar<L>(
-        `SELECT l.item_id, h.id, h.level, NULL AS level_auto, h.modality FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l
+        `SELECT DISTINCT l.item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, NULL AS level_auto, h.modality FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l
            JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.uuid = l.uuid WHERE l.item_id IN ${EM_IDS}`,
-        p,
+        comRevistas,
       )
     : []
   for (const l of [...hipoteses, ...daCsslH]) {
     const c = mapa.get(donoDoItem.get(s(l.item_id)!) ?? '')
     if (!c) continue
-    c.niveis.add(nivelDaHipoteseDoLivro(niveis, { id: s(l.id)!, nivel: s(l.level) as Nivel, nivelAutomatico: s(l.level_auto) as Nivel | null }).efetivo)
+    c.niveis.add(nivelDaHipoteseDoLivro(niveis, { id: s(l.id) ?? '', nivel: s(l.level) as Nivel, nivelAutomatico: s(l.level_auto) as Nivel | null }).efetivo)
     c.modalidades.add(s(l.modality)!)
   }
   // os nomes das inscrições da CSSL (camada dos nomes), nos filtros «Nome na inscrição» e «Elemento teofórico»
@@ -948,13 +979,31 @@ function filtrosDeixamOsSoltos(filtros: Filtros): boolean {
 // Facetas
 // ---------------------------------------------------------------------------
 
-const comparar = (a: string, b: string) => a.localeCompare(b, 'pt', { numeric: true, sensitivity: 'base' })
+/** O mesmo que `localeCompare(…, 'pt', …)`, muito mais depressa numa lista de milhares. */
+const COLACAO = new Intl.Collator('pt', { numeric: true, sensitivity: 'base' })
+const comparar = (a: string, b: string) => COLACAO.compare(a, b)
 
 /** O rótulo de uma publicação no filtro «Publicação»: o nome do livro (`rotuloDoLivro`: a Nunn é «Nunn»; Tarefa 25a). */
 export const rotuloDaPublicacaoNaFaceta = (sigla: string, rotulo?: string): string => rotuloDoLivro(rotulo ?? sigla)
 
-function facetas(escopo: readonly Candidato[], filtros: Filtros, comTermo = true): Faceta[] {
-  return CHAVES_DE_FILTRO.filter((chave) => comTermo || chave !== 'termo').map((chave) => {
+function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras, comTermo = true): Faceta[] {
+  // Cada lista conta os objetos que cumprem os OUTROS filtros: o que falha num só entra na lista desse; o que falha em dois, em nenhuma.
+  const comFiltro = ativas(filtros)
+  const deTodas: Candidato[] = []
+  const soDe = new Map<ChaveDeFiltro, Candidato[]>()
+  for (const c of escopo) {
+    let falha: ChaveDeFiltro | null = null
+    let duas = false
+    for (const chave of comFiltro) {
+      if (cumpre(c, filtros, chave)) continue
+      if (falha !== null) duas = true
+      falha = chave
+      if (duas) break
+    }
+    if (falha === null) deTodas.push(c)
+    else if (!duas) (soDe.get(falha) ?? soDe.set(falha, []).get(falha)!).push(c)
+  }
+  return CHAVES_DE_FACETA.filter((chave) => comTermo || chave !== 'termo').map((chave) => {
     const contagem = new Map<string, { rotulo: string; n: number }>()
     const rotuloDe = (valor: string, c?: Candidato): string => {
       if (valor === SEM_VALOR) return 'Sem sítio'
@@ -979,16 +1028,23 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, comTermo = true
           return c?.elementos.get(valor) ?? valor
         case 'certeza':
           return ROTULO_DA_CERTEZA[valor] ?? valor
+        case 'material':
+          return extras.materiais.get(valor) ?? valor
+        case 'biblia':
+          return nomeDoLivroBiblico(valor)
+        case 'inscricao':
+          return ROTULO_DA_INSCRICAO[valor] ?? valor
+        case 'imagem':
+          return ROTULO_DA_IMAGEM[valor] ?? valor
       }
     }
-    for (const c of escopo) {
-      if (!passa(c, filtros, chave)) continue
-      for (const valor of valoresDe(c, chave)) {
-        const entrada = contagem.get(valor) ?? { rotulo: rotuloDe(valor, c), n: 0 }
-        entrada.n++
-        contagem.set(valor, entrada)
-      }
-    }
+    for (const lista of [deTodas, soDe.get(chave) ?? []])
+      for (const c of lista)
+        for (const valor of valoresDe(c, chave)) {
+          let entrada = contagem.get(valor)
+          if (!entrada) contagem.set(valor, (entrada = { rotulo: rotuloDe(valor, c), n: 0 }))
+          entrada.n++
+        }
     const ativos = filtros[chave] ?? []
     for (const valor of ativos) if (!contagem.has(valor)) contagem.set(valor, { rotulo: rotuloDe(valor), n: 0 })
 
@@ -997,12 +1053,24 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, comTermo = true
     if (chave === 'termo') opcoes.sort((a, b) => ORDEM_DAS_ORIGENS.indexOf(a.valor as OrigemNoTermo) - ORDEM_DAS_ORIGENS.indexOf(b.valor as OrigemNoTermo))
     else if (chave === 'periodo') opcoes.sort((a, b) => fim(a) - fim(b) || ORDEM_DOS_PERIODOS.indexOf(a.valor) - ORDEM_DOS_PERIODOS.indexOf(b.valor))
     else if (chave === 'nivel') opcoes.sort((a, b) => ['pre_iconographic', 'iconographic', 'iconological'].indexOf(a.valor) - ['pre_iconographic', 'iconographic', 'iconological'].indexOf(b.valor))
-    else if (chave === 'classe') opcoes.sort((a, b) => ORDEM_DAS_CLASSES.indexOf(a.valor) - ORDEM_DAS_CLASSES.indexOf(b.valor))
+    else if (chave === 'classe') ordenarClasses(opcoes)
+    else if (chave === 'biblia') opcoes.sort((a, b) => ordemDoLivroBiblico(a.valor) - ordemDoLivroBiblico(b.valor))
     else if (chave === 'papel') opcoes.sort((a, b) => ORDEM_DOS_PAPEIS.indexOf(a.valor) - ORDEM_DOS_PAPEIS.indexOf(b.valor))
     else if (chave === 'modalidade') opcoes.sort((a, b) => ['asserted', 'probable', 'possible', 'questioned'].indexOf(a.valor) - ['asserted', 'probable', 'possible', 'questioned'].indexOf(b.valor))
     else opcoes.sort((a, b) => fim(a) - fim(b) || b.n - a.n || comparar(a.rotulo, b.rotulo))
     return { chave, rotulo: ROTULO_DA_CHAVE[chave], opcoes }
   }).filter((f) => f.opcoes.length > 0)
+}
+
+/** As classes, da que tem mais objetos à que tem menos, com as subclasses («Selo de estampar») logo depois da delas; «Sem classe» no fim. */
+function ordenarClasses(opcoes: OpcaoDeFaceta[]): void {
+  const n = new Map(opcoes.map((o) => [o.valor, o.n] as const))
+  const daClasse = (o: OpcaoDeFaceta) => CLASSES.find((c) => c.codigo === o.valor)?.pai ?? o.valor
+  opcoes.sort((a, b) => {
+    const [x, y] = [daClasse(a), daClasse(b)]
+    if (x === y) return Number(a.valor !== x) - Number(b.valor !== y) || b.n - a.n
+    return Number(x === 'sem') - Number(y === 'sem') || (n.get(y) ?? 0) - (n.get(x) ?? 0) || ORDEM_DAS_CLASSES.indexOf(x) - ORDEM_DAS_CLASSES.indexOf(y)
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -1221,11 +1289,90 @@ function filtrosDeixamOsParagrafos(p: ParagrafoAchado, filtros: Filtros): boolea
   return ativos.length === 1 && ativos[0] === 'publicacao' && [p.sigla, ...p.publicacoes].some((x) => filtros.publicacao!.includes(x))
 }
 
+/**
+ * O que a camada do usuário muda nos candidatos dos livros: o sítio de agora de cada objeto (a faceta Sítio), o trocado pela pessoa,
+ * com o nome corrigido (Tarefa 12), e o destino de um sítio mesclado (Parte 2C, bloco 2: a faceta nunca mostra o absorvido como
+ * valor próprio); e o nível e a certeza das hipóteses dela.
+ */
+function comACamada(todos: ReadonlyMap<string, Candidato>, estado: Estado, livro: SitiosDoPacote | null, destinos: Redirecionamentos): void {
+  for (const c of todos.values()) if (!c.resumo.skc) aplicarSitioDeAgora(c, estado, livro, destinos)
+  for (const h of estado.registros.get('hipotese')?.values() ?? []) {
+    const alvo = (v: unknown) => numeroDeObjeto(v) ?? (typeof v === 'string' && v.startsWith('OB-') ? numeroDoObjeto(estado, v) : null)
+    // Ancorada numa leitura SKC, a hipótese é do dono da leitura, como na tela (revisão 4 da Tarefa 10, m6; M13).
+    const dono = objetoDaHipotese({ objeto: typeof h.campos.objeto === 'string' ? h.campos.objeto : null, ancora: lerAncora(h.campos.ancora) })
+    const c = h.excluido ? undefined : todos.get(alvo(dono) ?? alvo(h.campos.alvo) ?? '')
+    if (!c) continue
+    if (typeof h.campos.nivel === 'string') c.niveis = new Set([...c.niveis, h.campos.nivel])
+    if (typeof h.campos.modalidade === 'string') c.modalidades = new Set([...c.modalidades, h.campos.modalidade])
+  }
+}
+
+let guardados: { motor: number; chaves: unknown[]; pedido: Promise<Map<string, Candidato>> } | null = null
+
+/** Todos os objetos do pacote como candidatos, lidos uma vez por pacote aberto (e de novo se a pessoa muda um nível ou uma classe). */
+function todosDoPacote(estado: Estado): Promise<Map<string, Candidato>> {
+  const motor = geracaoDoBanco()
+  const niveis = estado.registros.get('nivel')
+  const classes = estado.registros.get('classe')
+  if (guardados?.motor !== motor || guardados.chaves[0] !== niveis || guardados.chaves[1] !== classes) {
+    const pedido = Promise.all([publicacoesAbertas(), tabelaDosObjetos().then(todosOsNumeros)]).then(([pubs, numeros]) => candidatos(pubs, numeros, niveis, classes))
+    const entrada = { motor, chaves: [niveis, classes], pedido }
+    guardados = entrada
+    pedido.catch(() => {
+      if (guardados === entrada) guardados = null
+    })
+  }
+  return guardados.pedido
+}
+
+/** Lê já o que a busca sem palavra precisa (a tela dos filtros abriu): o primeiro filtro não espera. */
+export async function prepararFiltros(): Promise<void> {
+  await Promise.all([todosDoPacote(estadoAtual()), extrasDosObjetos()])
+}
+
+/** A busca avançada sem palavra (aprovada em 25/12/2026, 23:58): os filtros sobre todos os objetos, os dos livros e os seus. */
+async function semPalavra(opcoes: OpcoesDaBusca): Promise<ResultadoDaBusca> {
+  const estado = estadoAtual()
+  await garantirOsDonosDosTrechos(estado)
+  const [doPacote, redirecionamentos, resolucao, livro] = await Promise.all([
+    todosDoPacote(estado),
+    redirecionamentosOuNenhum(),
+    resolucaoDeSitios(estado),
+    sitiosDoPacote().catch((): SitiosDoPacote | null => null),
+  ])
+  const destinos = destinosDosSitios(resolucao, redirecionamentos)
+  // cópias: o que a camada muda não fica no que está guardado
+  const todos = new Map([...doPacote].map(([nr, c]) => [nr, { ...c }] as const))
+  for (const [nr, r] of objetosSkc(estado)) if (!todos.has(nr)) todos.set(nr, candidatoSkc(nr, r, estado, livro, destinos))
+  comACamada(todos, estado, livro, destinos)
+  const { extras, motivos } = await comExtrasEMotivos(todos, opcoes.filtros, estado)
+  const lista = [...todos.values()]
+  const filtrados = lista.filter((c) => passa(c, opcoes.filtros)).sort((a, b) => COLACAO.compare(a.numero, b.numero))
+  const nenhum = Object.fromEntries(ESCOPOS.map((e) => [e, 0])) as Record<Escopo, number>
+  return {
+    vazia: false,
+    curta: false,
+    semPalavra: true,
+    verbetesRelacionados: [],
+    objetos: filtrados.slice(0, opcoes.limite ?? LIMITE_PADRAO).map((c) => c.resumo),
+    numeros: filtrados.map((c) => c.numero),
+    total: filtrados.length,
+    totalSemFiltros: lista.length,
+    paraMotivos: paraMotivos(lista, opcoes.filtros),
+    motivos,
+    contagens: { ...nenhum, tudo: filtrados.length },
+    facetas: facetas(lista, opcoes.filtros, extras, false),
+    usuario: [],
+    contagensDoUsuario: nenhum,
+    paragrafos: [],
+  }
+}
+
 export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<ResultadoDaBusca> {
   const tabela = opcoes.tabela ?? (await tabelaDoPacote())
   const palavras = palavrasDaConsulta(digitado, tabela)
   const consulta = montarConsulta(digitado, tabela)
-  if (consulta === null) return vazio()
+  if (consulta === null) return opcoes.semPalavra ? semPalavra(opcoes) : vazio()
   if (palavras.join('').length < MINIMO_DE_CARACTERES) return vazio(true)
 
   const pubs = await publicacoesAbertas()
@@ -1330,18 +1477,8 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     const r = skc.get(nr)
     if (r && !todos.has(nr)) todos.set(nr, candidatoSkc(nr, r, estadoDoUsuario, livro, destinos))
   }
-  // O sítio de agora de cada objeto do livro (a faceta Sítio): o trocado pela pessoa, com o nome corrigido (Tarefa 12), e o
-  // destino de um sítio mesclado (Parte 2C, bloco 2: a faceta nunca mostra o absorvido como valor próprio).
-  for (const c of todos.values()) if (!c.resumo.skc) aplicarSitioDeAgora(c, estadoDoUsuario, livro, destinos)
-  for (const h of estadoDoUsuario.registros.get('hipotese')?.values() ?? []) {
-    const alvo = (v: unknown) => numeroDeObjeto(v) ?? (typeof v === 'string' && v.startsWith('OB-') ? numeroDoObjeto(estadoDoUsuario, v) : null)
-    // Ancorada numa leitura SKC, a hipótese é do dono da leitura, como na tela (revisão 4 da Tarefa 10, m6; M13).
-    const dono = objetoDaHipotese({ objeto: typeof h.campos.objeto === 'string' ? h.campos.objeto : null, ancora: lerAncora(h.campos.ancora) })
-    const c = h.excluido ? undefined : todos.get(alvo(dono) ?? alvo(h.campos.alvo) ?? '')
-    if (!c) continue
-    if (typeof h.campos.nivel === 'string') c.niveis.add(h.campos.nivel)
-    if (typeof h.campos.modalidade === 'string') c.modalidades.add(h.campos.modalidade)
-  }
+  comACamada(todos, estadoDoUsuario, livro, destinos)
+  const { extras, motivos } = await comExtrasEMotivos(todos, opcoes.filtros, estadoDoUsuario)
   let verbeteDestaque: Verbete | undefined
   let relacionados = verbetes
   // (antes das contagens: o filtro «Termo» separa os objetos do destaque dos outros)
@@ -1443,8 +1580,10 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     numeros,
     total: numeros.length,
     totalSemFiltros: noEscopo.length,
+    paraMotivos: paraMotivos(noEscopo, opcoes.filtros),
+    motivos,
     contagens,
-    facetas: facetas(noEscopo, opcoes.filtros, comEspecificos),
+    facetas: facetas(noEscopo, opcoes.filtros, extras, comEspecificos),
     usuario,
     contagensDoUsuario,
     paragrafos,

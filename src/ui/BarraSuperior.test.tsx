@@ -284,6 +284,18 @@ describe('BarraSuperior', () => {
       expect(screen.getByRole('combobox', { name: 'Buscar' })).toHaveValue('')
     })
 
+    it('o ícone dos filtros leva à Busca com o que está escrito; na Busca, diz quantos há', async () => {
+      abrir('/glossario')
+      await userEvent.type(screen.getByRole('combobox', { name: 'Buscar' }), 'leao')
+      await userEvent.click(screen.getByRole('button', { name: 'Filtrar os objetos' }))
+      expect(onde()).toBe('/busca?q=leao')
+    })
+
+    it('na Busca, o ícone dos filtros diz quantos há', () => {
+      abrir('/busca?q=&periodo=F1&periodo=F2&motivo=GL-900001')
+      expect(screen.getByRole('button', { name: 'Filtros: 3 escolhidos' })).toBeInTheDocument()
+    })
+
     it('fora da Busca o campo começa vazio', () => {
       abrir('/glossario')
       expect(screen.getByRole('combobox', { name: 'Buscar' })).toHaveValue('')
