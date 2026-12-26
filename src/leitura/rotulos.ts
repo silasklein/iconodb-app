@@ -28,6 +28,7 @@ export const ROTULO_DO_CAMPO: Record<number, string> = {
   9: 'Peso',
   10: 'Estado de conservação',
   11: 'Material',
+  12: 'Exemplares',
 }
 
 /**

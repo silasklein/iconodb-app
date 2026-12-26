@@ -184,7 +184,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     linhasPorPublicacao(
       (esq) => `SELECT ${colCampo!(esq, 'cf')}, r.texto, r.termos FROM ${esq}.catalog_field cf
                 LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = cf.unit_id
-                WHERE cf.item_id IN ${EM_IDS} AND (cf.category BETWEEN 3 AND 11 OR cf.category = 0)`,
+                WHERE cf.item_id IN ${EM_IDS} AND (cf.category BETWEEN 3 AND 12 OR cf.category = 0)`,
       p,
     ),
     linhasPorPublicacao(
