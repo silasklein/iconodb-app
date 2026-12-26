@@ -79,3 +79,6 @@ const VOLUME_DE: Record<string, { livro: string; volume: string }> = { MAQ: { li
 export const livroDaPublicacao = (sigla: string): string => VOLUME_DE[sigla]?.livro ?? sigla
 /** O número do volume no seletor da página da obra: «I», «II». */
 export const volumeNoLivro = (sigla: string, volume: string): string => volume || (VOLUME_DE[sigla]?.volume ?? '')
+
+/** O «nº», a «fig.» e a «p.» não se separam do número no fim da linha: «Uehlinger 1999, nº 2» quebra depois da vírgula (26/12/2026). */
+export const semQuebraNoNumero = (rotulo: string): string => rotulo.replace(/\b(nº|figs?\.|Abb\.|Tf\.|pp?\.) (?=[A-Z]?\d)/g, '$1\u00a0')

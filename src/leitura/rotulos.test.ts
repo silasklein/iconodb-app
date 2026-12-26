@@ -1,4 +1,4 @@
-import { FIGURAS_MARCADAS, LIVROS_DE_AUTOR, marcaDoLivro, numeroNaTela } from './rotulos'
+import { FIGURAS_MARCADAS, LIVROS_DE_AUTOR, marcaDoLivro, numeroNaTela, semQuebraNoNumero } from './rotulos'
 
 /** Os nomes dos livros de um autor (o Keel, e os dos períodos persa e helenístico; 26/12/2026) e das publicações do usuário. */
 describe('a marca do livro na ficha', () => {
@@ -11,5 +11,13 @@ describe('a marca do livro na ficha', () => {
   })
   it('as figuras citadas deles vêm marcadas do pacote', () => {
     for (const s of LIVROS_DE_AUTOR) expect(FIGURAS_MARCADAS.has(s)).toBe(true)
+  })
+})
+
+describe('o rótulo no fim da linha', () => {
+  it('não separa o «nº» e a «fig.» do número', () => {
+    expect(semQuebraNoNumero('Uehlinger 1999, nº 2')).toBe('Uehlinger 1999, nº\u00a02')
+    expect(semQuebraNoNumero('SKC 2021b, fig. 2a · SKC 2025b, fig. 27a')).toBe('SKC 2021b, fig.\u00a02a · SKC 2025b, fig.\u00a027a')
+    expect(semQuebraNoNumero('GGG 175c')).toBe('GGG 175c')
   })
 })

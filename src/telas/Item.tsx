@@ -25,7 +25,7 @@ import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { ALTURA_DO_COMECO, Leitura, type Idioma } from '../item/Leitura'
 import { gruposDasLeituras } from '../item/gruposDasLeituras'
 import { useLinksDasLeituras } from '../item/useLinksDasLeituras'
-import { marcaDoLivro, PUBLICACOES_SKC } from '../leitura/rotulos'
+import { marcaDoLivro, PUBLICACOES_SKC, semQuebraNoNumero } from '../leitura/rotulos'
 import type { VersaoAntiga } from '../leitura/versaoNova'
 import { LerTudo } from '../ui/LerTudo'
 import { ProvedorDeCitacoes, useCitacoesDosTrechos, useComCitacoes } from '../item/CitacoesNoTexto'
@@ -1182,7 +1182,7 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
       <p className="item-rotulo">
         <span className="item-numero codigo">{d.numero}</span>
         <span className="item-origem" data-testid="numeros-nas-fontes">
-          {fontes}
+          {semQuebraNoNumero(fontes)}
           {!esperando && <CsslNaCabeca registros={daCssl} separador={fontes !== ''} />}
         </span>
       </p>
