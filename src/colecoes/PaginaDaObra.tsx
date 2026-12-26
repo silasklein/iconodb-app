@@ -151,6 +151,8 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
   const cssl = obra.chave === 'CSSL'
   // com os capítulos de texto (o IPIAO), a lista é o sumário do livro: todo título leva o número dele («1. Animais»)
   const sumario = obra.grupos.some((g) => g.texto)
+  // o volume de vários autores: no computador, uma lista só, na ordem do livro, com quem escreveu cada capítulo
+  const artigos = obra.grupos.some((g) => g.autores)
   const nome = (g: Grupo) => (sumario ? rotuloDaSubcolecao(g.numero, g.titulo) : tituloDoGrupo(g).texto)
   const contagem = (g: Grupo): string => {
     if (g.texto) return g.texto.paginas ? textoDasPaginas(g.texto.paginas) : ''
@@ -164,17 +166,20 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
       {porPeriodo(obra.grupos).map((p) => (
         <Fragment key={p.grupos[0]!.id}>
           {p.periodo !== null && !(p.grupos.length === 1 && nome(p.grupos[0]!) === p.periodo) && <h2>{p.periodo}</h2>}
-          {emBlocos(p.grupos).map((b) => (
-            <div key={b.grupos[0]!.id} className={b.comImagem ? 'obra-grupos' : 'obra-grupos obra-textos'}>
+          {(artigos && computador ? [{ comImagem: true, grupos: p.grupos }] : emBlocos(p.grupos)).map((b) => (
+            <div key={b.grupos[0]!.id} className={artigos && computador ? 'obra-grupos obra-artigos' : b.comImagem ? 'obra-grupos' : 'obra-grupos obra-textos'}>
               {b.grupos.map((g) => (
                 <Link key={g.id} className="obra-grupo" to={g.leitura ?? `/grupo/${encodeURIComponent(g.id)}`}>
                   {b.comImagem && (!cssl || computador) && (
                     <span className="obra-grupo-capa" aria-hidden="true">
-                      <Miniatura caminho={g.capa!.miniatura} alt="" />
+                      {g.capa && <Miniatura caminho={g.capa.miniatura} alt="" />}
                     </span>
                   )}
                   <span className="obra-grupo-texto">
-                    <span className="obra-grupo-nome">{nome(g)}</span>
+                    <span className="obra-grupo-nome">
+                      {nome(g)}
+                      {g.autores && <span className="obra-grupo-autores">{g.autores}</span>}
+                    </span>
                     <span className="obra-grupo-n">{contagem(g)}</span>
                   </span>
                 </Link>

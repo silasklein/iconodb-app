@@ -175,7 +175,9 @@ export async function apelidosDosItens(itens: readonly string[]): Promise<Map<st
     pubs.map((p) => `SELECT item_id, alias, kind FROM ${p.esquema}.item_alias WHERE item_id IN ${EM_IDS}`).join(' UNION ALL '),
     { $ids: ids(itens) },
   )
-  linhas.sort((x, y) => Number(x.kind !== 'prancha') - Number(y.kind !== 'prancha') || (s(x.alias)! < s(y.alias)! ? -1 : 1))
+  // pelo número, e não pela letra: a fig. 28 antes da 167
+  const chave = (l: L) => s(l.alias)!.replace(/\d+/g, (d) => d.padStart(5, '0'))
+  linhas.sort((x, y) => Number(x.kind !== 'prancha') - Number(y.kind !== 'prancha') || (chave(x) < chave(y) ? -1 : 1))
   for (const l of linhas) saida.set(s(l.item_id)!, [...(saida.get(s(l.item_id)!) ?? []), s(l.alias)!])
   return saida
 }

@@ -31,7 +31,7 @@ import { garantirOsDonosDosTrechos } from '../hipoteses/garantirDonos'
 import { lerAncora, objetoDaHipotese } from '../hipoteses/modelo'
 import { nivelDaHipoteseDoLivro, type NiveisDaCamada } from '../hipoteses/niveis'
 import { lerFicha, textoDaOrigem, tipoCurtoDe } from '../objetos-skc/modelo'
-import { lerNomes } from '../objetos-skc/inscricao'
+import { lerNomes, linguaDaInscricao, linguasDoFiltro, nomeDaLingua } from '../objetos-skc/inscricao'
 import { edicoesDosVerbetes, formasEmUso } from '../glossario/doUsuario'
 import { eVerbeteSkc, formasDeOutrasLinguas, situacaoDoVerbete, type EdicaoDoVerbete, type StatusDoVerbete } from '../glossario/modelo'
 import { numerosNoTexto, PERIODOS as CODIGOS_DE_PERIODO } from '../objetos-skc/numeracao'
@@ -642,6 +642,8 @@ interface Candidato {
   modalidades: Set<string>
   /** Os papéis dos nomes das inscrições da CSSL do objeto (dono, genitor…). */
   papeis: Set<string>
+  /** A língua da inscrição de um objeto SKC (a dos livros vem em `extras`). */
+  linguas?: readonly string[]
   /** Os elementos teofóricos dos nomes: o verbete do elemento → o rótulo («-yhw · JHWH»). */
   elementos: Map<string, string>
   /** A classe do artefato (04/12/2026): «sem» para o objeto sem classe (e o SKC). */
@@ -702,6 +704,8 @@ function valoresDe(c: Candidato, chave: ChaveDeFaceta): readonly string[] {
       return [...c.niveis]
     case 'modalidade':
       return [...c.modalidades]
+    case 'lingua':
+      return c.linguas ?? c.extras?.lingua ?? []
     case 'papel':
       return [...c.papeis]
     case 'elemento':
@@ -961,6 +965,7 @@ function candidatoSkc(numero: string, r: Registro, estado: Estado, livro: Sitios
     niveis: new Set(),
     modalidades: new Set(),
     // os nomes da inscrição do objeto (04/12/2026), nos filtros «Nome na inscrição» e «Elemento teofórico»
+    linguas: linguasDoFiltro(linguaDaInscricao(textoDe(r.campos.inscricaoLingua) ?? '', textoDe(r.campos.inscricaoWss) ?? '')?.lingua),
     papeis: new Set(lerNomes(r.campos).map((n) => n.papel)),
     elementos: new Map(lerNomes(r.campos).flatMap((n) => (n.elemento ? [[n.elemento, n.elementoRotulo ?? n.elemento] as [string, string]] : []))),
     // a classe pelo tipo escrito na ficha (o objeto SKC não tem o vocabulário do livro)
@@ -1057,6 +1062,8 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
           return nomeDoLivroBiblico(valor)
         case 'inscricao':
           return ROTULO_DA_INSCRICAO[valor] ?? valor
+        case 'lingua':
+          return extras.linguas.get(valor) ?? nomeDaLingua(valor)
         case 'imagem':
           return ROTULO_DA_IMAGEM[valor] ?? valor
       }
@@ -1084,6 +1091,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
     else if (chave === 'biblia') opcoes.sort((a, b) => ordemDaParte(a.valor) - ordemDaParte(b.valor) || ordemDoLivroBiblico(a.valor) - ordemDoLivroBiblico(b.valor))
     else if (chave === 'papel') opcoes.sort((a, b) => ORDEM_DOS_PAPEIS.indexOf(a.valor) - ORDEM_DOS_PAPEIS.indexOf(b.valor))
     else if (chave === 'modalidade') opcoes.sort((a, b) => ['asserted', 'probable', 'possible', 'questioned'].indexOf(a.valor) - ['asserted', 'probable', 'possible', 'questioned'].indexOf(b.valor))
+    else if (chave === 'lingua') opcoes.sort((a, b) => comparar(a.rotulo, b.rotulo)) // em ordem alfabética (pedido de 26/12/2026, 21:19)
     else opcoes.sort((a, b) => fim(a) - fim(b) || b.n - a.n || comparar(a.rotulo, b.rotulo))
     return { chave, rotulo: ROTULO_DA_CHAVE[chave], opcoes }
   }).filter((f) => f.opcoes.length > 0)

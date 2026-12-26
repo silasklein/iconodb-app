@@ -137,15 +137,17 @@ export function OpcoesDoGrupo({ grupo, resultado, filtros, aoMudar, naColuna = f
       {!temOpcoes(resultado, g) && <p className="filtros-espera">{NADA_AQUI}</p>}
       {facetas.map((f) => {
         const daLista = f.chave === g.chaves[0] && f.chave !== 'nivel'
+        // a língua da inscrição fica sempre atrás da seta dela (pedido de 26/12/2026, 21:19)
+        const aberta = daLista || (cabe && f.chave !== 'lingua')
         const lista = (
           <ListaDeOpcoes
             faceta={f}
-            titulo={!daLista && cabe ? f.rotulo : null}
+            titulo={!daLista && aberta ? f.rotulo : null}
             visiveis={naColuna ? 8 : 20}
             aoAlternar={(valor) => aoMudar(f.opcoes.some((o) => o.pai) ? alternarNaArvore(filtros, f.chave, valor, (v) => f.opcoes.find((o) => o.valor === v)?.pai) : alternarFiltro(filtros, f.chave, valor))}
           />
         )
-        if (daLista || cabe) return <Fragment key={f.chave}>{lista}</Fragment>
+        if (aberta) return <Fragment key={f.chave}>{lista}</Fragment>
         return (
           <SecaoDeOpcoes key={f.chave} faceta={f}>
             {lista}

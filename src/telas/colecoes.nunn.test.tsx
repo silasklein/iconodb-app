@@ -80,7 +80,7 @@ describe('o livro em capítulos nas Coleções (Tarefa 24a da Nunn)', () => {
       const bloco = screen.getByRole('link', { name: 'A. I. 1. O primeiro grupo-modelo, 3 peças' })
       expect(bloco).toHaveTextContent('A. I. 1.')
       expect(within(bloco).getByText('Gl. 12–13a · 1 sem figura')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'A. Os carimbos-modelo, 0 peças' })).toHaveTextContent('p. 111')
+      expect(screen.getByRole('link', { name: 'A. Os carimbos-modelo' })).toHaveTextContent('p. 111')
       // o selo sem figura no livro, na grade das peças
       expect(await screen.findByText('sem figura no livro', { selector: '.sem-figura-cartao' })).toBeInTheDocument()
       if (nome === 'computador') {
@@ -144,11 +144,11 @@ describe('o livro em capítulos nas Coleções (Tarefa 24a da Nunn)', () => {
       await abbildungen()
       // a seção A só tem a Abb.: 0 peças na lista
       if (nome === 'computador') {
-        expect(screen.getByRole('link', { name: 'A. A fabricação-modelo, 0 peças' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'A. A fabricação-modelo' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'Todas as peças do capítulo, 2 peças' })).toBeInTheDocument()
         expect(screen.getByText('2 figuras · 2 seções · pp. 40–49', { selector: '.grupo-dividido-contagem' })).toBeInTheDocument()
       } else {
-        expect(screen.getByRole('link', { name: 'A. A fabricação-modelo, 0 peças' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'A. A fabricação-modelo' })).toBeInTheDocument()
         expect(within(screen.getByRole('group', { name: 'O que há no capítulo' })).getByText('Figuras', { selector: 'dt' }).nextElementSibling).toHaveTextContent('2')
       }
     })

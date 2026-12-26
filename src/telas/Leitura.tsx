@@ -171,8 +171,7 @@ function metaDoPasso(p: PassoDetalhe): { texto: string; comeco: string } {
   let posicao: string
   let comeco: string
   if (p.secao) {
-    // a posição entre as irmãs (as seções sob o mesmo título); sozinha sob ele, só as páginas (as irmãs são as do mesmo
-    // título, e «a única seção» enganaria: «A» e «B. III. 1» são do mesmo capítulo e não são irmãs)
+    // a posição entre as irmãs (as seções sob o mesmo título, com as que só têm subseções); sozinha sob ele, só as páginas
     const { posicao: pos, rotulo } = p.secao
     const onde = p.conjunto && pos.total > 1 ? `${rotulo === 'apendice' ? 'sítio' : 'seção'} ${pos.n} de ${pos.total} de «${p.conjunto.texto}»` : null
     return { texto: [paginasDaSecao(p.secao.paginas), onde].filter(Boolean).join(' · '), comeco: 'ler do começo' }

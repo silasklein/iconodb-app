@@ -260,10 +260,10 @@ function LateralDoCapitulo({
         numero={numeroNaLista(s.numero)}
         titulo={s.titulo}
         detalhe={detalheDaSubcolecao(resumo.get(s.id))}
-        n={s.objetos}
+        n={s.objetos || null}
         atual={escolhida === s.id}
         onClick={(e) => daSecao === caminhoNoGrupo(g.id, s.id) && aoEscolher(e, s.id)}
-        rotulo={`${tituloNaLista(s)}, ${textoDePecas(s.objetos)}`}
+        rotulo={s.objetos > 0 ? `${tituloNaLista(s)}, ${textoDePecas(s.objetos)}` : tituloNaLista(s)}
       />
     </li>
     )
@@ -278,6 +278,7 @@ function LateralDoCapitulo({
       </nav>
       <span className="grupo-dividido-periodo">{rotuloDoCapituloNoLivro(g.publicacao, g.numero)}</span>
       <h1>{tituloDoGrupo(g).texto}</h1>
+      {g.autores && <p className="grupo-autores">{g.autores}</p>}
       <span className="grupo-dividido-contagem">{!r ? textoDePecas(g.objetos) : g.publicacao === PUBLICACOES_SKC || FIGURAS_MARCADAS.has(g.publicacao) ? textoDaPublicacao(g, r) : textoDoCapitulo(r)}</span>
       <LerNoCapitulo rota={r?.leitura ?? null} rotulo={ehLivro(g) ? 'Ler o livro' : 'Ler o capítulo'} paginas={r?.paginas ?? null} />
       <OutraVersao v={g.versao} paralelos={g.paralelos} sigla={g.publicacao} />
@@ -355,7 +356,8 @@ function Linha(p: {
   titulo: string
   /** Sob o título: os §§ da seção (o livro em parágrafos). */
   detalhe?: string
-  n: number
+  /** Quantas peças; null: não se diz. */
+  n: number | null
   atual: boolean
   rotulo?: string
   onClick: (e: MouseEvent<HTMLAnchorElement>) => void
@@ -366,14 +368,14 @@ function Linha(p: {
       to={p.to}
       onClick={p.onClick}
       aria-current={p.atual ? 'true' : undefined}
-      aria-label={p.rotulo ?? `${p.titulo}, ${objetos(p.n)}`}
+      aria-label={p.rotulo ?? `${p.titulo}, ${objetos(p.n ?? 0)}`}
     >
       <span className="grupo-dividido-linha-numero codigo">{p.numero}</span>
       <span className="grupo-dividido-linha-titulo">
         {p.titulo}
         {p.detalhe && <span className="secao-intervalo">{p.detalhe}</span>}
       </span>
-      <span className="grupo-dividido-linha-n">{numeroPtBr(p.n)}</span>
+      {p.n !== null && <span className="grupo-dividido-linha-n">{numeroPtBr(p.n)}</span>}
     </Link>
   )
 }

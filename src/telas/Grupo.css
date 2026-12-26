@@ -71,6 +71,12 @@
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
+.grupo-autores {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--secundario);
+}
 .grupo-filete {
   flex-shrink: 0;
   width: 48px;

@@ -8,7 +8,8 @@
  * uma frase continua texto.
  *
  * Só o que se vê muda: as peças continuam as do texto guardado, cada pedaço com o lugar onde começa nele (`b`), e a seleção
- * e as âncoras das hipóteses valem como antes. Um termo ou um link nunca se parte: fica na célula onde começa.
+ * e as âncoras das hipóteses valem como antes. Um termo ou um link nunca se parte: fica na célula onde começa. A citação de uma
+ * hipótese que passa de uma célula a outra (a linha inteira) parte-se: um pedaço em cada célula, com as mesmas hipóteses.
  */
 export interface Fatia<P> {
   peca: P
@@ -21,6 +22,30 @@ export type Celula<P> = Fatia<P>[]
 export type Bloco<P> = { tipo: 'linha'; fatias: Celula<P> } | { tipo: 'quadro'; cabecalho: Celula<P>[] | null; linhas: Celula<P>[][]; colunas: number }
 
 type PecaComTexto = { tipo: string; texto?: string }
+type ParteComTexto = { texto: string }
+
+/** A citação de uma hipótese em pedaços, um por célula, com os separadores entre eles; null quando ela não passa de uma célula. */
+function partida<P extends PecaComTexto>(peca: P, inicio: number): { fatia: Fatia<P>; sep: 'tab' | 'linha' | null }[] | null {
+  const partes = (peca as { partes?: readonly ParteComTexto[] }).partes
+  if (peca.tipo !== 'ancora' || !partes?.some((x) => /[\t\n]/.test(x.texto))) return null
+  const saida: { fatia: Fatia<P>; sep: 'tab' | 'linha' | null }[] = []
+  let b = inicio
+  let aberto: { b: number; partes: ParteComTexto[] } | null = null
+  const fechar = () => {
+    if (aberto) saida.push({ fatia: { peca: { ...peca, ...(peca.texto === undefined ? {} : { texto: aberto.partes.map((x) => x.texto).join('') }), partes: aberto.partes }, b: aberto.b }, sep: null })
+    aberto = null
+  }
+  for (const parte of partes)
+    for (const texto of parte.texto.split(/(\t|\n)/)) {
+      if (texto === '\t' || texto === '\n') {
+        fechar()
+        saida.push({ fatia: { peca: { ...peca, texto, partes: [] }, b }, sep: texto === '\t' ? 'tab' : 'linha' })
+      } else if (texto !== '') (aberto ??= { b, partes: [] }).partes.push({ ...parte, texto })
+      b += texto.length
+    }
+  fechar()
+  return saida
+}
 
 /** As barras de uma linha impressa de tabela; a linha comprida é de frase (a barra é um risco lido na página), e não conta. */
 const LINHA_DE_TABELA_ATE = 220
@@ -39,6 +64,14 @@ export function blocosDoTexto<P extends PecaComTexto>(pecas: readonly (readonly 
   type Pedaco = { fatia: Fatia<P>; sep: null | 'tab' | 'barra' }
   const cruas: Pedaco[][] = [[]]
   for (const [peca, inicio] of pecas) {
+    const pedacos = partida(peca, inicio)
+    if (pedacos) {
+      for (const { fatia, sep } of pedacos) {
+        if (sep === 'linha') cruas.push([])
+        else cruas.at(-1)!.push({ fatia, sep })
+      }
+      continue
+    }
     if (peca.tipo !== 'texto' || peca.texto === undefined) {
       cruas.at(-1)!.push({ fatia: { peca, b: inicio }, sep: null })
       continue

@@ -45,7 +45,7 @@ const NOME_DO_LIVRO: Record<string, string> = {
   UEHLINGER: 'Uehlinger',
   LEITH: 'Leith',
   WYSSMANN: 'Wyssmann',
-  FREVEL: 'Frevel, Pyschny e Cornelius',
+  FREVEL: 'Frevel et al.',
   ERLICH: 'Erlich',
 }
 

@@ -453,6 +453,8 @@ export interface Grupo {
   emCapitulos?: true
   /** O título de cima que é só texto: a rota do texto dele, que a linha da página da obra abre logo (ver `leiturasDeCima`). */
   leitura?: string
+  /** O capítulo de um volume de vários autores (Frevel, Pyschny e Cornelius 2014): quem o escreveu, «Silvia Schroer e Florian Lippke». */
+  autores?: string
 }
 
 /** Uma subcoleção na lista do grupo e nas vizinhas («anterior», «próxima»). */

@@ -21,7 +21,7 @@ import type {
   Vizinhos,
 } from '../tipos'
 import { apelidosDosItens } from './alvos'
-import { EM_IDS, ids, json, type L, linhasPorPublicacao, livrosEmCapitulos, n, s, temSubcolecoes, termos } from './base'
+import { EM_IDS, ids, json, type L, linhasPorPublicacao, livrosEmCapitulos, n, s, temColuna, temSubcolecoes, termos } from './base'
 import { grupoDaCssl, gruposDaCsslGuardados, itensDoGrupoDaCssl, PREFIXO_DO_GRUPO_DA_CSSL } from './cssl'
 import { ALVO_ITEM } from './hipoteses'
 import { primeirasFrases } from './paragrafos'
@@ -182,11 +182,12 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
   const onde = `($pub IS NULL OR g.publication = $pub)${sub ? ' AND g.parent_id IS NULL' : ''}`
   const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, onde, sub, capitulos.has(sigla)), { $pub: publicacao ?? null })
-  const [doLivro, emCapitulos, leituras, textos] = await Promise.all([
+  const [doLivro, emCapitulos, leituras, textos, autores] = await Promise.all([
     paragrafosDosGrupos(linhas.map((l) => s(l.id)!)),
     livrosEmCapitulos(),
     sub ? leiturasDeCima(capitulos, publicacao) : Promise.resolve(new Map<string, string>()),
     sub ? capitulosDeTexto(capitulos) : Promise.resolve(new Map<string, TextoDoGrupo>()),
+    autoresDosCapitulos(),
   ])
   // o capítulo de texto não tem peça própria: a imagem dele é a da primeira peça que cita
   const primeiras = new Map((await resumosDosItens([...new Set([...textos.values()].flatMap((t) => t.itens.slice(0, 1)))], 'dada')).map((r) => [r.itemId, r]))
@@ -202,6 +203,7 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
         paragrafos: intervaloDe(doLivro.get(g.id)?.todos),
         ...(emCapitulos.has(g.publicacao) ? { emCapitulos: true as const } : {}),
         ...(leituras.has(g.id) ? { leitura: leituras.get(g.id)! } : {}),
+        ...quemEscreveu(autores, l),
       }
     })
     .sort(
@@ -342,6 +344,31 @@ async function leiturasDeCima(capitulos: ReadonlySet<string>, publicacao?: strin
   return saida
 }
 
+/** «Schroer, Silvia» e «Lippke, Florian» → «Silvia Schroer e Florian Lippke». */
+const porExtenso = (nomes: readonly string[]) => {
+  const naOrdem = nomes.map((x) => x.split(', ').reverse().join(' '))
+  return naOrdem.length > 1 ? `${naOrdem.slice(0, -1).join(', ')} e ${naOrdem[naOrdem.length - 1]!}` : (naOrdem[0] ?? '')
+}
+
+/** Os autores de cada capítulo dos volumes de vários autores (`volume.section_authors`): «publicação, volume, número do capítulo» → os nomes. */
+async function autoresDosCapitulos(): Promise<Map<string, string>> {
+  const pubs = []
+  for (const p of await publicacoesAbertas()) if (await temColuna(p.esquema, 'volume', 'section_authors')) pubs.push(p) // um pacote antigo não tem a tabela
+  if (pubs.length === 0) return new Map()
+  const linhas = await executar<L>(
+    pubs.map((p) => `SELECT publication, volume, section_authors FROM ${p.esquema}.volume WHERE json_array_length(coalesce(section_authors, '[]')) > 0`).join(' UNION ALL '),
+  )
+  return new Map(
+    linhas.flatMap((l) =>
+      json<{ secao: string; autores: string[] }[]>(l.section_authors, []).map((x): [string, string] => [`${s(l.publication)}\n${s(l.volume)}\n${x.secao}`, porExtenso(x.autores)]),
+    ),
+  )
+}
+const quemEscreveu = (autores: ReadonlyMap<string, string>, l: L): { autores?: string } => {
+  const nomes = s(l.numero) && autores.get(`${s(l.publication)}\n${s(l.volume)}\n${s(l.numero)}`)
+  return nomes ? { autores: nomes } : {}
+}
+
 /** As subcoleções do grupo `pai`, na ordem do sumário. [] num pacote 5–8. */
 async function subcolecoesDe(pai: string): Promise<SubcolecaoResumo[]> {
   if (!(await temSubcolecoes())) return []
@@ -387,7 +414,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
   if (!l) return null
   const doLivro = (await paragrafosDosGrupos([id])).get(id)
   const capitulos = emCapitulos.has(s(l.publication)!)
-  const g = { ...grupoDe(l), paragrafos: intervaloDe(doLivro?.todos), ...(capitulos ? { emCapitulos: true as const } : {}) }
+  const g = { ...grupoDe(l), paragrafos: intervaloDe(doLivro?.todos), ...(capitulos ? { emCapitulos: true as const } : {}), ...quemEscreveu(await autoresDosCapitulos(), l) }
   const proprios = [...(doLivro?.proprios ?? [])].sort((x, y) => x - y)
   const esquema = (await publicacoesAbertas()).find((p) => p.sigla === g.publicacao)?.esquema
   const texto = !sub || g.paragrafos

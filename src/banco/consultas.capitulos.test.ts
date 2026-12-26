@@ -16,7 +16,7 @@ import { SCHEMA_ESPERADO, SCHEMAS_ACEITOS, validarManifesto } from '../pacote/ma
 import { abrirBanco, executar, publicacoesAbertas, usarMotor } from './cliente'
 import { item, livrosEmCapitulos, paragrafo, trechosDaFonte } from './consultas'
 import { semORotulo } from '../leitura/rotulos'
-import { citaAForma, fraseDaCitacao, fraseQueCitaAPeca } from './paragrafos'
+import { citaAForma, fraseDaCitacao, fraseQueCitaAPeca, semChamadas } from './paragrafos'
 import { obrasDeLeitura, ordemDaLeitura, passoDaLeitura, passoDoGrupo, passoDoItem, rotaDaEntrada, rotaDoTrecho, secaoDaObra, secoesQueCitam, tituloDaPosicao } from './leitura'
 import { tituloDaSecao } from '../leitura/ordemDosCapitulos'
 
@@ -92,6 +92,9 @@ describe('a frase que cita a peça (revisão da Tarefa 22, m2)', () => {
   it('acha a frase da faixa, não a primeira do trecho', () => {
     expect(fraseQueCitaAPeca('Erste Musterzeile. Die Musterfigur (Tf. 9,1-3) sitzt.', null, ['Tf. 9,2'])).toEqual({ frase: 'Die Musterfigur (Tf. 9,1-3) sitzt.', lingua: 'original' })
     expect(fraseQueCitaAPeca('Erste Musterzeile. Zweite.', 'Primeira linha-modelo. Segunda.', ['Tf. 9,2'])).toEqual({ frase: 'Primeira linha-modelo.', lingua: 'pt' })
+    // sem o número da peça, a linha do quadro (ou a frase) que uma hipótese sobre ela cita
+    expect(fraseQueCitaAPeca('', 'Íbex\tLaquis¹\nAsno\tGezer²\nLeão\tArad', ['Tf. 9,2'], 13)).toEqual({ frase: 'Asno\tGezer²', lingua: 'pt' })
+    expect(semChamadas('Asno¹⁵⁰ de 3 cm², Keel ⁵2001.¹²')).toBe('Asno de 3 cm², Keel ⁵2001.')
   })
 })
 

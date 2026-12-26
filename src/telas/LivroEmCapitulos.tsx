@@ -78,11 +78,11 @@ export function rotuloDaSubcolecaoNoLivro(sigla: string, numeroDoCapitulo: strin
   return [rotuloDoLivro(sigla), numeroDoCapitulo ? `${abreviaturaDoCapitulo(linguaDaObra(sigla))} ${numeroDoCapitulo.replace(/\.$/, '')}` : null, r?.cabecalho?.texto ?? null].filter(Boolean).join(' · ')
 }
 
-/** O grupo de cima é um livro inteiro do usuário, com capítulos que têm as suas seções («2025b. O código devorado»)? */
-export const ehLivro = (g: Pick<GrupoDetalhe, 'emCapitulos' | 'subcolecoes'>): boolean => !!g.emCapitulos && g.subcolecoes.some((s) => s.texto)
+/** O grupo de cima é um livro inteiro do usuário, com capítulos que têm as suas seções («2025b. O código devorado»)? Nos outros livros, o grupo de cima é o capítulo. */
+export const ehLivro = (g: Pick<GrupoDetalhe, 'publicacao' | 'emCapitulos' | 'subcolecoes'>): boolean => g.publicacao === 'KLEIN' && !!g.emCapitulos && g.subcolecoes.some((s) => s.texto)
 
 /** A linha de uma publicação do usuário, e a de um capítulo do Keel: «72 peças · 12 capítulos · pp. 13–416» (o número de figura não é um catálogo). */
-export const textoDaPublicacao = (g: Pick<GrupoDetalhe, 'objetos' | 'emCapitulos' | 'subcolecoes'>, r: ResumoNoCapitulo): string =>
+export const textoDaPublicacao = (g: Pick<GrupoDetalhe, 'publicacao' | 'objetos' | 'emCapitulos' | 'subcolecoes'>, r: ResumoNoCapitulo): string =>
   [
     g.objetos > 0 ? textoDePecas(g.objetos) : null,
     ehLivro(g) ? `${numeroPtBr(capitulosDoLivro(g))} capítulos` : r.secoes > 0 ? textoDeSecoes(r.secoes) : null,

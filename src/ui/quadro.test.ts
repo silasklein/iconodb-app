@@ -14,6 +14,17 @@ describe('o quadro dentro do texto', () => {
     expect(temQuadro('l. 1\tabc')).toBe(true)
   })
 
+  it('a citação de uma hipótese que é a linha inteira parte-se pelas células, com as mesmas hipóteses', () => {
+    const ancora = { tipo: 'ancora', texto: 'Cervo¹\tGezer²', hipoteses: ['HY-1'], partes: [{ tipo: 'texto', texto: 'Cervo¹\t' }, { tipo: 'termo', texto: 'Gezer', glId: 'GL-1' }, { tipo: 'texto', texto: '²' }] }
+    const [b] = blocosDoTexto<P>([[{ tipo: 'texto', texto: 'Íbex\tLaquis\n' }, 0], [ancora, 12], [{ tipo: 'texto', texto: '\nLeão\tArad' }, 25]])
+    expect(lido(b!)).toEqual({ cab: null, linhas: [['Íbex', 'Laquis'], ['Cervo¹', 'Gezer²'], ['Leão', 'Arad']], colunas: 2 })
+    const linha = b!.tipo === 'quadro' ? b!.linhas[1]! : []
+    expect(linha.map((c) => c.map((f) => [f.b, f.peca]))).toEqual([
+      [[12, { ...ancora, texto: 'Cervo¹', partes: [{ tipo: 'texto', texto: 'Cervo¹' }] }]],
+      [[19, { ...ancora, texto: 'Gezer²', partes: [{ tipo: 'termo', texto: 'Gezer', glId: 'GL-1' }, { tipo: 'texto', texto: '²' }] }]],
+    ])
+  })
+
   it('a linha solta, o quadro e a linha do fim, na ordem', () => {
     expect(blocosDoTexto(texto('Peça 1\n(...)\nl. 1\tabc\tTRADUÇÃO\nl. 2\tdef\n[...]')).map(lido)).toEqual([
       'Peça 1',

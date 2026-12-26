@@ -18,9 +18,9 @@ const COMUM = `
   CREATE TABLE objeto_filtro (chave TEXT, valor TEXT, objeto TEXT, PRIMARY KEY (chave, valor, objeto));
   CREATE TABLE filtro_valor (chave TEXT, valor TEXT, rotulo TEXT, ordem INTEGER);
   CREATE TABLE objeto_anos (objeto TEXT, de INTEGER, ate INTEGER);
-  INSERT INTO filtro_valor VALUES ('material', 'argila', 'Argila de teste', 0), ('material', 'osso', 'Osso de teste', 1);
+  INSERT INTO filtro_valor VALUES ('material', 'argila', 'Argila de teste', 0), ('material', 'osso', 'Osso de teste', 1), ('lingua', 'hebraico', 'hebraico de teste', 0), ('lingua', 'aramaico', 'aramaico de teste', 1);
   INSERT INTO objeto_filtro VALUES ('material', 'argila', 'CA00001'), ('material', 'osso', 'CA00001'), ('material', 'argila', 'F200001'),
-    ('biblia', 'Sl', 'CA00001'), ('biblia', 'Gn', 'CA00001'), ('biblia', 'Sl', 'BA00001'), ('inscricao', 'lida', 'F200001'), ('imagem', 'desenho', 'CA00001'), ('imagem', 'foto', 'CA00002');
+    ('biblia', 'Sl', 'CA00001'), ('biblia', 'Gn', 'CA00001'), ('biblia', 'Sl', 'BA00001'), ('inscricao', 'lida', 'F200001'), ('lingua', 'hebraico', 'F200001'), ('lingua', 'aramaico', 'F200001'), ('lingua', 'hebraico', 'BA00001'), ('imagem', 'desenho', 'CA00001'), ('imagem', 'foto', 'CA00002');
   INSERT INTO objeto_anos VALUES ('CA00001', -900, -800), ('F200001', -720, -600), ('PE00001', -500, -400);
   UPDATE glossary_entry SET facet = 'seres.animais' WHERE id IN ('GL-900001', 'GL-900007');
   UPDATE glossary_entry SET facet = 'cenas' WHERE id = 'GL-900002';
@@ -65,6 +65,7 @@ describe('sem palavra', () => {
   it('as listas trazem o que há, com os nomes, e contam os objetos que cumprem os outros filtros', async () => {
     expect(await opcoes('material')).toEqual([['Argila de teste', 2], ['Osso de teste', 1], ['Osso, marfim e madeira', 1]])
     expect(await opcoes('biblia')).toEqual([['Gênesis', 1], ['Salmos', 2], ['Pentateuco', 1], ['Livros poéticos', 2]])
+    expect(await opcoes('lingua')).toEqual([['aramaico de teste', 1], ['hebraico de teste', 2]])
     expect(await opcoes('imagem')).toEqual([['com desenho', 1], ['só fotografia', 1]])
     // dentro da própria chave, a contagem não muda; nas outras, sim
     expect(await opcoes('material', { material: ['osso'] })).toEqual([['Argila de teste', 2], ['Osso de teste', 1], ['Osso, marfim e madeira', 1]])
@@ -76,6 +77,8 @@ describe('sem palavra', () => {
     expect(await numeros({ material: ['argila', 'osso'] })).toEqual(['CA00001', 'F200001'])
     expect(await numeros({ material: ['argila'], biblia: ['Sl'] })).toEqual(['CA00001'])
     expect(await numeros({ inscricao: ['lida'] })).toEqual(['F200001'])
+    expect((await numeros({ lingua: ['hebraico'] })).sort()).toEqual(['BA00001', 'F200001'])
+    expect(await numeros({ lingua: ['aramaico', 'hebraico'], inscricao: ['lida'] })).toEqual(['F200001'])
   })
 
   it('o de cima vale pelos de dentro: a família do material, a parte da Bíblia, a região', async () => {
