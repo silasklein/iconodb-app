@@ -182,9 +182,10 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
   const onde = `($pub IS NULL OR g.publication = $pub)${sub ? ' AND g.parent_id IS NULL' : ''}`
   const capitulos = await livrosEmCapitulos()
   const linhas = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, onde, sub, capitulos.has(sigla)), { $pub: publicacao ?? null })
-  const [doLivro, emCapitulos, textos] = await Promise.all([
+  const [doLivro, emCapitulos, leituras, textos] = await Promise.all([
     paragrafosDosGrupos(linhas.map((l) => s(l.id)!)),
     livrosEmCapitulos(),
+    sub ? leiturasDeCima(capitulos, publicacao) : Promise.resolve(new Map<string, string>()),
     sub ? capitulosDeTexto(capitulos) : Promise.resolve(new Map<string, TextoDoGrupo>()),
   ])
   // o capítulo de texto não tem peça própria: a imagem dele é a da primeira peça que cita
@@ -200,6 +201,7 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
         ...resumoDoTexto(t),
         paragrafos: intervaloDe(doLivro.get(g.id)?.todos),
         ...(emCapitulos.has(g.publicacao) ? { emCapitulos: true as const } : {}),
+        ...(leituras.has(g.id) ? { leitura: leituras.get(g.id)! } : {}),
       }
     })
     .sort(
@@ -313,6 +315,31 @@ function leituraDaSecao(linhas: readonly L[], i: number): { leitura?: string } {
   if (!n(l.so_texto)) return {}
   const comeco = s(l.comeco) ?? s(linhas[i + 1]?.comeco)
   return comeco ? { leitura: rotaDoTrecho(s(l.sigla)!, comeco) } : {}
+}
+
+/**
+ * Os títulos de cima da obra que são só texto → a rota do texto (relato do usuário, 26/12/2026: tocar num título de Uehlinger ou de Leith
+ * abria uma tela sem texto): os que não têm seção dentro nem peça e, no artigo, que não tem seções dentro de seções (Uehlinger 1999, Leith
+ * 2000), também os que leem peças, que ficam ao lado do texto. O capítulo com peças de um livro com seções continua com a página dele.
+ */
+async function leiturasDeCima(capitulos: ReadonlySet<string>, publicacao?: string): Promise<Map<string, string>> {
+  const linhas = await linhasPorPublicacao(
+    (esq, sigla) => `SELECT g.id, g.volume, g.ordinal, '${sigla}' AS sigla, ${SQL_DO_TEXTO(esq)},
+                ${capitulos.has(sigla) ? '1' : '0'} AND NOT EXISTS (SELECT 1 FROM ${esq}.author_group d WHERE d.volume = g.volume AND d.parent_id IS NOT NULL) AS artigo
+              FROM ${esq}.author_group g WHERE g.parent_id IS NULL AND ($pub IS NULL OR g.publication = $pub)`,
+    { $pub: publicacao ?? null },
+  )
+  const saida = new Map<string, string>()
+  const daObra = (l: L) => `${s(l.sigla)}\n${s(l.volume) ?? ''}`
+  const emOrdem = [...linhas].sort((x, y) => daObra(x).localeCompare(daObra(y)) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
+  emOrdem.forEach((l, i) => {
+    const comeco = s(l.comeco)
+    // a que é só um título leva ao texto da seguinte, que é da mesma obra
+    const seguinte = emOrdem[i + 1] && daObra(emOrdem[i + 1]!) === daObra(l) ? emOrdem.slice(i, i + 2) : [l]
+    const leitura = n(l.artigo) && comeco ? rotaDoTrecho(s(l.sigla)!, comeco) : leituraDaSecao(seguinte, 0).leitura
+    if (leitura) saida.set(s(l.id)!, leitura)
+  })
+  return saida
 }
 
 /** As subcoleções do grupo `pai`, na ordem do sumário. [] num pacote 5–8. */

@@ -451,6 +451,8 @@ export interface Grupo {
   texto?: CapituloDeTexto
   /** O grupo é de um livro em capítulos (a Nunn; Tarefa 24a): as Coleções o mostram como capítulo, seção ou bloco do catálogo. */
   emCapitulos?: true
+  /** O título de cima que é só texto: a rota do texto dele, que a linha da página da obra abre logo (ver `leiturasDeCima`). */
+  leitura?: string
 }
 
 /** Uma subcoleção na lista do grupo e nas vizinhas («anterior», «próxima»). */
