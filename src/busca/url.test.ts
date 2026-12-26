@@ -12,6 +12,13 @@ describe('endereço da busca', () => {
     expect(lerParametros(montarParametros(original))).toEqual(original)
   })
 
+  it('o resultado no mapa fica no endereço; na lista, nada', () => {
+    const noMapa = { q: '', escopo: 'tudo' as const, filtros: { sitio: ['egito'] }, vista: 'mapa' as const }
+    expect(montarParametros(noMapa).toString()).toBe('q=&sitio=egito&vista=mapa')
+    expect(lerParametros(montarParametros(noMapa))).toEqual(noMapa)
+    expect(lerParametros(new URLSearchParams('q=x&vista=outra'))).toEqual({ q: 'x', escopo: 'tudo', filtros: {} })
+  })
+
   it('escopo desconhecido vira "tudo"; sem q é texto vazio; filtro vazio não conta', () => {
     expect(lerParametros(new URLSearchParams('escopo=nada&classe='))).toEqual({ q: '', escopo: 'tudo', filtros: {} })
     // o «tipo» de antes (texto livre) já não é filtro: o endereço velho abre sem ele

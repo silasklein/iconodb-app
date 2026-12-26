@@ -166,6 +166,82 @@
   font-size: 16px; /* 16 px: o iOS não amplia a tela ao focar */
 }
 
+/* Uma lista do grupo atrás de uma seta, e a opção com outras dentro */
+.filtros-secao {
+  border-bottom: 1px solid var(--filete);
+}
+.filtros-secao-topo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.filtros-secao-topo > svg {
+  justify-self: center;
+}
+.filtros-secao-topo .filtros-escolhido {
+  font-weight: 400;
+  color: var(--secundario);
+}
+.filtros-secao .filtros-opcoes {
+  padding-bottom: 10px;
+}
+.filtros-secao .filtros-opcao:last-child {
+  border-bottom: 0;
+}
+.filtros-arvore-topo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: stretch;
+  border-bottom: 1px solid var(--filete);
+}
+.filtros-arvore-topo .filtros-opcao {
+  border-bottom: 0;
+}
+.filtros-opcao-recuo {
+  padding-right: 44px;
+}
+.filtros-arvore-seta {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  cursor: pointer;
+}
+.filtros-arvore-seta:focus-visible,
+.filtros-secao-topo:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: -2px;
+}
+.filtros-arvore-dentro {
+  padding: 0 44px 0 30px;
+}
+.filtros-arvore-dentro:not([hidden]) {
+  border-bottom: 1px solid var(--filete);
+}
+.filtros-arvore-dentro .filtros-opcao:last-child {
+  border-bottom: 0;
+}
+.filtros-em {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--secundario);
+}
+
 /* Motivos */
 .motivos {
   display: flex;
@@ -255,6 +331,27 @@
     min-height: 32px;
     border-bottom: 0;
     font-size: 14px;
+  }
+  .filtros-secao-topo {
+    grid-template-columns: auto minmax(0, 1fr) 28px;
+    min-height: 36px;
+    font-size: 14px;
+  }
+  .filtros-secao {
+    border-bottom: 0;
+  }
+  .filtros-arvore-topo {
+    grid-template-columns: minmax(0, 1fr) 28px;
+    border-bottom: 0;
+  }
+  .filtros-opcao-recuo {
+    padding-right: 28px;
+  }
+  .filtros-arvore-dentro {
+    padding: 0 28px 6px 26px;
+  }
+  .filtros-arvore-dentro:not([hidden]) {
+    border-bottom: 0;
   }
   .filtros-opcao input {
     width: 16px;

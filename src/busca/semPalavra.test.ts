@@ -63,11 +63,11 @@ describe('sem palavra', () => {
   })
 
   it('as listas trazem o que há, com os nomes, e contam os objetos que cumprem os outros filtros', async () => {
-    expect(await opcoes('material')).toEqual([['Argila de teste', 2], ['Osso de teste', 1]])
-    expect(await opcoes('biblia')).toEqual([['Gênesis', 1], ['Salmos', 2]])
+    expect(await opcoes('material')).toEqual([['Argila de teste', 2], ['Osso de teste', 1], ['Osso, marfim e madeira', 1]])
+    expect(await opcoes('biblia')).toEqual([['Gênesis', 1], ['Salmos', 2], ['Pentateuco', 1], ['Livros poéticos', 2]])
     expect(await opcoes('imagem')).toEqual([['com desenho', 1], ['só fotografia', 1]])
     // dentro da própria chave, a contagem não muda; nas outras, sim
-    expect(await opcoes('material', { material: ['osso'] })).toEqual([['Argila de teste', 2], ['Osso de teste', 1]])
+    expect(await opcoes('material', { material: ['osso'] })).toEqual([['Argila de teste', 2], ['Osso de teste', 1], ['Osso, marfim e madeira', 1]])
     expect(await opcoes('material', { periodo: ['F2'] })).toEqual([['Argila de teste', 1]])
     expect(await opcoes('material', { periodo: ['F2'], biblia: ['Sl'] })).toBeUndefined()
   })
@@ -76,6 +76,20 @@ describe('sem palavra', () => {
     expect(await numeros({ material: ['argila', 'osso'] })).toEqual(['CA00001', 'F200001'])
     expect(await numeros({ material: ['argila'], biblia: ['Sl'] })).toEqual(['CA00001'])
     expect(await numeros({ inscricao: ['lida'] })).toEqual(['F200001'])
+  })
+
+  it('o de cima vale pelos de dentro: a família do material, a parte da Bíblia, a região', async () => {
+    expect(await numeros({ material: ['fam-organico'] })).toEqual(['CA00001'])
+    expect(await numeros({ biblia: ['parte-1'] })).toEqual(['CA00001'])
+    const r = await buscar({ sitio: ['levante-sul'] })
+    expect(r.total).toBeGreaterThan(1)
+    expect(new Set(r.lugares!.map((l) => l.regiao))).toEqual(new Set(['levante-sul']))
+    // os objetos do mapa são os da lista, cada um uma vez
+    expect(r.lugares!.flatMap((l) => l.numeros).sort()).toEqual([...r.numeros].sort())
+    // «Sem sítio» e as regiões repartem todos os objetos
+    const todos = await buscar()
+    const topo = todos.facetas.find((f) => f.chave === 'sitio')!.opcoes.filter((o) => !o.pai)
+    expect(topo.reduce((n, o) => n + o.n, 0)).toBe(todos.total)
   })
 
   it('os anos: o objeto cujo intervalo cruza o pedido; o que não tem anos fica de fora', async () => {

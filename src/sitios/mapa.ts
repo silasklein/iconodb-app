@@ -33,6 +33,9 @@ export function desprojetar(x: number, y: number): { lat: number; lon: number } 
   return { lat: EXTENSAO.lat1 - y / UNIDADES_POR_GRAU, lon: EXTENSAO.lon0 + x / (COS * UNIDADES_POR_GRAU) }
 }
 
+/** O ponto cabe no recorte desenhado? (Roma, Cartago e o Peloponeso ocidental ficam a oeste dele.) */
+export const cabeNoMapa = (lat: number, lon: number): boolean => lon >= EXTENSAO.lon0 && lon <= EXTENSAO.lon1 && lat >= EXTENSAO.lat0 && lat <= EXTENSAO.lat1
+
 const n1 = (v: number) => v.toFixed(1)
 
 /** Os anéis do JSON ([X0, Y0, dX, dY, …]) em pontos absolutos, na unidade do JSON. */

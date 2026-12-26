@@ -1,0 +1,71 @@
+/* O resultado da busca no mapa (MapaDoResultado.tsx). No celular o mapa vai de borda a borda e até o fim da tela. */
+.mapa-resultado-conta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--secundario);
+}
+.mapa-resultado-conta .busca-link {
+  min-height: 32px;
+  font-size: 13px;
+}
+.mapa-resultado {
+  position: relative;
+  height: max(420px, calc(100dvh - 250px));
+  border: 1px solid var(--filete);
+}
+.cartao-resultado-ver {
+  border: 0;
+  border-bottom: 1px solid var(--controle);
+  font: inherit;
+  cursor: pointer;
+}
+.busca-no-mapa .busca-etiquetas {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin-right: -24px;
+  padding-right: 24px;
+  scrollbar-width: none;
+}
+.busca-no-mapa .busca-etiqueta,
+.busca-no-mapa .busca-limpar {
+  flex: none;
+}
+.busca-no-mapa .busca-contagem {
+  padding-bottom: 4px;
+}
+.cartao-ponto-flutuante .cartao-resultado-ver {
+  background: none;
+}
+@media (max-width: 767px) {
+  .busca-pagina:has(.busca-no-mapa) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  .busca-celular:has(.busca-no-mapa),
+  .busca-no-mapa .busca-resultados {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .busca-celular .busca-no-mapa.busca-principal {
+    flex: 1 1 0;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .busca-no-mapa .busca-etiquetas {
+    margin-top: 16px;
+  }
+  .mapa-resultado {
+    flex: 1 1 0;
+    min-height: 320px;
+    height: auto;
+    margin: 0 -24px;
+    border-width: 1px 0 0;
+  }
+}

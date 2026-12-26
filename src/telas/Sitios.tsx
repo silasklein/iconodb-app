@@ -79,7 +79,7 @@ type Entradas = Entrada<SitioDaLista>[]
 
 /** Os nomes das regiões marcadas, na ordem das etiquetas do filtro (não na ordem dos toques). */
 const nomesDasRegioesAtivas = (ativas: ReadonlySet<string>): string =>
-  [...REGIOES.map((r) => r.id), CHAVE_SEM_COORDENADA, CHAVE_FORA].filter((id) => ativas.has(id)).map(nomeDaRegiao).join(', ')
+  [...REGIOES.map((r) => r.id), CHAVE_FORA, CHAVE_SEM_COORDENADA].filter((id) => ativas.has(id)).map(nomeDaRegiao).join(', ')
 
 /** E-5: a região no fim da linha sai da coordenada (a mesma do filtro); sem coordenada ou fora das regiões, nada. */
 const regiaoDaLinha = (regiaoGeo: string): string | null => (regiaoGeo === CHAVE_SEM_COORDENADA || regiaoGeo === CHAVE_FORA ? null : nomeDaRegiao(regiaoGeo))

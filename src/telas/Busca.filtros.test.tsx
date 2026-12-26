@@ -12,7 +12,8 @@ import { buscasGuardadas, excluirBusca } from '../busca/guardadas'
 import { instalarMatchMedia } from '../test/larguraDeTela'
 import { irPara, renderizarRota, usarFoldDoPacoteSintetico } from '../test/renderizarRota'
 import { esquecerSanfonas } from '../ui/sanfonas'
-import { estadoAtual } from '../usuario/estado'
+import { estadoAtual, receberEventos } from '../usuario/estado'
+import { A, ev, T0 } from '../../tests/suporte/eventosDeTeste'
 import { lerAno } from './FiltrosDaBusca'
 
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
@@ -174,6 +175,59 @@ describe('as buscas guardadas', () => {
     await userEvent.click(await botao('Guardar'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Escreva um nome')
     expect(buscasGuardadas(estadoAtual())).toEqual([])
+  })
+})
+
+describe('as listas com setas e o mapa (26/12/2026)', () => {
+  it('a região traz os sítios atrás da seta; marcá-la vale por todos, e a etiqueta diz «Região»', async () => {
+    renderizarRota('/busca?q=&filtrar=sitio')
+    const regiao = await screen.findByRole('checkbox', { name: /^Levante Sul/ })
+    expect(screen.queryByRole('checkbox', { name: /^Tell Probe Teste/ })).toBeNull()
+    const seta = screen.getByRole('button', { name: /^Levante Sul: / })
+    expect(seta).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(seta)
+    await userEvent.click(await screen.findByRole('checkbox', { name: /^Tell Probe Teste/ }))
+    expect(endereco()).toBe('/busca?q=&sitio=TESTE-2&filtrar=sitio')
+    expect(regiao).toBePartiallyChecked()
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Levante Sul/ }))
+    expect(endereco()).toBe('/busca?q=&sitio=levante-sul&filtrar=sitio')
+    await userEvent.click(await botao(/^Ver \d+ objetos$/))
+    expect(await botao('Tirar o filtro Região: Levante Sul')).toBeInTheDocument()
+  })
+
+  it('o resultado no mapa: um ponto por lugar; o cartão dele abre a lista do lugar; os de fora do mapa também têm lista', async () => {
+    renderizarRota('/busca?q=&periodo=CA&vista=mapa')
+    expect(await botao('Ver a lista')).toHaveAttribute('aria-pressed', 'true')
+    const pontos = () => [...document.querySelectorAll<HTMLElement>('.mapa-resultado [data-ponto]')]
+    await waitFor(() => expect(pontos().length).toBeGreaterThan(0))
+    const total = Number((await screen.findByRole('heading', { name: /^\d+ objetos$/ })).textContent!.match(/\d+/)![0])
+    const conta = document.querySelector('.mapa-resultado-conta')!.textContent!
+    const [noMapa] = conta.match(/\d+/)!.map(Number)
+    const fora = Number(/(\d+) fora do mapa/.exec(conta)?.[1] ?? 0)
+    expect(noMapa! + fora).toBe(total)
+    // o cartão de um ponto: só os objetos desta busca, e a lista deles
+    await userEvent.click(pontos()[0]!)
+    const cartao = await screen.findByRole('dialog', { name: /^Lugar selecionado/ })
+    const n = within(cartao).getAllByRole('link', { name: /^Abrir / }).length
+    expect(within(cartao).getByRole('button', { name: n === 1 ? 'Ver este objeto' : `Ver estes ${n} objetos` })).toBeInTheDocument()
+    await userEvent.click(await botao('Ver a lista'))
+    expect(endereco()).toBe('/busca?q=&periodo=CA')
+    await userEvent.click(await botao('Ver no mapa'))
+    expect(endereco()).toBe('/busca?q=&periodo=CA&vista=mapa')
+  })
+
+  it('«fora do mapa» leva à lista só dos que faltam no mapa, com ou sem um sítio já escolhido', async () => {
+    // TESTE-1 posto em Roma: tem coordenada, mas a oeste do mapa desenhado
+    await receberEventos([ev({ ap: A, seq: 1, ms: T0, tipo: 'sitio', reg: 'TESTE-1', op: 'alterar', campos: { lat: 41.9, lon: 12.5 } })])
+    for (const [filtro, quantos] of [['&periodo=PE&periodo=CA', 7], ['&sitio=~sem&sitio=levante-sul', 5], ['&sitio=fora', 3]] as const) {
+      const { unmount } = renderizarRota(`/busca?q=${filtro}&vista=mapa`)
+      const b = await botao(/^\d+ fora do mapa$/)
+      expect(b).toHaveTextContent(new RegExp(`^${quantos} `))
+      await userEvent.click(b)
+      expect(await screen.findByRole('heading', { name: `${quantos} objetos` })).toBeInTheDocument()
+      expect(endereco()).not.toContain('vista=mapa')
+      unmount()
+    }
   })
 })
 

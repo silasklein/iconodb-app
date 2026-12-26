@@ -62,7 +62,7 @@ export const GRUPOS: readonly { id: GrupoDeFiltros; rotulo: string; icone: IconN
   { id: 'motivos', rotulo: 'Motivos', icone: 'glossario', chaves: ['motivo', 'semMotivo'] },
   { id: 'objeto', rotulo: 'Objeto', icone: 'classe', chaves: ['classe'] },
   { id: 'periodo', rotulo: 'Período', icone: 'periodos', chaves: ['periodo', 'anos'] },
-  { id: 'sitio', rotulo: 'Sítio', icone: 'sitios', chaves: ['sitio', 'certeza'] },
+  { id: 'sitio', rotulo: 'Região e sítio', icone: 'sitios', chaves: ['sitio', 'certeza'] },
   { id: 'livro', rotulo: 'Livro', icone: 'livro', chaves: ['publicacao'] },
   { id: 'material', rotulo: 'Material', icone: 'material', chaves: ['material'] },
   { id: 'inscricao', rotulo: 'Inscrição', icone: 'inscricao', chaves: ['inscricao', 'papel', 'elemento'] },

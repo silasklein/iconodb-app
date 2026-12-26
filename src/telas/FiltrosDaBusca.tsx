@@ -2,8 +2,9 @@
  * Os filtros da busca (busca avançada, aprovada em 25/12/2026, 23:58): dez grupos, cada um com o seu ícone. No celular, uma lista com
  * o que está escolhido em cada um, e o grupo abre numa tela; no computador, a coluna da esquerda, em que cada grupo abre e fecha.
  */
-import { useEffect, useId, useMemo, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { Faceta, OpcaoDeFaceta, ResultadoDaBusca } from '../busca/consulta'
+import { alternarNaArvore } from '../busca/arvores'
 import { alternarFiltro, escreverAnos, GRUPOS, lerAnos, textoDosAnos, type ChaveDeFiltro, type Filtros, type GrupoDeFiltros } from '../busca/filtros'
 import { CampoDeFiltro } from '../ui/CampoDeFiltro'
 import { Icon, type IconName } from '../ui/Icon'
@@ -35,7 +36,7 @@ export function porExtenso(filtros: Filtros, resultado: ResultadoDaBusca | null,
   )
 }
 
-const PLURAL: Partial<Record<GrupoDeFiltros, string>> = { objeto: 'tipos', periodo: 'períodos', sitio: 'sítios', livro: 'livros', material: 'materiais', biblia: 'livros' }
+const PLURAL: Partial<Record<GrupoDeFiltros, string>> = { objeto: 'tipos', periodo: 'períodos', sitio: 'lugares', livro: 'livros', material: 'materiais', biblia: 'livros' }
 
 /** O que está escolhido num grupo: «deusa + leão», «Bronze Tardio, Ferro I», «3 períodos». */
 export function escolhidoNo(grupo: GrupoDeFiltros, filtros: Filtros, resultado: ResultadoDaBusca | null): string {
@@ -127,24 +128,55 @@ export function OpcoesDoGrupo({ grupo, resultado, filtros, aoMudar, naColuna = f
   const g = GRUPOS.find((x) => x.id === grupo)!
   if (grupo === 'motivos') return <EscolhaDeMotivos resultado={resultado} filtros={filtros} aoMudar={aoMudar} naColuna={naColuna} />
   if (!resultado) return <p className="filtros-espera">Abrindo os livros…</p>
-  const facetas = resultado.facetas.filter((f) => g.chaves.includes(f.chave))
+  // a caixa marca-se logo ao toque; as contagens vêm com o resultado novo
+  const facetas = resultado.facetas.filter((f) => g.chaves.includes(f.chave)).map((f) => ({ ...f, opcoes: f.opcoes.map((o) => ({ ...o, ativa: filtros[f.chave]?.includes(o.valor) ?? false })) }))
+  // a primeira lista é a do grupo, sem nome; as outras têm o nome delas e, se tudo junto não cabe na tela, ficam atrás de uma seta
+  const cabe = facetas.reduce((n, f) => n + f.opcoes.length, 0) <= CABEM_NA_TELA
   return (
     <>
       {!temOpcoes(resultado, g) && <p className="filtros-espera">{NADA_AQUI}</p>}
-      {facetas.map((f, i) => (
-        <ListaDeOpcoes
-          key={f.chave}
-          faceta={f}
-          // o nome da lista só quando não é o do grupo
-          titulo={i > 0 || f.rotulo !== g.rotulo ? f.rotulo : null}
-          visiveis={naColuna ? 8 : 20}
-          aoAlternar={(valor) => aoMudar(alternarFiltro(filtros, f.chave, valor))}
-        />
-      ))}
+      {facetas.map((f) => {
+        const daLista = f.chave === g.chaves[0] && f.chave !== 'nivel'
+        const lista = (
+          <ListaDeOpcoes
+            faceta={f}
+            titulo={!daLista && cabe ? f.rotulo : null}
+            visiveis={naColuna ? 8 : 20}
+            aoAlternar={(valor) => aoMudar(f.opcoes.some((o) => o.pai) ? alternarNaArvore(filtros, f.chave, valor, (v) => f.opcoes.find((o) => o.valor === v)?.pai) : alternarFiltro(filtros, f.chave, valor))}
+          />
+        )
+        if (daLista || cabe) return <Fragment key={f.chave}>{lista}</Fragment>
+        return (
+          <SecaoDeOpcoes key={f.chave} faceta={f}>
+            {lista}
+          </SecaoDeOpcoes>
+        )
+      })}
       {grupo === 'periodo' && <CamposDeAnos valor={filtros.anos?.[0]} aoMudar={(anos) => aoMudar({ ...semAnos(filtros), ...(anos ? { anos: [anos] } : {}) })} />}
     </>
   )
 }
+/** Até aqui, duas listas de um grupo ficam abertas uma debaixo da outra («Leitura»). */
+const CABEM_NA_TELA = 9
+
+/** Uma lista de dentro do grupo atrás de uma seta, como as facetas dos motivos; fechada, diz o que está escolhido nela. */
+function SecaoDeOpcoes({ faceta: f, children }: { faceta: Faceta; children: ReactNode }) {
+  const escolhidas = f.opcoes.filter((o) => o.ativa).map((o) => o.rotulo)
+  const [aberta, alternar] = useSanfona(`busca:lista:${f.chave}`, escolhidas.length > 0)
+  const corpo = useId()
+  return (
+    <section className="filtros-secao" aria-label={f.rotulo}>
+      <button type="button" className="filtros-secao-topo" aria-expanded={aberta} aria-controls={corpo} onClick={alternar}>
+        <span>{f.rotulo}</span> <span className="filtros-escolhido">{aberta ? '' : escolhidas.length > 2 ? `${escolhidas.length} escolhidos` : escolhidas.join(', ')}</span>
+        <Icon name={aberta ? 'recolher' : 'expandir'} size={18} />
+      </button>
+      <div id={corpo} hidden={!aberta}>
+        {aberta && children}
+      </div>
+    </section>
+  )
+}
+
 /** O ícone da segunda lista de um grupo. */
 const ICONE_DA_LISTA: Partial<Record<Faceta['chave'], IconName>> = { certeza: 'sitioIncerto', elemento: 'teoforico', modalidade: 'modalidade' }
 const semAnos = ({ anos: _, ...resto }: Filtros): Filtros => resto
@@ -161,6 +193,29 @@ function ListaDeOpcoes({ faceta: f, titulo, visiveis, aoAlternar }: { faceta: Fa
     const p = semMarcas(procura.trim())
     return p === '' ? f.opcoes : f.opcoes.filter((o) => semMarcas(o.rotulo).includes(p))
   }, [f.opcoes, procura])
+  const porPai = useMemo(() => {
+    const m = new Map<string, OpcaoDeFaceta[]>()
+    for (const o of f.opcoes) if (o.pai) (m.get(o.pai) ?? m.set(o.pai, []).get(o.pai)!).push(o)
+    return m
+  }, [f.opcoes])
+  // com níveis: o de cima com uma seta, e os de dentro atrás dela; ao procurar, uma lista só, com o nome do de cima ao lado
+  if (porPai.size > 0 && procura.trim() === '')
+    return (
+      <fieldset className="filtros-opcoes">
+        <legend className={titulo ? 'filtros-subtitulo' : 'so-leitor'}>{titulo ?? f.rotulo}</legend>
+        {comprida && <CampoDeFiltro rotulo={`Procurar em ${f.rotulo}`} placeholder={f.chave === 'sitio' ? 'procurar um sítio…' : 'procurar na lista…'} valor={procura} aoMudar={setProcura} />}
+        {f.opcoes
+          .filter((o) => !o.pai)
+          .map((o) =>
+            porPai.has(o.valor) ? (
+              <GrupoDaArvore key={o.valor} chave={f.chave} opcao={o} dentro={porPai.get(o.valor)!} visiveis={visiveis} aoAlternar={aoAlternar} />
+            ) : (
+              <Opcao key={o.valor} opcao={o} aoAlternar={() => aoAlternar(o.valor)} recuo />
+            ),
+          )}
+      </fieldset>
+    )
+  const nomeDoPai = new Map(f.opcoes.map((o) => [o.valor, o.rotulo] as const))
   // «Mais 1» ocuparia o lugar da própria opção
   const limite = todas ? 400 : achadas.length <= visiveis + 3 ? achadas.length : visiveis
   const mostradas = achadas.filter((o, i) => i < limite || o.ativa)
@@ -173,7 +228,7 @@ function ListaDeOpcoes({ faceta: f, titulo, visiveis, aoAlternar }: { faceta: Fa
       </legend>
       {comprida && <CampoDeFiltro rotulo={`Procurar em ${f.rotulo}`} placeholder="procurar na lista…" valor={procura} aoMudar={setProcura} />}
       {mostradas.map((o) => (
-        <Opcao key={o.valor} opcao={o} aoAlternar={() => aoAlternar(o.valor)} />
+        <Opcao key={o.valor} opcao={o} aoAlternar={() => aoAlternar(o.valor)} em={o.pai ? nomeDoPai.get(o.pai) : undefined} />
       ))}
       {achadas.length === 0 && <p className="filtros-espera">Nada com esse nome.</p>}
       {(escondidas > 0 || todas) && (
@@ -185,11 +240,49 @@ function ListaDeOpcoes({ faceta: f, titulo, visiveis, aoAlternar }: { faceta: Fa
   )
 }
 
-function Opcao({ opcao: o, aoAlternar }: { opcao: OpcaoDeFaceta; aoAlternar: () => void }) {
+/** Uma opção com outras dentro: a caixa vale por todas; a seta mostra-as. */
+function GrupoDaArvore({ chave, opcao: o, dentro, visiveis, aoAlternar }: { chave: string; opcao: OpcaoDeFaceta; dentro: OpcaoDeFaceta[]; visiveis: number; aoAlternar: (valor: string) => void }) {
+  const escolhidas = dentro.filter((d) => d.ativa).length
+  const [aberta, alternar] = useSanfona(`busca:${chave}:${o.valor}`, escolhidas > 0)
+  const [todas, setTodas] = useState(false)
+  const corpo = useId()
+  const limite = todas ? 400 : dentro.length <= visiveis + 3 ? dentro.length : visiveis
+  const mostradas = dentro.filter((d, i) => i < limite || d.ativa)
   return (
-    <label className={`filtros-opcao${o.n === 0 && !o.ativa ? ' filtros-zero' : ''}`}>
-      <input type="checkbox" checked={o.ativa} onChange={aoAlternar} />
-      <span>{o.rotulo}</span>
+    <div className="filtros-arvore">
+      <div className="filtros-arvore-topo">
+        <Opcao opcao={o} aoAlternar={() => aoAlternar(o.valor)} parcial={!o.ativa && escolhidas > 0} />
+        <button type="button" className="filtros-arvore-seta" aria-expanded={aberta} aria-controls={corpo} aria-label={`${o.rotulo}: ${dentro.length}`} onClick={alternar}>
+          <Icon name={aberta ? 'recolher' : 'expandir'} size={18} />
+        </button>
+      </div>
+      <div id={corpo} className="filtros-arvore-dentro" hidden={!aberta}>
+        {aberta && mostradas.map((d) => <Opcao key={d.valor} opcao={d} aoAlternar={() => aoAlternar(d.valor)} />)}
+        {aberta && (dentro.length > mostradas.length || todas) && (
+          <button type="button" className="filtros-mais" aria-expanded={todas} onClick={() => setTodas((t) => !t)}>
+            {todas ? 'Mostrar menos' : `Mais ${(dentro.length - mostradas.length).toLocaleString('pt-BR')}`}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Opcao({ opcao: o, aoAlternar, parcial = false, em, recuo = false }: { opcao: OpcaoDeFaceta; aoAlternar: () => void; parcial?: boolean; em?: string; recuo?: boolean }) {
+  return (
+    <label className={`filtros-opcao${o.n === 0 && !o.ativa ? ' filtros-zero' : ''}${recuo ? ' filtros-opcao-recuo' : ''}`}>
+      <input
+        type="checkbox"
+        checked={o.ativa}
+        ref={(e) => {
+          if (e) e.indeterminate = parcial
+        }}
+        onChange={aoAlternar}
+      />
+      <span>
+        {o.rotulo}
+        {em && <span className="filtros-em"> {em}</span>}
+      </span>
       <span className="filtros-n">{o.n.toLocaleString('pt-BR')}</span>
     </label>
   )

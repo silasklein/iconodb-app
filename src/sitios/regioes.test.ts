@@ -3,12 +3,13 @@ import { CHAVE_SEM_COORDENADA, CHAVE_FORA, REGIOES, dentroDoPoligono, regiaoDe, 
 const ids = REGIOES.map((r) => r.id)
 
 describe('regiões dos sítios (decisão 36)', () => {
-  it('são as oito regiões da decisão, na ordem dos filtros', () => {
-    expect(REGIOES.map((r) => r.nome)).toEqual(['Levante Sul', 'Levante Norte', 'Transjordânia', 'Egito', 'Mesopotâmia', 'Anatólia', 'Chipre', 'Irã'])
+  it('são as oito regiões da decisão 36 e as duas de 26/12/2026, na ordem dos filtros', () => {
+    expect(REGIOES.map((r) => r.nome)).toEqual(['Levante Sul', 'Levante Norte', 'Transjordânia', 'Egito', 'Mesopotâmia', 'Anatólia', 'Chipre', 'Irã', 'Grécia e Egeu', 'Núbia'])
     expect(new Set(ids).size).toBe(ids.length)
     for (const r of REGIOES) {
       expect(r.poligono.length).toBeGreaterThanOrEqual(3)
       expect(r.rotulo.lon).toBeGreaterThan(20)
+      expect(regiaoDe(r.rotulo.lat, r.rotulo.lon) === r.id || r.rotulo.alinhar === 'fim', r.nome).toBe(true)
     }
   })
 
@@ -32,6 +33,16 @@ describe('regiões dos sítios (decisão 36)', () => {
     ['extremo sul do Sinai', 27.9, 34.3, 'egito'],
     ['planalto central da Anatólia', 40.0, 34.6, 'anatolia'],
     ['interior de Chipre', 35.1, 33.4, 'chipre'],
+    ['Peloponeso, no interior', 37.5, 22.2, 'grecia'],
+    ['Creta, no extremo leste', 35.15, 26.2, 'grecia'],
+    ['Samos, no meio da ilha', 37.75, 26.8, 'grecia'],
+    ['costa da Anatólia em frente de Samos', 37.75, 27.3, 'anatolia'],
+    ['costa da Trôade', 39.7, 26.2, 'anatolia'],
+    ['Rodes, no meio da ilha', 36.15, 27.95, 'grecia'],
+    ['Nilo, logo abaixo da primeira catarata', 24.2, 32.9, 'egito'],
+    ['Nilo, logo acima da primeira catarata', 23.8, 32.9, 'nubia'],
+    ['curva do Nilo, no Sudão', 18.9, 31.2, 'nubia'],
+    ['oásis do deserto ocidental', 24.6, 29.0, 'egito'],
   ])('%s cai em %s', (_nome, lat, lon, esperado) => {
     expect(regiaoDe(lat, lon)).toBe(esperado)
   })
@@ -43,9 +54,11 @@ describe('regiões dos sítios (decisão 36)', () => {
     expect(regiaoDe(undefined, undefined)).toBe(CHAVE_SEM_COORDENADA)
   })
 
-  it('uma coordenada fora de todos os polígonos não some: vai para «Fora das regiões»', () => {
+  it('uma coordenada fora de todos os polígonos não some: vai para «Outros lugares»', () => {
     expect(regiaoDe(0, 0)).toBe(CHAVE_FORA)
     expect(regiaoDe(-33.9, 151.2)).toBe(CHAVE_FORA)
+    expect(regiaoDe(41.9, 12.5)).toBe(CHAVE_FORA) // Itália
+    expect(regiaoDe(15.6, 45.1)).toBe(CHAVE_FORA) // sul da Arábia
   })
 
   describe('regra de borda: um ponto sobre uma borda comum cai em uma região só', () => {
@@ -87,14 +100,14 @@ describe('regiões dos sítios (decisão 36)', () => {
 
     it('nenhum ponto do interior cai em duas regiões (varredura de 0,05° sobre a extensão)', () => {
       let sobrepostos = 0
-      for (let lat = 21; lat <= 43; lat += 0.05) {
-        for (let lon = 23; lon <= 62; lon += 0.05) {
+      for (let lat = 14; lat <= 43; lat += 0.05) {
+        for (let lon = 18; lon <= 62; lon += 0.05) {
           // pontos fora das bordas (a malha de 0,05° quase nunca cai numa aresta): uma região só, ou nenhuma
           if (regioesQueContem(lat, lon).length > 1) sobrepostos++
         }
       }
       // só pode haver pontos sobre as bordas retas (meridianos e paralelos de vértices em múltiplos de 0,05)
-      expect(sobrepostos).toBeLessThan(60)
+      expect(sobrepostos).toBeLessThan(80)
     })
   })
 

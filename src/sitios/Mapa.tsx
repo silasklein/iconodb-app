@@ -14,7 +14,7 @@
  * «mapa» do catálogo de atalhos. Toque e mouse: arrastar (também começando num ponto), pinça, roda; um toque sem mover escolhe o
  * ponto MAIS PERTO dentro do raio (os alvos de pontos vizinhos se sobrepõem). Movimento reduzido: sem transições.
  */
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PointerDoReact } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PointerDoReact, type ReactNode, type Ref } from 'react'
 import { useAtalhos } from '../app/useAtalhos'
 import { Icon } from '../ui/Icon'
 import { CartaoDoPonto } from './CartaoDoPonto'
@@ -25,6 +25,7 @@ import {
   ajustarA,
   aproximar,
   caixaDosPontos,
+  cabeNoMapa,
   caminhoDasArestas,
   caminhoDoPoligono,
   caminhoDosAneis,
@@ -70,6 +71,8 @@ export interface MapaProps {
    * com o mapa montado (os Sítios). A leitura os liga só com o mapa à vista ou com o foco nele (src/leitura/MapaDaLegenda.tsx).
    */
   atalhosAtivos?: boolean
+  /** O cartão do ponto escolhido, quando não é o dos Sítios (o mapa do resultado da busca). */
+  cartao?: (p: { ref: Ref<HTMLDivElement>; ponto: PontoDoMapa; computador: boolean; aoFechar: () => void }) => ReactNode
 }
 
 const CAMINHOS = {
@@ -127,7 +130,7 @@ function larguraDoTexto(texto: string, fonte: string, porLetra: number): number 
   return largura
 }
 
-export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDestacar, foco, regioesAtivas, aoAlternarRegiao, computador, assinatura, atalhosAtivos = true }: MapaProps) {
+export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDestacar, foco, regioesAtivas, aoAlternarRegiao, computador, assinatura, atalhosAtivos = true, cartao }: MapaProps) {
   const idDoClip = useId()
   const idDaDescricao = useId()
   const raizRef = useRef<HTMLDivElement>(null)
@@ -798,7 +801,7 @@ export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDe
               <path className="mapa-costa" d={CAMINHOS.costa} />
             </g>
             {caixas.length > 0 &&
-              pontos.map((p) => {
+              pontos.filter((p) => cabeNoMapa(p.lat, p.lon)).map((p) => {
                 const b = projetar(p.lat, p.lon)
                 return <circle key={p.chave} className="mapa-mini-ponto" cx={mox + b.x * ESCALA_DA_MINI} cy={moy + b.y * ESCALA_DA_MINI} r={1.6} />
               })}
@@ -813,17 +816,16 @@ export default function Mapa({ pontos, selecionada, aoSelecionar, destaque, aoDe
         </div>
       )}
 
-      {pontoSelecionado && (
-        <CartaoDoPonto
-          ref={cartaoRef}
-          ponto={pontoSelecionado}
-          computador={computador}
-          aoFechar={() => {
+      {pontoSelecionado &&
+        (cartao ?? ((p) => <CartaoDoPonto {...p} />))({
+          ref: cartaoRef,
+          ponto: pontoSelecionado,
+          computador,
+          aoFechar: () => {
             devolverFoco.current = pontoSelecionado.chave
             aoSelecionar(null)
-          }}
-        />
-      )}
+          },
+        })}
     </div>
   )
 }
