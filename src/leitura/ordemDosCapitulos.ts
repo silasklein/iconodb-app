@@ -99,6 +99,12 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
     const onde = /^\d/.test(secao) ? `§ ${secao}` : (NOME_DA_SECAO[secao] ?? (peca && NOME_DA_PECA[peca[1]!] ? `${NOME_DA_PECA[peca[1]!]} ${peca[2]}` : pagina ? `p. ${pagina}` : ''))
     return [ano, onde].filter(Boolean).join(' · ')
   }
+  // o catálogo em que cada entrada é uma seção (Leith 1997): a peça («1997-B.1.WD7» → «WD 7», «1997-G.GRA» → «GR-A», «1997-D.WDI.3.22B»
+  // → «WD I.3.22B»), e a parte dela com título próprio (o excurso), também com a página; os grupos com a letra do livro («§ B.2»), e as
+  // seções da introdução, que ele não numera, pela página ou, no prefácio, pelo título
+  const entrada = /^\d{4}[a-z]?-(?:[A-Z]\.)?(?:\d+\.)?(WD|GR)(I\.\d\.)?(\d*[A-Z]?)(\.\d+)?$/.exec(localizador)
+  if (entrada) return [`${entrada[1]}${entrada[1] === 'GR' ? '-' : '\u00a0'}${entrada[2] ?? ''}${entrada[3]}`, entrada[4] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
+  if (/^\d{4}[a-z]?-(?:0\.\d+|A(?:\.\d+)*|[B-Z]\.\d+\.0|PL)$/.test(localizador) && caminho.length > 0) return pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
   // a obra de um autor, com o ano dela na frente e as seções como ela as numera («1999-2.1» → «§ 2.1»); a lista das figuras, pela página
   const doAutor = /^\d{4}[a-z]?-(?:(\d[\d.]*)|F)$/.exec(localizador)
   if (doAutor && caminho.length > 0) return doAutor[1] ? `§ ${doAutor[1]}` : pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!

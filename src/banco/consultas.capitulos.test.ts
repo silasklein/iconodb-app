@@ -15,7 +15,8 @@ import { RAIZ_DO_PACOTE_11 } from '../../tests/suporte/fonteDeTeste'
 import { SCHEMA_ESPERADO, SCHEMAS_ACEITOS, validarManifesto } from '../pacote/manifesto'
 import { abrirBanco, executar, publicacoesAbertas, usarMotor } from './cliente'
 import { item, livrosEmCapitulos, paragrafo, trechosDaFonte } from './consultas'
-import { citaAForma, fraseQueCitaAPeca } from './paragrafos'
+import { semORotulo } from '../leitura/rotulos'
+import { citaAForma, fraseDaCitacao, fraseQueCitaAPeca } from './paragrafos'
 import { obrasDeLeitura, ordemDaLeitura, passoDaLeitura, passoDoGrupo, passoDoItem, rotaDaEntrada, rotaDoTrecho, secaoDaObra, secoesQueCitam, tituloDaPosicao } from './leitura'
 import { tituloDaSecao } from '../leitura/ordemDosCapitulos'
 
@@ -29,6 +30,31 @@ describe('o manifesto do schema 12', () => {
     expect(validarManifesto(manifesto(12)).schema).toBe(12)
     for (const v of [5, 6, 7, 8, 9, 10, 11, 13]) expect(SCHEMAS_ACEITOS).toContain(v)
     expect(() => validarManifesto(manifesto(14))).toThrow(/outra versão/)
+  })
+})
+
+describe('o catálogo em que cada entrada é uma seção (26/12/2026)', () => {
+  it.each([
+    ['1997-B.1.WD7', ['B. Mustergruppe', '1. Musterreihe', 'WD 7. Musterfigur'], 39, 'WD\u00a07'],
+    ['1997-G.GRA', ['G. Mustergruppe', 'Gold Ring A. Muster'], 179, 'GR-A'],
+    ['1997-D.WDI.3.22B', ['D. Mustergruppe', 'WD I.3.22B. Muster'], 124, 'WD\u00a0I.3.22B'],
+    ['1997-D.WD27.1', ['D. Mustergruppe', 'WD 27. Muster', 'Excursus: Muster'], 122, 'WD\u00a027 · p. 122'],
+    ['1997-A.21', ['Introduction', 'Musterbilder'], 28, 'p. 28'],
+    ['1997-B.2.0', ['B. Mustergruppe', '2. Musterreihe', 'Introductory Remarks'], 71, 'p. 71'],
+    ['1997-0.1', ['Foreword'], null, 'Foreword'],
+    ['1999-2.1', ['2.1 Muster'], 140, '§ 2.1'],
+  ] as const)('%s → %s', (localizador, caminho, pagina, titulo) => {
+    expect(tituloDaSecao(localizador, caminho, 'en', pagina)).toBe(titulo)
+  })
+  it('o título embaixo do número não o repete', () => {
+    expect(semORotulo('WD 7. Musterfigur', 'WD\u00a07')).toBe('Musterfigur')
+    expect(semORotulo('WD 17, WD 36. Musterfigur', 'WD\u00a017')).toBe('WD 17, WD 36. Musterfigur')
+    expect(semORotulo('2.1 Muster', '§ 2.1')).toBe('2.1 Muster')
+  })
+  it('a frase que cita a peça é a do lugar marcado, e não a primeira em que o número aparece', () => {
+    const t = 'WD 52 é de um escaraboide. A outra (pl XXIII.1,2) tem um grifo.'
+    expect(fraseDaCitacao(t, [{ antes: 'A outra (pl XXIII.1,', trecho: '2' }])).toBe('A outra (pl XXIII.1,2) tem um grifo.')
+    expect(fraseDaCitacao(t, [{ antes: 'nada ', trecho: '2' }])).toBeNull()
   })
 })
 
