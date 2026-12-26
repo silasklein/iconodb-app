@@ -76,7 +76,8 @@ const RESULTADO_VELHO_MS = 250
  * Trocar um filtro ou o escopo deixa o resultado na tela, esmaecido, até o novo chegar. Com outra consulta escrita, o antigo só fica um
  * instante: ele responde a outra pergunta (plano 7, 24/12/2026).
  */
-function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
+/** `digitando`: há uma palavra a caminho no campo; a busca sem palavra (todos os objetos, uns segundos no iPhone) não passa à frente dela. */
+function useBusca(q: string, escopo: Escopo, filtros: Filtros, digitando: boolean): Estado {
   const [estado, setEstado] = useState<Estado>({ fase: 'buscando' })
   /** A consulta a que o resultado na tela responde. */
   const qDoResultado = useRef<string | null>(null)
@@ -85,7 +86,10 @@ function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
   const chave = JSON.stringify([q, escopo, filtros, tentativa])
   // A camada do usuário (notas, objetos SKC…) está na busca: uma gravação ou uma sincronização refaz o resultado.
   const doUsuario = useEstado((e) => e)
+  const nada = q.trim() === '' && !temFiltros(filtros)
+  const espera = nada && digitando
   useEffect(() => {
+    if (espera) return
     let vivo = true
     setEstado((e) => (e.fase === 'ok' ? { ...e, ocupado: true } : { fase: 'buscando' }))
     const velho = qDoResultado.current !== q ? setTimeout(() => setEstado({ fase: 'buscando' }), RESULTADO_VELHO_MS) : undefined
@@ -100,7 +104,6 @@ function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
         (resultado) => chegou(resultado.curta ? { fase: 'curta' } : { fase: 'ok', resultado, ocupado: false }),
         (erro: unknown) => chegou({ fase: 'erro', erro, tentarDeNovo }),
       )
-    const nada = q.trim() === '' && !temFiltros(filtros)
     const pedido = nada ? setTimeout(pedir, ESPERA_SEM_NADA_MS) : void pedir()
     return () => {
       vivo = false
@@ -108,7 +111,7 @@ function useBusca(q: string, escopo: Escopo, filtros: Filtros): Estado {
       if (pedido !== undefined) clearTimeout(pedido)
     }
     // `chave` resume q, escopo, filtros e as tentativas ("Tentar de novo"); `doUsuario`, o estado do usuário
-  }, [chave, doUsuario])
+  }, [chave, doUsuario, espera])
   return estado
 }
 
@@ -185,7 +188,7 @@ export function Busca() {
   const [limite, setLimite] = useState(OBJETOS_POR_PAGINA)
   const { painel, abrirLista, abrirGrupo, verResultado, fecharGrupo } = usePainel(atual, computador)
 
-  const estadoCompleto = useBusca(q, escopo, filtros)
+  const estadoCompleto = useBusca(q, escopo, filtros, texto.trim() !== '')
   // nem palavra (um «"» ou um «*» sozinhos não são) nem filtro
   const semNada = !temFiltros(filtros) && (q.trim() === '' || (estadoCompleto.fase === 'ok' && estadoCompleto.resultado.semPalavra === true))
   // Os primeiros `limite` objetos do resultado em memória.
