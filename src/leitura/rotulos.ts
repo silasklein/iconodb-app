@@ -57,6 +57,9 @@ export const PUBLICACOES_SKC = 'KLEIN'
  */
 export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH']
 
+/** Os livros em que a linha «Tipo» da ficha traz, depois do tipo, o que o autor diz do objeto («Escaraboide, vidro azulado. Sem linha de borda; …»; 26/12/2026). */
+export const comObjetoNoTipo = (sigla: unknown): boolean => typeof sigla === 'string' && sigla !== 'KEEL' && LIVROS_DE_AUTOR.includes(sigla)
+
 /**
  * Os livros em que as figuras citadas vêm todas marcadas do pacote (`citacao_de_peca`): no Keel, o número em itálico, sem «Abb.», nas
  * três línguas; em Uehlinger, o número em negrito. O texto deles não é lido à procura de «fig. 4».

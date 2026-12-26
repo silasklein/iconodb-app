@@ -3,7 +3,7 @@
  * texto igual, quebrar a bibliografia do registro em linhas com os links e a obra, o rótulo do botão dos originais e as vistas.
  */
 import type { RegistroCssl } from './consultas'
-import { acervoSemCitacoes, cabeEm, frases, frasesRepetidas, linhasDaBibliografia, recortar, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, tipoDaCssl, vistaDaImagemCssl, vozesDaCssl } from './integracao'
+import { acervoSemCitacoes, cabeEm, dataCabeEm, frases, frasesRepetidas, linhasDaBibliografia, recortar, mesmoTexto, nomeDaVista, normalizar, rotuloDoOriginal, textoMostrado, tipoDaCssl, vistaDaImagemCssl, vozesDaCssl } from './integracao'
 
 function registro(campos: Partial<RegistroCssl> & Pick<RegistroCssl, 'uuid' | 'identificador'>): RegistroCssl {
   return {
@@ -142,6 +142,16 @@ describe('mesclar valores (pedidos do usuário, 29/11)', () => {
     expect(cabeEm('Wien, Testmuseum 7.', 'Viena, Testmuseum, 7.')).toBe(true)
     // a cidade diferente continua diferente
     expect(cabeEm('Berlin, Testmuseum 7.', 'Viena, Testmuseum, 7.')).toBe(false)
+  })
+})
+
+describe('mesclar datas: a marca diz de quem é cada uma (26/12/2026)', () => {
+  it('a data de um século não cabe na que vai de um século a outro; a mesma data, dita com mais palavras, cabe', () => {
+    expect(dataCabeEm('séc. 4 aEC', 'Período persa (final do séc. 6–final do séc. 4 aEC).')).toBe(false)
+    expect(dataCabeEm('Período persa (séc. 6–4 aEC)', 'Período persa (final do séc. 6–final do séc. 4 aEC).')).toBe(true)
+    expect(dataCabeEm('Período persa', 'Período persa (final do séc. 6–final do séc. 4 aEC).')).toBe(true)
+    expect(dataCabeEm('séc. 4 aEC', 'Período persa tardio (início do séc. 4–final do séc. 4 aEC)')).toBe(true)
+    expect(dataCabeEm('séc. 5 aEC', 'séc. 4 aEC')).toBe(false)
   })
 })
 
