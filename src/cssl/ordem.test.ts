@@ -27,6 +27,12 @@ describe('imagensComCssl', () => {
     const r = imagensComCssl([livro('IMG-1', 'traco', 1), livro('IMG-2', 'tons', 2)], [registro([cssl(1, 'desenho'), cssl(2, 'foto')])])
     expect(r.map((i) => [i.id, i.ordinal])).toEqual([['IMG-1', 1], ['IMG-2', 2], ['CSSL-U-1', 3], ['CSSL-U-2', 4]])
   })
+  it('o desenho pequeno de um livro digitalizado vem depois dos da CSSL; sem desenho dela, continua o primeiro', () => {
+    const u = livro('IMG-UEHLINGER-2099-001-1', 'traco', 1)
+    expect(imagensComCssl([u], [registro([cssl(1, 'desenho'), cssl(2, 'foto')])]).map((i) => [i.id, i.ordinal])).toEqual([['CSSL-U-1', 1], ['CSSL-U-2', 2], [u.id, 3]])
+    expect(imagensComCssl([livro('IMG-1', 'traco', 1), { ...u, ordinal: 2 }], [registro([cssl(1, 'desenho')])]).map((i) => i.id)).toEqual(['IMG-1', 'CSSL-U-1', u.id])
+    expect(imagensComCssl([u], [registro([cssl(1, 'foto')])]).map((i) => i.id)).toEqual([u.id, 'CSSL-U-1'])
+  })
   it('o livro só tem foto: o desenho da CSSL vem primeiro, depois o livro, depois as fotos da CSSL', () => {
     const r = imagensComCssl([livro('IMG-1', 'tons', 1)], [registro([cssl(1, 'desenho'), cssl(2, 'desenho'), cssl(3, 'foto')])])
     expect(r.map((i) => i.id)).toEqual(['CSSL-U-1', 'CSSL-U-2', 'IMG-1', 'CSSL-U-3'])

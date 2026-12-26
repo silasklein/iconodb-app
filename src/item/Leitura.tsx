@@ -106,7 +106,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
   return (
     <div className={continua ? 'leitura leitura-continua' : 'leitura'}>
       <div className={continua ? 'leitura-fonte so-leitor' : 'leitura-fonte'} data-testid="leitura-fonte">
-        <span className="leitura-sigla">{sigla}</span>
+        <span className={`leitura-sigla${sigla.length > 7 ? ' leitura-sigla-longa' : ''}`}>{sigla}</span>
         {resto && <span className="leitura-numero">{resto}</span>}
       </div>
       <div className="leitura-corpo">

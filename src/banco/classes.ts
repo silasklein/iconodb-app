@@ -11,6 +11,7 @@
  * 4. o marfim (pedido de 05/12/2026): classe de artefato própria (categoria difusa, de propósito). Automática só para o objeto
  *    de marfim sem nenhuma outra classe, pelo material no campo 5 ou 11 do livro («Elfenbein», «ivory»); nos outros, o
  *    usuário a escolhe na ficha.
+ * A moeda (26/12/2026: Uehlinger 1999 e Wyssmann 2019) tem classe própria, pelo código TOOL.COIN; o resto de TOOL fica em «Outros».
  * Sem nenhuma: «Sem classe» (as figuras do GGG sem ligação, a parte do IPIAO não examinada, os objetos SKC).
  *
  * Só funções puras: as consultas estão em `consultas.ts` (`classesDosObjetos`).
@@ -32,6 +33,7 @@ export type Classe =
   | 'pingente'
   | 'joia'
   | 'altar'
+  | 'moeda'
   | 'marfim'
   | 'outros'
   | 'sem'
@@ -53,6 +55,7 @@ export const CLASSES: readonly { codigo: Classe; rotulo: string; pai?: Classe }[
   { codigo: 'pingente', rotulo: 'Pingente' },
   { codigo: 'joia', rotulo: 'Joia' },
   { codigo: 'altar', rotulo: 'Altar e incensário' },
+  { codigo: 'moeda', rotulo: 'Moeda' },
   { codigo: 'marfim', rotulo: 'Marfim' },
   { codigo: 'outros', rotulo: 'Outros' },
   { codigo: 'sem', rotulo: 'Sem classe' },
@@ -81,6 +84,7 @@ export function cumpre(classe: Classe, marcadas: ReadonlySet<Classe>): boolean {
 export function classeDoCodigo(codigo: string): Classe {
   const [raiz] = codigo.split('.')
   if (codigo.startsWith('SEAL.CYL')) return 'selo-cilindrico'
+  if (codigo.startsWith('TOOL.COIN')) return 'moeda'
   switch (raiz) {
     case 'SSA':
       return 'selo-estampar'
@@ -166,6 +170,7 @@ export function classeDoTipoEmPortugues(tipo: string | null): Classe {
   if (/\b(pingente|amuleto)\b/.test(t)) return 'pingente'
   if (/\b(joia|anel|bracelete|colar)\b/.test(t)) return 'joia'
   if (/\b(altar|incensario)\b/.test(t)) return 'altar'
+  if (/\bmoeda\b/.test(t)) return 'moeda'
   if (/\bmarfim\b/.test(t)) return 'marfim'
   return 'sem'
 }

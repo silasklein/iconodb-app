@@ -276,6 +276,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
           doTexto: achado.reason === 'do_texto',
           trechoId: achado.reason === 'do_texto' ? s(achado.passage_id) : null,
           paragrafo: achado.reason === 'do_texto' ? numeroDoParagrafo(s(achado.trecho_locator)) : null,
+          ...(achado.reason === 'casa_da_moeda' ? { casaDaMoeda: true as const } : {}),
         }
       : null
   // o achado «do texto» do livro em capítulos: a seção ou a entrada de onde veio (Tarefa 25a da Nunn; `lugarDoAchado`)

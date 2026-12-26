@@ -1,0 +1,15 @@
+import { FIGURAS_MARCADAS, LIVROS_DE_AUTOR, marcaDoLivro, numeroNaTela } from './rotulos'
+
+/** Os nomes dos livros de um autor (o Keel, e os dos períodos persa e helenístico; 26/12/2026) e das publicações do usuário. */
+describe('a marca do livro na ficha', () => {
+  it('é a sigla; nas publicações do usuário, «SKC»; nos livros de um autor, o nome dele', () => {
+    expect(['GGG', 'IPIAO', 'KLEIN', 'KEEL', 'UEHLINGER'].map(marcaDoLivro)).toEqual(['GGG', 'IPIAO', 'SKC', 'Keel', 'Uehlinger'])
+  })
+  it('nenhum livro de autor aparece pela sigla em maiúsculas', () => {
+    for (const s of LIVROS_DE_AUTOR) expect(marcaDoLivro(s)).not.toBe(s)
+    expect(numeroNaTela('UEHLINGER-1284')).toBe('Uehlinger-1284')
+  })
+  it('as figuras citadas deles vêm marcadas do pacote', () => {
+    for (const s of LIVROS_DE_AUTOR) expect(FIGURAS_MARCADAS.has(s)).toBe(true)
+  })
+})

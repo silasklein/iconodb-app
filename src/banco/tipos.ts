@@ -159,6 +159,8 @@ export interface SitioDoItem {
   paragrafo: number | null
   /** No livro em capítulos, o lugar do livro de onde o achado «do texto» veio (`LugarDoAchado`); ausente nos outros. */
   noCapitulo?: LugarDoAchado
+  /** A moeda (26/12/2026): o lugar é o da casa da moeda, e não o do achado (`assertion.reason = 'casa_da_moeda'`). */
+  casaDaMoeda?: true
   /** O achado «do texto» é de um livro em capítulos (sem §§; Tarefa 25b da Nunn): o tirado do crédito fala do texto do capítulo. */
   emCapitulos?: true
 }
