@@ -116,8 +116,15 @@ test('as Abbildungen (Tarefa 25b): fora das peças, no bloco «Abbildungen» do 
   expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(titulo!.x)
   await semRolagemHorizontal(page, 'o capítulo 2')
 
-  // a seção A só tem a Abb.: sem a grade vazia das peças
+  // tocar na seção abre logo o texto dela, com a Abb. (26/12/2026); voltar traz o capítulo
   await page.getByRole('link', { name: 'A. A fabricação-modelo, 0 peças' }).click()
+  await expect(page).toHaveURL(/#\/ler\/TESTEN\/trecho\//)
+  await expect(page.locator('main')).toContainText('Molde-modelo de uma terracota')
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1, name: '2. As terracotas-modelo' })).toBeVisible()
+
+  // a página da seção A (de um link de fora) só tem a Abb.: sem a grade vazia das peças
+  await page.goto('#/grupo/GR-TESTEN-01-01')
   await expect(page.locator('section.abbildungen-do-grupo').getByRole('link', { name: /TESTEN Abb\. 1/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Peças da seção' })).toHaveCount(0)
   await semRolagemHorizontal(page, 'a seção A')

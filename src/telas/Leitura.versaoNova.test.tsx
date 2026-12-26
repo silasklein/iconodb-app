@@ -122,8 +122,9 @@ it('a seção com seções dentro tem a página dela: as páginas, as seções e
   const g = await grupo(SECAO)
   expect(g?.texto).toEqual({ paginas: { de: 46, ate: 49 }, citadas: 2 })
   expect(g?.subcolecoes.map((s) => [s.id, s.objetos])).toEqual([[DENTRO, 2]])
-  // os livros de dois níveis ficam como estavam
-  expect((await grupo('GR-TESTEN-02-01'))?.texto).toBeUndefined()
+  // nos livros de dois níveis, a seção com peças fica como estava; a sem peça mostra o começo do texto (26/12/2026)
+  const deDois = await grupo('GR-TESTEN-02')
+  for (const x of deDois!.subcolecoes) expect([x.id, (await grupo(x.id))?.texto !== undefined]).toEqual([x.id, x.objetos === 0])
   const resumo = await resumoDosCapitulos('TESTEN')
   expect(resumo.get(SECAO)).toMatchObject({ figuras: 2, paginas: { de: 46, ate: 49 } })
   abrir(`/grupo/${SECAO}`)

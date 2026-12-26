@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
-import { resumoDosCapitulos, type ResumoNoCapitulo } from '../banco/leitura'
+import { resumoDosCapitulos, secoesDeTexto, type ResumoNoCapitulo } from '../banco/leitura'
 import type { AbbildungDoGrupo, GrupoDetalhe, SubcolecaoResumo } from '../banco/tipos'
 import { FIGURAS_MARCADAS, rotuloDoLivro } from '../leitura/rotulos'
 import { Icon } from '../ui/Icon'
@@ -100,6 +100,20 @@ export function useResumoDosCapitulos(sigla: string): ReadonlyMap<string, Resumo
   return carga.fase === 'ok' ? carga.dados : VAZIO
 }
 const VAZIO: ReadonlyMap<string, ResumoNoCapitulo> = new Map()
+
+/**
+ * Para onde leva a linha de uma seção: a de texto abre logo o texto (relato do usuário, 26/12/2026); as outras (o capítulo com seções, o
+ * bloco do catálogo), a página delas. A seção sem peça já traz a rota (`s.leitura`); a que lê peças no texto, quando a ordem do livro chega.
+ * A de texto vai sem a marca «veio do capítulo»: a leitura volta pelo histórico.
+ */
+export function useLinhaDaSecao(sigla: string): (s: SubcolecaoResumo, pagina: string, estado?: unknown) => { to: string; state?: unknown } {
+  const carga = useCarregar(() => secoesDeTexto(sigla), sigla)
+  const textos = carga.fase === 'ok' ? carga.dados : null
+  return (s, pagina, estado) => {
+    const texto = s.leitura ?? textos?.get(s.id)
+    return texto ? { to: texto } : { to: pagina, state: estado }
+  }
+}
 
 /**
  * «Ler o capítulo pp. 82–124, em sequência» (o link de texto do capítulo) ou «Ler a seção», «Ler o bloco» (o botão contornado):

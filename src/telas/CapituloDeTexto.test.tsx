@@ -60,12 +60,12 @@ describe('o capítulo de texto', () => {
     expect(todos.filter((g) => g.objetos > 0).every((g) => g.texto === undefined)).toBe(true)
   })
 
-  it('a página dele: o número romano no título, as páginas, as seções e as peças citadas; nada de «0 objetos»', async () => {
+  it('a página dele: o número romano no título, as páginas, as seções (que abrem logo o texto) e as peças citadas; nada de «0 objetos»', async () => {
     abrir(CAPITULO)
     expect(await screen.findByRole('heading', { level: 1, name: 'V. Referências de prova' })).toBeInTheDocument()
     expect(screen.getByText(/^pp\. \d+–\d+ · 1 seção · \d+ peças? citadas?$/)).toBeInTheDocument()
     const secoes = screen.getByRole('region', { name: 'Seções do capítulo' })
-    expect(within(secoes).getByRole('link', { name: '1. Bichos de prova' })).toHaveAttribute('href', `/grupo/${SECAO}`)
+    expect(within(secoes).getByRole('link', { name: '1. Bichos de prova' })).toHaveAttribute('href', expect.stringMatching(/^\/ler\/TESTE\/trecho\//))
     expect(screen.getByRole('region', { name: 'Peças citadas' })).toBeInTheDocument()
     expect(screen.queryByText('0 objetos')).toBeNull()
     expect(await screen.findByRole('link', { name: 'Ler o capítulo' })).toBeInTheDocument()

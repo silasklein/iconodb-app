@@ -462,6 +462,8 @@ export interface SubcolecaoResumo {
   paragrafos: IntervaloDeParagrafos | null
   /** A seção de um capítulo de texto (o IPIAO). */
   texto?: CapituloDeTexto
+  /** A seção só de texto, sem peça: a rota do texto dela (a que é só um título, a do texto da seguinte). */
+  leitura?: string
 }
 
 export interface TextoDaIntroducao {

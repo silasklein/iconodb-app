@@ -7,6 +7,7 @@
  * (`livrosEmParagrafos`) e não é tradução (`publication.translation_of`). Os trechos do volume são os de locator `<vol>.S.<p>`
  * e kind `running_text`, `period_overview` ou `caption`; as entradas, as do catálogo do volume.
  */
+import { rotaDaEntrada, rotaDoTrecho } from './rotasDaLeitura'
 import { ehListaDeLiteratura, type ObraDaLista } from '../leitura/listaDeLiteratura'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from './cliente'
 import { linguaDaObra } from './linguas'
@@ -74,8 +75,7 @@ const ids = (lista: readonly string[]) => JSON.stringify(lista)
 const EM_IDS = '(SELECT value FROM json_each($ids))'
 const cmpTexto = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-export const rotaDoTrecho = (sigla: string, id: string) => `/ler/${encodeURIComponent(sigla)}/trecho/${encodeURIComponent(id)}`
-export const rotaDaEntrada = (sigla: string, chave: string) => `/ler/${encodeURIComponent(sigla)}/entrada/${encodeURIComponent(chave)}`
+export { rotaDaEntrada, rotaDoTrecho }
 
 /** A rota da peça na leitura: o passo dela ou, na peça lida no texto corrido, o trecho que a lê. */
 const rotaDaPeca = (ordem: OrdemDaObra, itemId: string, i: number) => {
@@ -152,9 +152,11 @@ interface OrdemDaObra {
 
 let obrasGuardadas: { motor: number; pedido: Promise<PublicacaoAberta[]> } | null = null
 let ordensGuardadas: { motor: number; porSigla: Map<string, Promise<OrdemDaObra | null>> } | null = null
+let resumosGuardados: { motor: number; porSigla: Map<string, Promise<ReadonlyMap<string, ResumoNoCapitulo>>> } | null = null
 aoReabrir(() => {
   obrasGuardadas = null
   ordensGuardadas = null
+  resumosGuardados = null
 })
 
 /** As publicações abertas que são obras de leitura, na ordem de `publicacoesAbertas()`. Uma vez por pacote. */
@@ -1248,7 +1250,47 @@ export interface ResumoNoCapitulo {
  * O resumo de cada grupo (de cima e subcoleção) do livro em capítulos `sigla` (`ResumoNoCapitulo`), pelo id; vazio se a
  * publicação não é livro em capítulos aberto.
  */
-export async function resumoDosCapitulos(sigla: string): Promise<Map<string, ResumoNoCapitulo>> {
+export function resumoDosCapitulos(sigla: string): Promise<ReadonlyMap<string, ResumoNoCapitulo>> {
+  const motor = geracaoDoBanco()
+  if (resumosGuardados?.motor !== motor) resumosGuardados = { motor, porSigla: new Map() }
+  const cache = resumosGuardados.porSigla
+  const guardado = cache.get(sigla)
+  if (guardado) return guardado
+  const pedido = lerResumoDosCapitulos(sigla)
+  cache.set(sigla, pedido)
+  pedido.catch(() => {
+    if (cache.get(sigla) === pedido) cache.delete(sigla)
+  })
+  return pedido
+}
+
+/** O que está em cada grupo e nos de cima dele, numa passada: as publicações do usuário têm quase mil grupos (26/12/2026). */
+function porGrupo<T>(ordem: OrdemDaObra, lista: readonly T[], grupoDe: (x: T) => string | null): Map<string, T[]> {
+  const saida = new Map<string, T[]>()
+  for (const x of lista)
+    for (let g = grupoDe(x); g; g = ordem.grupos.get(g)?.paiId ?? null) {
+      const atual = saida.get(g)
+      if (atual) atual.push(x)
+      else saida.set(g, [x])
+    }
+  return saida
+}
+
+/**
+ * As seções que são só texto (sem outra seção dentro e sem entrada do catálogo) → a rota do texto delas. A linha da seção, nas
+ * Coleções, abre logo o texto (relato do usuário, 26/12/2026: a página da seção abria vazia, e o texto só vinha num segundo toque).
+ */
+export async function secoesDeTexto(sigla: string): Promise<ReadonlyMap<string, string>> {
+  const ordem = await ordemGuardada(sigla)
+  if (!ordem) return new Map()
+  const passos = porGrupo(ordem, ordem.passos, (q) => q.grupo)
+  const comSecoes = new Set([...passos.keys()].map((g) => ordem.grupos.get(g)?.paiId))
+  return new Map(
+    [...passos].flatMap(([g, lista]) => (ordem.grupos.get(g)?.paiId && !comSecoes.has(g) && lista.every((q) => q.tipo === 'texto') ? [[g, rotaDoPasso(sigla, lista[0]!)] as [string, string]] : [])),
+  )
+}
+
+async function lerResumoDosCapitulos(sigla: string): Promise<Map<string, ResumoNoCapitulo>> {
   const saida = new Map<string, ResumoNoCapitulo>()
   if (!(await livrosEmCapitulos()).has(sigla)) return saida
   const ordem = await ordemGuardada(sigla)
@@ -1267,17 +1309,25 @@ export async function resumoDosCapitulos(sigla: string): Promise<Map<string, Res
   // o título logo abaixo do capítulo, quando o bloco fica abaixo dele («C. Musterkatalog»)
   const cabecalhos = [...caminhos.values()].filter((c) => c.length > 2).map((c) => c[1]!)
   const pt = await titulosEmPortugues(esq, sigla, cabecalhos)
+  const passosDe = porGrupo(ordem, ordem.passos, (q) => q.grupo)
+  const itensDe = porGrupo(ordem, itensL, (x) => s(x.group_id))
+  const caminhosDosFilhos = new Map<string, string[][]>()
+  for (const g of gruposL) {
+    const pai = s(g.parent_id)
+    if (pai) caminhosDosFilhos.set(pai, [...(caminhosDosFilhos.get(pai) ?? []), caminhos.get(s(g.id)!)!])
+  }
   for (const l of gruposL) {
     const id = s(l.id)!
     const caminho = caminhos.get(id)!
-    const passos = ordem.passos.filter((q) => dentroDoGrupo(ordem, q.grupo, id))
+    const passos = passosDe.get(id) ?? []
     const paginas = passos.flatMap((q) => {
       const de = q.tipo === 'texto' ? q.pagina : (q.pagina ?? 0)
       const ate = q.tipo === 'texto' ? (q.ultimaPagina ?? q.pagina) : de
       return de > 0 ? [de, ate] : []
     })
     // o capítulo de dentro de um livro (o do usuário) tem as peças das seções dele; o grupo de cima já as tem todas
-    const itens = (s(l.parent_id) ? umaVez(itensL.filter((x) => dentroDoGrupo(ordem, s(x.group_id), id))) : itensL.filter((x) => s(x.group_id) === id)).sort((a, b) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0))
+    const doGrupo = itensDe.get(id) ?? []
+    const itens = (s(l.parent_id) ? umaVez(doGrupo) : doGrupo.filter((x) => s(x.group_id) === id)).sort((a, b) => (n(a.ordinal) ?? 0) - (n(b.ordinal) ?? 0))
     // as Abbildungen não são peças (decisão 106 da Nunn; Tarefa 25b): fora da contagem das figuras
     const doCatalogo = itens.filter((x) => x.kind === 'catalog')
     const figuras = itens.filter((x) => x.kind !== 'catalog' && x.kind !== 'intro_figure')
@@ -1285,7 +1335,7 @@ export async function resumoDosCapitulos(sigla: string): Promise<Map<string, Res
       const a = (apelidos.get(s(x.id)!) ?? []).find((y) => !y.startsWith('Tf.'))
       return a ? [a] : []
     })
-    const filhos = [...caminhos].filter(([outro]) => gruposL.some((g) => s(g.id) === outro && s(g.parent_id) === id)).map(([, c]) => c)
+    const filhos = caminhosDosFilhos.get(id) ?? []
     const primeiro = passos[0]
     const cabecalho = s(l.parent_id) && caminho.length > 2 ? caminho[1]! : null
     saida.set(id, {

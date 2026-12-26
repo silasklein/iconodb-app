@@ -11,7 +11,7 @@ import { numeroPtBr } from '../ui/numero'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { comModificador, temEntradaAnterior } from '../ui/useVoltar'
-import { LerNoCapitulo, textoDasPaginas, textoDePecas } from './LivroEmCapitulos'
+import { LerNoCapitulo, textoDasPaginas, textoDePecas, useLinhaDaSecao } from './LivroEmCapitulos'
 import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
 import { chaveDaObra, rotuloDaObra, tituloDoGrupo } from './obras'
 import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
@@ -33,6 +33,7 @@ export function CapituloDeTexto({ g }: { g: GrupoDetalhe }) {
   const location = useLocation()
   const navegar = useNavigate()
   const leitura = useRotaDaLeitura(passoDoGrupo, g.id)
+  const linhaDaSecao = useLinhaDaSecao(g.publicacao)
   const { pai } = g
   const obra = rotuloDaObra(g.publicacao, g.volume)
   const daObra = `/colecoes?obra=${encodeURIComponent(chaveDaObra(g.publicacao, g.volume))}`
@@ -103,7 +104,7 @@ export function CapituloDeTexto({ g }: { g: GrupoDetalhe }) {
             <ul className={g.subcolecoes.some((s) => s.numero) ? 'grupo-subcolecoes-lista' : 'grupo-subcolecoes-lista lista-sem-numeros'}>
               {g.subcolecoes.map((s) => (
                 <li key={s.id} className={s.numero.includes('.') ? 'capitulo-texto-dentro' : undefined}>
-                  <Link className="grupo-subcolecao" to={`/grupo/${encodeURIComponent(s.id)}`} state={estadoVindoDoPai(g.id)} aria-label={rotuloDaSubcolecao(s.numero, s.titulo)}>
+                  <Link className="grupo-subcolecao" {...linhaDaSecao(s, `/grupo/${encodeURIComponent(s.id)}`, estadoVindoDoPai(g.id))} aria-label={rotuloDaSubcolecao(s.numero, s.titulo)}>
                     <span className="grupo-subcolecao-numero codigo">{s.numero}</span>
                     <span className="grupo-subcolecao-titulo">{s.titulo}</span>
                     <span className="grupo-subcolecao-n">{s.texto?.paginas ? textoDasPaginas(s.texto.paginas) : ''}</span>
