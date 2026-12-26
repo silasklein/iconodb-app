@@ -28,6 +28,7 @@ export const ROTULO_DO_CAMPO: Record<number, string> = {
   9: 'Peso',
   10: 'Estado de conservação',
   11: 'Material',
+  12: 'Exemplares',
 }
 
 /**
@@ -57,6 +58,9 @@ export const PUBLICACOES_SKC = 'KLEIN'
  */
 export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH']
 
+/** Num livro por autor, cada volume é uma obra separada («Leith 1997», «Leith 2000»): as setas da leitura não passam de uma para a outra. */
+export const outraObraDoAutor = (sigla: string, de: string, para: string): boolean => de !== para && LIVROS_DE_AUTOR.includes(sigla)
+
 /** Os livros em que a linha «Tipo» da ficha traz, depois do tipo, o que o autor diz do objeto («Escaraboide, vidro azulado. Sem linha de borda; …»; 26/12/2026). */
 export const comObjetoNoTipo = (sigla: unknown): boolean => typeof sigla === 'string' && sigla !== 'KEEL' && LIVROS_DE_AUTOR.includes(sigla)
 
@@ -85,3 +89,9 @@ export const volumeNoLivro = (sigla: string, volume: string): string => volume |
 
 /** O «nº», a «fig.» e a «p.» não se separam do número no fim da linha: «Uehlinger 1999, nº 2» quebra depois da vírgula (26/12/2026). */
 export const semQuebraNoNumero = (rotulo: string): string => rotulo.replace(/\b(nº|figs?\.|Abb\.|Tf\.|pp?\.) (?=[A-Z]?\d)/g, '$1\u00a0')
+
+/** O título embaixo do número do passo não o repete: «WD 7» e, embaixo, «Jovem grego nu com clâmide», e não «WD 7. Jovem grego…» (26/12/2026). */
+export function semORotulo(titulo: string, rotulo: string): string {
+  const numero = `${rotulo.replace(/\u00a0/g, ' ')}. `
+  return titulo.replace(/\u00a0/g, ' ').startsWith(numero) ? titulo.slice(numero.length) : titulo
+}

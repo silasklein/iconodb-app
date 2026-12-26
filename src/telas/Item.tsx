@@ -206,11 +206,11 @@ export { LARGURA_DO_PAINEL_LATERAL }
 
 const SEM_CSSL: readonly RegistroCssl[] = []
 /** Os campos do catálogo que a ficha mostra no topo (3 sítio e achado, 4 datação, 5 descrição, 6 medidas, 7 acervo e publicação). */
-const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7, 9, 10, 11])
+const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7, 9, 10, 11, 12])
 /** As linhas da ficha sempre à vista; as outras começam fechadas em «Mais dados da ficha» (pedido do usuário, 29/11). */
-const SEMPRE_A_VISTA = new Set(['Sítio', 'Classe', 'Data', 'Medidas'])
+const SEMPRE_A_VISTA = new Set(['Sítio', 'Classe', 'Data', 'Medidas', 'Exemplares'])
 /** Os dados que num livro podem ser um texto comprido: começam em seis linhas, com «Ler tudo». */
-const RECOLHE_O_LONGO = new Set(['Achado', 'Tipo', 'Material', 'Data', 'Acervo', 'Medidas', 'Estado de conservação'])
+const RECOLHE_O_LONGO = new Set(['Achado', 'Tipo', 'Material', 'Data', 'Acervo', 'Medidas', 'Exemplares', 'Estado de conservação'])
 const ALTURA_DO_DADO = 126
 
 function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; ligados?: readonly string[]; ligadoDe?: string | null }) {
@@ -1426,6 +1426,9 @@ function Ficha({
   // o peso e o estado de conservação (05/12/2026): os campos 9 e 10 do livro e os da CSSL, tirados do objeto
   const peso = linha(doCampo(9), 'peso')
   if (peso) linhas.push(['Peso', peso, false])
+  // os exemplares de um tipo de moeda, um por linha, e as outras bulas do mesmo selo (26/12/2026)
+  const exemplares = linha(doCampo(12), null)
+  if (exemplares) linhas.push(['Exemplares', exemplares, false])
   const conservacao = linha(doCampo(10), 'conservacao')
   if (conservacao) linhas.push(['Estado de conservação', conservacao, false])
   // a inscrição e os nomes pessoais dela (camada dos nomes), sempre à vista
@@ -1445,7 +1448,7 @@ function Ficha({
       <div key={`${rotulo}-${k}`}>
         <dt>{rotulo}</dt>
         {/* um dado que no livro é um texto (a «Época» e a «Classe morfológica» de Muller, até 9.000 caracteres) começa em seis linhas */}
-        <dd>{RECOLHE_O_LONGO.has(rotulo) ? <LerTudo altura={ALTURA_DO_DADO}>{valor}</LerTudo> : valor}</dd>
+        <dd className={rotulo === 'Exemplares' ? 'item-ficha-exemplares' : undefined}>{RECOLHE_O_LONGO.has(rotulo) ? <LerTudo altura={ALTURA_DO_DADO}>{valor}</LerTudo> : valor}</dd>
       </div>
     ))
   return (

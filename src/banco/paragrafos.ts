@@ -282,6 +282,26 @@ export function destaqueDaForma(frase: string, formas: readonly string[]): { ini
 const frasesPorLinha = (texto: string): string[] => texto.split(/\n+/).flatMap(dividirEmFrases)
 
 /**
+ * A frase em que está a citação que o pacote marca (`citacao_de_peca`: o que vem antes dela e o texto dela); null se nenhuma está no texto. Para os livros em que o
+ * número da peça vem sozinho («WD 17, 36 e 51», «pl XXIII.1,2»; 26/12/2026), que procurado como texto se acharia em outro lugar.
+ */
+export function fraseDaCitacao(texto: string, lugares: readonly { antes: string; trecho: string }[]): string | null {
+  for (const { antes, trecho } of lugares) {
+    const p = texto.indexOf(antes + trecho)
+    if (p < 0) continue
+    const onde = p + antes.length
+    let cursor = 0
+    for (const frase of frasesPorLinha(texto)) {
+      const a = texto.indexOf(frase, cursor)
+      if (a < 0) continue
+      cursor = a + frase.length
+      if (onde < cursor) return frase
+    }
+  }
+  return null
+}
+
+/**
  * A frase que cita a peça: a primeira (do português, depois do original) com uma das `formas` dela (`citaAForma`); sem
  * achar, a primeira frase do português (ou do original). Para o «Discutida em» do livro em capítulos (`secoesQueCitam`).
  */

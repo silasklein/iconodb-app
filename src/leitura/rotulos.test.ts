@@ -1,7 +1,12 @@
-import { comObjetoNoTipo, FIGURAS_MARCADAS, LIVROS_DE_AUTOR, marcaDoLivro, numeroNaTela, semQuebraNoNumero } from './rotulos'
+import { comObjetoNoTipo, FIGURAS_MARCADAS, LIVROS_DE_AUTOR, marcaDoLivro, numeroNaTela, outraObraDoAutor, semQuebraNoNumero } from './rotulos'
 
 /** Os nomes dos livros de um autor (o Keel, e os dos períodos persa e helenístico; 26/12/2026) e das publicações do usuário. */
 describe('a marca do livro na ficha', () => {
+  it('as setas da leitura não passam de uma obra do autor para outra; nos volumes de um livro só, passam', () => {
+    expect(outraObraDoAutor('LEITH', '1997', '2000')).toBe(true)
+    expect(outraObraDoAutor('LEITH', '2000', '2000')).toBe(false)
+    expect(outraObraDoAutor('IPIAO', 'I', 'II')).toBe(false)
+  })
   it('é a sigla; nas publicações do usuário, «SKC»; nos livros de um autor, o nome dele', () => {
     expect(['GGG', 'IPIAO', 'KLEIN', 'KEEL', 'UEHLINGER'].map(marcaDoLivro)).toEqual(['GGG', 'IPIAO', 'SKC', 'Keel', 'Uehlinger'])
   })

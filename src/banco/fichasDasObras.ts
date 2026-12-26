@@ -13,7 +13,7 @@ import { CODIGOS_DE_PERIODO } from '../sitios/periodos'
 import type { CodigoDePeriodo } from '../objetos-skc/numeracao'
 import { ESQUEMA_DA_CSSL } from './arquivos'
 import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas } from './cliente'
-import { temTabelaDaCssl } from './consultas'
+import { temColuna, temTabelaDaCssl } from './consultas'
 import { DAS_COLECOES_DA_CSSL } from './consultas/cssl'
 import { LINGUA_PADRAO } from './linguas'
 
@@ -88,8 +88,10 @@ async function lerFichas(): Promise<Map<string, FichaDaObra>> {
     if (f) Object.assign(f, somar(linhas))
   }
   for (const { sigla, esquema: esq } of await publicacoesAbertas()) {
+    // cada obra de um autor (Leith 1997, Leith 2000) tem o título dela; os volumes de um livro só, o do livro
+    const titulo = (await temColuna(esq, 'volume', 'title')) ? 'coalesce(v.title, p.title)' : 'p.title'
     const volumes = await executar<L>(
-      `SELECT v.volume, coalesce(v.year, p.year) AS ano, coalesce(v.authors, p.authors) AS autores, p.title AS titulo, p.language AS lingua,
+      `SELECT v.volume, coalesce(v.year, p.year) AS ano, coalesce(v.authors, p.authors) AS autores, ${titulo} AS titulo, p.language AS lingua,
               EXISTS (SELECT 1 FROM ${esq}.author_group g WHERE coalesce(g.volume, '') = coalesce(v.volume, '')) AS tem_grupos
          FROM ${esq}.volume v JOIN ${esq}.publication p ON p.sigla = v.publication ORDER BY v.ordinal`,
     )

@@ -136,6 +136,10 @@
   color: #d4d4d4;
   overflow-wrap: anywhere;
 }
+/* os exemplares de um tipo de moeda: um por linha, como o livro os lista (26/12/2026) */
+.item-ficha-exemplares {
+  white-space: pre-line;
+}
 .item-ficha-link {
   color: inherit;
   text-decoration-color: #6b6b6b;

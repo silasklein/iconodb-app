@@ -18,7 +18,7 @@ import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { linksDaLinha } from '../leitura/linksDaLeitura'
 import { linksDaSecao } from '../leitura/linksDaSecao'
 import { comObras, linksDasObras } from '../leitura/listaDeLiteratura'
-import { FIGURAS_MARCADAS, rotuloDoLivro } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, rotuloDoLivro, semORotulo } from '../leitura/rotulos'
 import { paragrafosDaLeitura } from '../leitura/viradaDePagina'
 import { comLinhasDoLivro, comVersos } from '../ui/linhasDoLivro'
 import { MapaDaLegenda } from '../leitura/MapaDaLegenda'
@@ -725,7 +725,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
             </span>
             {computador && aoFechar && <IconButton icon="fechar" label={`Fechar ${comArtigo(lingua === 'en' ? 'en' : p.lingua)}`} size={18} onClick={aoFechar} />}
           </div>
-          {doOriginal && <p className="ler-titulo-original" lang={langDaColuna(lingua, p.lingua)}>{secao.tituloDaSecao ?? secao.caminho[secao.caminho.length - 1]}</p>}
+          {doOriginal && <p className="ler-titulo-original" lang={langDaColuna(lingua, p.lingua)}>{semORotulo(secao.tituloDaSecao ?? secao.caminho[secao.caminho.length - 1] ?? '', secao.titulo)}</p>}
           {lingua === 'en' && secao.tituloEmIngles && <p className="ler-titulo-ingles">{secao.tituloEmIngles}</p>}
           {quantas > 0 && (
             <button type="button" role="switch" aria-checked={corrigido} className="paragrafo-chave" lang="pt-BR" onClick={() => aoMostrarCorrigido(!corrigido)}>

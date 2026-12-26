@@ -25,12 +25,13 @@ import {
   livrosEmParagrafos,
   numerosDosItens,
   resumosDosItens,
+  tabelaDoComum,
   temColuna,
   temSubcolecoes,
   termos,
   trechosDoLivro,
 } from './consultas'
-import { caminhoDoParagrafo, dividirEmFrases, fraseQueCitaAPeca, numeroDoParagrafo } from './paragrafos'
+import { caminhoDoParagrafo, dividirEmFrases, fraseDaCitacao, fraseQueCitaAPeca, numeroDoParagrafo } from './paragrafos'
 import { formatarReferencias } from './referencias'
 import type {
   EstadoDaTraducao,
@@ -49,7 +50,7 @@ import type {
   VizinhoDaLeitura,
 } from './tipos'
 import { escalaDasMedidas, medidaEmPortugues } from '../leitura/linksDaSecao'
-import { FIGURAS_MARCADAS, PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, outraObraDoAutor, PUBLICACOES_SKC, rotuloDoLivro, semORotulo } from '../leitura/rotulos'
 import { cabecalhosQueComecam, prefixoComum, trilhaDoPasso, type GrupoDaTrilha } from '../leitura/trilha'
 import { numeroComoImpresso } from '../ui/tituloDoGrupo'
 import { entradasDoMapa, MAPAS_DO_LIVRO } from '../leitura/mapasDoLivro'
@@ -747,7 +748,7 @@ export function rotuloCurto(atual: string, vizinho: string): string {
  * lado de outra seção do mesmo capítulo, `rotuloCurto`).
  */
 async function vizinho(ordem: OrdemDaObra, p: PassoDaLeitura | undefined, volume: string, atual?: PassoDaLeitura): Promise<VizinhoDaLeitura | null> {
-  if (!p) return null
+  if (!p || outraObraDoAutor(ordem.sigla, volume, p.volume)) return null
   const rotulo =
     p.tipo === 'entrada' || p.titulo
       ? p.tipo === 'texto' && p.titulo && atual?.tipo === 'texto' && atual.titulo
@@ -961,7 +962,10 @@ async function extrasDoPasso(ordem: OrdemDaObra, p: PassoDaLeitura, corpo: Corpo
     // o sítio do Anhang já está no título do passo («Anhang · Tell X»)
     // o capítulo sem número é o próprio título impresso («Farbbilder auf dem Umschlag»): embaixo, o português
     const soOTitulo = ultimo === 0 && secao.titulo === caminhoDaSecao[0]
-    if ((secao.tituloDaSecao || soOTitulo) && secao.rotulo !== 'apendice') extras.subtitulo = tituloDe(caminhoDaSecao, ultimo)
+    if ((secao.tituloDaSecao || soOTitulo) && secao.rotulo !== 'apendice') {
+      const sub = tituloDe(caminhoDaSecao, ultimo)
+      extras.subtitulo = { ...sub, texto: semORotulo(sub.texto, secao.titulo) }
+    }
     if (ultimo > 0) extras.conjunto = tituloDe(caminhoDaSecao, ultimo - 1)
   }
   if (itemDaEntrada && p.tipo === 'entrada') {
@@ -1746,6 +1750,20 @@ export async function secoesQueCitam(itemId: string): Promise<SecaoQueCita[]> {
     }
     const formas = [...(apelidos.get(itemId) ?? [])]
     if (item?.kind === 'catalog' && n(item.number) !== null) formas.push(`Nr. ${n(item.number)}${s(item.suffix) ?? ''}`)
+    const marcadas = porPasso.size > 0 && (await tabelaDoComum('citacao_de_peca'))
+      ? await executar<L>(
+          `SELECT unidade, versao, antes, trecho FROM main.citacao_de_peca c WHERE unidade IN ${EM_IDS} AND EXISTS (SELECT 1 FROM json_each(c.itens) j WHERE j.value = $item) ORDER BY unidade, versao, ordinal`,
+          { $ids: ids([...porPasso.values()].map((l) => s(l.id)!)), $item: itemId },
+        )
+      : []
+    const daCitacao = (l: L): { frase: string; lingua: 'pt' | 'original' } | null => {
+      for (const [versao, texto, lingua] of [['pt', s(l.texto), 'pt'], ['original', s(l.text), 'original']] as const) {
+        const lugares = marcadas.filter((c) => s(c.unidade) === s(l.id) && s(c.versao) === versao).map((c) => ({ antes: s(c.antes) ?? '', trecho: s(c.trecho) ?? '' }))
+        const frase = texto && lugares.length > 0 ? fraseDaCitacao(texto, lugares) : null
+        if (frase) return { frase, lingua }
+      }
+      return null
+    }
     for (const [i, l] of [...porPasso].sort((a, b) => a[0] - b[0])) {
       const passo = ordem.passos[i] as Extract<PassoDaLeitura, { tipo: 'texto' }>
       saida.push({
@@ -1753,7 +1771,7 @@ export async function secoesQueCitam(itemId: string): Promise<SecaoQueCita[]> {
         localizador: passo.localizador ?? '',
         titulo: tituloDoPasso(pub.sigla, passo),
         trechoId: s(l.id)!,
-        ...fraseQueCitaAPeca(s(l.text) ?? '', s(l.texto), formas),
+        ...(daCitacao(l) ?? fraseQueCitaAPeca(s(l.text) ?? '', s(l.texto), formas)),
         caminho: passo.caminho ?? [],
         trilha: (await lugarDoPasso(ordem, i)).titulos,
         rota: rotaDoTrecho(pub.sigla, s(l.id)!),
