@@ -5,6 +5,7 @@ import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { executar, publicacoesAbertas, usarMotor } from '../banco/cliente'
 import { grupo, grupos } from '../banco/consultas'
 import { Colecoes } from '../telas/Colecoes'
+import { Grupo } from '../telas/Grupo'
 import { instalarMatchMedia } from '../test/larguraDeTela'
 
 vi.mock('../pacote/imagens', () => ({ urlImagem: vi.fn(async (c: string) => `blob:${c}`) }))
@@ -44,4 +45,17 @@ it.each([375, 1280])('na página da obra, debaixo do título; no computador, uma
   await waitFor(() => expect(within(lista).getByText('Ana Teste, João Modelo e Rui Invento')).toHaveClass('obra-grupo-autores'))
   expect(lista.querySelectorAll('.obra-artigos')).toHaveLength(largura === 1280 ? 1 : 0)
   if (largura === 1280) expect(within(lista).getAllByRole('link')).toHaveLength((await grupos('TESTEN')).length)
+})
+
+it.each([375, 1280])('na página do capítulo, debaixo do título, no telefone e no computador (%i px)', async (largura) => {
+  await poeOsAutores()
+  instalarMatchMedia(largura)
+  render(
+    <MemoryRouter initialEntries={['/grupo/GR-TESTEN-02']}>
+      <Routes>
+        <Route path="/grupo/:id" element={<Grupo />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  expect(await screen.findByText('Ana Teste, João Modelo e Rui Invento')).toHaveClass('grupo-autores')
 })

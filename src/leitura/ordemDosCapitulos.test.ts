@@ -39,6 +39,26 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(passos.map((p) => [p.grupo, p.volume])).toEqual([['C1', 'I'], ['S', 'I'], ['SS', 'I'], ['C2', 'I']])
   })
 
+  it('«seção n de m» conta também a irmã que só tem subseções', () => {
+    const passos = ordemDoLivroEmCapitulos({
+      volume: '',
+      trechos: [
+        t('a1', 'running_text', 'K1.1', 1, ['1. K', '1. a']),
+        t('a2', 'running_text', 'K1.2.1', 2, ['1. K', '2. b', '2.1 c']),
+        t('a3', 'running_text', 'K1.2.2', 3, ['1. K', '2. b', '2.2 d']),
+        t('a4', 'running_text', 'K1.3', 4, ['1. K', '3. e']),
+      ],
+      entradas: [],
+      grupos: [g('G1', 1, ['a1', 'a2', 'a3', 'a4'])],
+    })
+    expect(passos.map((p) => p.tipo === 'texto' && p.posicaoNoTitulo)).toEqual([
+      { n: 1, total: 3 },
+      { n: 1, total: 2 },
+      { n: 2, total: 2 },
+      { n: 3, total: 3 },
+    ])
+  })
+
   it('os trechos fora de todo grupo vêm no fim, pela página; a nota solta no fim vai à última seção', () => {
     const passos = ordemDoLivroEmCapitulos({
       volume: '',

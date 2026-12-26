@@ -100,8 +100,8 @@ describe('a leitura da Nunn e os títulos das partes do IPIAO (Tarefa 23 da Nunn
       abrir(rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.A-txt-1'))
       await titulo('Kap. 2 · A')
       expect(screen.getByText('A. A fabricação-modelo', { selector: '.ler-subtitulo' })).toBeInTheDocument()
-      // sozinha sob o título de cima: só as páginas (nada de «a única seção», que enganaria)
-      expect(screen.getByTestId('ler-meta')).toHaveTextContent(/^p\. 41$/)
+      // a irmã «B» só tem subseções, e conta também
+      expect(screen.getByTestId('ler-meta')).toHaveTextContent(/^p\. 41 · seção 1 de 2 de «2\. As terracotas-modelo»$/)
       const pt = screen.getByRole('region', { name: 'Português' })
       expect(within(pt).getByText('Legenda', { selector: '.ler-rotulo' })).toBeInTheDocument()
       expect(within(pt).getAllByRole('link', { name: 'Abb. 1' }).length).toBeGreaterThan(0)

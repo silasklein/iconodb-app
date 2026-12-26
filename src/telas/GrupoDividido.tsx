@@ -278,6 +278,7 @@ function LateralDoCapitulo({
       </nav>
       <span className="grupo-dividido-periodo">{rotuloDoCapituloNoLivro(g.publicacao, g.numero)}</span>
       <h1>{tituloDoGrupo(g).texto}</h1>
+      {g.autores && <p className="grupo-autores">{g.autores}</p>}
       <span className="grupo-dividido-contagem">{!r ? textoDePecas(g.objetos) : g.publicacao === PUBLICACOES_SKC || FIGURAS_MARCADAS.has(g.publicacao) ? textoDaPublicacao(g, r) : textoDoCapitulo(r)}</span>
       <LerNoCapitulo rota={r?.leitura ?? null} rotulo={ehLivro(g) ? 'Ler o livro' : 'Ler o capítulo'} paginas={r?.paginas ?? null} />
       <OutraVersao v={g.versao} paralelos={g.paralelos} sigla={g.publicacao} />

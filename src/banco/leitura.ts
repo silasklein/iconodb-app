@@ -1653,7 +1653,7 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
     remissoes,
     hipoteses,
     alvos,
-    posicao: { n: p.posicao.n, total: p.posicao.total, de: caminho.length > 1 ? caminho[caminho.length - 2]! : null },
+    posicao: { ...(p.posicaoNoTitulo ?? p.posicao), de: caminho.length > 1 ? caminho[caminho.length - 2]! : null },
     rota: rotaDoTrecho(ordem.sigla, p.chave),
     anterior,
     seguinte,

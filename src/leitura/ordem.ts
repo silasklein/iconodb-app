@@ -72,6 +72,8 @@ export type PassoDaLeitura =
       rotulo: TipoDeTexto
       /** k de m dentro do bloco (no livro em capítulos, entre as seções irmãs). */
       posicao: { n: number; total: number }
+      /** Livro em capítulos: k de m entre todas as seções do mesmo título, com as que só têm subseções. */
+      posicaoNoTitulo?: { n: number; total: number }
       /** Livro em capítulos: o localizador da seção («K2.B.III.2»), o título («Kap. 2 · B. III. 2»), o caminho de títulos sem
        * a sigla e a última página impressa dela. */
       localizador?: string

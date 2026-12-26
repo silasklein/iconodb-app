@@ -279,6 +279,20 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
   const conjuntos = new Map<string, SecaoAberta[]>()
   for (const s of emOrdem) conjuntos.set(paiDe(s), [...(conjuntos.get(paiDe(s)) ?? []), s])
   const indiceDoConjunto = new Map([...conjuntos.keys()].map((k, i) => [k, i]))
+  // o que a tela diz («seção 4 de 6 de «…»»): conta também a irmã que só tem subseções, como a lista do capítulo
+  const filhosDe = new Map<string, string[]>()
+  for (const s of emOrdem)
+    for (let i = 1; i < s.caminho.length; i++) {
+      const pai = s.caminho.slice(0, i).join(SEP)
+      const filhos = filhosDe.get(pai) ?? []
+      if (!filhos.includes(s.caminho[i]!)) filhosDe.set(pai, [...filhos, s.caminho[i]!])
+    }
+  const posicaoNoTitulo = (s: SecaoAberta, irmas: SecaoAberta[]) => {
+    const i = irmas.indexOf(s)
+    if (s.caminho.length < 2 || new Set(irmas.map((x) => x.caminho.at(-1))).size < irmas.length) return { n: i + 1, total: irmas.length }
+    const filhos = filhosDe.get(s.caminho.slice(0, -1).join(SEP))!
+    return { n: filhos.indexOf(s.caminho.at(-1)!) + 1, total: filhos.length }
+  }
 
   const totalPorGrupo = new Map<string, number>()
   for (const x of sequencia) if (x.tipo === 'entrada') totalPorGrupo.set(x.grupo, (totalPorGrupo.get(x.grupo) ?? 0) + 1)
@@ -314,6 +328,7 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
       grupo: s.grupo || null,
       rotulo: s.localizador.split('.')[0]!.replace(RE_VOLUME, '') === 'ANH' ? 'apendice' : 'secao',
       posicao: { n: irmas.indexOf(s) + 1, total: irmas.length },
+      posicaoNoTitulo: posicaoNoTitulo(s, irmas),
       localizador: s.localizador,
       titulo: tituloDaSecao(s.localizador, s.caminho, livro.lingua, s.pagina),
       caminho: s.caminho,
