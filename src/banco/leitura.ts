@@ -50,7 +50,7 @@ import type {
   VizinhoDaLeitura,
 } from './tipos'
 import { escalaDasMedidas, medidaEmPortugues } from '../leitura/linksDaSecao'
-import { FIGURAS_MARCADAS, PUBLICACOES_SKC, rotuloDoLivro, semORotulo } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, outraObraDoAutor, PUBLICACOES_SKC, rotuloDoLivro, semORotulo } from '../leitura/rotulos'
 import { cabecalhosQueComecam, prefixoComum, trilhaDoPasso, type GrupoDaTrilha } from '../leitura/trilha'
 import { numeroComoImpresso } from '../ui/tituloDoGrupo'
 import { entradasDoMapa, MAPAS_DO_LIVRO } from '../leitura/mapasDoLivro'
@@ -748,7 +748,7 @@ export function rotuloCurto(atual: string, vizinho: string): string {
  * lado de outra seção do mesmo capítulo, `rotuloCurto`).
  */
 async function vizinho(ordem: OrdemDaObra, p: PassoDaLeitura | undefined, volume: string, atual?: PassoDaLeitura): Promise<VizinhoDaLeitura | null> {
-  if (!p) return null
+  if (!p || outraObraDoAutor(ordem.sigla, volume, p.volume)) return null
   const rotulo =
     p.tipo === 'entrada' || p.titulo
       ? p.tipo === 'texto' && p.titulo && atual?.tipo === 'texto' && atual.titulo

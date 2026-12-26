@@ -57,6 +57,9 @@ export const PUBLICACOES_SKC = 'KLEIN'
  */
 export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH']
 
+/** Num livro por autor, cada volume é uma obra separada («Leith 1997», «Leith 2000»): as setas da leitura não passam de uma para a outra. */
+export const outraObraDoAutor = (sigla: string, de: string, para: string): boolean => de !== para && LIVROS_DE_AUTOR.includes(sigla)
+
 /** Os livros em que a linha «Tipo» da ficha traz, depois do tipo, o que o autor diz do objeto («Escaraboide, vidro azulado. Sem linha de borda; …»; 26/12/2026). */
 export const comObjetoNoTipo = (sigla: unknown): boolean => typeof sigla === 'string' && sigla !== 'KEEL' && LIVROS_DE_AUTOR.includes(sigla)
 
