@@ -138,6 +138,13 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+.obra-grupo-autores {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--secundario);
+}
 .obra-grupo-n {
   font-size: 13px;
   line-height: 1.35;
@@ -304,5 +311,42 @@
   .obra-grupos + .obra-textos {
     margin-top: 24px;
     border-top: 1px solid var(--filete);
+  }
+  /* o volume de vários autores: uma lista só, o desenho à esquerda, o título com o autor, as peças ou as páginas à direita */
+  .obra-artigos.obra-grupos {
+    display: block;
+    padding-top: 0;
+  }
+  .obra-artigos .obra-grupo {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 24px;
+    align-items: center;
+    border-bottom: 1px solid var(--filete);
+  }
+  .obra-artigos .obra-grupo-capa {
+    height: 104px;
+    padding: 10px 0;
+    border: 0;
+  }
+  .obra-artigos .obra-grupo-capa:empty {
+    height: 0;
+    padding: 0;
+  }
+  .obra-artigos .obra-grupo-texto {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 14px 0;
+  }
+  .obra-artigos .obra-grupo-nome {
+    max-width: 64ch;
+  }
+  .obra-artigos .obra-grupo-autores {
+    font-size: 14px;
+  }
+  .obra-artigos .obra-grupo-n {
+    flex: none;
   }
 }

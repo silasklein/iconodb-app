@@ -23,7 +23,8 @@ beforeAll(async () => {
   raiz = await pacoteComSql({
     comum: `CREATE TABLE objeto_filtro (chave TEXT, valor TEXT, objeto TEXT); CREATE TABLE filtro_valor (chave TEXT, valor TEXT, rotulo TEXT, ordem INTEGER);
       CREATE TABLE objeto_anos (objeto TEXT, de INTEGER, ate INTEGER); INSERT INTO objeto_anos VALUES ('CA00001', -900, -800), ('F200001', -720, -600);
-      INSERT INTO filtro_valor VALUES ('material', 'argila', 'Argila de teste', 0); INSERT INTO objeto_filtro VALUES ('material', 'argila', 'CA00001');
+      INSERT INTO filtro_valor VALUES ('material', 'argila', 'Argila de teste', 0), ('lingua', 'hebraico', 'hebraico', 0), ('lingua', 'amonita', 'amonita', 1);
+      INSERT INTO objeto_filtro VALUES ('material', 'argila', 'CA00001'), ('inscricao', 'lida', 'CA00001'), ('lingua', 'hebraico', 'CA00001'), ('lingua', 'hebraico', 'F200001'), ('lingua', 'amonita', 'F200001');
       UPDATE glossary_entry SET facet = 'seres.animais' WHERE id IN ('GL-900001', 'GL-900007'); UPDATE glossary_entry SET facet = 'cenas' WHERE id = 'GL-900002';`,
   })
   usarMotor(await bancoDeTeste({ raiz }))
@@ -43,6 +44,21 @@ const botao = (name: string | RegExp) => screen.findByRole('button', { name })
 const voltar = () => act(async () => irPara(-1))
 
 describe('no celular', () => {
+  it('a língua da inscrição fica atrás da seta «Língua», em ordem alfabética', async () => {
+    renderizarRota('/busca?q=&filtrar=inscricao')
+    expect(await screen.findByRole('checkbox', { name: /^com a inscrição lida/ })).toBeInTheDocument()
+    const seta = await botao(/^Língua/)
+    expect(seta).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('checkbox', { name: /^hebraico/ })).toBeNull()
+    await userEvent.click(seta)
+    expect(screen.getAllByRole('checkbox', { name: /^(hebraico|amonita)/ }).map((c) => c.closest('label')!.textContent)).toEqual(['amonita1', 'hebraico2'])
+    await userEvent.click(screen.getByRole('checkbox', { name: /^amonita/ }))
+    expect(endereco()).toBe('/busca?q=&lingua=amonita&filtrar=inscricao')
+    // fechada, diz o que está escolhido
+    await userEvent.click(await botao(/^Língua/))
+    expect(await botao(/^Língua amonita/)).toBeInTheDocument()
+  })
+
   it('dos filtros ao resultado, e o Voltar fecha uma camada de cada vez, com os filtros de agora', async () => {
     renderizarRota('/')
     await act(async () => irPara('/busca?q=&filtrar=lista')) // o ícone do campo, no Início

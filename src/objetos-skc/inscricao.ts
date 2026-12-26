@@ -220,6 +220,12 @@ export function linguaDaInscricao(lingua: string, wss: string): { lingua: string
   return lingua ? { lingua, fonte: 'você' } : null
 }
 
+/** O que vale por uma língua no filtro da busca; o resto («pseudoescrita», «duvidoso ou falso») não é língua. */
+const NO_FILTRO = new Set(['hebraico', 'fenicio', 'aramaico', 'amonita', 'moabita', 'edomita', 'filisteu', 'egipcio', 'acadio', 'luvita', 'grego', 'indefinida'])
+const MESMA_LINGUA: Record<string, string> = { 'filisteu?': 'filisteu', indeterminada: 'indefinida' }
+/** As línguas de um objeto para o filtro, como o pacote as conta (iconodb/filtros.py, `linguas`): «hebraico ou aramaico» são as duas. */
+export const linguasDoFiltro = (lingua: string | undefined): string[] => [...new Set((lingua ?? '').split(/ ou |-/).map((x) => MESMA_LINGUA[x] ?? x))].filter((x) => NO_FILTRO.has(x))
+
 // ---- o elemento teofórico proposto (a regra do pipeline, iconodb/nomes/teoforicos.py, sobre os elementos do glossário) ----
 
 /** Um elemento do glossário: o verbete («-yhw»), a forma sem hífen («yhw»), a posição, e a divindade (verbete pai). */

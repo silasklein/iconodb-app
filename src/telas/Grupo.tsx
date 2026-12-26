@@ -150,6 +150,7 @@ function GrupoDoPacote({ id }: { id: string }) {
             <h1>{tituloDoGrupo(g).texto}</h1>
             <span className="grupo-filete" aria-hidden="true" />
           </div>
+          {g.autores && <p className="grupo-autores">{g.autores}</p>}
 
           {livro ? (
             <dl className="grupo-contagens" role="group" aria-label="O que há no capítulo">
@@ -328,6 +329,7 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
             <h1>{tituloDoGrupo(g).texto}</h1>
             <span className="grupo-filete" aria-hidden="true" />
           </div>
+          {g.autores && <p className="grupo-autores">{g.autores}</p>}
           <dl className="grupo-contagens" role="group" aria-label="O que há no capítulo">
             {quantas > 0 && (
               <div>
@@ -417,13 +419,13 @@ function ListaDoCapitulo({
           const detalhe = detalheDaSubcolecao(resumo.get(s.id))
           return (
             <li key={s.id}>
-              <Link className="grupo-subcolecao" {...linhaDaSecao(s, `/grupo/${encodeURIComponent(s.id)}`, estadoVindoDoPai(pai))} aria-label={`${tituloNaLista(s)}, ${textoDePecas(s.objetos)}`}>
+              <Link className="grupo-subcolecao" {...linhaDaSecao(s, `/grupo/${encodeURIComponent(s.id)}`, estadoVindoDoPai(pai))} aria-label={s.objetos > 0 ? `${tituloNaLista(s)}, ${textoDePecas(s.objetos)}` : tituloNaLista(s)}>
                 <span className="grupo-subcolecao-numero codigo">{numeroNaLista(s.numero)}</span>
                 <span className="grupo-subcolecao-titulo">
                   {s.titulo}
                   {detalhe && <span className="secao-intervalo">{detalhe}</span>}
                 </span>
-                <span className="grupo-subcolecao-n">{numeroPtBr(s.objetos)}</span>
+                {s.objetos > 0 && <span className="grupo-subcolecao-n">{numeroPtBr(s.objetos)}</span>}
               </Link>
             </li>
           )

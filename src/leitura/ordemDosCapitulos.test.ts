@@ -115,6 +115,11 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(tituloDaSecao('2099-F', ['Teste'], 'en', 182)).toBe('p. 182')
     // os números romanos (Wyssmann 2019), o subtítulo sem número e o catálogo em que cada tipo de moeda é uma seção
     expect(tituloDaSecao('2099-VI.2.1.1.a', ['VI Teste', 'a) Teste'], 'de', 127)).toBe('§ VI.2.1.1.a')
+    // o volume de vários autores: o capítulo na frente, a seção com letra, e o que o livro não numera, com a página
+    expect(tituloDaSecao('2099-7.2.2.2.a', ['Teste', 'a) Teste'], 'en', 230)).toBe('§ 7.2.2.2.a')
+    expect(tituloDaSecao('2099-6.4.T', ['Teste', 'Quadro'], 'de', 174)).toBe('§ 6.4 · p. 174')
+    expect(tituloDaSecao('2099-10.L', ['Teste', 'Lista'], 'en', 423)).toBe('§ 10 · p. 423')
+    expect(tituloDaSecao('2099-9.4.1', ['Teste', 'Seção'], 'de', 318)).toBe('§ 9.4.1')
     expect(tituloDaSecao('2099-III.2.3.b.s11b', ['III Teste', 'Teste'], 'de', 59)).toBe('§ III.2.3.b · p. 59')
     expect(tituloDaSecao('2099-KAT.TT049', ['Teste', 'TT 049 = T 1991: 048 [IIb] Teste'], 'de', 259)).toBe('TT 049')
     expect(tituloDaSecao('2099-IND.2', ['Teste', '2. Teste incerto'], 'de', 239)).toBe('p. 239')

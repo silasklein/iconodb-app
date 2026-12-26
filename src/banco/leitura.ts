@@ -397,10 +397,12 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
          WHERE pi.item_id = i.id AND pi.role = 'describes' AND p.kind = 'catalog_description'))`,
       { $sigla: sigla },
     ),
-    // as peças de catálogo que o texto corrido (ou a legenda da figura: o Keel) lê, sem descrição de catálogo à parte
+    // as peças de catálogo que o texto corrido (ou a legenda da figura: o Keel) lê, sem descrição de catálogo à parte; a que só uma nota lê, na nota
     executar<L>(
       `SELECT pi.item_id, pi.passage_id FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id JOIN ${esq}.item i ON i.id = pi.item_id
-       WHERE pi.role = 'describes' AND p.kind IN ('running_text', 'caption') AND i.kind = 'catalog' AND i.publication = $sigla AND NOT EXISTS (
+       WHERE pi.role = 'describes' AND (p.kind IN ('running_text', 'caption') OR (p.kind = 'footnote' AND NOT EXISTS (
+         SELECT 1 FROM ${esq}.passage_item y JOIN ${esq}.passage q ON q.id = y.passage_id
+         WHERE y.item_id = i.id AND y.role = 'describes' AND q.kind IN ('running_text', 'caption')))) AND i.kind = 'catalog' AND i.publication = $sigla AND NOT EXISTS (
          SELECT 1 FROM ${esq}.passage_item x JOIN ${esq}.passage d ON d.id = x.passage_id
          WHERE x.item_id = i.id AND x.role = 'describes' AND d.kind = 'catalog_description')`,
       { $sigla: sigla },

@@ -1,4 +1,4 @@
-import { chave, lerNomes, linguaDaInscricao, linguaDoWss, paraHebraico, proporElemento, rotuloDoPapel, sbl, type ElementoDoGlossario } from './inscricao'
+import { chave, lerNomes, linguaDaInscricao, linguaDoWss, linguasDoFiltro, paraHebraico, proporElemento, rotuloDoPapel, sbl, type ElementoDoGlossario } from './inscricao'
 
 describe('a escrita (a mesma do pipeline)', () => {
   it('SBL: álef e áin pelos atalhos, j → y, minúsculas', () => {
@@ -77,5 +77,15 @@ describe('do hebraico para a transliteração (04/12: «To me it’s easier writ
     const { temHebraico } = await import('./inscricao')
     expect(temHebraico('גמריהו')).toBe(true)
     expect(temHebraico('gmryhw')).toBe(false)
+  })
+})
+
+describe('linguasDoFiltro', () => {
+  it('«X ou Y» e «X-Y» valem pelas duas; o que não é língua fica de fora', () => {
+    expect(linguasDoFiltro('hebraico ou aramaico')).toEqual(['hebraico', 'aramaico'])
+    expect(linguasDoFiltro('hebraico-fenicio')).toEqual(['hebraico', 'fenicio'])
+    expect(linguasDoFiltro('filisteu?')).toEqual(['filisteu'])
+    expect(linguasDoFiltro('indeterminada')).toEqual(['indefinida'])
+    expect([linguasDoFiltro('pseudoescrita'), linguasDoFiltro('duvidoso ou falso'), linguasDoFiltro(undefined)]).toEqual([[], [], []])
   })
 })
