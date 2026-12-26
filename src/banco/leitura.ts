@@ -995,7 +995,9 @@ async function lugarDoPasso(ordem: OrdemDaObra, i: number): Promise<{ trilha: Pa
   const { trilha, tituloDe } = await trilhaNaObra(ordem, p, grupos, caminhoDaSecao, [])
   const titulos = trilha.map((t) => t.rotulo)
   if (caminhoDaSecao && caminhoDaSecao.length > 1 && p.tipo === 'texto' && p.rotulo !== 'apendice') {
-    titulos.push(tituloDe(caminhoDaSecao, caminhoDaSecao.length - 1).texto)
+    // no artigo com todas as seções à vista, a trilha já acaba na própria seção (Uehlinger 1999; 26/12/2026): não se repete
+    const daSecao = tituloDe(caminhoDaSecao, caminhoDaSecao.length - 1).texto
+    if (titulos.at(-1) !== daSecao) titulos.push(daSecao)
   }
   return { trilha, titulos }
 }

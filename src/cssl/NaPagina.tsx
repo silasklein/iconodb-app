@@ -10,7 +10,7 @@ import { htmlComItalico, TextoComTermos } from '../item/Secoes'
 import type { Idioma } from '../item/Leitura'
 import type { Termo } from '../banco/tipos'
 import type { MetaCssl, ObraCitadaCssl, RegistroCssl } from './consultas'
-import { cabeEm, frases, frasesRepetidas, linguaDoCampo, marcaDoRegistro, mesmoTexto, recortar, textoMostrado, type Trecho, type CampoDaFicha, type LinhaDaBibliografiaCssl } from './integracao'
+import { cabeEm, dataCabeEm, frases, frasesRepetidas, linguaDoCampo, marcaDoRegistro, mesmoTexto, recortar, textoMostrado, type Trecho, type CampoDaFicha, type LinhaDaBibliografiaCssl } from './integracao'
 import './Integracao.css'
 
 /**
@@ -166,6 +166,7 @@ export function ValorComFontes({
 }) {
   const comValor = campo ? registros.filter((r) => r[campo]) : []
   const texto = (r: RegistroCssl) => textoMostrado(r, campo!, idioma) ?? ''
+  const cabe = campo === 'datacao' ? dataCabeEm : cabeEm
   // por valor do livro: os registros iguais; os mais diferenciados (que tomam o lugar dele); os que cabem nele
   const iguais = new Map<string, RegistroCssl[]>()
   const maiores = new Map<string, RegistroCssl[]>()
@@ -175,9 +176,9 @@ export function ValorComFontes({
   // as frases do livro que cabem numa frase MAIS rica da CSSL (as de mesmo conteúdo saem da CSSL, não do livro)
   const livroFora = (l: string, c: string): Trecho[] => {
     const deC = frases(c).map((f) => c.slice(f.inicio, f.fim))
-    return frasesRepetidas(l, c).filter((f) => {
+    return frasesRepetidas(l, c, cabe).filter((f) => {
       const frase = l.slice(f.inicio, f.fim)
-      return deC.some((x) => cabeEm(frase, x) && !cabeEm(x, frase))
+      return deC.some((x) => cabe(frase, x) && !cabe(x, frase))
     })
   }
   const trechosDe = (t: string, fs: readonly Trecho[]) => fs.map((f) => t.slice(f.inicio, f.fim).trim()).join(' ')
@@ -190,20 +191,20 @@ export function ValorComFontes({
       continue
     }
     // o maior tem de ter o MESMO texto nos registros que tomam o lugar (senão, cada um fica no seu grupo)
-    const cabeNaCssl = doLivro.find((v) => cabeEm(v.texto, t) && (!maiores.get(v.chave) || mesmoTexto(texto(maiores.get(v.chave)![0]!), t)))
+    const cabeNaCssl = doLivro.find((v) => cabe(v.texto, t) && (!maiores.get(v.chave) || mesmoTexto(texto(maiores.get(v.chave)![0]!), t)))
     if (cabeNaCssl) {
       junto(maiores, cabeNaCssl.chave, r)
       continue
     }
-    const cabeNoLivro = doLivro.find((v) => cabeEm(t, v.texto))
+    const cabeNoLivro = doLivro.find((v) => cabe(t, v.texto))
     if (cabeNoLivro) {
       junto(menores, cabeNoLivro.chave, r)
       continue
     }
     // por frase: as frases de um que já estão numa frase do outro saem dele (a da CSSL, quando as duas dizem o mesmo)
-    const parcial = doLivro.find((v) => v.texto && !parciais.has(v.chave) && (frasesRepetidas(t, v.texto).length > 0 || (v.fonte && livroFora(v.texto, t).length > 0)))
+    const parcial = doLivro.find((v) => v.texto && !parciais.has(v.chave) && (frasesRepetidas(t, v.texto, cabe).length > 0 || (v.fonte && livroFora(v.texto, t).length > 0)))
     if (parcial) {
-      parciais.set(parcial.chave, { rs: [r], daCssl: frasesRepetidas(t, parcial.texto!), doLivro: parcial.fonte ? livroFora(parcial.texto!, t) : [] })
+      parciais.set(parcial.chave, { rs: [r], daCssl: frasesRepetidas(t, parcial.texto!, cabe), doLivro: parcial.fonte ? livroFora(parcial.texto!, t) : [] })
       continue
     }
     const g = grupos.find((x) => mesmoTexto(texto(x[0]!), t))

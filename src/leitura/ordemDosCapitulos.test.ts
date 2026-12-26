@@ -110,6 +110,10 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(tituloDaSecao('KC2020a.referencias', ['2020a', 'Referências'], 'pt', 60)).toBe('2020a · Referências')
     expect(tituloDaSecao('KC2020a.x3', ['2020a', 'Teste'], 'pt', 41)).toBe('2020a · p. 41')
     expect(tituloDaSecao('KC2020c', ['2020c'], 'pt', 12)).toBe('2020c · p. 12')
+    // as obras dos períodos persa e helenístico (26/12/2026): a seção com o número dela; a lista das figuras, pela página
+    expect(tituloDaSecao('2099-2.1', ['2 Teste', '2.1 Teste'], 'en', 143)).toBe('§ 2.1')
+    expect(tituloDaSecao('2099-F', ['Teste'], 'en', 182)).toBe('p. 182')
+    expect(tituloDaSecao('2098-E', ['Teste'], 'de', 7)).toBe('Teste')
     expect(tituloDaSecao('K2.B.III.1.a.x1', [], 'fr', 40)).toBe('Cap. 2 · B. III. 1. a · p. 40')
     expect(tituloDaSecao('I-CAT1.1A', ['CATALOGUE 1: THE CULT STANDS', 'TYPE 1A'], 'en')).toBe('CATALOGUE 1: THE CULT STANDS · 1A')
   })

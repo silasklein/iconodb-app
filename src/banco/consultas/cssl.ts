@@ -1,5 +1,5 @@
 /** A CSSL como obra: os sítios, os grupos e as peças que só ela tem. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
-import { PUBLICACOES_SKC } from '../../leitura/rotulos'
+import { LIVROS_DE_AUTOR, PUBLICACOES_SKC } from '../../leitura/rotulos'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { motivosPrincipais } from '../certeza'
 import { aoReabrir, executar, geracaoDoBanco } from '../cliente'
@@ -14,10 +14,10 @@ import { nomeDeSitioParaExibir } from './sitios'
 /** O item de uma peça que só está na CSSL: `CSSL-<uuid>` (o registro). */
 export const PREFIXO_DO_ITEM_DA_CSSL = 'CSSL-'
 /**
- * As peças das coleções da CSSL: as que só ela tem e as que, além dela, só leem os artigos do usuário ou o Keel, postos depois dela (a
+ * As peças das coleções da CSSL: as que só ela tem e as que, além dela, só leem os artigos do usuário, o Keel ou outro livro de autor, postos depois dela (a
  * ligação aponta então para o item deles, `KLEIN-…`, `KEEL-…`; SKC 3, 24/12/2026). Outro livro que lê uma peça não a tira do sítio dela na CSSL.
  */
-export const DAS_COLECOES_DA_CSSL = `(${['CSSL', PUBLICACOES_SKC, 'KEEL'].map((sigla) => `g.item_id LIKE '${sigla}-%'`).join(' OR ')})`
+export const DAS_COLECOES_DA_CSSL = `(${['CSSL', PUBLICACOES_SKC, ...LIVROS_DE_AUTOR].map((sigla) => `g.item_id LIKE '${sigla}-%'`).join(' OR ')})`
 /**
  * O item de agora de cada `CSSL-<uuid>` pedido: ele próprio ou, quando um livro posto depois também traz a peça, o item do livro. O
  * endereço antigo (um link, uma coleção do usuário) continua a abrir a peça. O id que a CSSL não conhece fica como veio.

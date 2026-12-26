@@ -25,7 +25,7 @@ import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { ALTURA_DO_COMECO, Leitura, type Idioma } from '../item/Leitura'
 import { gruposDasLeituras } from '../item/gruposDasLeituras'
 import { useLinksDasLeituras } from '../item/useLinksDasLeituras'
-import { PUBLICACOES_SKC } from '../leitura/rotulos'
+import { marcaDoLivro, PUBLICACOES_SKC, semQuebraNoNumero } from '../leitura/rotulos'
 import type { VersaoAntiga } from '../leitura/versaoNova'
 import { LerTudo } from '../ui/LerTudo'
 import { ProvedorDeCitacoes, useCitacoesDosTrechos, useComCitacoes } from '../item/CitacoesNoTexto'
@@ -1182,7 +1182,7 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
       <p className="item-rotulo">
         <span className="item-numero codigo">{d.numero}</span>
         <span className="item-origem" data-testid="numeros-nas-fontes">
-          {fontes}
+          {semQuebraNoNumero(fontes)}
           {!esperando && <CsslNaCabeca registros={daCssl} separador={fontes !== ''} />}
         </span>
       </p>
@@ -1202,9 +1202,6 @@ function textoDasImagens(livro: number, doUsuario: readonly ImagemDoUsuario[]): 
   const skc = `${doUsuario.length} SKC${creditos.length ? ` (${creditos.join('; ')})` : ''}`
   return `${livro + doUsuario.length} · ${livro ? `${livro} do livro; ` : ''}${skc}`
 }
-
-/** A marca de um livro na ficha: a sigla; nas publicações do usuário, «SKC», e não «KLEIN». */
-const marcaDoLivro = (publicacao: string): string => (publicacao === PUBLICACOES_SKC || publicacao === 'KEEL' ? nomeDoLivro(publicacao) : publicacao)
 
 /** De quem é o sítio: as publicações do usuário (KLEIN) nomeiam a peça pelo registro da CSSL, e o achado dela é o da CSSL; sem registro, é delas. */
 const fonteDoSitio = (publicacao: string, daCssl: boolean): string => (publicacao === PUBLICACOES_SKC && daCssl ? 'CSSL' : marcaDoLivro(publicacao))
@@ -1253,6 +1250,8 @@ function SitioDaFicha({ d, figura = null, daCssl = [] }: { d: ItemDetalhe; figur
         {s.trocado && <small className="item-ficha-no-livro">no livro: {d.sitio?.nome ?? 'sem sítio'}</small>}
         {/* A fonte do sítio (pedido do usuário, 29/11): o livro do item que deu o sítio; o sítio escolhido pela pessoa, não. */}
         {d.sitio && s.id && !s.trocado && <MarcaDaFonte texto={fonteDoSitio(d.itens.find((i) => i.id === d.sitio!.itemId)?.publicacao ?? d.itens[0]?.publicacao ?? '', daCssl.length > 0)} />}
+        {/* a moeda: o livro diz onde foi cunhada, e não onde foi achada (26/12/2026) */}
+        {d.sitio?.casaDaMoeda && !s.trocado && <small className="item-ficha-no-livro">casa da moeda</small>}
         {/* O achado «do texto» (decisão 90.1) é do sítio do livro: com o sítio trocado pela pessoa, a marca sai. */}
         {d.sitio && !s.trocado && <MarcaDoTexto sitio={d.sitio} figura={figura} />}
       </span>

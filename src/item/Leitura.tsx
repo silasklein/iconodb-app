@@ -17,6 +17,7 @@ import { temQuadro } from '../ui/quadro'
 import { comLinhasDoLivro } from '../ui/linhasDoLivro'
 import { TextoComQuadro } from '../ui/Quadro'
 import { useBreakpoint } from '../ui/useBreakpoint'
+import { semQuebraNoNumero } from '../leitura/rotulos'
 import { partesDaFonte, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, type ResumoDaHipotese } from './rotulos'
 import { Pedaco, TextoEmItalico } from '../texto/Italico'
 import { LegendaDaLetra } from '../texto/LegendaDaLetra'
@@ -106,8 +107,8 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
   return (
     <div className={continua ? 'leitura leitura-continua' : 'leitura'}>
       <div className={continua ? 'leitura-fonte so-leitor' : 'leitura-fonte'} data-testid="leitura-fonte">
-        <span className="leitura-sigla">{sigla}</span>
-        {resto && <span className="leitura-numero">{resto}</span>}
+        <span className={`leitura-sigla${sigla.length > 7 ? ' leitura-sigla-longa' : ''}`}>{sigla}</span>
+        {resto && <span className="leitura-numero">{semQuebraNoNumero(resto)}</span>}
       </div>
       <div className="leitura-corpo">
         {idioma === 'pt' && texto === null && <p className="leitura-aviso">Sem tradução ainda; o original, em {nomeDaLingua(lingua)}.</p>}

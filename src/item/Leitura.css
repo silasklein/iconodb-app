@@ -4,7 +4,7 @@
  */
 .leitura {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: var(--coluna-da-fonte, 56px) minmax(0, 1fr);
   column-gap: 12px;
 }
 .leitura-fonte {
@@ -112,12 +112,16 @@
 }
 .leitura-grupo > .ler-tudo-botao {
   align-self: flex-start;
-  margin-left: 68px;
+  margin-left: calc(var(--coluna-da-fonte, 56px) + 12px);
+}
+/* o livro que se chama pelo nome do autor («Uehlinger»): a coluna cabe nele, em todas as leituras da peça (26/12/2026) */
+.item-leituras:has(.leitura-sigla-longa) {
+  --coluna-da-fonte: 78px;
 }
 
 @media (min-width: 768px) {
   .leitura {
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: max(72px, var(--coluna-da-fonte, 72px)) minmax(0, 1fr);
     column-gap: 16px;
   }
   .leitura-fonte {

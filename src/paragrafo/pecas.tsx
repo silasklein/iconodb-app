@@ -9,7 +9,7 @@ import { Link } from 'react-router'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import type { GrupoNoCaminho, ObjetoResumo, ParteDaTrilha } from '../banco/tipos'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
-import { numeroNaTela } from '../leitura/rotulos'
+import { numeroNaTela, semQuebraNoNumero } from '../leitura/rotulos'
 import { useSitiosVivos } from '../sitios/doUsuario'
 import { Icon } from '../ui/Icon'
 import { LINGUA_PADRAO, nomeDaLinguaMaiusculo, normalizarLingua, siglaDaLingua } from '../banco/linguas'
@@ -146,7 +146,7 @@ export function FigurasCitadas({ figuras, titulo = 'Figuras citadas', limite }: 
               <span className="paragrafo-figura-imagem">
                 <MiniaturaDoObjeto numero={f.numero} caminho={f.miniatura} alt={f.tipo ?? `Objeto ${numeroNaTela(f.numero)}`} />
               </span>
-              <span className="paragrafo-figura-rotulo">{f.origem}</span>
+              <span className="paragrafo-figura-rotulo">{semQuebraNoNumero(f.origem)}</span>
               {/* o gráfico ou a fotografia do texto (`intro_figure`: sem número de objeto) não é peça, e não tem sítio a faltar */}
               <span className="paragrafo-figura-sitio">{[s.nome, s.marca].filter(Boolean).join(' · ') || (f.numero === f.itemId ? '' : 'sem sítio')}</span>
             </LinkComOrigem>

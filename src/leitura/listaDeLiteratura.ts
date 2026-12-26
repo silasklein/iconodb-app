@@ -20,7 +20,8 @@ export function linksDasObras(texto: string, obras: readonly ObraDaLista[]): Lin
   const links: LinkNoTexto[] = []
   let desde = 0
   for (const { bruto, bibId } of obras) {
-    const impressa = bruto.split(/\s*:/)[0]!
+    // «Schroer 2011: 306»: o lugar na obra fica fora; os dois-pontos do título, não («Ashkelon Discovered: From Canaanites…»)
+    const impressa = bruto.split(/(?<=\d[a-z]?\)?)\s*:|\s*:(?=\s*[\divxlcIVXLC]+\b)/)[0]!
     // nas traduções das publicações do usuário, «Keel e Uehlinger (1998» é «Keel and Uehlinger (1998», e o contrário
     const citacao = [impressa, impressa.replace(/(, [^,;]+) e (?=\p{L})/gu, '$1, and '), impressa.replace(/ e (?=\p{L})/gu, ' and '), impressa.replace(/,? and (?=\p{L})/gu, ' e ')].find((c) => texto.includes(c, desde)) ?? impressa
     const inicio = texto.indexOf(citacao, desde)

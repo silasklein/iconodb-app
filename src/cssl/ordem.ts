@@ -17,12 +17,20 @@
  * artigo dele, e a segunda imagem é a figura composta do artigo, antes das de todos os outros livros e da CSSL. Se o artigo
  * não tem desenho da peça, vale a ordem de cima.
  *
+ * As obras digitalizadas dos períodos persa e helenístico (26/12/2026) reproduzem os desenhos em tamanho pequeno: com um desenho da
+ * CSSL, as imagens delas vêm depois de todas as outras (a regra do usuário de 17/12/2026, o desenho de maior resolução primeiro).
+ *
  * A ordem escolhida pela pessoa continua valendo acima de tudo isto.
  */
 import type { Imagem } from '../banco/consultas'
 import type { ImagemCssl, RegistroCssl } from './consultas'
 
 export function imagensComCssl<T extends Imagem>(livro: readonly T[], registros: readonly RegistroCssl[]): (T | ImagemCssl)[] {
+  const pequenas = livro.filter(eReproducaoPequena)
+  if (pequenas.length > 0 && registros.some((r) => r.imagens.some((i) => i.tipo === 'desenho'))) {
+    const outras = imagensComCssl(livro.filter((i) => !eReproducaoPequena(i)), registros)
+    return [...outras, ...pequenas].map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
+  }
   const minhas = livro.filter(eImagemDasMinhasPublicacoes)
   if (minhas.length === 0 || !minhas.some((i) => i.display_mode === 'traco')) return comAsDaCssl(livro, registros)
   const desenho = minhas.filter((i) => i.display_mode === 'traco')
@@ -55,6 +63,9 @@ export const eImagemDaCssl = (img: Pick<Imagem, 'id'>): boolean => img.id.starts
 
 /** Uma imagem do GGG ou do GGIG (`IMG-GGG-…`, `IMG-GGIG-…`): a da CSSL a substitui na peça (30/11/2026). */
 export const eImagemDoGgg = (img: Pick<Imagem, 'id'>): boolean => /^IMG-GGI?G-/.test(img.id)
+
+/** Um desenho recortado de um livro digitalizado (`IMG-UEHLINGER-…`): menor do que os da CSSL. */
+export const eReproducaoPequena = (img: Pick<Imagem, 'id'>): boolean => /^IMG-(?:UEHLINGER|LEITH|WYSSMANN|FREVEL|ERLICH)-/.test(img.id)
 
 /** Uma imagem das publicações do usuário (`IMG-KLEIN-…`; na tela, SKC). */
 export const eImagemDasMinhasPublicacoes = (img: Pick<Imagem, 'id'>): boolean => img.id.startsWith('IMG-KLEIN-')

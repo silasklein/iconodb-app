@@ -257,6 +257,17 @@ export function cabeEm(a: string | null | undefined, b: string | null | undefine
 }
 
 /**
+ * O mesmo para as datas, com mais um cuidado (26/12/2026: a marca diz de quem é o dado): «séc. 4 aEC» está, palavra por palavra, em «Período
+ * persa (final do séc. 6–final do séc. 4 aEC)», mas não é a mesma data. A que tem números só cabe na que não traz outros.
+ */
+export function dataCabeEm(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!cabeEm(a, b)) return false
+  const numeros = (t: string) => new Set(t.match(/\d+/g) ?? [])
+  const [na, nb] = [numeros(a!), numeros(b!)]
+  return na.size === 0 || [...nb].every((n) => na.has(n))
+}
+
+/**
  * O acervo do campo 7 sem as citações (pedido do usuário, 29/11): o campo 7 do catálogo é «acervo e publicação», e as
  * citações dele já estão na Bibliografia. Tira cada citação do item (`bib_ref.raw`, como impressa) do texto e limpa a
  * pontuação que sobra. Sem citação achada, o texto fica como está; só citação, nada (null). `prefixo`: o que ficou é o
@@ -356,11 +367,11 @@ function fraseQueConta(t: string): boolean {
  * mar Morto. Túmulo J 9.» e «Tomb J 9 (BM III, …), objeto nº 40. …», a frase «Túmulo J 9.» já está na outra. Só frases que
  * dizem algo por si contam.
  */
-export function frasesRepetidas(a: string, b: string): Trecho[] {
+export function frasesRepetidas(a: string, b: string, cabe: typeof cabeEm = cabeEm): Trecho[] {
   const deB = frases(b).map((f) => b.slice(f.inicio, f.fim))
   return frases(a).filter((f) => {
     const frase = a.slice(f.inicio, f.fim)
-    return fraseQueConta(frase) && deB.some((x) => cabeEm(frase, x))
+    return fraseQueConta(frase) && deB.some((x) => cabe(frase, x))
   })
 }
 

@@ -37,6 +37,10 @@ describe('os links das obras', () => {
     expect(linksDasObras(texto.en, [{ bruto: 'Fulano, Beltrano e Sicrano 2001', bibId: 'BIB-1' }])).toHaveLength(1)
     expect(linksDasObras('see Fulano and de Beltrano 1998', [{ bruto: 'Fulano e de Beltrano 1998', bibId: 'BIB-1' }])).toHaveLength(1)
   })
+  it('os dois-pontos do título ficam no link; os do lugar na obra, não', () => {
+    const texto = 'cf. A. Fulano, Um título: Com subtítulo, Lugar 1987; B. Beltrano, Outro, vol. 3: 12.'
+    expect(linksDasObras(texto, [{ bruto: 'A. Fulano, Um título: Com subtítulo', bibId: 'BIB-1' }, { bruto: 'B. Beltrano, Outro, vol. 3: 12', bibId: 'BIB-2' }]).map((l) => texto.slice(l.inicio, l.fim))).toEqual(['A. Fulano, Um título: Com subtítulo', 'B. Beltrano, Outro, vol. 3'])
+  })
   it('a obra repetida liga as duas vezes; a que não está no texto não liga nada', () => {
     const texto = 'Literatura: Fulano 1965; Beltrano 1990; Fulano 1965.'
     const f = { bruto: 'Fulano 1965', bibId: 'BIB-000001' }

@@ -8,6 +8,8 @@ describe('as regras', () => {
   it('o código MEDIATION pelo primeiro segmento; o cilíndrico pelo SEAL.CYL', () => {
     expect(classeDoCodigo('SSA.F1.SC')).toBe('selo-estampar')
     expect(classeDoCodigo('SEAL.CYL')).toBe('selo-cilindrico')
+    expect(classeDoCodigo('TOOL.COIN')).toBe('moeda')
+    expect(classeDoCodigo('TOOL.AWL')).toBe('outros')
     expect(classeDoCodigo('SEAL')).toBe('selo')
     expect(classeDoCodigo('IMP.BUL')).toBe('impressao')
     expect(classeDoCodigo('STAND.TRI')).toBe('suporte')
@@ -71,6 +73,7 @@ describe('marfim (05/12/2026)', () => {
   it('o tipo SKC «Placa de marfim» é marfim; o escaravelho de marfim continua selo', () => {
     expect(classeDoTipoEmPortugues('Plaqueta entalhada de marfim')).toBe('estatueta')
     expect(classeDoTipoEmPortugues('Incrustação de marfim')).toBe('marfim')
+    expect(classeDoTipoEmPortugues('Moeda de prata, dracma')).toBe('moeda')
     expect(classeDoTipoEmPortugues('Escaravelho de marfim')).toBe('selo-estampar')
   })
 })

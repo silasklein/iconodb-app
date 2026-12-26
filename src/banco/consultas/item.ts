@@ -2,6 +2,7 @@
 import { desenhoMaiorPrimeiro } from '../../item/desenhoMaior'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { executar, publicacoesAbertas } from '../cliente'
+import { comObjetoNoTipo } from '../../leitura/rotulos'
 import { trocadosPeloLivro } from '../../leitura/versaoNova'
 import { linguaDaObra, linguaDoId, normalizarLingua } from '../linguas'
 import { ancorasNoTexto } from '../marcas'
@@ -276,6 +277,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
           doTexto: achado.reason === 'do_texto',
           trechoId: achado.reason === 'do_texto' ? s(achado.passage_id) : null,
           paragrafo: achado.reason === 'do_texto' ? numeroDoParagrafo(s(achado.trecho_locator)) : null,
+          ...(achado.reason === 'casa_da_moeda' ? { casaDaMoeda: true as const } : {}),
         }
       : null
   // o achado «do texto» do livro em capítulos: a seção ou a entrada de onde veio (Tarefa 25a da Nunn; `lugarDoAchado`)
@@ -312,7 +314,9 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
           ),
         }
       : null
-  const descricao = campo(5) ? (campo(5)!.texto ?? campo(5)!.literal) : null
+  const campo5 = campo(5) ? (campo(5)!.texto ?? campo(5)!.literal) : null
+  // nos estudos de outros autores, o campo 5 diz também a gravação e como a peça foi feita (pedido do usuário, 26/12/2026): o título é só o tipo
+  const descricao = campo5 !== null && comObjetoNoTipo(m.itens.find((l) => s(l.id) === campo(5)!.itemId)?.publication) ? tipoCurto(campo5) : campo5
   const titulo = (await titulosDasPecas([m.numero])).get(m.numero)
 
   datacoes.sort((x, y) => porItem(x, y, 'subject_id') || (n(x.id) ?? 0) - (n(y.id) ?? 0))

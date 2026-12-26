@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CLASSES, rotuloDaClasse, type Classe } from '../banco/classes'
 import { classeDoObjetoNoPacote, type ClasseComFonte } from '../banco/consultas'
 import { MarcaDaFonte } from '../cssl/NaPagina'
+import { marcaDoLivro } from '../leitura/rotulos'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { Camada } from '../ui/Camada'
 import { Icon } from '../ui/Icon'
@@ -56,7 +57,7 @@ export function ClasseDaFicha({ numero }: { numero: string }) {
             {doPacote ? ondeDiz(doPacote.fonte) : 'no livro'}: {nomeDaClasse(doLivro)}
           </small>
         )}
-        {!trocada && doPacote && <MarcaDaFonte texto={doPacote.fonte} />}
+        {!trocada && doPacote && <MarcaDaFonte texto={marcaDoLivro(doPacote.fonte)} />}
       </span>
       <IconButton
         icon="editarFicha"
@@ -128,7 +129,7 @@ function TrocarClasse({ numero, atual, doLivro, fonte, trocada, variante, aoFech
     setEscolhida(CLASSES[j]!.codigo)
     requestAnimationFrame(() => grupo.current?.querySelectorAll<HTMLElement>('[role="radio"]')[j]?.focus())
   }
-  const deOnde = trocada ? `trocada por você · ${fonte ? ondeDiz(fonte) : 'no livro'}: ${nomeDaClasse(doLivro)}` : fonte ? `${ondeDiz(fonte)} · ${fonte}` : 'nenhuma fonte dá a classe'
+  const deOnde = trocada ? `trocada por você · ${fonte ? ondeDiz(fonte) : 'no livro'}: ${nomeDaClasse(doLivro)}` : fonte ? `${ondeDiz(fonte)} · ${marcaDoLivro(fonte)}` : 'nenhuma fonte dá a classe'
 
   return (
     <Camada variante={variante} rotulo="Classe deste objeto" aoFechar={aoFechar} devolverFoco={devolverFoco} prefixo="trocar-sitio">
@@ -162,7 +163,7 @@ function TrocarClasse({ numero, atual, doLivro, fonte, trocada, variante, aoFech
               <span className="trocar-sitio-radio" aria-hidden="true" />
               <span className="trocar-sitio-opcao-textos">
                 <span className="trocar-sitio-opcao-nome">{c.pai ? rotuloDaClasse(c.codigo, true) : c.rotulo}</span>
-                {c.codigo === doLivro && <span className="trocar-sitio-opcao-apoio">{fonte ? `${ondeDiz(fonte)} · ${fonte}` : 'a do pacote'}</span>}
+                {c.codigo === doLivro && <span className="trocar-sitio-opcao-apoio">{fonte ? `${ondeDiz(fonte)} · ${marcaDoLivro(fonte)}` : 'a do pacote'}</span>}
               </span>
             </button>
           ))}

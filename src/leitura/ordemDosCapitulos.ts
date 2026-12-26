@@ -99,6 +99,9 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
     const onde = /^\d/.test(secao) ? `§ ${secao}` : (NOME_DA_SECAO[secao] ?? (peca && NOME_DA_PECA[peca[1]!] ? `${NOME_DA_PECA[peca[1]!]} ${peca[2]}` : pagina ? `p. ${pagina}` : ''))
     return [ano, onde].filter(Boolean).join(' · ')
   }
+  // a obra de um autor, com o ano dela na frente e as seções como ela as numera («1999-2.1» → «§ 2.1»); a lista das figuras, pela página
+  const doAutor = /^\d{4}[a-z]?-(?:(\d[\d.]*)|F)$/.exec(localizador)
+  if (doAutor && caminho.length > 0) return doAutor[1] ? `§ ${doAutor[1]}` : pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
   const [comVolume, ...todas] = localizador.split('.')
   const resto = todas.filter((p) => !/^x\d+$/.test(p))
   // o livro de vários volumes leva o volume na frente do capítulo («II-K4.3» = vol. II, cap. 4, seção 3; o YAV); no Keel, o ano de
