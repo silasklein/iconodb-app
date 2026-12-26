@@ -31,7 +31,7 @@ import {
   termos,
   trechosDoLivro,
 } from './consultas'
-import { caminhoDoParagrafo, dividirEmFrases, fraseDaCitacao, fraseQueCitaAPeca, numeroDoParagrafo } from './paragrafos'
+import { caminhoDoParagrafo, dividirEmFrases, fraseDaCitacao, fraseQueCitaAPeca, numeroDoParagrafo, semChamadas } from './paragrafos'
 import { formatarReferencias } from './referencias'
 import type {
   EstadoDaTraducao,
@@ -1758,6 +1758,22 @@ export async function secoesQueCitam(itemId: string): Promise<SecaoQueCita[]> {
           { $ids: ids([...porPasso.values()].map((l) => s(l.id)!)), $item: itemId },
         )
       : []
+    // onde está, no português, a primeira hipótese sobre a peça em cada trecho (no pacote, em caracteres; aqui, em UTF-16)
+    const lidasEm = new Map(
+      porPasso.size === 0
+        ? []
+        : (
+            await executar<L>(
+              `SELECT a.unit_id, min(a.pt_start) AS onde FROM ${pub.esquema}.hypothesis_anchor_pt a JOIN ${pub.esquema}.hypothesis h ON h.id = a.hypothesis_id
+               WHERE h.target_id = $item AND a.pt_start IS NOT NULL AND a.unit_id IN ${EM_IDS} GROUP BY a.unit_id`,
+              { $ids: ids([...porPasso.values()].map((l) => s(l.id)!)), $item: itemId },
+            )
+          ).map((l) => [s(l.unit_id)!, n(l.onde)!] as const),
+    )
+    const daHipotese = (l: L) => {
+      const onde = lidasEm.get(s(l.id)!)
+      return onde === undefined ? null : [...(s(l.texto) ?? '')].slice(0, onde).join('').length
+    }
     const daCitacao = (l: L): { frase: string; lingua: 'pt' | 'original' } | null => {
       for (const [versao, texto, lingua] of [['pt', s(l.texto), 'pt'], ['original', s(l.text), 'original']] as const) {
         const lugares = marcadas.filter((c) => s(c.unidade) === s(l.id) && s(c.versao) === versao).map((c) => ({ antes: s(c.antes) ?? '', trecho: s(c.trecho) ?? '' }))
@@ -1768,12 +1784,14 @@ export async function secoesQueCitam(itemId: string): Promise<SecaoQueCita[]> {
     }
     for (const [i, l] of [...porPasso].sort((a, b) => a[0] - b[0])) {
       const passo = ordem.passos[i] as Extract<PassoDaLeitura, { tipo: 'texto' }>
+      const citada = daCitacao(l) ?? fraseQueCitaAPeca(s(l.text) ?? '', s(l.texto), formas, daHipotese(l))
       saida.push({
         sigla: pub.sigla,
         localizador: passo.localizador ?? '',
         titulo: tituloDoPasso(pub.sigla, passo),
         trechoId: s(l.id)!,
-        ...(daCitacao(l) ?? fraseQueCitaAPeca(s(l.text) ?? '', s(l.texto), formas)),
+        ...citada,
+        frase: semChamadas(citada.frase),
         caminho: passo.caminho ?? [],
         trilha: (await lugarDoPasso(ordem, i)).titulos,
         rota: rotaDoTrecho(pub.sigla, s(l.id)!),
