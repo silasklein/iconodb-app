@@ -210,7 +210,7 @@ const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7, 9, 10, 11, 12])
 /** As linhas da ficha sempre à vista; as outras começam fechadas em «Mais dados da ficha» (pedido do usuário, 29/11). */
 const SEMPRE_A_VISTA = new Set(['Sítio', 'Classe', 'Data', 'Medidas', 'Exemplares'])
 /** Os dados que num livro podem ser um texto comprido: começam em seis linhas, com «Ler tudo». */
-const RECOLHE_O_LONGO = new Set(['Achado', 'Tipo', 'Material', 'Data', 'Acervo', 'Medidas', 'Exemplares', 'Estado de conservação'])
+const RECOLHE_O_LONGO = new Set(['Achado', 'Cunhagem', 'Tipo', 'Material', 'Data', 'Acervo', 'Medidas', 'Exemplares', 'Estado de conservação'])
 const ALTURA_DO_DADO = 126
 
 function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; ligados?: readonly string[]; ligadoDe?: string | null }) {
@@ -260,7 +260,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   const tituloDoPrimeiro = primeiro ? tituloDoGrupo(d.noLivro.find((l) => l.grupo.id === primeiro.id)?.grupo ?? { ...primeiro, tituloDe: primeiro.titulo }).texto : ''
   // O livro em capítulos (telas 2 e 3 da Nunn): sem estado, o contexto é o bloco ou a seção do objeto (a subcoleção), não o
   // capítulo inteiro.
-  const daSecao = d.noLivro.find((l) => l.emCapitulos && l.subcolecao)
+  const daSecao = d.noLivro.find((l) => l.emCapitulos && l.subcolecao && !l.subcolecao.soEla)
   const doCapitulo =
     daSecao?.subcolecao &&
     estadoDoGrupo(daSecao.subcolecao.id, rotuloDaSubcolecao(daSecao.subcolecao.numero, daSecao.subcolecao.titulo), caminhoNoGrupo(daSecao.grupo.id, daSecao.subcolecao.id), true)
@@ -1362,8 +1362,10 @@ function Ficha({
   // a classe do artefato (04/12/2026): a que vale nos filtros, com a fonte e o lápis que a troca; também na figura sozinha (as
   // figuras do GGG sem tipo são as que mais pedem a classe)
   linhas.push(['Classe', <ClasseDaFicha numero={d.numero} />, false])
+  // a moeda: onde foi cunhada (e, depois, o local do achado)
   const achado = linha(doCampo(3), 'contexto')
-  if (achado) linhas.push(['Achado', achado, true])
+  const daCunhagem = doCampo(3).some((v) => /\((?:casa da moeda|Münzstätte|mint)\)/.test(v.texto ?? ''))
+  if (achado) linhas.push([daCunhagem ? 'Cunhagem' : 'Achado', achado, true])
   // o tipo: o campo 5; na figura do livro em capítulos (sem catálogo), o tipo da figura
   const tipoDaFigura: ValorDoLivro[] = capitulos && soFigura && d.descricao ? [{ chave: 'tipo', texto: d.descricao, marca: siglaPrincipal, conteudo: semPonto(d.descricao) }] : []
   const tipo = linha([...doCampo(5), ...tipoDaFigura], 'objeto')

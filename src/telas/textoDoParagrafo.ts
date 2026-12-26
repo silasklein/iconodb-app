@@ -62,10 +62,11 @@ const SOBRESCRITOS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 /**
  * As chamadas de nota do texto (fix 1 da Tarefa 25): o leitor dos §§ (iconodb/paragrafos/leitor.py) escreve cada chamada como
  * algarismos sobrescritos colados à palavra («Probesiegel¹», «Abb. 12²⁰»), e a tradução os mantém. [inicio, fim) em UTF-16 e o
- * número (o `ordinal` da nota é o número impresso dela).
+ * número (o `ordinal` da nota é o número impresso dela). O número da edição, no alto antes do ano («Keel & Uehlinger ⁵2001»), não
+ * é chamada (26/12/2026).
  */
 export function chamadasDeNota(texto: string): { inicio: number; fim: number; numero: number }[] {
-  return [...texto.matchAll(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu)].map((m) => ({
+  return [...texto.matchAll(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![\d⁰¹²³⁴⁵⁶⁷⁸⁹])/gu)].map((m) => ({
     inicio: m.index,
     fim: m.index + m[0].length,
     numero: Number([...m[0]].map((c) => SOBRESCRITOS.indexOf(c)).join('')),

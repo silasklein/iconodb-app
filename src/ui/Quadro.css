@@ -107,6 +107,15 @@
 .quadro.quadro-de-numeros :is(.quadro-td, .quadro-th):not(:last-child) {
   padding-right: 8px;
 }
+/* a coluna de números de um quadro que tem frases: estreita, para a das frases caber */
+.quadro .quadro-td.quadro-curta,
+.quadro .quadro-th.quadro-curta {
+  width: 1%;
+  min-width: 0;
+}
+.quadro .quadro-td.quadro-curta {
+  white-space: nowrap;
+}
 /* há coluna escondida à direita: a borda se esfuma até se rolar ao fim */
 .quadro-continua {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);

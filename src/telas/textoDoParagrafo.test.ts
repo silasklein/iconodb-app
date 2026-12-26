@@ -201,6 +201,7 @@ describe('segunda passada do GGG (q8): as citações das hipóteses no texto do 
 
 describe('fix 1, I1: as chamadas de nota', () => {
   it('chamadasDeNota: as sequências de algarismos sobrescritos, com o número; pecasDoParagrafo dá a peça só às notas que o § tem', () => {
+    expect(chamadasDeNota('Vgl. Muster ⁵2001: no. 7⁵ und ¹²1998.').map((c) => c.inicio)).toEqual([24])
     const t = 'Ein Probesiegel¹ aus Abb. 12²⁰ und ein Testsatz⁹.'
     expect(chamadasDeNota(t).map((c) => [t.slice(c.inicio, c.fim), c.numero])).toEqual([
       ['¹', 1],

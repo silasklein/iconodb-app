@@ -177,8 +177,9 @@
   .obra-nome {
     min-width: 0;
   }
+  /* ao lado da capa: o nome de uma palavra comprida («Wyssmann») cabe na tela de 375 */
   .obra-identidade h1 {
-    font-size: 38px;
+    font-size: min(38px, 9.2vw);
   }
   .obra-titulo {
     grid-column: 1 / -1;

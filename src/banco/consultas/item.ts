@@ -204,6 +204,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     linhasPorPublicacao(
       (esq) => `SELECT gi.item_id, g.id, g.publication, g.volume, g.ordinal, g.period_pt, g.title_de,
                   coalesce(g.title_pt, g.title_de) AS titulo,
+                  (SELECT count(*) FROM ${esq}.author_group_item x WHERE x.group_id = g.id) AS pecas,
                   ${SQL_COLUNAS_DA_SUBCOLECAO(esq, sub)}
                 FROM ${esq}.author_group_item gi JOIN ${esq}.author_group g ON g.id = gi.group_id
                 WHERE gi.item_id IN ${EM_IDS}`,
@@ -387,7 +388,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
         volume,
         periodo: s(l.period_pt),
         grupo: { id: s(l.id)!, titulo: s(l.titulo)!, tituloDe: s(l.title_de)!, numero: s(l.numero), subcolecoes: n(l.subcolecoes) ?? 0 },
-        subcolecao: sc ? { id: s(sc.id)!, numero: s(sc.numero) ?? '', titulo: s(sc.titulo)!, tituloDe: s(sc.title_de)! } : null,
+        subcolecao: sc ? { id: s(sc.id)!, numero: s(sc.numero) ?? '', titulo: s(sc.titulo)!, tituloDe: s(sc.title_de)!, ...(n(sc.pecas) === 1 ? { soEla: true as const } : {}) } : null,
         emParagrafos: emParagrafos.has(publicacao),
         ...(emCapitulos.has(publicacao) ? { emCapitulos: true as const } : {}),
       },

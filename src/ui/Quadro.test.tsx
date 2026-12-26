@@ -17,6 +17,15 @@ test('quadro com frases nas células não é de números', () => {
   expect(screen.getByRole('table').className).not.toContain('quadro-de-numeros')
 })
 
+test('números e uma só coluna de frases: as de números ficam estreitas, e a caixa não rola', () => {
+  render(<TextoComQuadro pecas={texto(`\tPeso (g)\tExemplar\na.\t0,69\t${'Museu TESTE, inv. 1. '.repeat(4)}\nb.\t0,63\tColeção TESTE.`)} desenhar={desenhar} />)
+  expect(screen.getByText('0,69').className).toContain('quadro-curta')
+  expect(screen.getByText('Peso (g)').className).toContain('quadro-curta')
+  expect(screen.getByText('Coleção TESTE.').className).not.toContain('quadro-curta')
+  expect(screen.getByRole('table').className).not.toContain('quadro-de-texto')
+  expect(screen.queryByRole('group', { name: 'Quadro' })).toBeNull()
+})
+
 test('coluna escondida à direita: a borda se esfuma', () => {
   const largura = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!
   Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get: () => 500 })

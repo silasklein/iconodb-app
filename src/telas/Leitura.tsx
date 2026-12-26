@@ -339,7 +339,7 @@ function PaginaDaLeitura({ p, rota }: { p: PassoDetalhe; rota: string }) {
                 {p.semFigura ? (
                   <div className="ler-peca-sem-figura">
                     <b>Sem figura no livro</b>
-                    <span>O catálogo descreve este selo só em texto.</span>
+                    <span>O catálogo descreve esta peça só em texto.</span>
                   </div>
                 ) : (
                   <LinkComOrigem className="ler-peca-imagem" to={`/item/${encodeURIComponent(p.entrada.numero)}`} aria-label={`A peça de ${p.titulo}, na ficha`}>
