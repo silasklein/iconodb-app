@@ -18,6 +18,8 @@ describe('as regras', () => {
     expect(classeDoCodigo('INC')).toBe('altar')
     expect(classeDoCodigo('VES.BOWL')).toBe('recipiente')
     expect(classeDoCodigo('SKL')).toBe('outros')
+    expect(classeDoCodigo('MURAL')).toBe('pintura-mural')
+    expect(classeDoCodigo('MOSAIC')).toBe('mosaico')
   })
 
   it('as séries da Nunn (K é a cerâmica) e a CSSL pela primeira expressão do objeto', () => {
@@ -60,6 +62,16 @@ describe('no pacote sintético', () => {
     const pares = await objetosDoPacotePorSitio()
     expect(pares.length).toBeGreaterThan(0)
     expect(new Set(pares.map((p) => `${p.sitio}|${p.numero}`)).size).toBe(pares.length)
+  })
+})
+
+describe('pintura mural e mosaico (27/12/2026)', () => {
+  it('estão na lista, e o tipo escrito numa ficha SKC também as dá', () => {
+    expect(rotuloDaClasse('pintura-mural')).toBe('Pintura mural')
+    expect(rotuloDaClasse('mosaico')).toBe('Mosaico')
+    expect(classeDoTipoEmPortugues('Pintura mural sobre estuque')).toBe('pintura-mural')
+    expect(classeDoTipoEmPortugues('Piso de mosaico')).toBe('mosaico')
+    expect(classeDoTipoEmPortugues('Relevo com pintura')).toBe('relevo')
   })
 })
 
