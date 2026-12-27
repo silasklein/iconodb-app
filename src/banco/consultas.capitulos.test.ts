@@ -45,6 +45,11 @@ describe('o catálogo em que cada entrada é uma seção (26/12/2026)', () => {
     ['1999-2.1', ['2.1 Muster'], 140, '§ 2.1'],
     ['2009-C2', ['II. Muster'], 9, 'Cap. II'],
     ['2009-C2.s9', ['II. Muster', 'Musterreihe', 'Musterort'], 14, 'Cap. II · p. 14'],
+    // o livro que não numera as seções (Meshorer e Qedar 1999): pela página; no catálogo, a moeda
+    ['1999-S6.5.1', ['Muster', 'Musterreihe'], 43, 'p. 43'],
+    ['1999-CAT', ['Muster'], 83, 'p. 83'],
+    ['1999-CAT.040', ['Muster', '40. Muster'], 90, 'nº 40'],
+    ['1999-CAT.IC3', ['Muster', 'IC3. Muster'], 125, 'IC3'],
     ['2009-EP', ['[Epigraph]'], null, '[Epigraph]'],
   ] as const)('%s → %s', (localizador, caminho, pagina, titulo) => {
     expect(tituloDaSecao(localizador, caminho, 'en', pagina)).toBe(titulo)

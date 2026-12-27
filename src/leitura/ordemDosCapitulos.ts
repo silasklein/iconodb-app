@@ -120,6 +120,11 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   // («2009-C2.s9» → «Cap. II · p. 14»)
   const doLivro = /^\d{4}[a-z]?-C(\d+)(\.s\d+)?$/.exec(localizador)
   if (doLivro) return [`${abreviaturaDoCapitulo(lingua)} ${ROMANOS[Number(doLivro[1])] ?? doLivro[1]}`, doLivro[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
+  // o livro que não numera nem os capítulos nem as seções (Meshorer e Qedar 1999): tudo pela página («1999-S6.5.1» → «p. 43»); no catálogo, a
+  // moeda («1999-CAT.040» → «nº 40», «1999-CAT.IC3» → «IC3»)
+  const daMoeda = /^\d{4}[a-z]?-CAT\.(?:0*(\d+)|(IC\d+))$/.exec(localizador)
+  if (daMoeda) return daMoeda[2] ?? `nº ${daMoeda[1]}`
+  if (/^\d{4}[a-z]?-(?:S\d[\d.]*|ABR|INT|FOR|COL(?:\.\d)?|DEN|CON(?:\.\d)?|CHT|CAT(?:\.IC)?)$/.test(localizador) && caminho.length > 0) return pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
   // a obra de um autor, com o ano dela na frente e as seções como ela as numera («1999-2.1» → «§ 2.1»); a lista das figuras, pela página
   const doAutor = /^\d{4}[a-z]?-(?:(\d[\d.]*)|F)$/.exec(localizador)
   if (doAutor && caminho.length > 0) return doAutor[1] ? `§ ${doAutor[1]}` : pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
