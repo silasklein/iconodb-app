@@ -544,8 +544,8 @@ export async function objetosDaReferencia(digitado: string, pubs: readonly Publi
     const doCatalogo = await porPublicacao(
       daSigla,
       (esq) => `SELECT i.id FROM ${esq}.item i WHERE upper(i.publication) = $sigla AND i.kind = 'catalog'
-        AND i.number = CAST($numero AS INTEGER) AND lower(i.suffix) = $sufixo`,
-      { $sigla: ref.sigla, $numero: String(ref.numero), $sufixo: ref.sufixo },
+        AND i.number = CAST($numero AS INTEGER) AND lower(i.suffix) = $sufixo AND ($volume = '' OR upper(coalesce(i.volume, '')) = $volume)`,
+      { $sigla: ref.sigla, $numero: String(ref.numero), $sufixo: ref.sufixo, $volume: ref.volume ?? '' },
     )
     return unicos(await numerosDosItens(doCatalogo.map((l) => s(l.id)!)))
   }

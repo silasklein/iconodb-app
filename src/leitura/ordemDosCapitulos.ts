@@ -105,8 +105,9 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   const entrada = /^\d{4}[a-z]?-(?:[A-Z]\.)?(?:\d+\.)?(WD|GR)(I\.\d\.)?(\d*[A-Z]?)(\.\d+)?$/.exec(localizador)
   if (entrada) return [`${entrada[1]}${entrada[1] === 'GR' ? '-' : '\u00a0'}${entrada[2] ?? ''}${entrada[3]}`, entrada[4] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   if (/^\d{4}[a-z]?-(?:0\.\d+|A(?:\.\d+)*|[B-Z]\.\d+\.0|PL)$/.test(localizador) && caminho.length > 0) return pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
-  // os amuletos de Herrmann: a entrada do catálogo pelo número dela («1994-KAT.0027» → «nº 27»), o tipo como ele o chama («1994-1.3.B.II» → «§ 1.3.B.II»)
-  const doAmuleto = /^\d{4}[a-z]?-(?:KAT\.0*(\d{1,4})|(\d+(?:\.\d+)*\.[A-Q](?:\.[IVX]+)?(?:\.[a-z])?))$/.exec(localizador)
+  // os amuletos de Herrmann: a entrada do catálogo pelo número dela («1994-KAT.0027» → «nº 27»), o tipo como ele o chama («1994-1.3.B.II» → «§ 1.3.B.II»);
+  // «10.L» é a lista do fim de um capítulo da RRY, e fica com a página, mais abaixo
+  const doAmuleto = /^\d{4}[a-z]?-(?:KAT\.0*(\d{1,4})|(?!\d+\.L$)(\d+(?:\.\d+)*\.[A-Q](?:\.[IVX]+)?(?:\.[a-z])?))$/.exec(localizador)
   if (doAmuleto && caminho.length > 0) return doAmuleto[1] ? `nº ${doAmuleto[1]}` : `§ ${doAmuleto[2]}`
   // Wyssmann 2019: os números romanos do livro («2019-VI.2.1.1.a» → «§ VI.2.1.1.a»), e o subtítulo que ele não numera, também com a página
   // («2019-III.2.3.b.s2» → «§ III.2.3.b · p. 88»); no catálogo dos exemplares, o tipo de moeda, que é o começo do título («MQ 002»); os

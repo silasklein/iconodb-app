@@ -139,6 +139,9 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(tituloDaSecao('2099-7.2.2.2.a', ['Teste', 'a) Teste'], 'en', 230)).toBe('§ 7.2.2.2.a')
     expect(tituloDaSecao('2099-6.4.T', ['Teste', 'Quadro'], 'de', 174)).toBe('§ 6.4 · p. 174')
     expect(tituloDaSecao('2099-10.L', ['Teste', 'Lista'], 'en', 423)).toBe('§ 10 · p. 423')
+    // os amuletos de Herrmann (27/12/2026): o tipo com letra, e a entrada pelo número
+    expect(tituloDaSecao('2099-1.3.B.II', ['Teste', 'B. II Teste'], 'de', 110)).toBe('§ 1.3.B.II')
+    expect(tituloDaSecao('2099-KAT.0027', ['Teste', '27'], 'de', 120)).toBe('nº 27')
     expect(tituloDaSecao('2099-9.4.1', ['Teste', 'Seção'], 'de', 318)).toBe('§ 9.4.1')
     expect(tituloDaSecao('2099-III.2.3.b.s11b', ['III Teste', 'Teste'], 'de', 59)).toBe('§ III.2.3.b · p. 59')
     expect(tituloDaSecao('2099-KAT.TT049', ['Teste', 'TT 049 = T 1991: 048 [IIb] Teste'], 'de', 259)).toBe('TT 049')

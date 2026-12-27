@@ -1,4 +1,4 @@
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { livroComVolume } from '../leitura/rotulos'
 import { textoDeObjetos } from '../ui/numero'
 
 /**
@@ -6,7 +6,7 @@ import { textoDeObjetos } from '../ui/numero'
  * (`rotuloDoLivro`: a Nunn é «Nunn», nunca a sigla; Tarefa 25a); a chave fica a sigla.
  */
 export const chaveDaObra = (publicacao: string, volume: string) => (volume ? `${publicacao}-${volume}` : publicacao)
-export const rotuloDaObra = (publicacao: string, volume: string) => `${rotuloDoLivro(publicacao)} ${volume}`.trim()
+export const rotuloDaObra = (publicacao: string, volume: string) => livroComVolume(publicacao, volume)
 
 /** O endereço do grupo `pai` com a subcoleção `sub` escolhida (o grupo dividido do computador); sem `sub`, «Todos». */
 export const caminhoNoGrupo = (pai: string, sub?: string | null) =>

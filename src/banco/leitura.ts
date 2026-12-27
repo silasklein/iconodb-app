@@ -50,7 +50,7 @@ import type {
   VizinhoDaLeitura,
 } from './tipos'
 import { escalaDasMedidas, medidaEmPortugues } from '../leitura/linksDaSecao'
-import { FIGURAS_MARCADAS, outraObraDoAutor, PUBLICACOES_SKC, rotuloDoLivro, semORotulo } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, livroComVolume, outraObraDoAutor, pecaNoLivro, PUBLICACOES_SKC, semORotulo } from '../leitura/rotulos'
 import { cabecalhosQueComecam, prefixoComum, trilhaDoPasso, type GrupoDaTrilha } from '../leitura/trilha'
 import { numeroComoImpresso } from '../ui/tituloDoGrupo'
 import { entradasDoMapa, MAPAS_DO_LIVRO } from '../leitura/mapasDoLivro'
@@ -89,7 +89,7 @@ const rotaDoPasso = (sigla: string, p: PassoDaLeitura) => (p.tipo === 'texto' ? 
  * O rótulo do volume e da obra no título: «TESTE I» (a publicação e o volume, como `origemDe` e o caminho do §); a Nunn é
  * «Nunn», não a sigla (`rotuloDoLivro`, Tarefa 23 da Nunn).
  */
-const rotuloDoVolume = (sigla: string, volume: string) => `${rotuloDoLivro(sigla)} ${volume}`.trim()
+const rotuloDoVolume = (sigla: string, volume: string) => livroComVolume(sigla, volume)
 
 /** Os rótulos das linhas da entrada (q3 A): a descrição e os campos 3–5. */
 const ROTULO_DA_DESCRICAO = 'Descrição'
@@ -673,7 +673,7 @@ const tituloDoPasso = (sigla: string, p: PassoDaLeitura) =>
     ? (p.titulo ?? `${rotuloDoVolume(sigla, p.volume)}, p. ${p.pagina}`)
     : p.apelido
       ? // o apelido que já começa pelo volume («1972, vinheta final», a peça do Keel sem texto) não o repete
-        `${p.volume && p.apelido.startsWith(`${p.volume},`) ? rotuloDoLivro(sigla) : rotuloDoVolume(sigla, p.volume)} ${p.apelido}`
+        pecaNoLivro(sigla, p.volume, p.apelido)
       : rotuloDaEntrada(sigla, p)
 
 /**

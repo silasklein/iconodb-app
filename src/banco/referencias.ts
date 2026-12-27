@@ -14,7 +14,7 @@
  * `lerReferenciaDigitada` reconhece o que a pessoa digita na busca para responder EXATAMENTE (consulta.ts e
  * sugestoes.ts): "IPIAO I: 60", "IPIAO I, Nr. 60", "IPIAO 60", "SKC: 12", "SKC 12", "SKC, Nr. 12", "skc nr 12". PURO.
  */
-
+import { siglaEscrita, volumeDoRomano } from '../leitura/rotulos'
 export interface ReferenciaDeFonte {
   /** A obra e o volume ("IPIAO I", "GGG") ou "SKC". */
   obra: string
@@ -105,9 +105,9 @@ export interface ReferenciaDigitada {
 
 /**
  * Sigla, volume em algarismos romanos (opcional), separador (espaços, ",", "." ou ":"), "Nr." ou "Abb." (opcionais) e o
- * número, com uma letra opcional. Nada mais na consulta. ASCII só.
+ * número, com uma letra opcional. Nada mais na consulta. ASCII só, fora o «Ä» de «ÄAPI».
  */
-const RE_REFERENCIA = /^\s*([a-z]+)(?:\s+([ivxlc]+))?\b[\s,.:]*(?:(nr|abb)\.?\s*)?(\d{1,9})([a-z]?)\s*$/i
+const RE_REFERENCIA = /^\s*([a-zä]+)(?:\s+([ivxlc]+))?\b[\s,.:]*(?:(nr|abb|n[ºo°])\.?\s*)?(\d{1,9})([a-z]?)\s*$/i
 
 /**
  * "IPIAO I: 60" → {sigla: 'IPIAO', volume: 'I', numero: 60, sufixo: '', abb: false}; null se o digitado não tem essa
@@ -115,13 +115,14 @@ const RE_REFERENCIA = /^\s*([a-z]+)(?:\s+([ivxlc]+))?\b[\s,.:]*(?:(nr|abb)\.?\s*
  * (sem volume, letra ou Abb.).
  */
 export function lerReferenciaDigitada(digitado: string): ReferenciaDigitada | null {
-  const m = RE_REFERENCIA.exec(digitado)
+  const m = RE_REFERENCIA.exec(digitado.normalize('NFC'))
   if (!m) return null
   const numero = Number(m[4])
   if (numero < 1) return null
+  const sigla = siglaEscrita(m[1]!.toUpperCase())
   const r: ReferenciaDigitada = {
-    sigla: m[1]!.toUpperCase(),
-    volume: m[2] ? m[2].toUpperCase() : null,
+    sigla,
+    volume: m[2] ? (volumeDoRomano(sigla, m[2].toUpperCase()) ?? m[2].toUpperCase()) : null,
     numero,
     sufixo: m[5]!.toLowerCase(),
     abb: m[3]?.toLowerCase() === 'abb',
