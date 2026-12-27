@@ -13,6 +13,7 @@
  *    usuário a escolhe na ficha.
  * A moeda (26/12/2026: Uehlinger 1999 e Wyssmann 2019) tem classe própria, pelo código TOOL.COIN; o resto de TOOL fica em «Outros».
  * «Pintura mural» e «Mosaico» (pedido de 27/12/2026: Erlich 2009 e Keel 1972), pelos códigos MURAL e MOSAIC, que não são do MEDIATION.
+ * «Amuleto» (pedido de 27/12/2026: Herrmann), com os três grupos do catálogo dele: AMU.FIG, AMU.ANI e AMU.OBJ; só AMU, sem grupo.
  * Sem nenhuma: «Sem classe» (as figuras do GGG sem ligação, a parte do IPIAO não examinada, os objetos SKC).
  *
  * Só funções puras: as consultas estão em `consultas.ts` (`classesDosObjetos`).
@@ -33,6 +34,10 @@ export type Classe =
   | 'pintura-mural'
   | 'mosaico'
   | 'recipiente'
+  | 'amuleto'
+  | 'amuleto-figura'
+  | 'amuleto-animal'
+  | 'amuleto-objeto'
   | 'pingente'
   | 'joia'
   | 'altar'
@@ -57,6 +62,10 @@ export const CLASSES: readonly { codigo: Classe; rotulo: string; pai?: Classe }[
   { codigo: 'pintura-mural', rotulo: 'Pintura mural' },
   { codigo: 'mosaico', rotulo: 'Mosaico' },
   { codigo: 'recipiente', rotulo: 'Recipiente' },
+  { codigo: 'amuleto', rotulo: 'Amuleto' },
+  { codigo: 'amuleto-figura', rotulo: 'figura humana ou deus', pai: 'amuleto' },
+  { codigo: 'amuleto-animal', rotulo: 'animal', pai: 'amuleto' },
+  { codigo: 'amuleto-objeto', rotulo: 'objeto', pai: 'amuleto' },
   { codigo: 'pingente', rotulo: 'Pingente' },
   { codigo: 'joia', rotulo: 'Joia' },
   { codigo: 'altar', rotulo: 'Altar e incensário' },
@@ -72,6 +81,7 @@ export const classeValida = (x: string): x is Classe => CODIGOS.has(x)
 export function rotuloDaClasse(c: Classe, completo = false): string {
   const x = CLASSES.find((y) => y.codigo === c)!
   if (!x.pai || !completo) return x.rotulo
+  if (x.pai === 'amuleto') return `Amuleto: ${x.rotulo}`
   return c === 'selo-estampar' ? 'Selo de estampar' : 'Selo cilíndrico'
 }
 
@@ -90,7 +100,12 @@ export function classeDoCodigo(codigo: string): Classe {
   const [raiz] = codigo.split('.')
   if (codigo.startsWith('SEAL.CYL')) return 'selo-cilindrico'
   if (codigo.startsWith('TOOL.COIN')) return 'moeda'
+  if (codigo.startsWith('AMU.FIG')) return 'amuleto-figura'
+  if (codigo.startsWith('AMU.ANI')) return 'amuleto-animal'
+  if (codigo.startsWith('AMU.OBJ')) return 'amuleto-objeto'
   switch (raiz) {
+    case 'AMU':
+      return 'amuleto'
     case 'SSA':
       return 'selo-estampar'
     case 'SEAL':
@@ -178,7 +193,8 @@ export function classeDoTipoEmPortugues(tipo: string | null): Classe {
   if (/\brelevo\b/.test(t)) return 'relevo'
   if (/\bestela\b/.test(t)) return 'estela'
   if (/\b(recipiente|vaso|tigela|jarro|jarra|calice|cratera|anfora|frasco|bacia)\b/.test(t)) return 'recipiente'
-  if (/\b(pingente|amuleto)\b/.test(t)) return 'pingente'
+  if (/\bamuleto\b/.test(t)) return 'amuleto'
+  if (/\bpingente\b/.test(t)) return 'pingente'
   if (/\b(joia|anel|bracelete|colar)\b/.test(t)) return 'joia'
   if (/\b(altar|incensario)\b/.test(t)) return 'altar'
   if (/\bmoeda\b/.test(t)) return 'moeda'
