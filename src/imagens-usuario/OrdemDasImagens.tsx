@@ -58,6 +58,9 @@ export function nomesDasImagens(imagens: readonly ImagemExibida[]): Map<string, 
   }
   return nomes
 }
+/** Por que o pacote deixa a imagem fora da peça (27/12/2026). */
+const POR_QUE_FICA_FORA = { composta: 'Mostra várias peças; está no capítulo.', legendas: 'Tem legendas por cima; está no capítulo.', repetida: 'Repetida.' } as const
+
 const peso = (img: ImagemExibida) => (img.skc ? 2 : img.id.startsWith('CSSL-') ? 1 : 0)
 
 export function OrdemDasImagens({ alvo, numero, imagens, escolhida, ocultas = [], variante, aoFechar, devolverFoco, fonteDaImagem }: Props) {
@@ -94,7 +97,7 @@ export function OrdemDasImagens({ alvo, numero, imagens, escolhida, ocultas = []
   const restaurar = async (ref: string) => {
     setErro(null)
     try {
-      await restaurarImagem(alvo, ref)
+      await restaurarImagem(alvo, ref, ocultas.some((i) => i.id === ref && i.fora))
       ord.anunciar(`${nome(ref)} ${feminino(ref) ? 'restaurada' : 'restaurado'}.`)
     } catch {
       setErro('Não foi possível restaurar a imagem; tente de novo.')
@@ -206,6 +209,7 @@ export function OrdemDasImagens({ alvo, numero, imagens, escolhida, ocultas = []
                     <span className="ordem-imagens-texto">
                       <span className="ordem-imagens-nome">{n}</span>
                       {credito && <span className="ordem-imagens-credito">{credito}</span>}
+                      {img.fora && <span className="ordem-imagens-credito">{POR_QUE_FICA_FORA[img.fora.motivo]}</span>}
                     </span>
                     <span className="ordem-imagens-acoes">
                       <button type="button" className="ordem-imagens-primeiro" aria-label={`Restaurar ${n}`} onClick={() => void restaurar(img.id)}>

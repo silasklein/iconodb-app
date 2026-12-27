@@ -115,6 +115,11 @@ export interface Imagem {
   creditoPt?: string | null
   /** Graus (horário) com que o livro imprime a figura. */
   rotacao: number | null
+  /**
+   * A imagem que o pacote deixa fora da página da peça (pedido do usuário, 27/12/2026): a figura que junta várias peças, a que tem
+   * legendas escritas por cima, e a que já está na peça por outra publicação (`fica`: a que se mostra no lugar dela).
+   */
+  fora?: { motivo: 'composta' | 'legendas' | 'repetida'; fica: string | null }
 }
 
 export interface DatacaoCssl {

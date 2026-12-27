@@ -260,6 +260,7 @@
   }
   .ordem-imagens-acoes {
     grid-area: acoes;
+    flex-wrap: wrap;
   }
   .ordem-imagens-acoes:empty {
     display: none;

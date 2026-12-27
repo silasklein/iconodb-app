@@ -256,6 +256,7 @@ export function imagemDe(l: L): Imagem {
     credito: s(l.credit),
     creditoPt: s(l.credit_pt),
     rotacao: n(l.rotation),
+    ...(s(l.fora_da_peca) ? { fora: { motivo: s(l.fora_da_peca) as NonNullable<Imagem['fora']>['motivo'], fica: s(l.mesma_que) } } : {}),
   }
 }
 

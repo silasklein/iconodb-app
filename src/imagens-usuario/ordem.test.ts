@@ -1,6 +1,6 @@
 /** A ordem das imagens de um objeto (27/11/2026), com o IndexedDB de teste. Só ids TESTE. */
 import { estadoAtual, registrar } from '../usuario/estado'
-import { aplicarOrdem, capaDaMinhaPublicacao, gravarOrdem, moverImagemPara, ocultarImagem, ocultasDoObjeto, ordemDoObjeto, primeiraDaOrdem, restaurarImagem, voltarAOrdemPadrao } from './ordem'
+import { aplicarOrdem, mostradasDoObjeto, separarAsDeFora, capaDaMinhaPublicacao, gravarOrdem, moverImagemPara, ocultarImagem, ocultasDoObjeto, ordemDoObjeto, primeiraDaOrdem, restaurarImagem, voltarAOrdemPadrao } from './ordem'
 
 const img = (id: string, ordinal: number) => ({ id, ordinal })
 
@@ -118,5 +118,36 @@ describe('remover e restaurar (05/12/2026)', () => {
     expect(primeiraDaOrdem(estadoAtual(), alvo)).toBe('CSSL-teste-1')
     await ocultarImagem(alvo, 'CSSL-teste-1')
     expect(primeiraDaOrdem(estadoAtual(), alvo)).toBe('IMG-TESTE-0001-1')
+  })
+})
+
+describe('separarAsDeFora: a composta, a de legendas e a repetida (27/12/2026)', () => {
+  const img = (id: string, ordinal: number, credito: string, fora?: { motivo: 'composta' | 'legendas' | 'repetida'; fica: string | null }) => ({ id, ordinal, credito, creditoPt: null, ...(fora ? { fora } : {}) })
+  const A = img('IMG-KLEIN-TESTE-fA-1', 1, 'SKC TESTE a, fig. 1a · teste', { motivo: 'repetida', fica: 'CSSL-TESTE-1' })
+  const B = img('IMG-KLEIN-TESTE-fA-2', 2, 'SKC TESTE a, fig. 1 · teste', { motivo: 'composta', fica: null })
+  const C = img('IMG-KLEIN-TESTE-fB-1', 3, 'SKC TESTE b, fig. 7 · teste', { motivo: 'repetida', fica: 'CSSL-TESTE-1' })
+  const D = img('CSSL-TESTE-1', 4, '© Teste')
+  const E = img('IMG-TESTE-0001-1', 5, 'Teste, nº 1')
+  it('a que fica toma o lugar da primeira repetida e diz onde mais saiu; as outras vão para as de fora', () => {
+    const r = separarAsDeFora([A, B, C, D, E], [])
+    expect(r.imagens.map((i) => [i.id, i.ordinal, i.credito])).toEqual([['CSSL-TESTE-1', 1, '© Teste · também em SKC TESTE a, fig. 1a; SKC TESTE b, fig. 7'], ['IMG-TESTE-0001-1', 2, 'Teste, nº 1']])
+    expect(r.ocultas.map((i) => i.id)).toEqual([A.id, B.id, C.id])
+  })
+  it('sem a que fica à vista (não chegou, ou a pessoa a removeu), fica a primeira repetida: a peça nunca perde o desenho', () => {
+    expect(separarAsDeFora([A, B, C, E], []).imagens.map((i) => i.id)).toEqual([A.id, E.id])
+    expect(separarAsDeFora([A, B, C, D, E], [D.id]).imagens.map((i) => i.id)).toEqual([A.id, E.id])
+    expect(separarAsDeFora([A, B, C, D, E], [D.id, A.id]).imagens.map((i) => i.id)).toEqual([C.id, E.id])
+  })
+  it('a que a pessoa trouxe de volta aparece; sem nada de fora, a lista é a mesma', () => {
+    expect(separarAsDeFora([A, B, D], [], [B.id]).imagens.map((i) => i.id)).toEqual([D.id, B.id])
+    expect(separarAsDeFora([D, E], [])).toEqual({ imagens: [D, E], ocultas: [] })
+  })
+  it('restaurar uma do pacote grava `mostradas`; removê-la de novo e restaurar funciona', async () => {
+    await restaurarImagem('TESTE-FORA', B.id, true)
+    expect(mostradasDoObjeto(estadoAtual(), 'TESTE-FORA')).toEqual([B.id])
+    await ocultarImagem('TESTE-FORA', B.id)
+    expect(separarAsDeFora([B, D], ocultasDoObjeto(estadoAtual(), 'TESTE-FORA'), mostradasDoObjeto(estadoAtual(), 'TESTE-FORA')).imagens.map((i) => i.id)).toEqual([D.id])
+    await restaurarImagem('TESTE-FORA', B.id, true)
+    expect(separarAsDeFora([B, D], ocultasDoObjeto(estadoAtual(), 'TESTE-FORA'), mostradasDoObjeto(estadoAtual(), 'TESTE-FORA')).imagens.map((i) => i.id)).toEqual([B.id, D.id])
   })
 })
