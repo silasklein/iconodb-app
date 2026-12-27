@@ -6,6 +6,7 @@ import { rotaDaOrigem } from '../banco/leitura'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import type { Hipotese, Modalidade, Nivel } from '../banco/tipos'
 import { nomeDaLingua } from '../banco/linguas'
+import { marcaDoLivro } from '../leitura/rotulos'
 import { caminhoDaBusca } from '../busca/url'
 import { useFormasEmUso, useNomeVivo } from '../glossario/doUsuario'
 import { ConteudoSkc, nomeDaHipoteseSkc, useHipoteseSkc, type TextosDasLeituras } from '../hipoteses/ConteudoSkc'
@@ -151,8 +152,8 @@ export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = n
               <p className="painel-hipotese-irmas">
                 <span>Também em</span>{' '}
                 {irmas.map((x) => (
-                  <button key={x.id} type="button" className="marca-skc" aria-label={`A mesma hipótese segundo ${x.publicacao ?? x.id}`} onClick={() => aoIr?.(x.id)}>
-                    {x.publicacao ?? x.id}
+                  <button key={x.id} type="button" className="marca-skc" aria-label={`A mesma hipótese segundo ${x.publicacao ? marcaDoLivro(x.publicacao) : x.id}`} onClick={() => aoIr?.(x.id)}>
+                    {x.publicacao ? marcaDoLivro(x.publicacao) : x.id}
                   </button>
                 ))}
               </p>

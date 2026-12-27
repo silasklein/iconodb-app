@@ -81,4 +81,23 @@ describe('a peça lida no texto corrido do livro em capítulos', () => {
     // a que o texto também lê continua com o texto, e não com a nota
     expect(await passoDoItem('TESTEN-G0013')).toBe(rotaDoTrecho(S, 'PA-TESTEN-K3.A-txt-1'))
   })
+
+  it('no catálogo em que cada entrada é uma seção, a peça de que o livro só dá os dados fica nela, e não num passo a mais', async () => {
+    const arquivo = join(raiz, 'nucleo/pub-TESTEN.sqlite')
+    const db = new DatabaseSync(arquivo)
+    const colunas = (db.prepare(`SELECT name FROM pragma_table_info('passage') WHERE name NOT IN ('id', 'locator')`).all() as { name: string }[]).map((c) => c.name).join(', ')
+    db.exec(`DELETE FROM passage_item WHERE item_id = 'TESTEN-G0013a';
+             INSERT INTO passage (id, locator, ${colunas}) SELECT 'PA-TESTEN-2099-KAT.0013-txt-1', '2099-KAT.0013', ${colunas} FROM passage WHERE id = 'PA-TESTEN-K3.A-txt-1';
+             INSERT INTO author_group (id, publication, volume, ordinal, path, title_de, parent_id, numero)
+               SELECT 'GR-TESTEN-KAT13', publication, volume, 90, 'KAT13', 'Teste', id, '' FROM author_group WHERE publication = 'TESTEN' AND parent_id IS NULL ORDER BY ordinal DESC LIMIT 1;
+             INSERT INTO author_group_passage (group_id, passage_id, ordinal) VALUES ('GR-TESTEN-KAT13', 'PA-TESTEN-2099-KAT.0013-txt-1', 1);
+             INSERT INTO author_group_item (group_id, item_id, ordinal) VALUES ('GR-TESTEN-KAT13', 'TESTEN-G0013a', 1);`)
+    db.close()
+    const bytes = readFileSync(arquivo)
+    const m = JSON.parse(readFileSync(join(raiz, 'nucleo/manifest.json'), 'utf8'))
+    m.arquivos['nucleo/pub-TESTEN.sqlite'] = { ...m.arquivos['nucleo/pub-TESTEN.sqlite'], sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length }
+    writeFileSync(join(raiz, 'nucleo/manifest.json'), JSON.stringify(m))
+    usarMotor(await bancoDeTeste({ raiz }))
+    expect(await passoDoItem('TESTEN-G0013a')).toBe(rotaDoTrecho(S, 'PA-TESTEN-2099-KAT.0013-txt-1'))
+  })
 })

@@ -10,7 +10,7 @@ import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import { useFormasEmUso, useNomeVivo } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
-import { ROTULO_DO_CAMPO } from '../leitura/rotulos'
+import { marcaDoLivro, ROTULO_DO_CAMPO } from '../leitura/rotulos'
 import type { PorNivel } from '../hipoteses/doUsuario'
 import { nomeDaHipoteseSkc, type HipoteseSkc } from '../hipoteses/modelo'
 import { Pedaco, TextoEmItalico } from '../texto/Italico'
@@ -364,7 +364,7 @@ function LinhaDeHipotese({
             {fontes.map((f, i) => (
               <Fragment key={f}>
                 {i > 0 && <span aria-hidden="true"> · </span>}
-                <span className="marca-skc">{f}</span>
+                <span className="marca-skc">{marcaDoLivro(f)}</span>
               </Fragment>
             ))}{' '}
           </span>
