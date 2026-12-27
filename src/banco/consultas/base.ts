@@ -1,5 +1,5 @@
 /** O que todas as consultas usam: a conversão das linhas, as colunas que faltam num pacote antigo, a imagem, a referência. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
-import { rotuloDoLivro } from '../../leitura/rotulos'
+import { pecaNoLivro } from '../../leitura/rotulos'
 import { ESQUEMA_DA_CSSL, LIVRO_EM_CAPITULOS } from '../arquivos'
 import { aoReabrir, executar, geracaoDoBanco, type Parametro, type PublicacaoAberta, publicacoesAbertas } from '../cliente'
 import { formatarReferencias, type ReferenciaDeFonte } from '../referencias'
@@ -200,9 +200,7 @@ export function referenciaDe(l: L): ReferenciaDeFonte {
       : (apelidoDoRotulo(l.kind, l.apelidos as string[] | undefined) ?? (l.kind === 'intro_figure' ? `Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}` : null))
   // a figura da YAV e a do Keel trazem o volume também no apelido («I Fig. 1.1», «1972, fig. 9»), e ele não se diz duas vezes
   const volume = s(l.volume) ?? ''
-  const comEle = volume && (apelido?.startsWith(`${volume} `) || apelido?.startsWith(`${volume}, `))
-  const livro = rotuloDoLivro(s(l.publication) ?? '')
-  const rotulo = apelido ? (comEle ? `${livro} ${apelido}` : `${`${livro} ${volume}`.trim()} ${apelido}`) : null
+  const rotulo = apelido ? pecaNoLivro(s(l.publication) ?? '', volume, apelido) : null
   return { obra, numero: n(l.number) ?? 0, sufixo: s(l.suffix) ?? '', abb: l.kind === 'intro_figure', ...(rotulo ? { rotulo } : {}) }
 }
 
@@ -258,6 +256,7 @@ export function imagemDe(l: L): Imagem {
     credito: s(l.credit),
     creditoPt: s(l.credit_pt),
     rotacao: n(l.rotation),
+    ...(s(l.fora_da_peca) ? { fora: { motivo: s(l.fora_da_peca) as NonNullable<Imagem['fora']>['motivo'], fica: s(l.mesma_que) } } : {}),
   }
 }
 

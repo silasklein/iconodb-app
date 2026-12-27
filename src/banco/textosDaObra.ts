@@ -3,7 +3,7 @@
  * capítulo, na ordem do livro. A descrição da entrada do catálogo fica de fora: quem a cita é a peça, que já está em «Objetos que a citam»; e a lista «Referências», que
  * só repete a obra.
  */
-import { PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotulos'
+import { livroComVolume, PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotulos'
 import { type L, linhasPorPublicacao, n, s } from './consultas/base'
 import { livrosEmParagrafos } from './consultas/paragrafos'
 import { rotaDoTrecho } from './leitura'
@@ -65,7 +65,7 @@ export async function textosDaObra(bibId: string): Promise<TextoQueCita[]> {
     const [, volume = '', impressa] = EM_VOLUMES.exec(s(l.locator) ?? '') ?? []
     const cap = caminho(l.heading_path).map((t) => capitulo.get(`${sigla}|${volume}|${t}`)).find((x) => x) ?? null
     const [, ano, obra] = COM_ANO.exec(cap ?? '') ?? []
-    const livro = [rotuloDoLivro(sigla), ano ?? volume].filter(Boolean).join(' ')
+    const livro = ano ? `${rotuloDoLivro(sigla)} ${ano}` : livroComVolume(sigla, volume)
     const titulo = obra ?? cap
     const paragrafo = emParagrafos.has(sigla) ? numeroDoParagrafo(s(l.locator)) : null
     const pagina = impressa ?? n(l.page)

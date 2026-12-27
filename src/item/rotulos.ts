@@ -59,6 +59,8 @@ export function partesDaFonte(fonte: string, publicacao: string): { sigla: strin
   if (fonte.startsWith(`${publicacao} `)) return { sigla: publicacao, resto: fonte.slice(publicacao.length + 1) }
   const livro = rotuloDoLivro(publicacao)
   if (livro !== publicacao && fonte.startsWith(`${livro} `)) return { sigla: livro, resto: fonte.slice(livro.length + 1) }
+  // o livro de uma obra só, sem o ano: «RRY, cap. 9, fig. 28» (27/12/2026)
+  if (livro !== publicacao && fonte.startsWith(`${livro}, `)) return { sigla: livro, resto: fonte.slice(livro.length + 2) }
   return { sigla: fonte, resto: '' }
 }
 

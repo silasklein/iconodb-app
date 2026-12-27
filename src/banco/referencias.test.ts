@@ -79,6 +79,20 @@ describe('lerReferenciaDigitada', () => {
     expect(lerReferenciaDigitada(digitado)).toEqual({ sigla, volume, numero: sigla === 'SKC' ? 12 : 60, sufixo: '', abb: false })
   })
 
+  // as abreviaturas que o usuário deu (27/12/2026), que não são a sigla do pacote
+  it.each([
+    ['SC 60', 'MESHORER', null],
+    ['sc nº 60', 'MESHORER', null],
+    ['MQ 060', 'MESHORER', null],
+    ['ÄAPI 60', 'HERRMANN', null],
+    ['äapi, nº 60', 'HERRMANN', null],
+    ['ÄAPI II, nº 60', 'HERRMANN', '2002'],
+    ['aapi iv 60', 'HERRMANN', '2016'],
+    ['RRY 60', 'FREVEL', null],
+  ])('%s', (digitado, sigla, volume) => {
+    expect(lerReferenciaDigitada(digitado)).toEqual({ sigla, volume, numero: 60, sufixo: '', abb: false })
+  })
+
   it('sufixo e Abb.', () => {
     expect(lerReferenciaDigitada('IPIAO I: 95a')).toEqual({ sigla: 'IPIAO', volume: 'I', numero: 95, sufixo: 'a', abb: false })
     expect(lerReferenciaDigitada('IPIAO I: Abb. 1')).toEqual({ sigla: 'IPIAO', volume: 'I', numero: 1, sufixo: '', abb: true })

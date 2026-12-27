@@ -5,7 +5,7 @@
  * As Bíblias não numeram do mesmo modo (observação dele de 25/12/2026, 22:43): o índice segue o texto massorético, e ao lado vão o número na ARA (as protestantes não contam o
  * título do salmo), o capítulo na Septuaginta, que as católicas seguiam nos Salmos (`biblia_lxx`), e o número que o livro imprime, quando é outro.
  */
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { livroComVolume, rotuloDoLivro } from '../leitura/rotulos'
 import { executar } from './cliente'
 import { EM_IDS, ids, type L, linhasPorPublicacao, n, s } from './consultas/base'
 import { itensDeAgora } from './consultas/cssl'
@@ -155,7 +155,7 @@ export async function lugaresDoCapitulo(livro: string, capitulo: number, filtro:
     const ano = /^KC(\d{4}[a-z]?)/.exec(locator)?.[1]
     const nota = /-nota-(\d+)$/.exec(id)?.[1]
     const pagina = impressa ?? n(l.page)
-    por(rotulo, [rotuloDoLivro(sigla), ano ?? volume].filter(Boolean).join(' '), {
+    por(rotulo, ano ? `${rotuloDoLivro(sigla)} ${ano}` : livroComVolume(sigla, volume ?? ''), {
       rotulo: paragrafo !== null ? `§ ${paragrafo}` : nota ? `nota ${nota}` : pagina ? `p. ${pagina}` : 'no texto',
       rota: paragrafo !== null ? caminhoDoParagrafo(sigla, paragrafo) : rotaDoTrecho(sigla, id),
       impresso,
