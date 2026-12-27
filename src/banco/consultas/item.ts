@@ -1,4 +1,5 @@
 /** A peça inteira. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
+import { daEntrada } from '../../item/gruposDasLeituras'
 import { desenhoMaiorPrimeiro } from '../../item/desenhoMaior'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { executar, publicacoesAbertas } from '../cliente'
@@ -214,10 +215,11 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
 
   // Hipóteses: as do objeto (sobre um item dele ou sobre um elemento de um item dele) e as que os
   // textos dele sustentam sobre outros alvos.
-  // o texto corrido de um livro em seções conta os parágrafos de novo em cada uma: vale a ordem em que o livro os traz (a legenda da peça, antes)
+  // o texto corrido de um livro em seções conta os parágrafos de novo em cada uma: vale a ordem em que o livro os traz (a legenda da peça, antes; a entrada do catálogo de moedas, a primeira)
   const corrido = (l: L) => s(l.kind) === 'running_text' || s(l.kind) === 'footnote'
   const naOrdemDoTexto = (x: L, y: L) => (corrido(x) && corrido(y) ? (n(x.linha) ?? 0) - (n(y.linha) ?? 0) : corrido(x) !== corrido(y) && (s(x.kind) === 'caption' || s(y.kind) === 'caption') ? (corrido(x) ? 1 : -1) : 0)
-  passagens.sort((x, y) => porItem(x, y) || naOrdemDoTexto(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
+  const foraDaEntrada = (l: L) => (daEntrada(s(l.id)!) ? 0 : 1)
+  passagens.sort((x, y) => porItem(x, y) || foraDaEntrada(x) - foraDaEntrada(y) || naOrdemDoTexto(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
   const idsDasPassagens = passagens.map((l) => s(l.id)!)
   // as da CSSL: as das descrições dos registros ligados aos itens do objeto (segunda passada da CSSL). São do objeto mesmo
   // quando o registro também se liga a outro objeto (o item do alvo é o da primeira ligação; final review, item 4).

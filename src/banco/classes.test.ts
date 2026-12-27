@@ -75,6 +75,17 @@ describe('pintura mural e mosaico (27/12/2026)', () => {
   })
 })
 
+describe('amuleto (27/12/2026)', () => {
+  it('os três grupos de Herrmann dentro de «Amuleto»; marcado o de cima, valem os de dentro', () => {
+    expect(['AMU', 'AMU.FIG', 'AMU.ANI', 'AMU.OBJ'].map(classeDoCodigo)).toEqual(['amuleto', 'amuleto-figura', 'amuleto-animal', 'amuleto-objeto'])
+    expect(cumpre('amuleto-animal', new Set(['amuleto']))).toBe(true)
+    expect(rotuloDaClasse('amuleto-animal')).toBe('animal')
+    expect(rotuloDaClasse('amuleto-animal', true)).toBe('Amuleto: animal')
+    expect(classeDoTipoEmPortugues('Amuleto; compósito; Bes')).toBe('amuleto')
+    expect(classeDoTipoEmPortugues('Pingente de ouro')).toBe('pingente')
+  })
+})
+
 describe('marfim (05/12/2026)', () => {
   it('está na lista do filtro, antes de «Outros»', () => {
     const codigos = CLASSES.map((c) => c.codigo)

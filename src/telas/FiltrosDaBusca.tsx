@@ -137,8 +137,8 @@ export function OpcoesDoGrupo({ grupo, resultado, filtros, aoMudar, naColuna = f
       {!temOpcoes(resultado, g) && <p className="filtros-espera">{NADA_AQUI}</p>}
       {facetas.map((f) => {
         const daLista = f.chave === g.chaves[0] && f.chave !== 'nivel'
-        // a língua da inscrição fica sempre atrás da seta dela (pedido de 26/12/2026, 21:19)
-        const aberta = daLista || (cabe && f.chave !== 'lingua')
+        // a língua e a escrita da inscrição ficam sempre atrás da seta delas (pedidos de 26/12/2026, 21:19, e de 27/12, 08:05)
+        const aberta = daLista || (cabe && f.chave !== 'lingua' && f.chave !== 'escrita')
         const lista = (
           <ListaDeOpcoes
             faceta={f}

@@ -18,9 +18,9 @@ const COMUM = `
   CREATE TABLE objeto_filtro (chave TEXT, valor TEXT, objeto TEXT, PRIMARY KEY (chave, valor, objeto));
   CREATE TABLE filtro_valor (chave TEXT, valor TEXT, rotulo TEXT, ordem INTEGER);
   CREATE TABLE objeto_anos (objeto TEXT, de INTEGER, ate INTEGER);
-  INSERT INTO filtro_valor VALUES ('material', 'argila', 'Argila de teste', 0), ('material', 'osso', 'Osso de teste', 1), ('lingua', 'hebraico', 'hebraico de teste', 0), ('lingua', 'aramaico', 'aramaico de teste', 1);
+  INSERT INTO filtro_valor VALUES ('material', 'argila', 'Argila de teste', 0), ('material', 'osso', 'Osso de teste', 1), ('lingua', 'hebraico', 'hebraico de teste', 0), ('lingua', 'aramaico', 'aramaico de teste', 1), ('escrita', 'grega', 'grega de teste', 0), ('escrita', 'aramaica', 'aramaica de teste', 1);
   INSERT INTO objeto_filtro VALUES ('material', 'argila', 'CA00001'), ('material', 'osso', 'CA00001'), ('material', 'argila', 'F200001'),
-    ('biblia', 'Sl', 'CA00001'), ('biblia', 'Gn', 'CA00001'), ('biblia', 'Sl', 'BA00001'), ('inscricao', 'lida', 'F200001'), ('lingua', 'hebraico', 'F200001'), ('lingua', 'aramaico', 'F200001'), ('lingua', 'hebraico', 'BA00001'), ('imagem', 'desenho', 'CA00001'), ('imagem', 'foto', 'CA00002');
+    ('biblia', 'Sl', 'CA00001'), ('biblia', 'Gn', 'CA00001'), ('biblia', 'Sl', 'BA00001'), ('inscricao', 'lida', 'F200001'), ('lingua', 'hebraico', 'F200001'), ('lingua', 'aramaico', 'F200001'), ('lingua', 'hebraico', 'BA00001'), ('escrita', 'aramaica', 'F200001'), ('escrita', 'grega', 'BA00001'), ('escrita', 'aramaica', 'BA00001'), ('imagem', 'desenho', 'CA00001'), ('imagem', 'foto', 'CA00002');
   INSERT INTO objeto_anos VALUES ('CA00001', -900, -800), ('F200001', -720, -600), ('PE00001', -500, -400);
   UPDATE glossary_entry SET facet = 'seres.animais' WHERE id IN ('GL-900001', 'GL-900007');
   UPDATE glossary_entry SET facet = 'cenas' WHERE id = 'GL-900002';
@@ -77,6 +77,10 @@ describe('sem palavra', () => {
     expect(await numeros({ material: ['argila', 'osso'] })).toEqual(['CA00001', 'F200001'])
     expect(await numeros({ material: ['argila'], biblia: ['Sl'] })).toEqual(['CA00001'])
     expect(await numeros({ inscricao: ['lida'] })).toEqual(['F200001'])
+    // a escrita (pedido de 27/12/2026): a aramaica conta também no grupo dela
+    expect(await opcoes('escrita')).toEqual([['alfabética semítica', 2], ['aramaica de teste', 2], ['grega de teste', 1]])
+    expect((await numeros({ escrita: ['alfabetica'] })).sort()).toEqual(['BA00001', 'F200001'])
+    expect(await numeros({ escrita: ['grega'] })).toEqual(['BA00001'])
     expect((await numeros({ lingua: ['hebraico'] })).sort()).toEqual(['BA00001', 'F200001'])
     expect(await numeros({ lingua: ['aramaico', 'hebraico'], inscricao: ['lida'] })).toEqual(['F200001'])
   })
