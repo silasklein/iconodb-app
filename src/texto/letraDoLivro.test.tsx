@@ -38,7 +38,22 @@ describe('a letra do livro', () => {
     expect(await screen.findByText('H. 28')).toHaveProperty('tagName', 'B')
     expect(screen.getByText('l. 11')).toHaveProperty('tagName', 'I')
   })
-  it('outro trecho, ou um texto sem quadro, fica sem a letra e sem a legenda', async () => {
+  it('o texto corrido também leva a letra do livro, nas duas línguas, sem a legenda dos quadros (27/12/2026)', async () => {
+    const [pt, de] = ['Descrição: a frase xst mwt nbt no verso.', 'Beschreibung: der Satz xst mwt nbt auf der Rückseite.']
+    for (const [lingua, t, x, letra] of [['pt', pt, 'Descrição:', 'b'], ['pt', pt, 'xst mwt nbt', 'i'], ['de', de, 'xst mwt nbt', 'i']] as const) {
+      const [i, f] = lugar(t, x)
+      await executar('INSERT INTO main.letra_do_livro VALUES ($p, $l, $i, $f, $x)', { $p: 'PA-TESTE-corrido', $l: lingua, $i: i!, $f: f!, $x: letra })
+    }
+    const { unmount } = ver({ texto: pt, original: de, lingua: 'de', trechoId: 'PA-TESTE-corrido' })
+    expect(await screen.findByText('Descrição:')).toHaveProperty('tagName', 'B')
+    expect(screen.getByText('xst mwt nbt')).toHaveProperty('tagName', 'I')
+    expect(screen.queryByText(/restituído/)).toBeNull()
+    unmount()
+    ver({ texto: pt, original: de, lingua: 'de', trechoId: 'PA-TESTE-corrido', idioma: 'de' })
+    expect(await screen.findByText('xst mwt nbt')).toHaveProperty('tagName', 'I')
+    expect(document.querySelector('.leitura-texto')).toHaveTextContent(de)
+  })
+  it('outro trecho, sem letra guardada, fica sem ela e sem a legenda', async () => {
     ver({ trechoId: 'PA-OUTRO-cat-3' })
     await new Promise((r) => setTimeout(r, 50))
     expect(document.querySelector('b, i')).toBeNull()
