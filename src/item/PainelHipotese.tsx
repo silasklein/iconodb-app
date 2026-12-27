@@ -375,6 +375,12 @@ function Sobre({ h, regiaoAcesa }: { h: Hipotese; regiaoAcesa: boolean }) {
         <>
           <strong>{alvo.rotulo}</strong> (elemento)
         </>
+      ) : h.doTipo ? (
+        <>
+          {'o tipo inteiro: '}
+          <Link to={`/grupo/${encodeURIComponent(h.doTipo.grupo)}`}>{h.doTipo.titulo}</Link>
+          {` (${h.doTipo.pecas} ${h.doTipo.pecas === 1 ? 'peça' : 'peças'})`}
+        </>
       ) : (
         'objeto inteiro'
       )}

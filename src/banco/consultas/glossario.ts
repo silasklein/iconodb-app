@@ -15,8 +15,8 @@ import type {
   VerbeteDaLista,
   VerbeteResumo,
 } from '../tipos'
-import { json, type L, linhasPorPublicacao, n, porPublicacao, s, temElementosNosFragmentos, temPalavrasNasInscricoes, temTitulosComoVerbetes } from './base'
-import { ALVO_ITEM, hipotesesOnde, temHipotesesDaCssl } from './hipoteses'
+import { EM_IDS, esquemasComTipo, json, type L, linhasPorPublicacao, n, porPublicacao, s, SQL_PECAS_DO_TIPO, temElementosNosFragmentos, temPalavrasNasInscricoes, temTitulosComoVerbetes } from './base'
+import { ALVO_ITEM, hipotesesOnde, pecasDosTipos, temHipotesesDaCssl } from './hipoteses'
 import { nomePessoalDe, temNomesNoPacote } from './nomes'
 import { tabelaDosObjetos } from './regioes'
 import { numerosDosItens, resumosDosItens } from './resumos'
@@ -66,8 +66,9 @@ async function objetosDosVerbetesPelaCssl(pares: string | null): Promise<Map<str
 }
 
 /** Os pares (verbete, peça) dos livros: as hipóteses e o sítio de achado. */
-const paresDosLivros = async () =>
-  porPublicacao(
+const paresDosLivros = async () => {
+  const comTipo = await esquemasComTipo()
+  return porPublicacao(
     await publicacoesAbertas(),
     (esq) => `SELECT ht.glossary_id AS gl, ${ALVO_ITEM} AS item_id
               FROM ${esq}.hypothesis_term ht JOIN ${esq}.hypothesis h ON h.id = ht.hypothesis_id
@@ -75,8 +76,16 @@ const paresDosLivros = async () =>
               WHERE h.modality <> 'questioned'
               UNION ALL
               SELECT st.name_entry_id, a.subject_id FROM ${esq}.assertion a JOIN ${esq}.site st ON st.id = a.site_id
-              WHERE a.subject_type = 'item' AND a.field = 'findspot' AND st.name_entry_id IS NOT NULL`,
+              WHERE a.subject_type = 'item' AND a.field = 'findspot' AND st.name_entry_id IS NOT NULL${
+                comTipo.has(esq)
+                  ? `
+              UNION ALL
+              SELECT ht.glossary_id, pecas.item_id FROM (${SQL_PECAS_DO_TIPO(esq)}) pecas JOIN ${esq}.hypothesis h ON h.id = pecas.hypothesis_id
+              JOIN ${esq}.hypothesis_term ht ON ht.hypothesis_id = h.id WHERE h.modality <> 'questioned'`
+                  : ''
+              }`,
   )
+}
 
 /**
  * Quantos objetos cada verbete tem, pelos livros e pela CSSL (a segunda passada; B-1, 04/12/2026: a lista contava 24 e a página 27 para
@@ -182,13 +191,17 @@ export async function verbete(glId: string): Promise<Verbete | null> {
       return [...new Set([...linhas, ...dasPalavras].map((x) => s(x.item_id)))]
     })(),
   ])
-  const itens = [...hipoteses.map((h) => h.alvo.itemId), ...noSitio.map((x) => s(x.item_id)), ...daCssl.map((x) => s(x.item_id)), ...doNome].filter(
+  // o que o livro diz de um tipo inteiro vale para todas as peças dele
+  const modalidadeDe = new Map(hipoteses.filter((h) => h.doTipo).map((h) => [h.id, h.modalidade] as const))
+  const dosTipos = modalidadeDe.size > 0 ? await pecasDosTipos(`dt.hypothesis_id IN ${EM_IDS}`, { $ids: JSON.stringify([...modalidadeDe.keys()]) }) : []
+  const itens = [...hipoteses.map((h) => h.alvo.itemId), ...dosTipos.map((x) => x.item), ...noSitio.map((x) => s(x.item_id)), ...daCssl.map((x) => s(x.item_id)), ...doNome].filter(
     (x): x is string => x !== null,
   )
   // a certeza com que cada peça está no verbete (22/12/2026): a da hipótese mais certa; o achado no sítio e o nome na
   // inscrição são dados da peça, sem dúvida de interpretação
   const certezas = await certezaPorObjeto([
     ...hipoteses.map((h) => [h.alvo.itemId, h.modalidade] as const),
+    ...dosTipos.map((x) => [x.item, modalidadeDe.get(x.hipotese)!] as const),
     ...daCssl.map((x) => [s(x.item_id), s(x.modality) as Modalidade] as const),
     ...[...noSitio.map((x) => s(x.item_id)), ...doNome].map((i) => [i, 'asserted'] as const),
   ])
@@ -352,7 +365,19 @@ export async function objetosDosTermos(ids: readonly string[], semQuestionadas =
         p,
       )
     : []
-  const linhas = [...dosLivros, ...daCssl].filter((l) => s(l.item_id))
+  const comTipo = [...(await esquemasComTipo())]
+  const dosTipos = comTipo.length
+    ? await executar<L>(
+        comTipo
+          .map(
+            (esq) => `SELECT ht.glossary_id AS gl, pecas.item_id FROM (${SQL_PECAS_DO_TIPO(esq)}) pecas JOIN ${esq}.hypothesis h ON h.id = pecas.hypothesis_id
+              JOIN ${esq}.hypothesis_term ht ON ht.hypothesis_id = h.id WHERE ht.glossary_id IN (SELECT value FROM json_each($ids))${certas}`,
+          )
+          .join('\nUNION ALL\n'),
+        p,
+      )
+    : []
+  const linhas = [...dosLivros, ...dosTipos, ...daCssl].filter((l) => s(l.item_id))
   const itens = [...new Set(linhas.map((l) => s(l.item_id)!))]
   const objeto = new Map<string, string>()
   if (itens.length > 0) {

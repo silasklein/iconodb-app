@@ -303,7 +303,7 @@ function VerbeteDoPacote({ id, pagina, voltarPara, computador }: Props) {
                   <span className="hipotese-citacao">{nomeDaHipotese(h, formas)}</span>
                 )}
                 <span className="hipotese-meta">
-                  {[ROTULO_DO_NIVEL[nivelDaHipoteseDoLivro(niveis, h).efetivo].toLowerCase(), ROTULO_DA_MODALIDADE[h.modalidade], fonte].filter(Boolean).join(' · ')}
+                  {[ROTULO_DO_NIVEL[nivelDaHipoteseDoLivro(niveis, h).efetivo].toLowerCase(), ROTULO_DA_MODALIDADE[h.modalidade], fonte, h.doTipo && `sobre o tipo, ${h.doTipo.pecas} ${h.doTipo.pecas === 1 ? 'peça' : 'peças'}`].filter(Boolean).join(' · ')}
                 </span>
               </span>
             </>

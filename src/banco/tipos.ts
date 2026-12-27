@@ -275,6 +275,11 @@ export interface Hipotese {
   verificacao: 'recorded' | 'source_checked' | 'passage_checked'
   religiosidade: 'attributed' | 'rejected' | 'open' | 'not_treated' | null
   ancora: AncoraDaHipotese | null
+  /**
+   * O que o livro diz de um tipo inteiro («Bes», «olho udjat»), e não de uma peça (Herrmann, 27/12/2026): vale para todas as peças do tipo, conta uma vez.
+   * `grupo`: a seção do tipo; `pecas`: quantas peças ele tem. O alvo (`alvo`) é a primeira delas.
+   */
+  doTipo?: { grupo: string; titulo: string; pecas: number }
 }
 
 export type HipotesesPorNivel = Record<Nivel, Hipotese[]>

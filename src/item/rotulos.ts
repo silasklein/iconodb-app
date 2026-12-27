@@ -73,8 +73,8 @@ export const nomeDaHipotese = (h: Pick<Hipotese, 'termos' | 'citacao' | 'id'>, f
   return (t && formas?.get(t.glId)) ?? t?.pt ?? t?.de ?? h.citacao ?? h.id
 }
 
-/** Do que a hipótese fala: o elemento, ou o objeto inteiro. */
-export const sobreDaHipotese = (h: Pick<Hipotese, 'alvo'>): string => h.alvo.rotulo ?? 'objeto inteiro'
+/** Do que a hipótese fala: o elemento, o tipo inteiro a que a peça pertence, ou o objeto inteiro. */
+export const sobreDaHipotese = (h: Pick<Hipotese, 'alvo' | 'doTipo'>): string => h.alvo.rotulo ?? (h.doTipo ? 'sobre o tipo' : 'objeto inteiro')
 
 /** A hipótese tem trecho marcado no texto português (âncora por termo)? */
 export const temAncora = (h: Pick<Hipotese, 'ancora'>): boolean =>

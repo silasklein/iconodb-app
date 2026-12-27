@@ -39,6 +39,7 @@ export {
   primeiraPecaDaCssl,
   sitiosVizinhosDaCssl,
 } from './consultas/cssl'
+export { esquemasComTipo, SQL_PECAS_DO_TIPO } from './consultas/base'
 export { hipotese, hipotesesDosTrechos, ITEM_DA_HIPOTESE_DA_CSSL, ordenarHipoteses, porNivel, temHipotesesDaCssl, textoDaHipotese } from './consultas/hipoteses'
 export {
   chicagoDasObras,

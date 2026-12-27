@@ -13,7 +13,7 @@ import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
 import { CLASSES, classeDoTipoEmPortugues, classeValida, rotuloDaClasse, type Classe } from '../banco/classes'
 import { tesauroDoUsuario } from '../glossario/tesauroDoUsuario'
-import { abaixoNaHierarquia, classesDosObjetos, type Extras, extrasDosObjetos, type ExtrasDoObjeto, itensDosNomes, todosOsNumeros, objetosDosTermos, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
+import { abaixoNaHierarquia, classesDosObjetos, esquemasComTipo, SQL_PECAS_DO_TIPO, type Extras, extrasDosObjetos, type ExtrasDoObjeto, itensDosNomes, todosOsNumeros, objetosDosTermos, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
 import type { Tipo } from '../usuario/eventos'
 import { estadoAtual, type Estado } from '../usuario/estado'
 import { comAsClassesDaCamada, type ClassesDaCamada } from '../item/classe'
@@ -355,13 +355,14 @@ const unicos = <T>(itens: Iterable<T>): T[] => [...new Set(itens)]
 /** Itens com hipótese num dos termos, ou achados num sítio cujo nome é um deles. */
 async function itensDosTermos(pubs: readonly PublicacaoAberta[], glIds: readonly string[]): Promise<string[]> {
   if (glIds.length === 0) return []
+  const comTipo = await esquemasComTipo()
   const linhas = await porPublicacao(
     pubs,
     (esq) => `
       SELECT DISTINCT item_id FROM (
         SELECT ${ITEM_DA_HIPOTESE} AS item_id FROM ${esq}.hypothesis_term ht
           JOIN ${esq}.hypothesis h ON h.id = ht.hypothesis_id ${JUNTA_ELEMENTO(esq)}
-          WHERE ht.glossary_id IN ${EM_IDS}
+          WHERE ht.glossary_id IN ${EM_IDS}${comTipo.has(esq) ? ` UNION SELECT pecas.item_id FROM (${SQL_PECAS_DO_TIPO(esq)}) pecas JOIN ${esq}.hypothesis_term ht ON ht.hypothesis_id = pecas.hypothesis_id WHERE ht.glossary_id IN ${EM_IDS}` : ''}
         UNION
         SELECT a.subject_id FROM ${esq}.assertion a JOIN ${esq}.site st ON st.id = a.site_id
           WHERE a.subject_type = 'item' AND a.field = 'findspot' AND st.name_entry_id IN ${EM_IDS}
@@ -778,6 +779,7 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
 
   const p = { $ids: lista(todosOsItens) }
   const nivelAuto = await temNivelAutomatico()
+  const comTipo = await esquemasComTipo()
   // Um objeto tem dezenas de hipóteses e só três níveis: vêm uma vez cada nível e certeza. O id só interessa nas que a pessoa reviu.
   const comRevistas = { ...p, $revistas: lista([...(niveis?.keys() ?? [])]) }
   const [itens, hipoteses, periodos] = await Promise.all([
@@ -800,7 +802,13 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
       (esq) => `
         SELECT DISTINCT item_id, id, level, level_auto, modality FROM (
           SELECT ${ITEM_DA_HIPOTESE} AS item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality
-          FROM ${esq}.hypothesis h ${JUNTA_ELEMENTO(esq)}
+          FROM ${esq}.hypothesis h ${JUNTA_ELEMENTO(esq)}${
+            comTipo.has(esq)
+              ? `
+          UNION ALL SELECT pecas.item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality
+          FROM (${SQL_PECAS_DO_TIPO(esq)}) pecas JOIN ${esq}.hypothesis h ON h.id = pecas.hypothesis_id`
+              : ''
+          }
         ) WHERE item_id IN ${EM_IDS}`,
       comRevistas,
     ),

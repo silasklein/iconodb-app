@@ -287,7 +287,7 @@ export function hipotesesNoTexto(
     ancoras.set(h.passagemId, lista)
     destinos.set(h.id, `/item/${encodeURIComponent(h.alvo.numero)}?hipotese=${encodeURIComponent(h.id)}`)
     const figura = rotuloDaFigura(h.alvo.itemId, h.alvo.numero)
-    resumos.set(h.id, { termo: h.termos.length > 0 ? nomeDaHipotese(h, formas) : null, sobre: h.alvo.tipo === 'element' && h.alvo.rotulo ? `${h.alvo.rotulo} (${figura})` : figura })
+    resumos.set(h.id, { termo: h.termos.length > 0 ? nomeDaHipotese(h, formas) : null, sobre: h.alvo.tipo === 'element' && h.alvo.rotulo ? `${h.alvo.rotulo} (${figura})` : h.doTipo ? `o tipo ${h.doTipo.titulo}` : figura })
   }
   if (ancoras.size === 0) return null
   return { ancoras, destino: (id) => destinos.get(id)!, resumo: (id) => resumos.get(id) ?? null }

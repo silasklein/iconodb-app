@@ -321,6 +321,36 @@ export async function temNivelAutomatico(): Promise<boolean> {
   return pedido
 }
 
+let doTipoGuardado: { motor: number; pedido: Promise<ReadonlySet<string>> } | null = null
+aoReabrir(() => {
+  doTipoGuardado = null
+})
+
+/**
+ * Os esquemas das publicações com hipóteses sobre um tipo inteiro (`hipotese_do_tipo`: a hipótese e a seção do tipo; Herrmann, 27/12/2026). As peças do
+ * tipo são as da seção (`author_group_item`, que já junta as dos subtipos), sem as figuras do texto. Vazio num pacote sem elas.
+ */
+export function esquemasComTipo(): Promise<ReadonlySet<string>> {
+  const motor = geracaoDoBanco()
+  if (doTipoGuardado?.motor === motor) return doTipoGuardado.pedido
+  const pedido = (async () => {
+    const pubs = await publicacoesAbertas()
+    const sql = porPublicacao(pubs, (esq) => `SELECT '${esq}' AS esq FROM ${esq}.sqlite_master WHERE type = 'table' AND name = 'hipotese_do_tipo'`)
+    return new Set(sql ? (await executar<L>(sql)).map((l) => s(l.esq)!) : [])
+  })()
+  const entrada = { motor, pedido }
+  doTipoGuardado = entrada
+  pedido.catch(() => {
+    if (doTipoGuardado === entrada) doTipoGuardado = null
+  })
+  return pedido
+}
+
+/** (`hypothesis_id`, `item_id`): as peças de cada hipótese sobre um tipo inteiro, num esquema de `esquemasComTipo`. */
+export const SQL_PECAS_DO_TIPO = (esq: string) => `
+  SELECT dt.hypothesis_id, gt.item_id FROM ${esq}.hipotese_do_tipo dt JOIN ${esq}.author_group_item gt ON gt.group_id = dt.group_id
+    JOIN ${esq}.item pt ON pt.id = gt.item_id AND pt.kind <> 'intro_figure'`
+
 /** Os itens-membros do objeto (pelo número dele ou pelo id de um dos seus itens), na ordem das fontes. */
 /** `objeto_unido` (CSSL, 30/11/2026): `de` → `para`; vazio num pacote sem a tabela. Guardado por pacote aberto. */
 let unidos: { geracao: number; mapa: Promise<Map<string, string>> } | null = null
