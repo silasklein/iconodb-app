@@ -241,3 +241,22 @@ describe('Coleções: a capa escolhida e os volumes (banco mudado no teste)', ()
     expect(screen.queryByRole('link', { name: /Animais de teste/ })).not.toBeInTheDocument()
   })
 })
+
+describe('A página de um volume só de texto (Leith 2020)', () => {
+  beforeAll(async () => {
+    usarMotor(await bancoDeTeste({ escrita: true }))
+    await executar("CREATE TEMP TABLE v3 AS SELECT * FROM pub_TESTE.volume WHERE volume = 'I'")
+    await executar("UPDATE temp.v3 SET volume = 'III', ordinal = 3, label = 'TESTE III'")
+    await executar('INSERT INTO pub_TESTE.volume SELECT * FROM temp.v3')
+    await executar("UPDATE pub_TESTE.author_group SET volume = 'III' WHERE id = 'GR-TESTE-I-02'")
+    await executar("DELETE FROM pub_TESTE.author_group_item WHERE group_id = 'GR-TESTE-I-02'")
+  })
+  afterAll(() => usarMotor(null))
+
+  it('sem peça nem capa, não há a caixa vazia: o nome começa na margem', async () => {
+    abrir('/colecoes?obra=TESTE-III')
+    await waitFor(() => expect(document.querySelector('.obra-cabeca h1')).toBeInTheDocument())
+    expect(document.querySelector('.obra-capa')).toBeNull()
+    expect(document.querySelector('.obra-cabeca')).toHaveClass('obra-sem-capa')
+  })
+})

@@ -175,6 +175,9 @@
     align-items: center;
     padding: 8px 24px 22px;
   }
+  .obra-sem-capa {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .obra-capa {
     height: 124px;
   }

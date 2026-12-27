@@ -60,6 +60,7 @@ export {
 } from './consultas/revisao'
 export { grupo, grupos, tituloDaLegenda, vizinhos } from './consultas/grupos'
 export { escolhasDosNomes, type EscolhasDosNomes, formasDosVerbetesDosNomes, itensDosNomes, temNomesNoPacote } from './consultas/nomes'
+export { type InscricaoDoLivro, inscricoesDosLivros } from './consultas/inscricoes'
 export { type ChaveDoNoLivro, compararNoLivro, item } from './consultas/item'
 export {
   abaixoNaHierarquia,

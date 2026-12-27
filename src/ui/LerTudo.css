@@ -1,5 +1,7 @@
 /* O começo de um texto comprido, com «Ler tudo» (22/12/2026). */
 .ler-tudo-cortado {
+  /* o contêiner dos textos escondidos (.so-leitor, absolutos): sem ele, o corte não os corta, e a página cresce vazia até onde o texto inteiro iria */
+  position: relative;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);

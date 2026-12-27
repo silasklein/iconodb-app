@@ -12,6 +12,7 @@
  *    de marfim sem nenhuma outra classe, pelo material no campo 5 ou 11 do livro («Elfenbein», «ivory»); nos outros, o
  *    usuário a escolhe na ficha.
  * A moeda (26/12/2026: Uehlinger 1999 e Wyssmann 2019) tem classe própria, pelo código TOOL.COIN; o resto de TOOL fica em «Outros».
+ * «Pintura mural» e «Mosaico» (pedido de 27/12/2026: Erlich 2009 e Keel 1972), pelos códigos MURAL e MOSAIC, que não são do MEDIATION.
  * Sem nenhuma: «Sem classe» (as figuras do GGG sem ligação, a parte do IPIAO não examinada, os objetos SKC).
  *
  * Só funções puras: as consultas estão em `consultas.ts` (`classesDosObjetos`).
@@ -29,6 +30,8 @@ export type Classe =
   | 'suporte'
   | 'relevo'
   | 'estela'
+  | 'pintura-mural'
+  | 'mosaico'
   | 'recipiente'
   | 'pingente'
   | 'joia'
@@ -51,6 +54,8 @@ export const CLASSES: readonly { codigo: Classe; rotulo: string; pai?: Classe }[
   { codigo: 'suporte', rotulo: 'Suporte de culto / modelo arquitetônico' },
   { codigo: 'relevo', rotulo: 'Relevo' },
   { codigo: 'estela', rotulo: 'Estela' },
+  { codigo: 'pintura-mural', rotulo: 'Pintura mural' },
+  { codigo: 'mosaico', rotulo: 'Mosaico' },
   { codigo: 'recipiente', rotulo: 'Recipiente' },
   { codigo: 'pingente', rotulo: 'Pingente' },
   { codigo: 'joia', rotulo: 'Joia' },
@@ -108,6 +113,10 @@ export function classeDoCodigo(codigo: string): Classe {
       return 'relevo'
     case 'STL':
       return 'estela'
+    case 'MURAL':
+      return 'pintura-mural'
+    case 'MOSAIC':
+      return 'mosaico'
     case 'VES':
       return 'recipiente'
     case 'PEN':
@@ -164,6 +173,8 @@ export function classeDoTipoEmPortugues(tipo: string | null): Classe {
   if (/\bescultura\b/.test(t)) return 'escultura'
   if (/\bmascara\b/.test(t)) return 'mascara'
   if (/\bsuporte\b|\bmodelo\b/.test(t)) return 'suporte'
+  if (/\bpintura (mural|parietal|tumular)\b|\bafresco\b/.test(t)) return 'pintura-mural'
+  if (/\bmosaico\b/.test(t)) return 'mosaico'
   if (/\brelevo\b/.test(t)) return 'relevo'
   if (/\bestela\b/.test(t)) return 'estela'
   if (/\b(recipiente|vaso|tigela|jarro|jarra|calice|cratera|anfora|frasco|bacia)\b/.test(t)) return 'recipiente'

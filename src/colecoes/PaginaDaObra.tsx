@@ -32,16 +32,19 @@ export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; vo
   const autores = [ficha?.autores.join('; '), obra.chave === 'CSSL' ? obra.apoio.replace(/^Selos, /, '') : null, obra.ano].filter(Boolean).join(' · ')
   return (
     <div className="obra-pagina">
-      <header className="obra-cabeca">
+      <header className={obra.capa ? 'obra-cabeca' : 'obra-cabeca obra-sem-capa'}>
         {computador && (
           <Link className="obra-trilha hit" to="/colecoes">
             <Icon name="voltar" size={18} />
             Coleções
           </Link>
         )}
-        <div className="obra-capa" aria-hidden="true">
-          {obra.capa && <Miniatura caminho={obra.capa} alt="" />}
-        </div>
+        {/* a obra só de texto (Leith 2020) não tem capa: o nome começa na margem */}
+        {obra.capa && (
+          <div className="obra-capa" aria-hidden="true">
+            <Miniatura caminho={obra.capa} alt="" />
+          </div>
+        )}
         <div className="obra-identidade">
           <div className="obra-nome">
             <h1>{soONome ? rotuloDoLivro(livroDaPublicacao(obra.sigla)) : obra.rotulo}</h1>
