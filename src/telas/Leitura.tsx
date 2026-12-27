@@ -137,10 +137,16 @@ export function Leitura() {
   )
 }
 
-/** «2025b · § 9.2» já diz o número: «9.2 Sobre universos…» fica «Sobre universos…» embaixo; e «2019 · Beitin 3», o nome da peça. */
-function semONumero(titulo: string, subtitulo: string): string {
-  const numero = /^\d{4}[a-z]? · (?:§ )?(.+)$/.exec(titulo)?.[1]
-  return numero && subtitulo.startsWith(numero) ? subtitulo.slice(numero.length).replace(/^\.?\s+/, '') : subtitulo
+/**
+ * «2025b · § 9.2» já diz o número: «9.2 Sobre universos…» fica «Sobre universos…» embaixo; e «2019 · Beitin 3», o nome da peça. Assim
+ * também «§ 1.3» e «nº 22», sozinhos: «1.3. Ísis» fica «Ísis» (27/12/2026).
+ */
+export function semONumero(titulo: string, subtitulo: string): string {
+  const numero = /^(?:\d{4}[a-z]? · (?:§ )?|§ |nº )(.+)$/.exec(titulo)?.[1]
+  if (!numero || !subtitulo.startsWith(numero)) return subtitulo
+  const resto = subtitulo.slice(numero.length)
+  // «1.3» não é o começo de «1.30»; e o título que é só o número fica
+  return /^(?:\.?\s+|$)/.test(resto) ? resto.replace(/^\.?\s+/, '') || subtitulo : subtitulo
 }
 
 /** Quantas figuras a faixa do celular mostra antes de «Mostrar todas». */

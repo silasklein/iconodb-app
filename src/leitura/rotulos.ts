@@ -48,6 +48,7 @@ const NOME_DO_LIVRO: Record<string, string> = {
   FREVEL: 'Frevel et al.',
   ERLICH: 'Erlich',
   MESHORER: 'Meshorer & Qedar',
+  HERRMANN: 'Herrmann',
 }
 
 /** As publicações do próprio usuário no pacote (cada uma é um capítulo): aparecem como «SKC» (pedido dele, 23/12/2026), na aba SKC. */
@@ -57,7 +58,7 @@ export const PUBLICACOES_SKC = 'KLEIN'
  * Os livros de um autor (ou de um volume organizado), em que cada obra é um volume, pelo ano: Keel (24/12/2026) e as obras dos períodos
  * persa e helenístico (26/12/2026).
  */
-export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH', 'MESHORER']
+export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH', 'MESHORER', 'HERRMANN']
 
 /** Num livro por autor, cada volume é uma obra separada («Leith 1997», «Leith 2000»): as setas da leitura não passam de uma para a outra. */
 export const outraObraDoAutor = (sigla: string, de: string, para: string): boolean => de !== para && LIVROS_DE_AUTOR.includes(sigla)
