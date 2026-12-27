@@ -5,7 +5,7 @@ import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/Ori
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { useAtalhos } from '../app/useAtalhos'
-import { elementosDoObjeto, fontesDosObjetos, item, PREFIXO_DO_GRUPO_DA_CSSL, PREFIXO_DO_ITEM_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
+import { elementosDoObjeto, fontesDosObjetos, type InscricaoDoLivro, inscricoesDosLivros, item, PREFIXO_DO_GRUPO_DA_CSSL, PREFIXO_DO_ITEM_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
 import { rotaDoTrecho } from '../banco/leitura'
 import type { ContextoDeNavegacao, Hipotese, ItemDetalhe, ReferenciaBibliografica, Regiao } from '../banco/tipos'
 import { motivosPrincipais } from '../banco/certeza'
@@ -63,6 +63,7 @@ import { useSitiosVivos } from '../sitios/doUsuario'
 import { TrocarSitio } from '../sitios/TrocarSitio'
 import { Italico } from '../texto/Italico'
 import { ClasseDaFicha } from '../item/ClasseDaFicha'
+import { linhasDasInscricoes } from '../item/InscricaoDosLivros'
 import { comAsDosLigados, juntarImagens, useImagensDosLigados, useImagensDoUsuario } from '../imagens-usuario/exibicao'
 import { useOrdenarAsImagens } from '../imagens-usuario/OrdemDasImagens'
 import { excluirImagem, restaurarImagem } from '../imagens-usuario/operacoes'
@@ -205,6 +206,7 @@ interface Posicao {
 export { LARGURA_DO_PAINEL_LATERAL }
 
 const SEM_CSSL: readonly RegistroCssl[] = []
+const SEM_INSCRICOES: readonly InscricaoDoLivro[] = []
 /** Os campos do catálogo que a ficha mostra no topo (3 sítio e achado, 4 datação, 5 descrição, 6 medidas, 7 acervo e publicação). */
 const CAMPOS_NA_FICHA = new Set([3, 4, 5, 6, 7, 9, 10, 11, 12])
 /** As linhas da ficha sempre à vista; as outras começam fechadas em «Mais dados da ficha» (pedido do usuário, 29/11). */
@@ -326,6 +328,9 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   // sempre um desenho de traço quando houver: src/cssl/ordem.ts), e a seção «CSSL» traz o registro.
   const cargaDaCssl = useCarregar(() => csslDosItens(d.itens.map((i) => i.id)), d.numero)
   const daCssl = cargaDaCssl.fase === 'ok' ? cargaDaCssl.dados : SEM_CSSL
+  // A inscrição da peça que só os livros têm, com a língua e a escrita que eles dizem (26/12/2026).
+  const cargaDasInscricoes = useCarregar(() => inscricoesDosLivros(d.numero), d.numero)
+  const inscritas = cargaDasInscricoes.fase === 'ok' ? cargaDasInscricoes.dados : SEM_INSCRICOES
   // Uma fonte só (só a CSSL, ou só um livro): a ficha não repete a marca dela em cada linha (O-8, 04/12/2026).
   const fontes = new Set([...d.itens.map((i) => i.publicacao), ...(daCssl.length > 0 ? ['CSSL'] : [])])
   const fonteUnica = fontes.size === 1 ? [...fontes][0]! : null
@@ -840,7 +845,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       )}
       {!abb && (
         <FonteUnica.Provider value={fonteUnica}>
-          <Ficha d={d} doUsuario={dosLigados.length > 0 ? [...doUsuario, ...dosLigados] : doUsuario} bibliografia={bibliografia} daCssl={daCssl} idioma={idioma} skcLigados={skcLigados} />
+          <Ficha d={d} doUsuario={dosLigados.length > 0 ? [...doUsuario, ...dosLigados] : doUsuario} bibliografia={bibliografia} daCssl={daCssl} inscritas={inscritas} idioma={idioma} skcLigados={skcLigados} />
         </FonteUnica.Provider>
       )}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} compacto={!computador} />
@@ -1289,6 +1294,7 @@ function Ficha({
   doUsuario = [],
   bibliografia = d.bibliografia,
   daCssl = [],
+  inscritas = SEM_INSCRICOES,
   idioma = 'pt',
   skcLigados = [],
 }: {
@@ -1297,6 +1303,8 @@ function Ficha({
   bibliografia?: readonly ReferenciaBibliografica[]
   /** Os registros da CSSL do objeto: os dados deles entram na ficha com a marca «CSSL» (auditoria de 29/11/2026, 3.1). */
   daCssl?: readonly RegistroCssl[]
+  /** A inscrição que os livros dizem, da peça que o CSSL não tem. */
+  inscritas?: readonly InscricaoDoLivro[]
   idioma?: Idioma
   /** Os objetos SKC ligados à peça (OB-…): os dados deles entram na ficha com a marca «SKC» (24/12/2026). */
   skcLigados?: readonly string[]
@@ -1435,7 +1443,7 @@ function Ficha({
   if (conservacao) linhas.push(['Estado de conservação', conservacao, false])
   // a inscrição e os nomes pessoais dela (camada dos nomes), sempre à vista
   const dosNomes = linhasDosNomes(daCssl)
-  linhas.push(...(dosNomes.length > 0 ? dosNomes : inscricao).map(([r, v]): [string, ReactNode, boolean] => [r, v, false]))
+  linhas.push(...(dosNomes.length > 0 ? dosNomes : inscricao.length > 0 ? inscricao : linhasDasInscricoes(inscritas)).map(([r, v]): [string, ReactNode, boolean] => [r, v, false]))
   linhas.push(...origens.map((o): [string, ReactNode, boolean] => ['Origem', o, false]))
   if (capitulos) linhas.push(...creditos)
   if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario), false])
