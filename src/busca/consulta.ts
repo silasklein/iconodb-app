@@ -713,9 +713,10 @@ function valoresDe(c: Candidato, chave: ChaveDeFaceta): readonly string[] {
     case 'certeza':
       return c.certeza ? [c.certeza] : []
     case 'material':
+    case 'escrita':
     case 'biblia': {
       const valores = c.extras?.[chave] ?? []
-      return [...valores, ...new Set(valores.flatMap((v) => paiDoValor(chave, v) ?? []))]
+      return [...new Set([...valores, ...valores.flatMap((v) => paiDoValor(chave, v) ?? [])])]
     }
     case 'inscricao':
     case 'imagem':
@@ -1064,6 +1065,8 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
           return ROTULO_DA_INSCRICAO[valor] ?? valor
         case 'lingua':
           return extras.linguas.get(valor) ?? nomeDaLingua(valor)
+        case 'escrita':
+          return extras.escritas.get(valor) ?? valor
         case 'imagem':
           return ROTULO_DA_IMAGEM[valor] ?? valor
       }
@@ -1091,7 +1094,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
     else if (chave === 'biblia') opcoes.sort((a, b) => ordemDaParte(a.valor) - ordemDaParte(b.valor) || ordemDoLivroBiblico(a.valor) - ordemDoLivroBiblico(b.valor))
     else if (chave === 'papel') opcoes.sort((a, b) => ORDEM_DOS_PAPEIS.indexOf(a.valor) - ORDEM_DOS_PAPEIS.indexOf(b.valor))
     else if (chave === 'modalidade') opcoes.sort((a, b) => ['asserted', 'probable', 'possible', 'questioned'].indexOf(a.valor) - ['asserted', 'probable', 'possible', 'questioned'].indexOf(b.valor))
-    else if (chave === 'lingua') opcoes.sort((a, b) => comparar(a.rotulo, b.rotulo)) // em ordem alfabética (pedido de 26/12/2026, 21:19)
+    else if (chave === 'lingua' || chave === 'escrita') opcoes.sort((a, b) => comparar(a.rotulo, b.rotulo)) // em ordem alfabética (pedido de 26/12/2026, 21:19)
     else opcoes.sort((a, b) => fim(a) - fim(b) || b.n - a.n || comparar(a.rotulo, b.rotulo))
     return { chave, rotulo: ROTULO_DA_CHAVE[chave], opcoes }
   }).filter((f) => f.opcoes.length > 0)

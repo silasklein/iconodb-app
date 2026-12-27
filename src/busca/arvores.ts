@@ -21,7 +21,12 @@ const FAMILIAS: readonly Grupo[] = [
   { id: 'fam-organico', nome: 'Osso, marfim e madeira', valores: ['osso', 'marfim', 'madeira', 'organico'] },
 ]
 const DA_BIBLIA: readonly Grupo[] = PARTES.map((p, i) => ({ id: `parte-${i + 1}`, nome: p.nome, valores: p.livros }))
-const GRUPOS_DE: Partial<Record<ChaveDeFaceta, readonly Grupo[]>> = { material: FAMILIAS, biblia: DA_BIBLIA }
+/** «alfabética semítica» é também a de quem o livro não diz mais; a egípcia, só o nome das três (pedido de 27/12/2026, 08:05). */
+const ESCRITAS: readonly Grupo[] = [
+  { id: 'alfabetica', nome: 'alfabética semítica', valores: ['aramaica', 'fenicia', 'paleo_hebraica', 'protossinaitica'] },
+  { id: 'fam-egipcia', nome: 'egípcia', valores: ['demotica', 'hieratica', 'hieroglifica'] },
+]
+const GRUPOS_DE: Partial<Record<ChaveDeFaceta, readonly Grupo[]>> = { material: FAMILIAS, escrita: ESCRITAS, biblia: DA_BIBLIA }
 
 const PAI = new Map<string, string>([
   ...Object.entries(GRUPOS_DE).flatMap(([chave, grupos]) => grupos.flatMap((g) => g.valores.map((v) => [`${chave}|${v}`, g.id] as [string, string]))),
