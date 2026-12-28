@@ -34,7 +34,7 @@ export interface CitacaoDePeca {
 }
 
 /** «IPIAO II: 442» → «442»; «Nunn Tf. 9,1» → «Tf. 9,1»; «YAV I CAT28» → «CAT28». */
-const numeroNaOrigem = (origem: string) => /(?:: |\s)((?:Abb\. |Tf\. |Gl\. |fig\. |nº )?[A-Z]*\d\S*)$/.exec(origem)?.[1] ?? origem
+const numeroNaOrigem = (origem: string) => /(?:: |\s)((?:Abb\. |Tf\. |Gl\. |fig\. |pr\. |nº )?[A-Z]*\d\S*)$/.exec(origem)?.[1] ?? origem
 
 const itensDe = (l: L): string[] => JSON.parse(s(l.itens) ?? '[]') as string[]
 

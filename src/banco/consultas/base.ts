@@ -197,7 +197,7 @@ export function referenciaDe(l: L): ReferenciaDeFonte {
   const apelido =
     l.emCapitulos !== true
       ? null
-      : (apelidoDoRotulo(l.kind, l.apelidos as string[] | undefined) ?? (l.kind === 'intro_figure' ? `Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}` : null))
+      : (apelidoDoRotulo(l.kind, l.apelidos as string[] | undefined) ?? (l.kind === 'intro_figure' ? `fig. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}` : null))
   // a figura da YAV e a do Keel trazem o volume também no apelido («I Fig. 1.1», «1972, fig. 9»), e ele não se diz duas vezes
   const volume = s(l.volume) ?? ''
   const rotulo = apelido ? pecaNoLivro(s(l.publication) ?? '', volume, apelido) : null

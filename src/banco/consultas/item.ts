@@ -1,4 +1,5 @@
 /** A peça inteira. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
+import { abreviarReferencia } from '../../leitura/abreviaturas'
 import { daEntrada } from '../../item/gruposDasLeituras'
 import { desenhoMaiorPrimeiro } from '../../item/desenhoMaior'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
@@ -454,7 +455,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
         categoria: n(l.category),
         bruto: s(l.raw)!,
         curta: s(l.short_cite),
-        paginas: s(l.pages),
+        paginas: l.pages === null ? null : abreviarReferencia(s(l.pages)!),
         obraId: s(l.bib_entry_id),
         resolvida: l.status === 'resolved',
         resolvidaPor: l.resolved_by === 'auto' || l.resolved_by === 'user' ? l.resolved_by : null,

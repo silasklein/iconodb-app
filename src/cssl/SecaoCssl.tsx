@@ -4,6 +4,7 @@
  * datação, contexto, acervo, bibliografia). A ligação «a confirmar» (o item deduzido no processamento) aparece marcada.
  * No pé, o crédito do corpus e as licenças.
  */
+import { abreviarReferencia } from '../leitura/abreviaturas'
 import { Fragment } from 'react'
 import { TextoComTermos } from '../item/Secoes'
 import type { Idioma } from '../item/Leitura'
@@ -103,7 +104,7 @@ function RegistroDaCssl({ r, idioma }: { r: RegistroCssl; idioma: Idioma }) {
         <dt>Citada em</dt>
         <dd>
           <ul className="cssl-notas">
-            {r.ligacoes.flatMap((l) => l.notas.map((nota) => <li key={`${l.itemId}|${nota}`}>{nota}</li>))}
+            {r.ligacoes.flatMap((l) => l.notas.map((nota) => <li key={`${l.itemId}|${nota}`}>{abreviarReferencia(nota)}</li>))}
           </ul>
         </dd>
       </dl>

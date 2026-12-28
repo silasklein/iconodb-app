@@ -11,6 +11,7 @@
  *   livro às próprias seções («cf. §4.3.2.3», nas publicações do usuário).
  * E as medidas da entrada (campo 6): a escala da prancha que o processamento junta a elas sai à parte. Posições em UTF-16.
  */
+import { abreviarReferencia } from './abreviaturas'
 import type { ReferenciaDaSecao } from '../banco/tipos'
 import { ateEmOrdem, comTracoCurto, dentroDe, fimPorExtenso, linkDoIntervalo, semRepetir, TRACO_DE_INTERVALO } from '../item/intervalos'
 import type { LinkNoTexto } from '../item/trechos'
@@ -39,6 +40,8 @@ interface Serie {
   ler: (r: ReferenciaDaSecao, apelido: string) => [string, number, string] | null
   /** O número vale para a seção inteira, e não só no trecho que o banco diz citar a peça (a MAQ, que cita as peças a cada passo). */
   daSecaoToda?: true
+  /** Os números do catálogo G (a Nunn), que valem também sem apelido. */
+  catalogo?: true
   nome: (grupo: string, resto: string) => string
 }
 const doApelido = (re: RegExp, comGrupo: boolean) => (_: ReferenciaDaSecao, apelido: string): [string, number, string] | null => {
@@ -46,8 +49,8 @@ const doApelido = (re: RegExp, comGrupo: boolean) => (_: ReferenciaDaSecao, apel
   return m ? (comGrupo ? [m[1]!, Number(m[2]), m[3] ?? ''] : ['', Number(m[1]), m[2] ?? '']) : null
 }
 const SERIES: readonly Serie[] = [
-  { chave: String.raw`Tf\.\s*`, grupo: ',', ler: doApelido(/^Tf\. (\d+),(\d+)([a-z]?)$/, true), nome: (g, x) => `Tf. ${g},${x}` },
-  { chave: String.raw`Nr\.\s*`, grupo: null, ler: (r) => (r.serie === 'G' ? ['', r.numero, r.sufixo] : null), nome: (_, x) => `Nr. ${x}` },
+  { chave: String.raw`(?:Tf|[Pp]rs?)\.\s*`, grupo: ',', ler: doApelido(/^Tf\. (\d+),(\d+)([a-z]?)$/, true), nome: (g, x) => `pr. ${g},${x}` },
+  { chave: String.raw`(?:Nr\.|nºs?)\s*`, grupo: null, ler: (r) => (r.serie === 'G' ? ['', r.numero, r.sufixo] : null), nome: (_, x) => `nº ${x}`, catalogo: true },
   // «2026a, fig. 11.3»: as publicações do usuário (SKC), com o ano do artigo no apelido
   { chave: String.raw`[Ff]igs?\.\s*`, grupo: '.', ler: doApelido(/^(?:\d{4}[a-z]?, )?fig\. (\d+)\.(\d+)([a-z]?)$/, true), nome: (g, x) => `fig. ${g}.${x}` },
   { chave: String.raw`[Ff]igs?\.\s*`, grupo: null, ler: doApelido(/^(?:\d{4}[a-z]?, )?fig\. (\d+)([a-z]?)$/, false), nome: (_, x) => `fig. ${x}` },
@@ -145,7 +148,7 @@ function linksDaSerie(texto: string, serie: Serie, referencias: readonly Referen
 }
 
 /** O apelido que uma série já lê («Tf. 9,1», «45», «CAT44»): não se procura também como impresso. */
-const daSerie = (r: ReferenciaDaSecao, apelido: string) => SERIES.some((s) => s.ler(r, apelido) !== null && !(s.nome('', '') === 'Nr. ' && !/^Nr\. /.test(apelido)))
+const daSerie = (r: ReferenciaDaSecao, apelido: string) => SERIES.some((s) => s.ler(r, apelido) !== null && !(s.catalogo && !/^Nr\. /.test(apelido)))
 
 /**
  * Os links do texto de um trecho. `trechoId`: só as peças que ESTE trecho cita (a seção junta as de todos: um «Nr. 89» de outra
@@ -163,7 +166,8 @@ export function linksDaSecao(texto: string, referencias: readonly ReferenciaDaSe
   for (const r of citadas)
     for (const apelido of r.apelidos) {
       if (daSerie(r, apelido)) continue
-      const re = new RegExp(`(?<![\\p{L}\\p{N}/])${escapar(apelido)}(?![\\p{L}\\p{Nd}])`, 'gu')
+      const casa = abreviarReferencia(apelido)
+      const re = new RegExp(`(?<![\\p{L}\\p{N}/])(?:${casa === apelido ? escapar(apelido) : `${escapar(apelido)}|${escapar(casa)}`})(?![\\p{L}\\p{Nd}])`, 'gu')
       for (const m of texto.matchAll(re)) link(m.index, m.index + m[0].length, rotaDaPeca(r))
     }
 
@@ -185,7 +189,7 @@ export function linksDaSecao(texto: string, referencias: readonly ReferenciaDaSe
   return saida
 }
 
-const ESCALA = /^(.*?)\s*(\((?:prancha|Tafel|Tf\.)\s[^)]*\))\s*$/su
+const ESCALA = /^(.*?)\s*(\((?:prancha|Tafel|Tf\.|pr\.)\s[^)]*\))\s*$/su
 
 /** As medidas da entrada (campo 6) e a escala da prancha que o processamento junta a elas («(prancha 2:1)»), à parte. */
 export function escalaDasMedidas(literal: string): { medida: string; escala: string | null } {

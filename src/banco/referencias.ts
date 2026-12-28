@@ -14,6 +14,7 @@
  * `lerReferenciaDigitada` reconhece o que a pessoa digita na busca para responder EXATAMENTE (consulta.ts e
  * sugestoes.ts): "IPIAO I: 60", "IPIAO I, Nr. 60", "IPIAO 60", "SKC: 12", "SKC 12", "SKC, Nr. 12", "skc nr 12". PURO.
  */
+import { abreviarReferencia } from '../leitura/abreviaturas'
 import { siglaEscrita, volumeDoRomano } from '../leitura/rotulos'
 export interface ReferenciaDeFonte {
   /** A obra e o volume ("IPIAO I", "GGG") ou "SKC". */
@@ -32,7 +33,7 @@ export interface ReferenciaDeFonte {
   rotulo?: string
 }
 
-const textoDoNumero = (r: ReferenciaDeFonte) => `${r.abb ? 'Abb. ' : ''}${r.numero}${r.sufixo ?? ''}${r.provisorio ? ' (provisório)' : ''}`
+const textoDoNumero = (r: ReferenciaDeFonte) => `${r.abb ? 'fig. ' : ''}${r.numero}${r.sufixo ?? ''}${r.provisorio ? ' (provisório)' : ''}`
 /** Entra numa faixa: número de catálogo simples, confirmado. */
 const simples = (r: ReferenciaDeFonte) => !r.abb && !r.sufixo && !r.provisorio
 
@@ -90,8 +91,8 @@ const RE_LOCALIZADOR = /^([A-Z][A-Za-z]*(?: [IVXLC]+)?)\s*,\s*(Nr|Abb)\.\s*(\d{1
 
 export function formatarLocalizador(locator: string): string {
   const m = RE_LOCALIZADOR.exec(locator.trim())
-  if (!m) return locator
-  return `${formatarReferencias([{ obra: m[1]!, numero: Number(m[3]), sufixo: m[4], abb: m[2] === 'Abb' }])}${m[5]}`
+  if (!m) return abreviarReferencia(locator)
+  return `${formatarReferencias([{ obra: m[1]!, numero: Number(m[3]), sufixo: m[4], abb: m[2] === 'Abb' }])}${abreviarReferencia(m[5]!)}`
 }
 
 /** Uma referência digitada na busca. `sigla` e `volume` em maiúsculas; `sufixo` em minúscula. */
@@ -125,7 +126,7 @@ export function lerReferenciaDigitada(digitado: string): ReferenciaDigitada | nu
     volume: m[2] ? (volumeDoRomano(sigla, m[2].toUpperCase()) ?? m[2].toUpperCase()) : null,
     numero,
     sufixo: m[5]!.toLowerCase(),
-    abb: m[3]?.toLowerCase() === 'abb',
+    abb: /^(?:abb|figs?)$/i.test(m[3] ?? ''),
   }
   if (r.sigla === 'SKC' && (r.volume !== null || r.sufixo !== '' || r.abb)) return null
   return r

@@ -2,6 +2,7 @@
  * O livro em parágrafos (etapa 4: o GGG e o GGIG), as peças PURAS: o número do § no `locator`, a rota da página do §, as
  * correções de leitura em UTF-16 e a frase do § que cita uma figura (decisão 91, a3). As consultas estão em consultas.ts.
  */
+import { abreviarReferencia } from '../leitura/abreviaturas'
 import { trechosEmUtf16 } from '../item/offsets'
 import type { CorrecaoDeLeitura } from './tipos'
 
@@ -37,7 +38,7 @@ export function correcoesEmUtf16(texto: string, correcoes: readonly CorrecaoDeLe
  */
 export const ABREVIACOES: ReadonlySet<string> = new Set(
   [
-    'abb', 'abbn', 'taf', 'tf', 'pl', 'pls', 'fig', 'figs', 'illus', 'illuss', 'vgl', 'cf', 'nr', 'nrn', 'anm', 'ca', 'bzw',
+    'abb', 'abbn', 'taf', 'tf', 'pl', 'pls', 'pr', 'prs', 'fig', 'figs', 'illus', 'illuss', 'vgl', 'cf', 'nr', 'nrn', 'anm', 'ca', 'bzw',
     'chr', 'jh', 'jt', 'jhs', 'jts', 'bd', 'bde', 'hg', 'hrsg', 'ders', 'dies', 'ebd', 'ibid', 'op', 'cit', 'loc', 'sog',
     'usw', 'etc', 'evtl', 'vs', 'p', 'pp', 'nn', 'no', 'nos', 'vol', 'vols', 'ed', 'eds', 'al', 'sr', 'dr',
     'prof', 'st', 'vv', 'i.e', 'e.g', 'z.b', 'u.a', 'd.h', 's.o', 's.u', 'o.ä', 'v', 'n', 'z',
@@ -245,12 +246,12 @@ export function citaAForma(frase: string, forma: string): boolean {
 function ondeCitaAForma(frase: string, forma: string): { inicio: number; fim: number } | null {
   const p = DE_PRANCHA.exec(forma)
   if (!p) {
-    const m = new RegExp(`(?<![\\w/])${escaparRegex(forma)}(?![\\d\\w])`).exec(frase)
+    const m = new RegExp(`(?<![\\w/])(?:${escaparRegex(forma)}|${escaparRegex(abreviarReferencia(forma))})(?![\\d\\w])`).exec(frase)
     return m ? { inicio: m.index, fim: m.index + m[0].length } : null
   }
   const [, prancha, figura, letra] = p
   const alvo = Number(figura)
-  const re = new RegExp(`(?<![\\w/])Tf\\.\\s*${prancha},\\s*(\\d+)([a-z]?)(?:\\s*[-–]\\s*(\\d+)[a-z]?)?(?![\\d,])`, 'g')
+  const re = new RegExp(`(?<![\\w/])(?:Tf|[Pp]rs?)\\.\\s*${prancha},\\s*(\\d+)([a-z]?)(?:\\s*[-–]\\s*(\\d+)[a-z]?)?(?![\\d,])`, 'g')
   for (const m of frase.matchAll(re)) {
     const inicio = Number(m[1])
     const cita = m[3] !== undefined ? inicio <= alvo && alvo <= Number(m[3]) : inicio === alvo && (m[2] ?? '') === letra
