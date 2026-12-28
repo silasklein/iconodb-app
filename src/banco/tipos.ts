@@ -227,6 +227,8 @@ export interface TermoDaHipotese {
   de: string | null
   /** O verbete é uma figura: um nome de deus, um ser, um objeto, uma postura, uma cena (`glossary_entry.kind` e `facet`: «Bes», «leão», «roseta»). */
   figura?: true
+  /** O verbete nomeia uma cena (faceta «Cenas e composições»): é ela que resume a peça no subtítulo (28/12/2026). */
+  cena?: true
 }
 
 export interface Autor {
