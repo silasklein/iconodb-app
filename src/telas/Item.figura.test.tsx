@@ -155,7 +155,7 @@ describe.each([
     }
     expect(within(voz).getByRole('link', { name: /§ 2/ })).toHaveAttribute('href', '/paragrafo/TESTEG/2')
     // o crédito da figura vem na voz dela, não na ficha do TESTE
-    expect(voz).toHaveTextContent('Crédito: 1a-b Autor 1999: 22 Abb. 4 (Testkredit)')
+    expect(voz).toHaveTextContent('Crédito: 1a-b Autor 1999: 22 fig. 4 (Testkredit)')
     // a peça juntada tem hipótese do TESTE e, desde a segunda passada do GGG (q8), as três dos §§ sobre a 1b (HY-900202,
     // HY-900203, no elemento, e HY-900204)
     expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('4')

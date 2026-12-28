@@ -39,7 +39,7 @@ describe('Bibliografia agrupada por obra (O-2)', () => {
     expect(screen.getAllByText('Obra de BIB-1. 1965.')).toHaveLength(1)
     const primeira = obras[0] as HTMLElement
     const citacoes = within(primeira).getByRole('list', { name: 'Citações desta obra' })
-    expect(within(citacoes).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Autora 1965: 633IPIAO', 'Autora 1965: Fig. 2GGG'])
+    expect(within(citacoes).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Autora 1965: 633IPIAO', 'Autora 1965: fig. 2GGG'])
     // a não resolvida fica sozinha, sem Chicago
     expect(obras[2]).toHaveTextContent('Sem obra 1900')
     expect(obras[2]!.querySelector('.bibliografia-chicago')).toBeNull()

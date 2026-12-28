@@ -75,10 +75,10 @@ describe('semPrefixoDaFigura', () => {
 describe('CreditoDaFigura', () => {
   it('sem o prefixo da figura («1a-b»), como no desenho aprovado; com `comPrefixo`, como impresso', () => {
     const { unmount } = comRota(<CreditoDaFigura campo={campo('1a-b Autor 1999: 22 Abb. 4 (crédito de teste)')} item={figura} bibliografia={[]} />)
-    expect(document.body).toHaveTextContent(/^Autor 1999: 22 Abb. 4 \(crédito de teste\)$/)
+    expect(document.body).toHaveTextContent(/^Autor 1999: 22 fig. 4 \(crédito de teste\)$/)
     unmount()
     comRota(<CreditoDaFigura campo={campo('1a-b Autor 1999: 22 Abb. 4 (crédito de teste)')} item={figura} bibliografia={[]} comPrefixo />)
-    expect(document.body).toHaveTextContent(/^1a-b Autor 1999: 22 Abb. 4 \(crédito de teste\)$/)
+    expect(document.body).toHaveTextContent(/^1a-b Autor 1999: 22 fig. 4 \(crédito de teste\)$/)
   })
 
   it('o crédito como impresso, com a citação resolvida ligada à obra; a não resolvida fica em texto', () => {
@@ -89,11 +89,11 @@ describe('CreditoDaFigura', () => {
         bibliografia={[referencia('Autor 1999: 22 Abb. 4', 'BIB-900001'), referencia('Autora 2004: Taf. 5,2', null)]}
       />,
     )
-    const link = screen.getByRole('link', { name: 'Autor 1999: 22 Abb. 4, na bibliografia' })
+    const link = screen.getByRole('link', { name: 'Autor 1999: 22 fig. 4, na bibliografia' })
     expect(link).toHaveAttribute('href', '/obra/BIB-900001')
-    expect(link).toHaveTextContent('Autor 1999: 22 Abb. 4')
+    expect(link).toHaveTextContent('Autor 1999: 22 fig. 4')
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    expect(document.body).toHaveTextContent(/^Autor 1999: 22 Abb. 4 \(= Autora 2004: Taf. 5,2\)$/)
+    expect(document.body).toHaveTextContent(/^Autor 1999: 22 fig. 4 \(= Autora 2004: pr. 5,2\)$/)
   })
 
   it('a referência de outro item não liga; o português, quando há, vem no lugar do impresso', () => {

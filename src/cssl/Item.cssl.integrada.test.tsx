@@ -192,7 +192,7 @@ describe('a bibliografia com a CSSL', () => {
       </MemoryRouter>,
     )
     // agrupada por obra (O-2, 04/12/2026): a obra uma vez; embaixo, a citação do livro e a da CSSL, sem repetir o Chicago
-    const doLivro = screen.getByRole('link', { name: 'Autora 1989: No 41' }).closest('li')!
+    const doLivro = screen.getByRole('link', { name: 'Autora 1989: nº 41' }).closest('li')!
     expect(within(doLivro).getByText('TESTE II: 23')).toBeInTheDocument()
     const obra = doLivro.closest('.bibliografia-obra') as HTMLElement
     const sub = within(obra).getByRole('list', { name: 'Citações desta obra' })
