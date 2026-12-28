@@ -19,6 +19,13 @@ describe('as listas com um nível dentro', () => {
     expect(alternarNaArvore({ sitio: ['megido'] }, 'sitio', 'laquis', pai).sitio).toEqual(['megido', 'laquis'])
   })
 
+  it('com mais níveis: marcar um tira os de cima e os de dentro dele, e deixa os irmãos', () => {
+    const paiDe = (v: string) => ({ 'selo-estampar': 'selo', escaraboide: 'selo-estampar', placa: 'selo-estampar', 'escaraboide.II': 'escaraboide', 'escaraboide.I': 'escaraboide' })[v]
+    expect(alternarNaArvore({ classe: ['selo'] }, 'classe', 'escaraboide.II', paiDe).classe).toEqual(['escaraboide.II'])
+    expect(alternarNaArvore({ classe: ['escaraboide.II', 'placa'] }, 'classe', 'escaraboide.I', paiDe).classe).toEqual(['escaraboide.II', 'placa', 'escaraboide.I'])
+    expect(alternarNaArvore({ classe: ['escaraboide.II', 'placa', 'moeda'] }, 'classe', 'selo', paiDe).classe).toEqual(['moeda', 'selo'])
+  })
+
   it('tocar de novo desmarca', () => {
     expect(alternarNaArvore({ sitio: ['levante-sul'] }, 'sitio', 'levante-sul', pai).sitio ?? []).toEqual([])
   })

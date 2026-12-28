@@ -235,6 +235,13 @@
 .filtros-arvore-dentro .filtros-opcao:last-child {
   border-bottom: 0;
 }
+/* os níveis de dentro: a seta de cada um fica na mesma coluna das de fora */
+.filtros-arvore-niveis {
+  padding-right: 0;
+}
+.filtros-arvore-niveis > .filtros-mais {
+  margin-right: 44px;
+}
 .filtros-em {
   margin-left: 4px;
   font-size: 13px;
@@ -349,6 +356,9 @@
   }
   .filtros-arvore-dentro {
     padding: 0 28px 6px 26px;
+  }
+  .filtros-arvore-niveis {
+    padding-right: 0;
   }
   .filtros-arvore-dentro:not([hidden]) {
     border-bottom: 0;

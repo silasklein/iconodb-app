@@ -25,6 +25,9 @@ beforeAll(async () => {
       CREATE TABLE objeto_anos (objeto TEXT, de INTEGER, ate INTEGER); INSERT INTO objeto_anos VALUES ('CA00001', -900, -800), ('F200001', -720, -600);
       INSERT INTO filtro_valor VALUES ('material', 'argila', 'Argila de teste', 0), ('lingua', 'hebraico', 'hebraico', 0), ('lingua', 'amonita', 'amonita', 1);
       INSERT INTO objeto_filtro VALUES ('material', 'argila', 'CA00001'), ('inscricao', 'lida', 'CA00001'), ('lingua', 'hebraico', 'CA00001'), ('lingua', 'hebraico', 'F200001'), ('lingua', 'amonita', 'F200001');
+      CREATE TABLE forma (codigo TEXT, pai TEXT, rotulo TEXT, completo TEXT, resto INTEGER); CREATE TABLE forma_do_objeto (objeto TEXT, forma TEXT, publicacao TEXT);
+      INSERT INTO forma VALUES ('escaraboide', 'selo-estampar', 'Escaraboide', 'Escaraboide', 0), ('escaraboide.II', 'escaraboide', 'Tipo II', 'Escaraboide, tipo II', 0), ('selo-estampar.sem', 'selo-estampar', 'Forma não indicada', 'Selo de estampar sem forma indicada', 2);
+      INSERT INTO forma_do_objeto VALUES ('F200002', 'escaraboide.II', 'TESTE');
       UPDATE glossary_entry SET facet = 'seres.animais' WHERE id IN ('GL-900001', 'GL-900007'); UPDATE glossary_entry SET facet = 'cenas' WHERE id = 'GL-900002';`,
   })
   usarMotor(await bancoDeTeste({ raiz }))
@@ -57,6 +60,19 @@ describe('no celular', () => {
     // fechada, diz o que está escolhido
     await userEvent.click(await botao(/^Língua/))
     expect(await botao(/^Língua amonita/)).toBeInTheDocument()
+  })
+
+  it('o objeto abre por níveis, cada um com a sua seta; marcado um tipo, os de cima ficam meio marcados e a etiqueta diz o nome inteiro', async () => {
+    renderizarRota('/busca?q=&filtrar=objeto')
+    await userEvent.click(await botao(/^Selo: /))
+    await userEvent.click(await botao(/^Selo de estampar: /))
+    expect(screen.queryByRole('checkbox', { name: /^Tipo II/ })).toBeNull()
+    await userEvent.click(await botao(/^Escaraboide: /))
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Tipo II/ }))
+    expect(endereco()).toBe('/busca?q=&classe=escaraboide.II&filtrar=objeto')
+    for (const nome of [/^Selo\s?\d/, /^Selo de estampar/, /^Escaraboide/]) expect((screen.getByRole('checkbox', { name: nome }) as HTMLInputElement).indeterminate).toBe(true)
+    await userEvent.click(await botao('Voltar aos filtros'))
+    expect(await botao(/^Objeto Escaraboide, tipo II/)).toBeInTheDocument()
   })
 
   it('dos filtros ao resultado, e o Voltar fecha uma camada de cada vez, com os filtros de agora', async () => {

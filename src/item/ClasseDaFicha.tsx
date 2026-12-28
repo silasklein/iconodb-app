@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CLASSES, rotuloDaClasse, type Classe } from '../banco/classes'
+import { caminhoPorExtenso, classeDaForma } from '../banco/formas'
+import { formasDosObjetos } from '../banco/consultas/formas'
 import { classeDoObjetoNoPacote, type ClasseComFonte } from '../banco/consultas'
 import { MarcaDaFonte } from '../cssl/NaPagina'
 import { useMarcaDoLivro } from './MarcasDosLivros'
@@ -30,6 +32,25 @@ function useClasseDoPacote(numero: string): ClasseComFonte | null | undefined {
   return lida?.numero === numero ? lida.c : undefined
 }
 
+/** O caminho dos subtipos do objeto, de cima para baixo (28/12/2026): [«Escaraboide», «Tipo II»], e o livro que os dá. */
+function useSubtipos(numero: string): { classe: Classe | null; caminho: string[]; fonte: string } | null {
+  const [lido, setLido] = useState<{ numero: string; r: { classe: Classe | null; caminho: string[]; fonte: string } | null } | null>(null)
+  useEffect(() => {
+    let vivo = true
+    formasDosObjetos().then(
+      (f) => {
+        const forma = f.doObjeto.get(numero)
+        if (vivo) setLido({ numero, r: forma ? { classe: classeDaForma(f.arvore, forma.forma), caminho: caminhoPorExtenso(f.arvore, forma.forma), fonte: forma.fonte } : null })
+      },
+      () => undefined,
+    )
+    return () => {
+      vivo = false
+    }
+  }, [numero])
+  return lido?.numero === numero ? lido.r : null
+}
+
 const nomeDaClasse = (c: Classe) => (c === 'sem' ? 'sem classe' : rotuloDaClasse(c, true))
 const ondeDiz = (fonte: string) => (fonte === 'CSSL' ? 'na CSSL' : 'no livro')
 
@@ -43,22 +64,34 @@ export function ClasseDaFicha({ numero }: { numero: string }) {
   const computador = useBreakpoint() === 'computador'
   const doPacote = useClasseDoPacote(numero)
   const escolhida = useClasseEscolhida(numero)
+  const subtipos = useSubtipos(numero)
   const [trocando, setTrocando] = useState(false)
   const gatilho = useRef<HTMLElement | null>(null)
   if (doPacote === undefined && escolhida === null) return <span className="item-ficha-sitio-nome">…</span>
   const doLivro: Classe = doPacote?.classe ?? 'sem'
   const atual = escolhida ?? doLivro
   const trocada = escolhida !== null && escolhida !== doLivro
+  // os subtipos são da classe do livro: na que a pessoa trocou por outra, não se dizem
+  const caminho = subtipos?.classe === atual ? subtipos.caminho : []
+  const fontes = doPacote ? [...new Set([doPacote.fonte, ...(caminho.length > 0 ? [subtipos!.fonte] : [])])] : []
   return (
     <span className="item-ficha-sitio" data-testid="classe-da-ficha">
       <span className="item-ficha-sitio-nome">
-        <span>{atual === 'sem' ? 'Sem classe' : rotuloDaClasse(atual, true)}</span>
+        <span>
+          {atual === 'sem' ? 'Sem classe' : rotuloDaClasse(atual, true)}
+          {caminho.map((c) => (
+            <Fragment key={c}>
+              {' '}
+              <span className="item-classe-nivel">› {c}</span>
+            </Fragment>
+          ))}
+        </span>
         {trocada && (
           <small className="item-ficha-no-livro">
             {doPacote ? ondeDiz(doPacote.fonte) : 'no livro'}: {nomeDaClasse(doLivro)}
           </small>
         )}
-        {!trocada && doPacote && <MarcaDaFonte texto={marcaDoLivro(doPacote.fonte)} />}
+        {!trocada && fontes.map((f) => <MarcaDaFonte key={f} texto={marcaDoLivro(f)} />)}
       </span>
       <IconButton
         icon="editarFicha"

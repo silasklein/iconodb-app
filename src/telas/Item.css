@@ -402,6 +402,10 @@
   column-gap: 8px;
   min-width: 0;
 }
+/* «Selo de estampar › Escaraboide › Tipo II»: cada nível passa inteiro à outra linha */
+.item-classe-nivel {
+  white-space: nowrap;
+}
 .item-ficha-sitio .icon-button {
   flex-shrink: 0;
   margin: -12px -10px -12px 0;

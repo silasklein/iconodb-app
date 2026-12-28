@@ -11,6 +11,8 @@ import { normalizarLingua } from '../banco/linguas'
 import { aoReabrir, consultarUsuario, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
 import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
+import { formaDoTipoEmPortugues, type Formas, formasDoObjeto, ordemDoTipo } from '../banco/formas'
+import { formasDosObjetos } from '../banco/consultas/formas'
 import { CLASSES, classeDoTipoEmPortugues, classeValida, rotuloDaClasse, type Classe } from '../banco/classes'
 import { tesauroDoUsuario } from '../glossario/tesauroDoUsuario'
 import { abaixoNaHierarquia, classesDosObjetos, esquemasComTipo, SQL_PECAS_DO_TIPO, type Extras, extrasDosObjetos, type ExtrasDoObjeto, itensDosNomes, todosOsNumeros, objetosDosTermos, temElementosNosFragmentos, temNomesNoPacote, livrosEmCapitulos, obrasDoPacote, resumosDosItens, tabelaDosObjetos, temHipotesesDaCssl, temNivelAutomatico, temTabelaDaCssl, trilhasDosParagrafos, verbete, type Modalidade, type Nivel, type ObjetoResumo, type Verbete } from '../banco/consultas'
@@ -96,6 +98,8 @@ export interface OpcaoDeFaceta {
   ativa: boolean
   /** O valor de cima, na lista com níveis (a região do sítio, «Selo» do selo de estampar). */
   pai?: string
+  /** O nome na lista, debaixo do de cima («Tipo II»); `rotulo` diz-se sozinho («Escaraboide, tipo II»). */
+  curto?: string
 }
 
 export interface Faceta {
@@ -654,6 +658,10 @@ interface Candidato {
   elementos: Map<string, string>
   /** A classe do artefato (04/12/2026): «sem» para o objeto sem classe (e o SKC). */
   classe: Classe
+  /** Os subtipos (28/12/2026), do mais preciso ao primeiro debaixo da classe: [«escaraboide.II», «escaraboide»]. */
+  formas?: readonly string[]
+  /** A forma que o tipo escrito na ficha de um objeto SKC diz. */
+  formaEscrita?: string
   /** O material, os anos, as passagens bíblicas… (`objeto_filtro` do pacote); ausente num objeto SKC. */
   extras?: ExtrasDoObjeto
   /** Dos motivos pedidos ou excluídos, os que o objeto tem. */
@@ -704,7 +712,7 @@ function valoresDe(c: Candidato, chave: ChaveDeFaceta): readonly string[] {
     case 'classe': {
       // a subclasse vale também pela classe de cima: «Selo» acha os de estampar e os cilíndricos
       const pai = CLASSES.find((x) => x.codigo === c.classe)?.pai
-      return pai ? [c.classe, pai] : [c.classe]
+      return [...(c.formas ?? []), c.classe, ...(pai ? [pai] : [])]
     }
     case 'nivel':
       return [...c.niveis]
@@ -754,15 +762,18 @@ const ativas = (filtros: Filtros) => CHAVES_DE_FILTRO.filter((chave) => (filtros
 const passa = (c: Candidato, filtros: Filtros): boolean => CHAVES_DE_FILTRO.every((chave) => cumpre(c, filtros, chave))
 
 /** Põe em cada candidato o que só se lê com os filtros: os extras do pacote e, dos motivos pedidos, os que ele tem. Devolve os nomes dos motivos. */
-async function comExtrasEMotivos(todos: ReadonlyMap<string, Candidato>, filtros: Filtros, estado: Estado): Promise<{ extras: Extras; motivos: Record<string, string> }> {
-  const extras = await extrasDosObjetos()
-  for (const c of todos.values()) c.extras = extras.porObjeto.get(c.numero)
+async function comExtrasEMotivos(todos: ReadonlyMap<string, Candidato>, filtros: Filtros, estado: Estado): Promise<{ extras: Extras; formas: Formas; motivos: Record<string, string> }> {
+  const [extras, formas] = await Promise.all([extrasDosObjetos(), formasDosObjetos()])
+  for (const c of todos.values()) {
+    c.extras = extras.porObjeto.get(c.numero)
+    c.formas = formasDoObjeto(formas, c.formaEscrita ?? formas.doObjeto.get(c.numero)?.forma, c.classe)
+  }
   const pedidos = [...new Set([...(filtros.motivo ?? []), ...(filtros.semMotivo ?? [])])]
-  if (pedidos.length === 0) return { extras, motivos: {} }
+  if (pedidos.length === 0) return { extras, formas, motivos: {} }
   const m = await motivosDeAgora(estado)
   const conjuntos = pedidos.map((id) => [id, m.objetos(id)] as const)
   for (const c of todos.values()) c.motivos = new Set(conjuntos.flatMap(([id, objetos]) => (objetos.has(c.numero) ? [id] : [])))
-  return { extras, motivos: Object.fromEntries(pedidos.map((id) => [id, m.nome(id)])) }
+  return { extras, formas, motivos: Object.fromEntries(pedidos.map((id) => [id, m.nome(id)])) }
 }
 
 /** Os objetos em que se contam os motivos a escolher (`ResultadoDaBusca.paraMotivos`). */
@@ -1014,6 +1025,7 @@ function candidatoSkc(numero: string, r: Registro, estado: Estado, livro: Sitios
     elementos: new Map(lerNomes(r.campos).flatMap((n) => (n.elemento ? [[n.elemento, n.elementoRotulo ?? n.elemento] as [string, string]] : []))),
     // a classe pelo tipo escrito na ficha (o objeto SKC não tem o vocabulário do livro)
     classe: classeDoTipoEmPortugues(tipoCurtoDe(ficha)),
+    formaEscrita: formaDoTipoEmPortugues(tipoCurtoDe(ficha)) ?? '',
   }
 }
 
@@ -1055,7 +1067,7 @@ const comparar = (a: string, b: string) => COLACAO.compare(a, b)
 /** O rótulo de uma publicação no filtro «Publicação»: o nome do livro (`rotuloDoLivro`: a Nunn é «Nunn»; Tarefa 25a). */
 export const rotuloDaPublicacaoNaFaceta = (sigla: string, rotulo?: string): string => rotuloDoLivro(rotulo ?? sigla)
 
-function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras, comTermo = true): Faceta[] {
+function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras, formas: Formas, comTermo = true): Faceta[] {
   // Cada lista conta os objetos que cumprem os OUTROS filtros: o que falha num só entra na lista desse; o que falha em dois, em nenhuma.
   const comFiltro = ativas(filtros)
   const deTodas: Candidato[] = []
@@ -1089,7 +1101,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
         case 'sitio':
           return eRegiao(valor) ? nomeDaRegiao(valor) : (c?.sitio?.nome ?? valor)
         case 'classe':
-          return classeValida(valor) ? rotuloDaClasse(valor, true) : valor
+          return classeValida(valor) ? rotuloDaClasse(valor, true) : (formas.arvore.get(valor)?.completo ?? valor)
         case 'nivel':
           return ROTULO_DO_NIVEL[valor as Nivel] ?? valor
         case 'modalidade':
@@ -1120,7 +1132,7 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
           let entrada = contagem.get(valor)
           if (!entrada) {
             contagem.set(valor, (entrada = { rotulo: rotuloDe(valor, c), n: 0 }))
-            const pai = chave === 'sitio' ? (valor === c.sitio?.id ? c.lugar?.regiao : undefined) : paiDoValor(chave, valor)
+            const pai = chave === 'sitio' ? (valor === c.sitio?.id ? c.lugar?.regiao : undefined) : chave === 'classe' ? (formas.arvore.get(valor)?.pai ?? paiDoValor(chave, valor)) : paiDoValor(chave, valor)
             if (pai) pais.set(valor, pai)
           }
           entrada.n++
@@ -1128,12 +1140,12 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
     const ativos = filtros[chave] ?? []
     for (const valor of ativos) if (!contagem.has(valor)) contagem.set(valor, { rotulo: rotuloDe(valor), n: 0 })
 
-    const opcoes = [...contagem].map(([valor, { rotulo, n: quantos }]): OpcaoDeFaceta => ({ valor, rotulo, n: quantos, ativa: ativos.includes(valor), ...(pais.has(valor) ? { pai: pais.get(valor)! } : {}) }))
+    const opcoes = [...contagem].map(([valor, { rotulo, n: quantos }]): OpcaoDeFaceta => ({ valor, rotulo, n: quantos, ativa: ativos.includes(valor), ...(pais.has(valor) ? { pai: pais.get(valor)! } : {}), ...(chave === 'classe' && formas.arvore.has(valor) ? { curto: formas.arvore.get(valor)!.rotulo } : {}) }))
     const fim = (o: OpcaoDeFaceta) => (o.valor === SEM_VALOR ? 3 : o.valor === CHAVE_SEM_COORDENADA ? 2 : o.valor === CHAVE_FORA ? 1 : 0)
     if (chave === 'termo') opcoes.sort((a, b) => ORDEM_DAS_ORIGENS.indexOf(a.valor as OrigemNoTermo) - ORDEM_DAS_ORIGENS.indexOf(b.valor as OrigemNoTermo))
     else if (chave === 'periodo') opcoes.sort((a, b) => fim(a) - fim(b) || ORDEM_DOS_PERIODOS.indexOf(a.valor) - ORDEM_DOS_PERIODOS.indexOf(b.valor))
     else if (chave === 'nivel') opcoes.sort((a, b) => ['pre_iconographic', 'iconographic', 'iconological'].indexOf(a.valor) - ['pre_iconographic', 'iconographic', 'iconological'].indexOf(b.valor))
-    else if (chave === 'classe') ordenarClasses(opcoes)
+    else if (chave === 'classe') ordenarClasses(opcoes, formas)
     else if (chave === 'biblia') opcoes.sort((a, b) => ordemDaParte(a.valor) - ordemDaParte(b.valor) || ordemDoLivroBiblico(a.valor) - ordemDoLivroBiblico(b.valor))
     else if (chave === 'papel') opcoes.sort((a, b) => ORDEM_DOS_PAPEIS.indexOf(a.valor) - ORDEM_DOS_PAPEIS.indexOf(b.valor))
     else if (chave === 'modalidade') opcoes.sort((a, b) => ['asserted', 'probable', 'possible', 'questioned'].indexOf(a.valor) - ['asserted', 'probable', 'possible', 'questioned'].indexOf(b.valor))
@@ -1143,15 +1155,25 @@ function facetas(escopo: readonly Candidato[], filtros: Filtros, extras: Extras,
   }).filter((f) => f.opcoes.length > 0)
 }
 
-/** As classes, da que tem mais objetos à que tem menos, com as subclasses («Selo de estampar») logo depois da delas; «Sem classe» no fim. */
-function ordenarClasses(opcoes: OpcaoDeFaceta[]): void {
-  const n = new Map(opcoes.map((o) => [o.valor, o.n] as const))
-  const daClasse = (o: OpcaoDeFaceta) => CLASSES.find((c) => c.codigo === o.valor)?.pai ?? o.valor
-  opcoes.sort((a, b) => {
-    const [x, y] = [daClasse(a), daClasse(b)]
-    if (x === y) return Number(a.valor !== x) - Number(b.valor !== y) || b.n - a.n
-    return Number(x === 'sem') - Number(y === 'sem') || (n.get(y) ?? 0) - (n.get(x) ?? 0) || ORDEM_DAS_CLASSES.indexOf(x) - ORDEM_DAS_CLASSES.indexOf(y)
-  })
+/**
+ * As classes e os subtipos delas, cada um logo depois do de cima: do que tem mais objetos ao que tem menos (decisão de 28/12/2026, 23:02).
+ * No fim da lista dele, «Outras formas» e «Forma não indicada»; no fim de tudo, «Sem classe». Os tipos numerados, na ordem dos números.
+ */
+function ordenarClasses(opcoes: OpcaoDeFaceta[], formas: Formas): void {
+  const dentro = new Map<string | undefined, OpcaoDeFaceta[]>()
+  const nalista = new Set(opcoes.map((o) => o.valor))
+  for (const o of opcoes) {
+    const pai = o.pai !== undefined && nalista.has(o.pai) ? o.pai : undefined
+    dentro.get(pai)?.push(o) ?? dentro.set(pai, [o])
+  }
+  const fim = (o: OpcaoDeFaceta) => (o.valor === 'sem' ? 3 : (formas.arvore.get(o.valor)?.resto ?? 0))
+  const tipo = (o: OpcaoDeFaceta) => ordemDoTipo(o.curto ?? '')
+  const lugar = (o: OpcaoDeFaceta) => ORDEM_DAS_CLASSES.indexOf(o.valor)
+  const emOrdem = (pai: string | undefined): OpcaoDeFaceta[] =>
+    (dentro.get(pai) ?? [])
+      .sort((a, b) => fim(a) - fim(b) || (tipo(a) >= 0 && tipo(b) >= 0 ? tipo(a) - tipo(b) : b.n - a.n) || lugar(a) - lugar(b) || comparar(a.rotulo, b.rotulo))
+      .flatMap((o) => [o, ...emOrdem(o.valor)])
+  opcoes.splice(0, opcoes.length, ...emOrdem(undefined))
 }
 
 // ---------------------------------------------------------------------------
@@ -1452,7 +1474,7 @@ async function semPalavra(opcoes: OpcoesDaBusca): Promise<ResultadoDaBusca> {
   for (const [nr, r] of objetosSkc(estado)) if (!todos.has(nr)) todos.set(nr, candidatoSkc(nr, r, estado, livro, destinos))
   comACamada(todos, estado, livro, destinos)
   comOsLugares(todos, lugaresDosSitios(estado, livro, resolucao, redirecionamentos))
-  const { extras, motivos } = await comExtrasEMotivos(todos, opcoes.filtros, estado)
+  const { extras, formas, motivos } = await comExtrasEMotivos(todos, opcoes.filtros, estado)
   const lista = [...todos.values()]
   const filtrados = lista.filter((c) => passa(c, opcoes.filtros)).sort((a, b) => COLACAO.compare(a.numero, b.numero))
   const nenhum = Object.fromEntries(ESCOPOS.map((e) => [e, 0])) as Record<Escopo, number>
@@ -1469,7 +1491,7 @@ async function semPalavra(opcoes: OpcoesDaBusca): Promise<ResultadoDaBusca> {
     paraMotivos: paraMotivos(lista, opcoes.filtros),
     motivos,
     contagens: { ...nenhum, tudo: filtrados.length },
-    facetas: facetas(lista, opcoes.filtros, extras, false),
+    facetas: facetas(lista, opcoes.filtros, extras, formas, false),
     usuario: [],
     contagensDoUsuario: nenhum,
     paragrafos: [],
@@ -1587,7 +1609,7 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
   }
   comACamada(todos, estadoDoUsuario, livro, destinos)
   comOsLugares(todos, lugaresDosSitios(estadoDoUsuario, livro, resolucao, redirecionamentos))
-  const { extras, motivos } = await comExtrasEMotivos(todos, opcoes.filtros, estadoDoUsuario)
+  const { extras, formas: subtipos, motivos } = await comExtrasEMotivos(todos, opcoes.filtros, estadoDoUsuario)
   let verbeteDestaque: Verbete | undefined
   let relacionados = verbetes
   // (antes das contagens: o filtro «Termo» separa os objetos do destaque dos outros)
@@ -1690,7 +1712,7 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     paraMotivos: paraMotivos(noEscopo, opcoes.filtros),
     motivos,
     contagens,
-    facetas: facetas(noEscopo, opcoes.filtros, extras, comEspecificos),
+    facetas: facetas(noEscopo, opcoes.filtros, extras, subtipos, comEspecificos),
     usuario,
     contagensDoUsuario,
     paragrafos,
