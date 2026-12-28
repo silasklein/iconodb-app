@@ -15,6 +15,12 @@ describe('os motivos que resumem a peça', () => {
     expect(motivosPrincipais([c('deusa de teste', 'questioned'), c('escrita de teste', 'probable')])).toEqual([c('escrita de teste', 'probable')])
     expect(motivosPrincipais([c('deusa de teste', 'questioned')])).toEqual([])
   })
+  it('a cena que a fonte nomeia vem antes da figura dela, entre as da mesma certeza (28/12/2026)', () => {
+    const cena = (texto: string, certeza: 'asserted' | 'probable' | 'possible') => ({ texto, certeza, cena: true })
+    expect(motivosPrincipais([c('herói de teste', 'asserted'), cena('combate de teste', 'asserted'), cena('cortejo de teste', 'asserted')])).toEqual([c('combate de teste', 'asserted')])
+    expect(motivosPrincipais([c('herói de teste', 'asserted'), cena('combate de teste', 'possible')])).toEqual([c('herói de teste', 'asserted')])
+    expect(motivosPrincipais([c('a', 'possible'), c('b', 'possible'), cena('combate de teste', 'possible')])).toEqual([c('combate de teste', 'possible'), c('a', 'possible')])
+  })
   it('sem termo ou sem certeza, fica de fora', () => {
     expect(motivosPrincipais([c(null, 'asserted'), c('x', null)])).toEqual([])
   })

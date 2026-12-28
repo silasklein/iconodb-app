@@ -5,7 +5,7 @@ import { motivosPrincipais } from '../certeza'
 import { aoReabrir, executar, geracaoDoBanco } from '../cliente'
 import { normalizarLingua } from '../linguas'
 import type { Grupo, GrupoDetalhe, Modalidade, ModoDeExibicao, Numero, ObjetoResumo, SitioResumo } from '../tipos'
-import { EM_IDS, ids, json, type L, n, primeiraFrase, s, temTabelaDaCssl } from './base'
+import { EM_IDS, ids, json, type L, n, primeiraFrase, s, temFacetas, temTabelaDaCssl } from './base'
 import { numerosEmOrdem } from './grupos'
 import { temHipotesesDaCssl } from './hipoteses'
 import { nomeDeSitioParaExibir } from './sitios'
@@ -136,17 +136,18 @@ export async function itensDosSitiosDaCssl(ids: readonly string[]): Promise<Map<
 
 /**
  * As hipóteses iconográficas do registro, na ordem do texto, de onde sai o motivo da peça só da CSSL (O-6, B-4; 04/12/2026): o
- * termo em português e a certeza de cada uma. Quem escolhe é `motivosPrincipais` (22/12/2026): nunca uma questionada.
+ * termo em português, a certeza de cada uma e se ele é uma cena. Quem escolhe é `motivosPrincipais` (22/12/2026): nunca uma
+ * questionada, e a cena antes das figuras dela (28/12/2026).
  */
-const SQL_MOTIVOS_DA_CSSL = `(SELECT json_group_array(json_array(coalesce(ge.pt, ge.de), h.modality) ORDER BY coalesce(h.quote_start, 1e9), h.id, ht.ordinal)
+const SQL_MOTIVOS_DA_CSSL = (facetas: boolean) => `(SELECT json_group_array(json_array(coalesce(ge.pt, ge.de), h.modality, ${facetas ? `ge.facet = 'cenas'` : 'NULL'}) ORDER BY coalesce(h.quote_start, 1e9), h.id, ht.ordinal)
      FROM ${ESQUEMA_DA_CSSL}.hypothesis h
      JOIN ${ESQUEMA_DA_CSSL}.hypothesis_term ht ON ht.hypothesis_id = h.id JOIN main.glossary_entry ge ON ge.id = ht.glossary_id
     WHERE h.uuid = r.uuid AND h.level = 'iconographic' AND h.modality <> 'questioned')`
 
-const SQL_RESUMO_DA_CSSL = (onde: string, comSitios: boolean, comMotivo = false) => `
+const SQL_RESUMO_DA_CSSL = (onde: string, comSitios: boolean, comMotivo = false, facetas = false) => `
   SELECT g.item_id AS item_id, g.objeto AS numero, r.identificador AS identificador, r.sitio AS sitio, r.objeto AS objeto,
          ${comSitios ? `(SELECT st.numero FROM ${ESQUEMA_DA_CSSL}.cssl_sitio st WHERE st.uuid = r.sitio_uuid)` : 'NULL'} AS sitio_numero,
-         ${comMotivo ? SQL_MOTIVOS_DA_CSSL : 'NULL'} AS motivos,
+         ${comMotivo ? SQL_MOTIVOS_DA_CSSL(facetas) : 'NULL'} AS motivos,
          (SELECT texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = r.uuid AND t.campo = 'objeto') AS objeto_pt,
          (SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS miniatura,
          (SELECT display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = r.uuid ORDER BY ordinal LIMIT 1) AS modo
@@ -154,7 +155,7 @@ const SQL_RESUMO_DA_CSSL = (onde: string, comSitios: boolean, comMotivo = false)
    WHERE ${DAS_COLECOES_DA_CSSL} AND g.objeto IS NOT NULL AND ${onde}`
 
 const motivosDaCssl = (l: L): Pick<ObjetoResumo, 'motivos'> => {
-  const motivos = motivosPrincipais(json<[string | null, Modalidade | null][]>(l.motivos, []).map(([texto, certeza]) => ({ texto, certeza })))
+  const motivos = motivosPrincipais(json<[string | null, Modalidade | null, number | null][]>(l.motivos, []).map(([texto, certeza, cena]) => ({ texto, certeza, cena: !!cena })))
   return motivos.length > 0 ? { motivos } : {}
 }
 
@@ -175,7 +176,7 @@ const resumoDaCssl = (l: L): ObjetoResumo => ({
 /** Os resumos das peças só da CSSL destes itens `CSSL-<uuid>` (na ordem dada). [] sem a CSSL no pacote. */
 export async function resumosDaCssl(itens: readonly string[]): Promise<ObjetoResumo[]> {
   if (itens.length === 0 || !(await temTabelaDaCssl('cssl_ligacao'))) return []
-  const linhas = await executar<L>(SQL_RESUMO_DA_CSSL(`g.item_id IN ${EM_IDS}`, await temTabelaDaCssl('cssl_sitio'), await temHipotesesDaCssl()), { $ids: ids(itens) })
+  const linhas = await executar<L>(SQL_RESUMO_DA_CSSL(`g.item_id IN ${EM_IDS}`, await temTabelaDaCssl('cssl_sitio'), await temHipotesesDaCssl(), await temFacetas()), { $ids: ids(itens) })
   const porItem = new Map(linhas.map((l) => [s(l.item_id)!, resumoDaCssl(l)]))
   return itens.flatMap((id) => (porItem.has(id) ? [porItem.get(id)!] : []))
 }

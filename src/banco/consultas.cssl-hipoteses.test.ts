@@ -8,7 +8,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { AUTOR, ITEM, pacoteComHipotesesDaCssl } from '../../tests/suporte/csslComHipoteses'
-import { abrirBanco, usarMotor } from './cliente'
+import { candidatoAMotivo } from '../item/rotulos'
+import { ESQUEMA_DA_CSSL } from './arquivos'
+import { abrirBanco, executar, usarMotor } from './cliente'
 import { contagens, hipotese, item, resumosDosItens, textoDaHipotese, verbete, verbetes } from './consultas'
 
 describe('as hipóteses da CSSL', () => {
@@ -86,5 +88,29 @@ describe('as hipóteses da CSSL', () => {
   it('a lista do Glossário conta os objetos do verbete como a página dele, com os da CSSL (B-1, 04/12/2026)', async () => {
     const naLista = (await verbetes()).find((v) => v.id === 'GL-900001')!
     expect(naLista.objetos).toBe((await verbete('GL-900001'))!.objetos.filter((o) => o.certezaDoTermo !== 'questioned').length)
+  })
+})
+
+describe('a cena no resumo da peça da CSSL (28/12/2026)', () => {
+  let pacote: { raiz: string; limpar: () => void }
+  beforeAll(async () => {
+    pacote = pacoteComHipotesesDaCssl()
+    usarMotor(await bancoDeTeste({ raiz: pacote.raiz, escrita: true }))
+    await abrirBanco()
+    // o 2º termo da mesma hipótese («leão-de-teste; amuleto de prova») passa a nomear uma cena
+    await executar("UPDATE main.glossary_entry SET facet = 'cenas' WHERE id = 'GL-900010'")
+    await executar(`INSERT INTO ${ESQUEMA_DA_CSSL}.hypothesis_term VALUES ('HY-990002', 'GL-900010', 2)`)
+  })
+  afterAll(() => {
+    usarMotor(null)
+    pacote.limpar()
+  })
+
+  it('o cartão mostra a cena antes da figura; a hipótese diz qual termo é a cena', async () => {
+    const [r] = await resumosDosItens([ITEM], 'dada')
+    expect(r!.motivos).toEqual([{ texto: 'amuleto de prova', certeza: 'probable' }, { texto: 'leão-de-teste', certeza: 'probable' }])
+    const h = (await item('SD00001'))!.hipotesesPorNivel.iconographic[0]!
+    expect(h.termos.map((t) => [t.glId, t.cena ?? false])).toEqual([['GL-900001', false], ['GL-900010', true]])
+    expect(candidatoAMotivo(h)).toEqual({ texto: 'amuleto de prova', certeza: 'probable', cena: true })
   })
 })

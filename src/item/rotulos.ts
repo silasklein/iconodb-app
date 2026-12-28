@@ -1,3 +1,4 @@
+import type { CandidatoAMotivo } from '../banco/certeza'
 import type { Autor, Hipotese, Modalidade, Nivel, TermoDaHipotese } from '../banco/tipos'
 import { partesDaObra, rotuloDoLivro } from '../leitura/rotulos'
 
@@ -75,6 +76,12 @@ export const nomeDaHipotese = (h: Pick<Hipotese, 'termos' | 'citacao' | 'id'> & 
   const nome = forma(h.termos[0]) ?? h.citacao ?? h.id
   const complemento = forma(complementoDaHipotese(h))
   return complemento ? `${nome}: ${complemento}` : nome
+}
+
+/** O que a hipótese dá para o motivo da peça: a cena, se um dos termos dela é uma cena («abate dos inimigos»); senão o nome dela. */
+export const candidatoAMotivo = (h: Pick<Hipotese, 'termos' | 'citacao' | 'id' | 'modalidade'>, formas?: ReadonlyMap<string, string>): CandidatoAMotivo => {
+  const cena = h.termos.find((t) => t.cena)
+  return { texto: nomeDaHipotese(cena ? { ...h, termos: [cena] } : h, formas), certeza: h.modalidade, cena: !!cena }
 }
 
 /**

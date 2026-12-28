@@ -36,7 +36,7 @@ import { LivrosDivergem } from '../item/LivrosDivergem'
 import { caminhoNoLivroEmTexto, NoLivro } from '../item/NoLivro'
 import { dataDoCapitulo, livroDoDado, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
-import { nomeDaHipotese } from '../item/rotulos'
+import { candidatoAMotivo } from '../item/rotulos'
 import { useFormasEmUso } from '../glossario/doUsuario'
 import { useResumoDasHipoteses } from '../item/resumoDasHipoteses'
 import { camposDoCatalogo, Catalogo, contarHipoteses, contarObras, HipotesesPorNivel, irmasDaHipotese, Relacoes, Secao, TextoComTermos } from '../item/Secoes'
@@ -1184,11 +1184,11 @@ function Cabeca({ d, skcLigados, livrosLigados, daCssl = [] }: { d: ItemDetalhe;
         textoDosNumerosNasFontes([...d.itens.filter((i) => i.publicacao !== 'CSSL').map((i) => i.referencia), ...(outros.fase === 'ok' ? outros.dados : [])], skcLigados, numeracao)
   const rotuloDaFigura = soFigura ? textoDosNumerosNasFontes(figuras.map((f) => f.referencia), [], numeracao) : d.numero
   const titulo = daNunn ? rotuloDaFigura : (d.titulo ?? d.descricao ?? d.tipo ?? tipoDaCssl(daCssl) ?? rotuloDaFigura)
-  // A peça só da CSSL tem por título só o tipo («Escaraboide»): embaixo, o motivo principal, a 1ª hipótese iconográfica
-  // (auditoria de UI de 04/12/2026, O-6), com o sinal da dúvida (22/12/2026). Sem hipótese iconográfica, nada.
+  // A peça só da CSSL tem por título só o tipo («Escaraboide»): embaixo, o motivo principal, a cena que a fonte nomeia
+  // (28/12/2026) ou a 1ª hipótese iconográfica (auditoria de UI de 04/12/2026, O-6), com o sinal da dúvida (22/12/2026). Sem hipótese iconográfica, nada.
   // também quando a peça da CSSL está num artigo do usuário (SKC 3, 24/12/2026): o artigo não lhe dá outro título
   const soCssl = d.itens.every((i) => i.publicacao === 'CSSL' || i.publicacao === PUBLICACOES_SKC) && daCssl.length > 0
-  const motivos = soCssl ? motivosPrincipais(d.hipotesesPorNivel.iconographic.map((h) => ({ texto: nomeDaHipotese(h, formas), certeza: h.modalidade }))) : []
+  const motivos = soCssl ? motivosPrincipais(d.hipotesesPorNivel.iconographic.map((h) => candidatoAMotivo(h, formas))) : []
   return (
     <div className="item-cabeca" data-testid="item-cabeca">
       <p className="item-rotulo">
