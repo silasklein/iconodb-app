@@ -21,7 +21,7 @@ import type { Registro } from '../usuario/fusao'
 import { garantirIndiceDoUsuario, numeroDeObjeto, SIGLA_SKC } from '../usuario/indice'
 import { chaveDaFonte, lerReferenciaDigitada } from '../banco/referencias'
 import { caminhoDoParagrafo, numeroDoParagrafo } from '../banco/paragrafos'
-import { obrasDeLeitura, rotaDoTrecho, trechosNaLeitura } from '../banco/leitura'
+import { haObraDeLeitura, rotaDoTrecho, trechosNaLeitura } from '../banco/leitura'
 import type { TipoDeTexto } from '../leitura/ordem'
 import { rotuloDoLivro } from '../leitura/rotulos'
 import { nomeDoLivroBiblico, ordemDoLivroBiblico } from '../banco/passagensBiblicas'
@@ -1595,10 +1595,7 @@ export async function buscar(digitado: string, opcoes: OpcoesDaBusca): Promise<R
     ),
     // como as outras consultas ao lado: se a ordem de leitura falha (um pacote velho estranho, um erro de SQL), a busca segue sem as páginas
     paginasDosTrechos(pubs, doTipo('trecho').map((d) => d.ref), digitado, palavras, tabela).catch((): ParagrafoAchado[] => []),
-    obrasDeLeitura().then(
-      (obras) => obras.length > 0,
-      () => false,
-    ),
+    haObraDeLeitura().catch(() => false),
   ])
   const ordemDaPublicacao = new Map(pubs.map((p, i) => [p.sigla, i]))
   // (a ordenação é estável: dentro de cada publicação, a ordem da leitura ou a dos §§)
