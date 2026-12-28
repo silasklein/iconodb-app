@@ -39,8 +39,8 @@ const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = fa
     CASE WHEN a.metodo = 'frase' THEN substr(${daCssl
       ? `(SELECT t.texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = h.uuid AND t.campo = 'iconografia')`
       : `(SELECT r.texto FROM ${esq}.unit_pt_render r WHERE r.unit_id = a.unit_id)`}, a.pt_start + 1, a.pt_end - a.pt_start) END AS citacao_pt,
-    (SELECT json_group_array(json_array(x.glossary_id, x.pt, x.de)) FROM (
-       SELECT ht.glossary_id, coalesce(g.pt_text, g.pt) AS pt, g.de
+    (SELECT json_group_array(json_array(x.glossary_id, x.pt, x.de, x.nome)) FROM (
+       SELECT ht.glossary_id, coalesce(g.pt_text, g.pt) AS pt, g.de, g.kind = 'name' AS nome
        FROM ${esq}.hypothesis_term ht LEFT JOIN main.glossary_entry g ON g.id = ht.glossary_id
        WHERE ht.hypothesis_id = h.id ORDER BY ht.ordinal, ht.glossary_id) x) AS termos_json,
     (SELECT json_group_array(json_array(y.author, y.role)) FROM (
@@ -85,7 +85,7 @@ function hipoteseDe(l: L): Hipotese {
       itemId: s(l.alvo_item),
       rotulo: l.target_type === 'element' ? (s(l.el_label_pt) ?? s(l.el_label)) : null,
     },
-    termos: json<[string, string | null, string | null][]>(l.termos_json, []).map(([glId, pt, de]) => ({ glId, pt, de })),
+    termos: json<[string, string | null, string | null, number | null][]>(l.termos_json, []).map(([glId, pt, de, nome]) => ({ glId, pt, de, ...(nome ? { nome: true as const } : {}) })),
     autores: json<[string, string][]>(l.autores_json, []).map(([nome, papel]) => ({ nome, papel: papel as Hipotese['autores'][number]['papel'] })),
     verificacao: s(l.verification) as Hipotese['verificacao'],
     religiosidade: s(l.religiosity) as Hipotese['religiosidade'],

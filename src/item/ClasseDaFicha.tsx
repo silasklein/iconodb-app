@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CLASSES, rotuloDaClasse, type Classe } from '../banco/classes'
 import { classeDoObjetoNoPacote, type ClasseComFonte } from '../banco/consultas'
 import { MarcaDaFonte } from '../cssl/NaPagina'
-import { marcaDoLivro } from '../leitura/rotulos'
+import { useMarcaDoLivro } from './MarcasDosLivros'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { Camada } from '../ui/Camada'
 import { Icon } from '../ui/Icon'
@@ -39,6 +39,7 @@ const ondeDiz = (fonte: string) => (fonte === 'CSSL' ? 'na CSSL' : 'no livro')
  * usuário (src/item/classe.ts): o dado do pacote continua visível como «no livro: …».
  */
 export function ClasseDaFicha({ numero }: { numero: string }) {
+  const marcaDoLivro = useMarcaDoLivro()
   const computador = useBreakpoint() === 'computador'
   const doPacote = useClasseDoPacote(numero)
   const escolhida = useClasseEscolhida(numero)
@@ -99,6 +100,7 @@ interface PropsDaTroca {
 
 /** «Classe deste objeto · SKC»: a lista das classes (rádio, as subclasses recuadas), Cancelar / Trocar e «Voltar à do livro». */
 function TrocarClasse({ numero, atual, doLivro, fonte, trocada, variante, aoFechar, devolverFoco }: PropsDaTroca) {
+  const marcaDoLivro = useMarcaDoLivro()
   const [escolhida, setEscolhida] = useState<Classe>(atual)
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)

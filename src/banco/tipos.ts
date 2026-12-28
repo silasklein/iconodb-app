@@ -225,6 +225,8 @@ export interface TermoDaHipotese {
   /** Forma em uso (pt_text quando há, senão pt). */
   pt: string | null
   de: string | null
+  /** O verbete é um nome próprio (`glossary_entry.kind`: «Bes», «yhwh»). */
+  nome?: true
 }
 
 export interface Autor {

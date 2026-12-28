@@ -25,7 +25,7 @@ import type { CitacaoDeOutraFonte } from '../item/Secoes'
 import { ALTURA_DO_COMECO, Leitura, type Idioma } from '../item/Leitura'
 import { gruposDasLeituras } from '../item/gruposDasLeituras'
 import { useLinksDasLeituras } from '../item/useLinksDasLeituras'
-import { marcaDoLivro, PUBLICACOES_SKC, semQuebraNoNumero } from '../leitura/rotulos'
+import { marcasDasObras, PUBLICACOES_SKC, semQuebraNoNumero } from '../leitura/rotulos'
 import type { VersaoAntiga } from '../leitura/versaoNova'
 import { LerTudo } from '../ui/LerTudo'
 import { ProvedorDeCitacoes, useCitacoesDosTrechos, useComCitacoes } from '../item/CitacoesNoTexto'
@@ -63,6 +63,7 @@ import { useSitiosVivos } from '../sitios/doUsuario'
 import { TrocarSitio } from '../sitios/TrocarSitio'
 import { Italico } from '../texto/Italico'
 import { ClasseDaFicha } from '../item/ClasseDaFicha'
+import { MarcasDosLivros, useMarcaDoLivro } from '../item/MarcasDosLivros'
 import { linhasDasInscricoes } from '../item/InscricaoDosLivros'
 import { comAsDosLigados, juntarImagens, useImagensDosLigados, useImagensDoUsuario } from '../imagens-usuario/exibicao'
 import { useOrdenarAsImagens } from '../imagens-usuario/OrdemDasImagens'
@@ -144,6 +145,7 @@ function ItemDoLivro({ numero, ligados, ligadoDe }: { numero: string; ligados: r
   // O nível que vale de cada hipótese do livro (Parte 2C, bloco 3, Tarefa 13): o revisto pela pessoa, nos blocos, nas
   // contagens, no marcador do texto e no painel.
   const comNiveis = useComNiveisRevistos(carga.fase === 'ok' ? carga.dados : null)
+  const marcas = useMemo(() => marcasDasObras(comNiveis?.itens ?? []), [comNiveis])
 
   if (carga.fase === 'carregando') return <div className="item" aria-busy="true" />
   if (carga.fase === 'erro') {
@@ -183,7 +185,11 @@ function ItemDoLivro({ numero, ligados, ligadoDe }: { numero: string; ligados: r
   // lugar). Sem imagem no pacote, fica a página com a legenda.
   const figuraDoTexto = abbildungDe(d) ? d.imagens[0] : undefined
   if (figuraDoTexto) return <Navigate to={`/imagem/${encodeURIComponent(figuraDoTexto.id)}`} replace state={state} />
-  return <ItemCarregado key={d.numero} d={d} ligados={ligados} ligadoDe={ligadoDe} />
+  return (
+    <MarcasDosLivros.Provider value={marcas}>
+      <ItemCarregado key={d.numero} d={d} ligados={ligados} ligadoDe={ligadoDe} />
+    </MarcasDosLivros.Provider>
+  )
 }
 
 interface Posicao {
@@ -1210,13 +1216,14 @@ function textoDasImagens(livro: number, doUsuario: readonly ImagemDoUsuario[]): 
 }
 
 /** De quem é o sítio: as publicações do usuário (KLEIN) nomeiam a peça pelo registro da CSSL, e o achado dela é o da CSSL; sem registro, é delas. */
-const fonteDoSitio = (publicacao: string, daCssl: boolean): string => (publicacao === PUBLICACOES_SKC && daCssl ? 'CSSL' : marcaDoLivro(publicacao))
+const fonteDoSitio = (publicacao: string, daCssl: boolean, marcaDe: (sigla: string) => string): string => (publicacao === PUBLICACOES_SKC && daCssl ? 'CSSL' : marcaDe(publicacao))
 
 /**
  * O sítio na ficha (Tarefa 12): o nome de agora (corrigido, ou o do sítio que a pessoa escolheu para o objeto), com "no livro:
  * …" quando ela trocou, a marca "excluído" se o sítio escolhido foi excluído, e o botão que abre "Sítio deste objeto".
  */
 function SitioDaFicha({ d, figura = null, daCssl = [] }: { d: ItemDetalhe; figura?: ItemDetalhe['itens'][number] | null; daCssl?: readonly RegistroCssl[] }) {
+  const marcaDoLivro = useMarcaDoLivro()
   const vivos = useSitiosVivos()
   const computador = useBreakpoint() === 'computador'
   const location = useLocation()
@@ -1255,7 +1262,7 @@ function SitioDaFicha({ d, figura = null, daCssl = [] }: { d: ItemDetalhe; figur
         {s.marca && <span className="marca-excluido">{s.marca}</span>}
         {s.trocado && <small className="item-ficha-no-livro">no livro: {d.sitio?.nome ?? 'sem sítio'}</small>}
         {/* A fonte do sítio (pedido do usuário, 29/11): o livro do item que deu o sítio; o sítio escolhido pela pessoa, não. */}
-        {d.sitio && s.id && !s.trocado && <MarcaDaFonte texto={fonteDoSitio(d.itens.find((i) => i.id === d.sitio!.itemId)?.publicacao ?? d.itens[0]?.publicacao ?? '', daCssl.length > 0)} />}
+        {d.sitio && s.id && !s.trocado && <MarcaDaFonte texto={fonteDoSitio(d.itens.find((i) => i.id === d.sitio!.itemId)?.publicacao ?? d.itens[0]?.publicacao ?? '', daCssl.length > 0, marcaDoLivro)} />}
         {/* a moeda: o livro diz onde foi cunhada, e não onde foi achada (26/12/2026) */}
         {d.sitio?.casaDaMoeda && !s.trocado && <small className="item-ficha-no-livro">casa da moeda</small>}
         {/* O achado «do texto» (decisão 90.1) é do sítio do livro: com o sítio trocado pela pessoa, a marca sai. */}
@@ -1310,6 +1317,7 @@ function Ficha({
   /** Os objetos SKC ligados à peça (OB-…): os dados deles entram na ficha com a marca «SKC» (24/12/2026). */
   skcLigados?: readonly string[]
 }) {
+  const marcaDoLivro = useMarcaDoLivro()
   const comCitacoes = useComCitacoes()
   const { doLigado, inscricao, origens } = useDadosDosLigados(skcLigados)
   const vivos = useSitiosVivos()

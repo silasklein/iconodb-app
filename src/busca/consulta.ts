@@ -23,7 +23,7 @@ import { chaveDaFonte, lerReferenciaDigitada } from '../banco/referencias'
 import { caminhoDoParagrafo, numeroDoParagrafo } from '../banco/paragrafos'
 import { haObraDeLeitura, rotaDoTrecho, trechosNaLeitura } from '../banco/leitura'
 import type { TipoDeTexto } from '../leitura/ordem'
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { rotuloDoLivro, siglaEscrita } from '../leitura/rotulos'
 import { nomeDoLivroBiblico, ordemDoLivroBiblico } from '../banco/passagensBiblicas'
 import { indiceDeNotas } from '../notas/indiceDeNotas'
 import { numeracaoDe, numeroDoObjeto, objetosComNumero } from '../objetos-skc/atual'
@@ -546,7 +546,7 @@ export async function objetosDaReferencia(digitado: string, pubs: readonly Publi
       daSigla,
       (esq) => `SELECT i.id FROM ${esq}.item i WHERE upper(i.publication) = $sigla AND i.kind = 'catalog'
         AND i.number = CAST($numero AS INTEGER) AND lower(i.suffix) = $sufixo AND ($volume = '' OR upper(coalesce(i.volume, '')) = $volume)`,
-      { $sigla: ref.sigla, $numero: String(ref.numero), $sufixo: ref.sufixo, $volume: ref.volume ?? '' },
+      { $sigla: ref.sigla, $numero: String(ref.numero + (BASE_DA_FIGURA[ref.sigla] ?? 0)), $sufixo: ref.sufixo, $volume: ref.volume ?? '' },
     )
     return unicos(await numerosDosItens(doCatalogo.map((l) => s(l.id)!)))
   }
@@ -562,26 +562,31 @@ export async function objetosDaReferencia(digitado: string, pubs: readonly Publi
   return unicos(await numerosDosItens(linhas.map((l) => s(l.id)!)))
 }
 
+/** O livro em que as peças são as figuras, guardadas acima de 5000: «AHP 12» é a figura 12 (28/12/2026). */
+const BASE_DA_FIGURA: Record<string, number> = { ERLICH: 5000 }
+
 /** A chave de um apelido impresso para comparar o digitado: sem espaços nem pontos, em minúsculas («Tf. 9,1» → «tf9,1»). */
 const chaveDoApelido = (texto: string) => texto.toLowerCase().replace(/[\s.]+/g, '')
 
 /**
  * A forma impressa de uma peça do livro em capítulos (revisão do branch da Nunn, I2): a sigla (ou o nome do livro, «Nunn») e um
- * apelido que o livro imprime, com a série antes do número: «Nunn Gl. 12», «Nunn Tf. 9,1», «Nunn AI/Nr. 907». Acha a peça pelo
+ * apelido que o livro imprime, com a série antes do número: «Nunn Gl. 12», «Nunn Tf. 9,1», «Nunn AI/Nr. 907», «AOBP, fig. 9». Acha a peça pelo
  * `item_alias` (sem diferença de espaços, pontos e caixa); um apelido que não existe não acha nada. null quando o digitado não tem
  * essa forma, ou a sigla não é de um livro em capítulos aberto.
  */
 async function objetosDaFormaImpressa(digitado: string, pubs: readonly PublicacaoAberta[]): Promise<string[] | null> {
-  const m = /^\s*([^\s,:]+)[\s,:]+((?:gl|tf|[a-z]+\/nr)\.?\s*\d.*?)\s*$/iu.exec(digitado)
+  const m = /^\s*([^\s,:]+)[\s,:]+(?:(\d{4}),?\s+)?((?:gl|tf|figs?|[a-z]+\/nr)\.?\s*\d.*?)\s*$/iu.exec(digitado)
   if (!m) return null
   const capitulos = await livrosEmCapitulos()
-  const sigla = m[1]!.toUpperCase()
+  const sigla = siglaEscrita(m[1]!.toUpperCase())
   const daSigla = pubs.filter((p) => capitulos.has(p.sigla) && (p.sigla.toUpperCase() === sigla || rotuloDoLivro(p.sigla).toUpperCase() === sigla))
   if (daSigla.length === 0) return null
   const linhas = await porPublicacao(
     daSigla,
-    (esq) => `SELECT item_id FROM ${esq}.item_alias WHERE lower(replace(replace(alias, ' ', ''), '.', '')) = $chave`,
-    { $chave: chaveDoApelido(m[2]!) },
+    // o apelido de uma obra entre as do autor traz o ano («2009, fig. 9»): vale com ele e sem ele («Keel 1972, fig. 9», «AHP, fig. 9»; 28/12/2026)
+    (esq) => `SELECT item_id FROM (SELECT item_id, lower(replace(replace(alias, ' ', ''), '.', '')) AS chave FROM ${esq}.item_alias)
+      WHERE chave = $chave OR (chave GLOB '[12][0-9][0-9][0-9],*' AND substr(chave, 6) = $chave AND ($ano = '' OR substr(chave, 1, 4) = $ano))`,
+    { $chave: chaveDoApelido(m[3]!), $ano: m[2] ?? '' },
   )
   return unicos(await numerosDosItens(linhas.map((l) => s(l.item_id)!)))
 }

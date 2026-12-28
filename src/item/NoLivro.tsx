@@ -4,7 +4,7 @@ import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { lugarNoLivroEmCapitulos, passoDoItem } from '../banco/leitura'
 import type { NoLivro as LugarNoLivro } from '../banco/tipos'
 import { useRotaDaLeitura } from '../leitura/LerNoLivro'
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { LIVROS_DE_AUTOR, rotuloDoLivro } from '../leitura/rotulos'
 import { Icon } from '../ui/Icon'
 import { useCarregar } from '../ui/useCarregar'
 import { chaveDaObra, rotuloDaObra, tituloDoGrupo, type TituloDoLivro as Titulo } from '../telas/obras'
@@ -146,7 +146,7 @@ function LinhaCompacta({ lugar: l, idioma, origem }: { lugar: LugarNoLivro; idio
   )
   const rota = carga.fase === 'ok' ? carga.dados : null
   const lingua = linguaDaObra(l.publicacao)
-  const livro = l.emCapitulos ? rotuloDoLivro(l.publicacao) : rotuloDaObra(l.publicacao, l.volume)
+  const livro = l.emCapitulos ? livroEmCapitulos(l) : rotuloDaObra(l.publicacao, l.volume)
   const lugar = l.subcolecao ? { id: l.subcolecao.id, ...tituloDaSubcolecao(l.subcolecao, idioma, lingua) } : { id: l.grupo.id, ...tituloDoGrupo(l.grupo, idioma, lingua) }
   return (
     <div className="no-livro-linha">
@@ -184,6 +184,9 @@ function AbrirNoLivro({ rota, livro, origem, className = '' }: { rota: string; l
   )
 }
 
+/** O livro em capítulos: o de um autor diz de qual obra se trata («ÄAPI II», «Leith 1997»; 28/12/2026); os outros, só a sigla. */
+const livroEmCapitulos = (l: Pick<LugarNoLivro, 'publicacao' | 'volume'>) => (LIVROS_DE_AUTOR.includes(l.publicacao) ? rotuloDaObra(l.publicacao, l.volume) : rotuloDoLivro(l.publicacao))
+
 /**
  * A linha do livro em capítulos (telas 2 e 3 da Nunn): o nome do livro («Nunn») e o caminho da peça como a leitura o mostra (os
  * grupos em links, os títulos do livro em português), e «Ler no livro», que abre o passo dela (a entrada do selo, ou a seção que
@@ -201,7 +204,7 @@ function LugarNoLivroEmCapitulos({ lugar, origem }: { lugar: LugarNoLivro; orige
   return (
     <div className="no-livro-lugar">
       <p className="no-livro-caminho">
-        <span className="no-livro-livro">{rotuloDoLivro(lugar.publicacao)}</span>
+        <span className="no-livro-livro">{livroEmCapitulos(lugar)}</span>
         <span className="no-livro-sep" aria-hidden="true">
           {' · '}
         </span>
@@ -220,7 +223,7 @@ function LugarNoLivroEmCapitulos({ lugar, origem }: { lugar: LugarNoLivro; orige
           </span>
         ))}
       </p>
-      {dados && <AbrirNoLivro rota={dados.rota} livro={rotuloDoLivro(lugar.publicacao)} origem={origem} />}
+      {dados && <AbrirNoLivro rota={dados.rota} livro={livroEmCapitulos(lugar)} origem={origem} />}
     </div>
   )
 }
