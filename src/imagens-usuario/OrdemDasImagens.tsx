@@ -254,7 +254,7 @@ export function useOrdenarAsImagens({ alvo, numero, imagens, computador, fonteDa
   computador: boolean
   fonteDaImagem?: (itemId: string, imagemId?: string) => string | null
 }): { imagens: ImagemExibida[]; escolhida: boolean; aoOrdenar: (e: MouseEvent<HTMLButtonElement>) => void; dialogo: ReactNode } {
-  const { imagens: naOrdem, ocultas, escolhida } = useImagensNaOrdem(alvo, imagens)
+  const { imagens: naOrdem, ocultas, escolhida } = useImagensNaOrdem(alvo, imagens, fonteDaImagem)
   const [aberto, setAberto] = useState(false)
   const gatilho = useRef<HTMLElement | null>(null)
   const aoOrdenar = useCallback((e: MouseEvent<HTMLButtonElement>) => {

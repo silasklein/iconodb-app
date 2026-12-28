@@ -13,7 +13,7 @@ export function useResumoDasHipoteses(livro: readonly Hipotese[], skc: readonly 
   const nomeDe = useNomeVivo()
   return useMemo(() => {
     const mapa = new Map<string, ResumoDaHipotese>()
-    for (const h of livro) mapa.set(h.id, { termo: nomeDaHipotese(h, formas), sobre: h.alvo.rotulo ?? 'o objeto inteiro' })
+    for (const h of livro) mapa.set(h.id, { termo: nomeDaHipotese(h, formas), sobre: h.alvo.rotulo ?? (h.doTipo ? `o tipo ${h.doTipo.titulo}` : 'o objeto inteiro') })
     for (const h of skc) mapa.set(h.id, { termo: nomeDaHipoteseSkc(h, nomeDe), sobre: h.sobre.tipo === 'elemento' ? h.sobre.rotulo || 'a região' : 'o objeto inteiro' })
     return (id: string) => mapa.get(id) ?? null
   }, [livro, skc, formas, nomeDe])

@@ -21,7 +21,7 @@ import type {
   Vizinhos,
 } from '../tipos'
 import { apelidosDosItens } from './alvos'
-import { EM_IDS, ids, json, type L, linhasPorPublicacao, livrosEmCapitulos, n, s, temColuna, temSubcolecoes, termos } from './base'
+import { EM_IDS, esquemasComTipo, ids, json, type L, linhasPorPublicacao, livrosEmCapitulos, n, s, temColuna, temSubcolecoes, termos } from './base'
 import { grupoDaCssl, gruposDaCsslGuardados, itensDoGrupoDaCssl, PREFIXO_DO_GRUPO_DA_CSSL } from './cssl'
 import { ALVO_ITEM } from './hipoteses'
 import { primeirasFrases } from './paragrafos'
@@ -62,7 +62,7 @@ export const SQL_FORA_AS_ABBILDUNGEN = (esq: string, semAbb: boolean, coluna = '
 const SQL_OBJETOS_DO_GRUPO = (esq: string, semAbb = false) => `(SELECT count(DISTINCT coalesce(om.object_id, gi.item_id)) FROM ${esq}.author_group_item gi
        LEFT JOIN main.object_member om ON om.item_id = gi.item_id WHERE gi.group_id = g.id${SQL_FORA_AS_ABBILDUNGEN(esq, semAbb)})`
 
-const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false) => `
+const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false, comTipo = false) => `
   SELECT g.id, g.publication, g.volume, g.ordinal, g.path, g.title_de, g.title_pt, g.period_pt, g.intro_passage_id,
     ${SQL_COLUNAS_DA_SUBCOLECAO(esq, sub)},
     ${SQL_OBJETOS_DO_GRUPO(esq, semAbb)} AS objetos,
@@ -78,7 +78,7 @@ const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false) => `
      WHERE gi.group_id = g.id AND im.thumb_path IS NOT NULL
      ORDER BY (coalesce(it.kind, '') = 'intro_figure'), gi.ordinal, im.ordinal LIMIT 1) AS capa
   FROM ${esq}.author_group g
-  LEFT JOIN (${SQL_HIPOTESES_POR_GRUPO(esq)}) hip ON hip.gid = g.id
+  LEFT JOIN (${SQL_HIPOTESES_POR_GRUPO(esq, comTipo)}) hip ON hip.gid = g.id
   WHERE ${onde}`
 
 /**
@@ -86,7 +86,23 @@ const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false) => `
  * 27). A subconsulta correlacionada de antes varria `hypothesis` inteira para cada grupo: com as 18 mil hipóteses do IPIAO na
  * segunda passada, 7 s no navegador para abrir as Coleções. Cada hipótese conta uma vez por grupo (o item é único no grupo).
  */
-const SQL_HIPOTESES_POR_GRUPO = (esq: string) => `
+const SQL_HIPOTESES_POR_GRUPO = (esq: string, comTipo: boolean) =>
+  comTipo
+    ? // a que é sobre um tipo inteiro conta na seção do tipo e nas de cima, e não na da peça que é o alvo dela
+      `
+  SELECT gid, count(*) AS n FROM (
+    SELECT gi.group_id AS gid FROM ${esq}.hypothesis h
+      LEFT JOIN ${esq}.element e ON h.target_type = 'element' AND e.id = h.target_id
+      JOIN ${esq}.author_group_item gi ON gi.item_id = ${ALVO_ITEM}
+      WHERE h.id NOT IN (SELECT hypothesis_id FROM ${esq}.hipotese_do_tipo)
+    UNION ALL
+    SELECT gid FROM (
+      WITH RECURSIVE acima(hipotese, gid) AS (
+        SELECT hypothesis_id, group_id FROM ${esq}.hipotese_do_tipo
+        UNION SELECT a.hipotese, g.parent_id FROM acima a JOIN ${esq}.author_group g ON g.id = a.gid WHERE g.parent_id IS NOT NULL)
+      SELECT gid FROM acima)
+  ) GROUP BY gid`
+    : `
   SELECT gi.group_id AS gid, count(*) AS n FROM ${esq}.hypothesis h
     LEFT JOIN ${esq}.element e ON h.target_type = 'element' AND e.id = h.target_id
     JOIN ${esq}.author_group_item gi ON gi.item_id = ${ALVO_ITEM}
@@ -181,7 +197,8 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
   const sub = await temSubcolecoes()
   const onde = `($pub IS NULL OR g.publication = $pub)${sub ? ' AND g.parent_id IS NULL' : ''}`
   const capitulos = await livrosEmCapitulos()
-  const linhas = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, onde, sub, capitulos.has(sigla)), { $pub: publicacao ?? null })
+  const comTipo = await esquemasComTipo()
+  const linhas = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, onde, sub, capitulos.has(sigla), comTipo.has(esq)), { $pub: publicacao ?? null })
   const [doLivro, emCapitulos, leituras, textos, autores] = await Promise.all([
     paragrafosDosGrupos(linhas.map((l) => s(l.id)!)),
     livrosEmCapitulos(),
@@ -410,7 +427,8 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
   if (id.startsWith(PREFIXO_DO_GRUPO_DA_CSSL)) return grupoDaCssl(id)
   const sub = await temSubcolecoes()
   const emCapitulos = await livrosEmCapitulos()
-  const [l] = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, 'g.id = $id', sub, emCapitulos.has(sigla)), { $id: id })
+  const comTipo = await esquemasComTipo()
+  const [l] = await linhasPorPublicacao((esq, sigla) => SQL_GRUPO(esq, 'g.id = $id', sub, emCapitulos.has(sigla), comTipo.has(esq)), { $id: id })
   if (!l) return null
   const doLivro = (await paragrafosDosGrupos([id])).get(id)
   const capitulos = emCapitulos.has(s(l.publication)!)

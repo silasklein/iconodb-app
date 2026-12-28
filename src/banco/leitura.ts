@@ -445,6 +445,14 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     itens: itensPorGrupo.get(s(l.id)!) ?? [],
     volume: s(l.volume) ?? '',
   }))
+  // o catálogo em que cada entrada é uma seção («1994-KAT.0427»): a peça de que o livro só dá os dados, sem descrição, fica nessa seção, e não num passo a mais
+  const secaoDaEntrada = new Map(
+    grupos.flatMap((g) => {
+      const t = g.trechos.find((id) => /-KAT\.\d+-txt-1$/.test(id))
+      return t ? g.itens.map((i) => [i, t] as const) : []
+    }),
+  )
+  for (const e of entradas) if (e.lidaEm!.length === 0 && secaoDaEntrada.has(e.itemId)) e.lidaEm = [secaoDaEntrada.get(e.itemId)!]
   const passos = ordemDoLivroEmCapitulos({ volume, trechos, entradas, grupos, lingua: linguaDaObra(sigla) })
   const mapas = indices(passos)
   // a peça lida no texto: o endereço de entrada dela (um link guardado) e o «No livro» levam ao trecho que a lê

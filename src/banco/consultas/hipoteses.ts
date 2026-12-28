@@ -3,7 +3,7 @@ import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { executar } from '../cliente'
 import { LINGUA_PADRAO, linguaDaObra, normalizarLingua } from '../linguas'
 import { type Hipotese, type HipotesesPorNivel, NIVEIS, type Termo } from '../tipos'
-import { EM_IDS, ids, json, type L, linhasPorPublicacao, n, type Params, s, temNivelAutomatico, temTabelaDaCssl, termos } from './base'
+import { EM_IDS, esquemasComTipo, ids, json, type L, linhasPorPublicacao, n, type Params, s, SQL_PECAS_DO_TIPO, temNivelAutomatico, temTabelaDaCssl, termos } from './base'
 
 
 // ---------------------------------------------------------------------------
@@ -26,7 +26,7 @@ export const ALVO_ITEM = `CASE WHEN h.target_type = 'element' AND e.target_type 
 export const ITEM_DA_HIPOTESE_DA_CSSL = `(SELECT l.item_id FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l WHERE l.uuid = h.uuid ORDER BY l.rowid LIMIT 1)`
 const NUMERO_DA_HIPOTESE_DA_CSSL = `(SELECT l.objeto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l WHERE l.uuid = h.uuid AND l.objeto IS NOT NULL ORDER BY l.rowid LIMIT 1)`
 
-const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = false) => `
+const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = false, comTipo = false) => `
   SELECT h.id, h.target_type, h.target_id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality, h.publication, h.locator, h.passage_id,
     h.quote, h.quote_start, h.quote_end, h.cited_from_item, h.verification, h.religiosity,
     e.label AS el_label, e.label_pt AS el_label_pt,
@@ -34,6 +34,8 @@ const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = fa
     ${daCssl ? 'NULL' : `(SELECT pl.language FROM ${esq}.passage pl WHERE pl.id = h.passage_id)`} AS lingua_do_trecho,
     ${daCssl ? NUMERO_DA_HIPOTESE_DA_CSSL : 'om.object_id'} AS alvo_numero, ${daCssl ? ITEM_DA_HIPOTESE_DA_CSSL : ALVO_ITEM} AS alvo_item,
     a.unit_id, a.gl_id, a.pt_start, a.pt_end, a.metodo,
+    ${comTipo ? `(SELECT json_array(tp.group_id, coalesce(tg.title_pt, tg.title_de), (SELECT count(*) FROM (${SQL_PECAS_DO_TIPO(esq)} WHERE dt.hypothesis_id = h.id)))
+       FROM ${esq}.hipotese_do_tipo tp JOIN ${esq}.author_group tg ON tg.id = tp.group_id WHERE tp.hypothesis_id = h.id)` : 'NULL'} AS do_tipo,
     CASE WHEN a.metodo = 'frase' THEN substr(${daCssl
       ? `(SELECT t.texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = h.uuid AND t.campo = 'iconografia')`
       : `(SELECT r.texto FROM ${esq}.unit_pt_render r WHERE r.unit_id = a.unit_id)`}, a.pt_start + 1, a.pt_end - a.pt_start) END AS citacao_pt,
@@ -61,6 +63,7 @@ function linguaDaCitacaoDoLivro(l: L): { linguaDaCitacao?: string } {
 
 function hipoteseDe(l: L): Hipotese {
   const alvoNumero = s(l.alvo_numero) ?? s(l.alvo_item)
+  const doTipo = json<[string, string, number] | null>(l.do_tipo, null)
   return {
     id: s(l.id)!,
     nivel: s(l.level) as Hipotese['nivel'],
@@ -89,6 +92,7 @@ function hipoteseDe(l: L): Hipotese {
     ancora: l.metodo
       ? { unidade: s(l.unit_id)!, metodo: s(l.metodo) as 'termo' | 'frase', glId: s(l.gl_id), inicio: n(l.pt_start), fim: n(l.pt_end) }
       : null,
+    ...(doTipo ? { doTipo: { grupo: doTipo[0], titulo: doTipo[1], pecas: doTipo[2] } } : {}),
   }
 }
 
@@ -117,12 +121,20 @@ export async function hipotesesDaCsslOnde(onde: string | ((esq: string) => strin
 /** As hipóteses dos livros que satisfazem `onde`; com `cssl`, também as da CSSL (a mesma condição no esquema dela). */
 export async function hipotesesOnde(onde: string | ((esq: string) => string), parametros: Params, opcoes: { cssl?: boolean } = {}): Promise<Hipotese[]> {
   const condicao = typeof onde === 'string' ? () => onde : onde
-  const auto = await temNivelAutomatico()
+  const [auto, comTipo] = await Promise.all([temNivelAutomatico(), esquemasComTipo()])
   const [dosLivros, daCssl] = await Promise.all([
-    linhasPorPublicacao((esq) => SQL_HIPOTESE(esq, condicao(esq), auto), parametros),
+    linhasPorPublicacao((esq) => SQL_HIPOTESE(esq, condicao(esq), auto, false, comTipo.has(esq)), parametros),
     opcoes.cssl ? hipotesesDaCsslOnde(onde, parametros) : Promise.resolve([]),
   ])
   return ordenarHipoteses([...dosLivros.map(hipoteseDe), ...daCssl])
+}
+
+/** As peças das hipóteses sobre um tipo inteiro que satisfazem `onde` (sobre `dt`, `gt`): pares (hipótese, item); [] sem elas. */
+export async function pecasDosTipos(onde: string | ((esq: string) => string), parametros: Params): Promise<{ hipotese: string; item: string }[]> {
+  const comTipo = await esquemasComTipo()
+  if (comTipo.size === 0) return []
+  const linhas = await executar<L>([...comTipo].map((esq) => `${SQL_PECAS_DO_TIPO(esq)} WHERE ${typeof onde === 'string' ? onde : onde(esq)}`).join('\nUNION ALL\n'), parametros)
+  return linhas.map((l) => ({ hipotese: s(l.hypothesis_id)!, item: s(l.item_id)! }))
 }
 
 /** As hipóteses agrupadas pelo nível (`h.nivel`), na ordem em que vêm. */

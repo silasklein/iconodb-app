@@ -50,7 +50,7 @@ import {
   titulosDasPecas,
 } from './base'
 import { SQL_COLUNAS_DA_SUBCOLECAO } from './grupos'
-import { ALVO_ITEM, hipotesesDaCsslOnde, hipotesesOnde, ordenarHipoteses, porNivel } from './hipoteses'
+import { ALVO_ITEM, hipotesesDaCsslOnde, hipotesesOnde, ordenarHipoteses, pecasDosTipos, porNivel } from './hipoteses'
 import { livrosEmParagrafos } from './paragrafos'
 import { itensDeAgora } from './cssl'
 import { numerosDosItens, SQL_ITEM } from './resumos'
@@ -224,10 +224,13 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   // as da CSSL: as das descrições dos registros ligados aos itens do objeto (segunda passada da CSSL). São do objeto mesmo
   // quando o registro também se liga a outro objeto (o item do alvo é o da primeira ligação; final review, item 4).
   const daCssl = await hipotesesDaCsslOnde(`h.uuid IN (SELECT uuid FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao WHERE item_id IN ${EM_IDS})`, p)
+  // as que o livro diz do tipo inteiro da peça (Herrmann): são dela como as próprias; as do tipo de outra (a primeira dele é o alvo), não
+  const doTipo = new Set((await pecasDosTipos(`gt.item_id IN ${EM_IDS}`, p)).map((x) => x.hipotese))
   const lidas = ordenarHipoteses([
-    ...(await hipotesesOnde(`${ALVO_ITEM} IN ${EM_IDS} OR h.passage_id IN (SELECT value FROM json_each($passagens))`, {
+    ...(await hipotesesOnde(`${ALVO_ITEM} IN ${EM_IDS} OR h.passage_id IN (SELECT value FROM json_each($passagens)) OR h.id IN (SELECT value FROM json_each($doTipo))`, {
       ...p,
       $passagens: ids(idsDasPassagens),
+      $doTipo: ids([...doTipo]),
     })),
     ...daCssl,
   ])
@@ -237,7 +240,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const mesma = (h: (typeof lidas)[number]) => JSON.stringify([h.nivel, h.modalidade, h.termos.map((t) => t.glId).sort()])
   const doNovo = new Set(lidas.filter((h) => h.passagemId !== null && trocados.has(h.passagemId)).map((h) => `${h.passagemId} ${mesma(h)}`))
   const todas = lidas.filter((h) => !(h.passagemId !== null && novoDe.has(h.passagemId) && doNovo.has(`${novoDe.get(h.passagemId)} ${mesma(h)}`)))
-  const proprias = todas.filter((h) => daCssl.includes(h) || (h.alvo.itemId !== null && idsDosItens.includes(h.alvo.itemId)))
+  const proprias = todas.filter((h) => daCssl.includes(h) || doTipo.has(h.id) || (h.alvo.itemId !== null && idsDosItens.includes(h.alvo.itemId)))
   const outras = todas.filter((h) => !proprias.includes(h))
 
   const leituras: Leitura[] = passagens.filter((l) => !novoDe.has(s(l.id)!)).map((l) => {
