@@ -101,17 +101,20 @@ export function aplicarOrdem<T extends { id: string; ordinal: number }>(imagens:
   return [...minhas, ...escolhidas, ...resto.filter((i) => !minhas.includes(i))].map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
 }
 
-type NaOrdem = { id: string; ordinal: number; credito?: string | null; creditoPt?: string | null } & Pick<Imagem, 'fora'>
+/** O livro e o número de que uma imagem é («IPIAO IV: 1789»); null quando o crédito dela já o diz (as publicações do usuário, a CSSL). */
+export type FonteDaImagem = (itemId: string, imagemId?: string) => string | null
 
-/** «SKC 2024a, fig. 1c», do crédito «SKC 2024a, fig. 1c · Fig. 1a-e. Fonte: …». */
-const ondeSaiu = (img: NaOrdem) => (img.creditoPt ?? img.credito ?? '').split(' · ')[0]!.trim()
+type NaOrdem = { id: string; itemId?: string; ordinal: number; credito?: string | null; creditoPt?: string | null } & Pick<Imagem, 'fora'>
+
+/** «IPIAO IV: 1789», da fonte da imagem; sem ela, «SKC 2024a, fig. 1c», do crédito «SKC 2024a, fig. 1c · Fig. 1a-e. Fonte: …». */
+const ondeSaiu = (img: NaOrdem, fonte?: FonteDaImagem) => (img.itemId && fonte?.(img.itemId, img.id)) || (img.creditoPt ?? img.credito ?? '').split(' · ')[0]!.trim()
 
 /**
  * As imagens à vista e as de fora: as que a pessoa removeu e as que o pacote deixa de fora (menos as que ela trouxe de volta). A
  * repetida só sai se a que fica no lugar dela está à vista; se não está (a CSSL ainda não chegou, ou a pessoa a removeu), fica a
  * primeira do grupo. A que fica toma o lugar da primeira do grupo na ordem, e o crédito dela diz onde mais a imagem saiu.
  */
-export function separarAsDeFora<T extends NaOrdem>(todas: readonly T[], ocultas: readonly string[], mostradas: readonly string[] = []): { imagens: T[]; ocultas: T[] } {
+export function separarAsDeFora<T extends NaOrdem>(todas: readonly T[], ocultas: readonly string[], mostradas: readonly string[] = [], fonte?: FonteDaImagem): { imagens: T[]; ocultas: T[] } {
   const sai = new Set(ocultas)
   for (const i of todas) if (i.fora && i.fora.motivo !== 'repetida' && !mostradas.includes(i.id)) sai.add(i.id)
   const grupos = new Map<string, T[]>()
@@ -125,7 +128,7 @@ export function separarAsDeFora<T extends NaOrdem>(todas: readonly T[], ocultas:
     const saem = copias.filter((i) => i.id !== fica.id)
     for (const i of saem) sai.add(i.id)
     const primeira = Math.min(...[fica, ...copias].map((i) => vista.findIndex((v) => v.id === i.id)))
-    const tambem = [...new Set(saem.map(ondeSaiu))].filter((x) => x && x !== ondeSaiu(fica))
+    const tambem = [...new Set(saem.map((i) => ondeSaiu(i, fonte)))].filter((x) => x && x !== ondeSaiu(fica, fonte))
     const nota = tambem.length > 0 ? ` · também em ${tambem.join('; ')}` : ''
     const com = nota ? { ...fica, credito: `${fica.credito ?? ''}${nota}`, ...(fica.creditoPt ? { creditoPt: `${fica.creditoPt}${nota}` } : {}) } : fica
     vista = vista.filter((v) => v.id !== fica.id)
@@ -142,11 +145,11 @@ export function separarAsDeFora<T extends NaOrdem>(todas: readonly T[], ocultas:
  * As imagens do objeto na ordem escolhida, sem as removidas (a mesma lista enquanto nada muda), as removidas e se há uma
  * escolha. Com todas removidas, a lista à vista fica vazia (o objeto mostra «sem imagem»; as removidas seguem no Ordenar).
  */
-export function useImagensNaOrdem<T extends NaOrdem>(alvo: string, imagens: readonly T[]): { imagens: T[]; ocultas: T[]; escolhida: boolean } {
+export function useImagensNaOrdem<T extends NaOrdem>(alvo: string, imagens: readonly T[], fonte?: FonteDaImagem): { imagens: T[]; ocultas: T[]; escolhida: boolean } {
   const ordem = useOrdemDasImagens(alvo)
   const fora = useOcultas(alvo)
   const mostradas = useEstado(useCallback((e: Estado) => mostradasDoObjeto(e, alvo), [alvo]))
-  return useMemo(() => ({ ...separarAsDeFora(aplicarOrdem(imagens, ordem), fora, mostradas), escolhida: ordem !== null }), [imagens, ordem, fora, mostradas])
+  return useMemo(() => ({ ...separarAsDeFora(aplicarOrdem(imagens, ordem), fora, mostradas, fonte), escolhida: ordem !== null }), [imagens, ordem, fora, mostradas, fonte])
 }
 
 /**

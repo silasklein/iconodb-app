@@ -133,6 +133,12 @@ describe('separarAsDeFora: a composta, a de legendas e a repetida (27/12/2026)',
     expect(r.imagens.map((i) => [i.id, i.ordinal, i.credito])).toEqual([['CSSL-TESTE-1', 1, '© Teste · também em SKC TESTE a, fig. 1a; SKC TESTE b, fig. 7'], ['IMG-TESTE-0001-1', 2, 'Teste, nº 1']])
     expect(r.ocultas.map((i) => i.id)).toEqual([A.id, B.id, C.id])
   })
+  it('a cópia de outro livro diz o livro e o número dela, e não o crédito, que é o da própria imagem que fica (28/12/2026)', () => {
+    const X = { ...img('IMG-TESTE-0003-1', 1, 'Teste 1994: No 24', { motivo: 'repetida', fica: 'IMG-TESTEN-24-1' }), itemId: 'TESTE-0003' }
+    const Y = { ...img('IMG-TESTEN-24-1', 2, 'desenho'), itemId: 'TESTEN-24' }
+    const fonte = (item: string) => (item === 'TESTE-0003' ? 'TESTE IV: 3' : 'TESTEN I, nº 24')
+    expect(separarAsDeFora([X, Y], [], [], fonte).imagens.map((i) => i.credito)).toEqual(['desenho · também em TESTE IV: 3'])
+  })
   it('sem a que fica à vista (não chegou, ou a pessoa a removeu), fica a primeira repetida: a peça nunca perde o desenho', () => {
     expect(separarAsDeFora([A, B, C, E], []).imagens.map((i) => i.id)).toEqual([A.id, E.id])
     expect(separarAsDeFora([A, B, C, D, E], [D.id]).imagens.map((i) => i.id)).toEqual([A.id, E.id])
