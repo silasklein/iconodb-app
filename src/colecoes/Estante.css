@@ -18,13 +18,20 @@
   border-right: 1px solid var(--filete);
 }
 .estante-capa {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   height: 148px;
   margin-bottom: 12px;
 }
+/* presa pelos quatro lados, como na página da obra (PaginaDaObra.css): a capa alta não sai da caixa no iPhone */
 .estante-capa .miniatura-imagem {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: scale-down;
   transition: transform 0.18s ease-out;
 }
 .estante-sigla {

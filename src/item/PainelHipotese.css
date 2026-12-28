@@ -298,24 +298,54 @@
   text-decoration: none;
 }
 
-/* «Também em»: a mesma hipótese segundo outra fonte (O-1, 04/12/2026). */
+/* «Outros trechos» (28/12/2026): onde mais se diz a mesma coisa; cada um é um toque. */
 .painel-hipotese-irmas {
-  margin: 16px 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--secundario);
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid #d4d4d4;
+}
+.painel-hipotese-irmas h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.painel-hipotese-irmas ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.painel-hipotese-irmas li + li {
+  border-top: 1px solid #e0e0e0;
 }
 .painel-hipotese-irmas button {
-  min-height: 32px;
-  padding: 0 10px;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
   background: none;
-  color: var(--texto);
+  color: var(--texto-consulta);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+.painel-hipotese-irmas-citacao {
+  display: block;
+}
+.painel-hipotese-irmas-lugar {
+  display: block;
+  margin-top: 2px;
+  color: var(--secundario);
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--controle);
+  text-underline-offset: 3px;
 }
 
 .painel-hipotese-topo-acoes {

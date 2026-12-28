@@ -18,7 +18,7 @@ import type { Idioma } from './Leitura'
 import { useComCitacoes, useComTodasAsCitacoes } from './CitacoesNoTexto'
 import { LinkDoIntervalo } from './LinkDoIntervalo'
 import { ajustarDica } from './posicaoDaDica'
-import { LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora } from './rotulos'
+import { LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora, trechoDaHipotese } from './rotulos'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto, type Peca, type PecaDeAncora } from './trechos'
 import { LINGUA_PADRAO } from '../banco/linguas'
 import './Secoes.css'
@@ -57,10 +57,9 @@ export function Secao({ id, titulo, contagem, aberta, aoAlternar, children }: Pr
 const SEM_SKC: PorNivel = { pre_iconographic: [], iconographic: [], iconological: [], semNivel: [] }
 
 /**
- * As hipóteses iguais de fontes diferentes numa linha só (auditoria de UI de 04/12/2026, O-1; a regra do usuário: «dado igual
- * nas fontes aparece uma vez, com as marcas de todas»). Iguais: o mesmo termo (o verbete; sem ele, o nome), o mesmo alvo
- * (pelo rótulo) e a mesma modalidade. A linha abre a que tem trecho no texto em português (senão a primeira); o painel dela
- * leva às outras («Também em»).
+ * As hipóteses iguais numa linha só (auditoria de UI de 04/12/2026, O-1; 28/12/2026: também quando o mesmo livro a diz em vários trechos, e quando a
+ * diz da peça e do tipo dela). Iguais: o mesmo termo (o verbete; sem ele, o nome), o mesmo elemento e a mesma modalidade. A linha abre a que fala da
+ * própria peça e, entre essas, a que tem trecho no texto em português (senão a primeira); o painel dela mostra os outros trechos.
  */
 export interface GrupoDeHipoteses {
   principal: Hipotese
@@ -69,34 +68,47 @@ export interface GrupoDeHipoteses {
   fontes: string[]
 }
 const chaveDaHipotese = (h: Hipotese) =>
-  [h.termos[0]?.glId ?? nomeDaHipotese(h).toLocaleLowerCase('pt'), sobreDaHipotese(h).toLocaleLowerCase('pt'), h.modalidade].join('|')
+  [h.termos[0]?.glId ?? nomeDaHipotese(h).toLocaleLowerCase('pt'), (h.alvo.rotulo ?? '').toLocaleLowerCase('pt'), h.modalidade].join('|')
+const pesoDaHipotese = (h: Hipotese) => (h.doTipo ? 0 : 2) + (temAncora(h) ? 1 : 0)
 export function agruparHipoteses(hs: readonly Hipotese[]): GrupoDeHipoteses[] {
-  // Só fontes DIFERENTES se juntam: duas hipóteses iguais do mesmo livro (de trechos diferentes) continuam duas linhas.
-  const lista: GrupoDeHipoteses[] = []
-  const porChave = new Map<string, GrupoDeHipoteses[]>()
+  const porChave = new Map<string, GrupoDeHipoteses>()
   for (const h of hs) {
     const chave = chaveDaHipotese(h)
-    const doMesmo = porChave.get(chave) ?? []
-    const g = h.publicacao ? doMesmo.find((x) => !x.todas.some((o) => o.publicacao === h.publicacao)) : undefined
+    const g = porChave.get(chave)
     if (!g) {
-      const novo = { principal: h, todas: [h], fontes: h.publicacao ? [h.publicacao] : [] }
-      lista.push(novo)
-      porChave.set(chave, [...doMesmo, novo])
+      porChave.set(chave, { principal: h, todas: [h], fontes: h.publicacao ? [h.publicacao] : [] })
       continue
     }
     g.todas.push(h)
-    g.fontes.push(h.publicacao!)
-    if (!temAncora(g.principal) && temAncora(h)) g.principal = h
+    if (h.publicacao && !g.fontes.includes(h.publicacao)) g.fontes.push(h.publicacao)
+    if (pesoDaHipotese(h) > pesoDaHipotese(g.principal)) g.principal = h
   }
-  return lista
+  return [...porChave.values()]
 }
-/** As outras hipóteses da linha de `id` (as iguais de outras fontes), para o «Também em» do painel. */
-export function irmasDaHipotese(item: Pick<ItemDetalhe, 'hipotesesPorNivel'>, id: string): Hipotese[] {
-  for (const n of NIVEIS) {
-    const g = agruparHipoteses(item.hipotesesPorNivel[n]).find((x) => x.todas.some((h) => h.id === id))
-    if (g) return g.todas.filter((h) => h.id !== id)
+/**
+ * As hipóteses que o texto desta peça diz de outras («wie Nr. 3–5»), uma linha para cada termo e nível, com todas as peças dela (28/12/2026): antes o
+ * mesmo termo vinha uma vez para cada peça.
+ */
+export function agruparOutras(hs: readonly Hipotese[]): GrupoDeHipoteses[] {
+  const porChave = new Map<string, GrupoDeHipoteses>()
+  for (const h of hs) {
+    const chave = [h.nivel, chaveDaHipotese(h)].join('|')
+    const g = porChave.get(chave)
+    if (g) g.todas.push(h)
+    else porChave.set(chave, { principal: h, todas: [h], fontes: h.publicacao ? [h.publicacao] : [] })
   }
-  return []
+  return [...porChave.values()]
+}
+/** As outras hipóteses da linha de `id` (as iguais, de outros trechos, de outras fontes ou de outras peças), para o painel. */
+export function irmasDaHipotese(item: Pick<ItemDetalhe, 'hipotesesPorNivel'> & Partial<Pick<ItemDetalhe, 'outrasHipoteses'>>, id: string): Hipotese[] {
+  const grupos = [...NIVEIS.flatMap((n) => agruparHipoteses(item.hipotesesPorNivel[n])), ...agruparOutras(item.outrasHipoteses ?? [])]
+  return grupos.find((g) => g.todas.some((h) => h.id === id))?.todas.filter((h) => h.id !== id) ?? []
+}
+
+/** Quantos trechos diferentes dizem o que a linha diz; 1 (nada a mostrar) quando é um por fonte: as marcas já o dizem. */
+const trechosDoGrupo = (g: GrupoDeHipoteses) => {
+  const n = new Set(g.todas.map(trechoDaHipotese)).size
+  return n > Math.max(1, g.fontes.length) ? n : 1
 }
 
 type HipotesesDoObjeto = Pick<ItemDetalhe, 'hipotesesPorNivel'>
@@ -229,6 +241,7 @@ export function HipotesesPorNivel({
   // As marcas das fontes só quando o objeto tem hipóteses de mais de uma (O-8: a fonte única já está na cabeça).
   const fontesDoObjeto = new Set(NIVEIS.flatMap((n) => item.hipotesesPorNivel[n].map((h) => h.publicacao)).filter(Boolean))
   const comMarcas = fontesDoObjeto.size > 1
+  const outras = agruparOutras(item.outrasHipoteses)
   if (niveis.length === 0 && item.outrasHipoteses.length === 0 && quantas.semNivel === 0 && nQuestionadas === 0)
     return (
       <>
@@ -243,7 +256,7 @@ export function HipotesesPorNivel({
           {linhas[n]
             .filter((g) => !questionada(g.principal))
             .map((g) => (
-              <LinhaDeHipotese key={g.principal.id} h={g.principal} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} />
+              <LinhaDeHipotese key={g.principal.id} h={g.principal} trechos={trechosDoGrupo(g)} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} />
             ))}
           {skc[n]
             .filter((h) => !questionada(h))
@@ -264,7 +277,7 @@ export function HipotesesPorNivel({
       {nQuestionadas > 0 && (
         <Questionadas quantas={nQuestionadas}>
           {questionadas.doLivro.map((g) => (
-            <LinhaDeHipotese key={g.principal.id} h={g.principal} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} semSinal />
+            <LinhaDeHipotese key={g.principal.id} h={g.principal} trechos={trechosDoGrupo(g)} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} semSinal />
           ))}
           {questionadas.skc.map((h) => (
             <LinhaSkc key={h.id} h={h} aoAbrir={aoAbrir} semSinal />
@@ -272,9 +285,9 @@ export function HipotesesPorNivel({
         </Questionadas>
       )}
       {item.outrasHipoteses.length > 0 && (
-        <BlocoDoNivel titulo="Sobre outros objetos" quantas={item.outrasHipoteses.length}>
-          {item.outrasHipoteses.map((h) => (
-            <LinhaDeHipotese key={h.id} h={h} aoAbrir={aoAbrir} outro />
+        <BlocoDoNivel titulo="Sobre outros objetos" quantas={outras.length}>
+          {outras.map((g) => (
+            <LinhaDeHipotese key={g.principal.id} h={g.principal} aoAbrir={aoAbrir} outros={g.todas} />
           ))}
         </BlocoDoNivel>
       )}
@@ -320,24 +333,36 @@ function TextoDaLinha({ nome, aposONome, sobre, aviso }: { nome: string; aposONo
   )
 }
 
+/** «F100987, F100988, F100989»; depois de três, «e mais 4». */
+const pecasDaLinha = (hs: readonly Hipotese[]) => {
+  const numeros = [...new Set(hs.map((h) => h.alvo.numero ?? h.alvo.id))]
+  return numeros.length > 4 ? `${numeros.slice(0, 3).join(', ')} e mais ${numeros.length - 3}` : numeros.join(', ')
+}
+
 function LinhaDeHipotese({
   h,
   aoAbrir,
-  outro = false,
+  outros = null,
   fontes = [],
+  trechos = 1,
   semSinal = false,
 }: {
   h: Hipotese
   aoAbrir?: (id: string, gatilho: HTMLElement) => void
-  outro?: boolean
+  /** Em «Sobre outros objetos»: as hipóteses da linha, uma para cada peça de que o texto fala. */
+  outros?: readonly Hipotese[] | null
   /** As marcas das fontes da linha (as hipóteses iguais juntas, O-1); vazio no objeto de uma fonte só. */
   fontes?: readonly string[]
+  /** Os trechos da linha, quando são mais que as fontes («3 trechos»). */
+  trechos?: number
   /** No grupo «Questionadas pela fonte» o sinal está no título. */
   semSinal?: boolean
 }) {
   const { pathname, state } = useLocation()
   const formas = useFormasEmUso()
-  const sobre = outro ? [h.alvo.numero ?? h.alvo.id, h.alvo.rotulo].filter(Boolean).join(', ') : sobreDaHipotese(h)
+  const outro = outros !== null
+  const alvo = outros ? [pecasDaLinha(outros), h.alvo.rotulo].filter(Boolean).join(', ') : sobreDaHipotese(h)
+  const sobre = trechos > 1 ? `${alvo} · ${trechos} trechos` : alvo
   return (
     <Link
       className="item-hipotese-linha"

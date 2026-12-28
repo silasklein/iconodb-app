@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
@@ -45,6 +45,53 @@ describe('PainelHipotese', () => {
     abrir()
     const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
     expect(await within(painel).findByRole('link', { name: 'Ler no livro: TESTE I: 1' })).toHaveAttribute('href', '/ler/TESTE/entrada/1')
+  })
+
+  it('«Outros trechos» (28/12/2026): a mesma hipótese em outro trecho do livro ou em outro livro; um toque abre a dela', async () => {
+    const aoIr = vi.fn()
+    abrir({
+      aoIr,
+      irmas: [
+        { id: 'HY-900011', publicacao: 'TESTE', locator: 'TESTE I, S. 9', citacaoPt: 'o leão de teste outra vez', doTipo: { grupo: 'GR-1', titulo: 'Leões de teste', pecas: 2 } },
+        { id: 'HY-900012', publicacao: 'TESTE', locator: null, citacao: 'der Testlöwe' },
+      ],
+    })
+    const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
+    const outros = within(await within(painel).findByRole('region', { name: 'Outros trechos' }))
+    expect(outros.getAllByRole('button')).toHaveLength(2)
+    expect(outros.getByRole('button', { name: /der Testlöwe/ })).toBeInTheDocument()
+    const um = outros.getByRole('button', { name: /o leão de teste outra vez/ })
+    expect(um).toHaveTextContent('sobre o tipo')
+    await userEvent.click(um)
+    expect(aoIr).toHaveBeenCalledWith('HY-900011')
+  })
+
+  it('numa hipótese de outras peças (a linha junta delas), «Sobre» dá o número de cada uma, em link; na página da própria peça, não', async () => {
+    const alvo = (numero: string) => ({ tipo: 'item' as const, id: numero, numero, itemId: numero, rotulo: null })
+    abrir({ numeroDaPagina: 'CA00009', irmas: [{ id: 'HY-900011', publicacao: 'TESTE', alvo: alvo('CA00007') }] })
+    const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
+    expect(await within(painel).findByRole('link', { name: 'CA00007' })).toHaveAttribute('href', '/item/CA00007')
+    expect(within(painel).getByRole('link', { name: 'CA00001' })).toBeInTheDocument()
+    cleanup()
+    abrir({ numeroDaPagina: 'CA00001', irmas: [{ id: 'HY-900011', publicacao: 'TESTE', alvo: alvo('CA00001') }] })
+    expect(within(await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })).queryByRole('link', { name: 'CA00001' })).toBeNull()
+  })
+
+  it('as iguais tiradas da mesma frase não se repetem em «Outros trechos»', async () => {
+    abrir({
+      irmas: [
+        { id: 'HY-900011', publicacao: 'TESTE', citacaoPt: 'a mesma frase' },
+        { id: 'HY-900012', publicacao: 'TESTE', citacaoPt: 'a mesma frase' },
+      ],
+    })
+    const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
+    expect(within(await within(painel).findByRole('region', { name: 'Outros trechos' })).getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('sem outros trechos, nenhuma seção', async () => {
+    abrir()
+    const painel = await screen.findByRole('dialog', { name: 'Hipótese leão-de-teste' })
+    expect(within(painel).queryByRole('region', { name: 'Outros trechos' })).toBeNull()
   })
 
   it('«conferida na fonte» (plano 6): o ícone liga e desliga, e a ficha só fala dela quando está ligada', async () => {

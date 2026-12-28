@@ -76,6 +76,10 @@ export const nomeDaHipotese = (h: Pick<Hipotese, 'termos' | 'citacao' | 'id'>, f
 /** Do que a hipótese fala: o elemento, o tipo inteiro a que a peça pertence, ou o objeto inteiro. */
 export const sobreDaHipotese = (h: Pick<Hipotese, 'alvo' | 'doTipo'>): string => h.alvo.rotulo ?? (h.doTipo ? 'sobre o tipo' : 'objeto inteiro')
 
+/** A frase que diz a hipótese, para saber se duas vêm do mesmo trecho: a do português (senão a da fonte); sem nenhuma, a própria hipótese. */
+export const trechoDaHipotese = (h: Pick<Hipotese, 'id' | 'publicacao'> & Partial<Pick<Hipotese, 'citacao' | 'citacaoPt'>>): string =>
+  h.citacaoPt || h.citacao ? `${h.publicacao ?? ''}|${(h.citacaoPt ?? h.citacao)!.trim()}` : h.id
+
 /** A hipótese tem trecho marcado no texto português (âncora por termo)? */
 export const temAncora = (h: Pick<Hipotese, 'ancora'>): boolean =>
   h.ancora !== null && (h.ancora.metodo === 'termo' || h.ancora.metodo === 'frase') && h.ancora.inicio !== null && h.ancora.fim !== null
