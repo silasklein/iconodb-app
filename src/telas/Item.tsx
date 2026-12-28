@@ -802,6 +802,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           textos={textos}
           rotulosDasFontes={rotulosDasFontes}
           irmas={irmasDaHipotese(d, aberta)}
+          numeroDaPagina={d.numero}
         />
       </OrigemDosLinks>
     )

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { formatarLocalizador } from '../banco/referencias'
 import { hipotese, textoDaHipotese } from '../banco/consultas'
@@ -32,6 +32,7 @@ import {
   ROTULO_DA_VERIFICACAO,
   ROTULO_DO_NIVEL,
   temAncora,
+  trechoDaHipotese,
 } from './rotulos'
 import { TextoComTermos } from './Secoes'
 import { Pedaco, TextoEmItalico } from '../texto/Italico'
@@ -45,6 +46,8 @@ export interface OrdemNoTexto {
   anterior: string | null
   seguinte: string | null
 }
+
+type IrmaDaHipotese = Pick<Hipotese, 'id' | 'publicacao'> & Partial<Pick<Hipotese, 'citacao' | 'citacaoPt' | 'linguaDaCitacao' | 'locator' | 'doTipo' | 'alvo' | 'termos'>>
 
 interface Props {
   id: string
@@ -63,8 +66,10 @@ interface Props {
   /** Hipótese SKC (Tarefa 10): os textos das leituras, para o aviso "o texto da fonte mudou", e o rótulo de cada fonte. */
   textos?: TextosDasLeituras
   rotulosDasFontes?: ReadonlyMap<string, string>
-  /** As hipóteses iguais de outras fontes (a mesma linha em «Hipóteses por nível», O-1): «Também em» leva a cada uma. */
-  irmas?: readonly { id: string; publicacao: string | null }[]
+  /** As hipóteses iguais (a mesma linha em «Hipóteses por nível»), de outros trechos ou de outras fontes: «Outros trechos» leva a cada uma. */
+  irmas?: readonly IrmaDaHipotese[]
+  /** O número da peça da página: a hipótese de outra peça diz de qual (e de quais mais, quando a linha junta várias). */
+  numeroDaPagina?: string | null
 }
 
 const SEM_VERBETES: readonly VerbeteDoTrecho[] = []
@@ -84,7 +89,7 @@ const SEM_TEXTOS: TextosDasLeituras = new Map()
  * Parte 2C, bloco 3 (Tarefa 13): antes de "Sua posição", o nível da hipótese do livro, que a pessoa pode rever
  * (NivelDaHipotese); o cabeçalho leva o nível que vale.
  */
-export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = null, aoIr, regiaoAcesa = false, verbetes = SEM_VERBETES, textos = SEM_TEXTOS, rotulosDasFontes = SEM_TEXTOS, irmas = SEM_IRMAS }: Props) {
+export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = null, aoIr, regiaoAcesa = false, verbetes = SEM_VERBETES, textos = SEM_TEXTOS, rotulosDasFontes = SEM_TEXTOS, irmas = SEM_IRMAS, numeroDaPagina = null }: Props) {
   const skc = eHipoteseSkc(id)
   const carga = useCarregar(() => (skc ? Promise.resolve(null) : hipotese(id)), id)
   const hSkc = useHipoteseSkc(skc ? id : '')
@@ -147,17 +152,7 @@ export function PainelHipotese({ id, variante, aoFechar, devolverFoco, ordem = n
           <>
             {carga.fase === 'erro' && <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />}
             {carga.fase === 'ok' && h === null && <p>Hipótese não encontrada.</p>}
-            {h && doPacote && <Conteudo h={h} doPacote={doPacote} regiaoAcesa={regiaoAcesa} verbetes={verbetes} formas={formas} />}
-            {h && irmas.length > 0 && (
-              <p className="painel-hipotese-irmas">
-                <span>Também em</span>{' '}
-                {irmas.map((x) => (
-                  <button key={x.id} type="button" className="marca-skc" aria-label={`A mesma hipótese segundo ${x.publicacao ? marcaDoLivro(x.publicacao) : x.id}`} onClick={() => aoIr?.(x.id)}>
-                    {x.publicacao ? marcaDoLivro(x.publicacao) : x.id}
-                  </button>
-                ))}
-              </p>
-            )}
+            {h && doPacote && <Conteudo h={h} doPacote={doPacote} regiaoAcesa={regiaoAcesa} verbetes={verbetes} formas={formas} irmas={irmas} aoIr={aoIr} numeroDaPagina={numeroDaPagina} />}
           </>
         )}
       </div>
@@ -242,6 +237,35 @@ function OQueAFonteDiz({ h }: { h: Hipotese }) {
   )
 }
 
+/**
+ * «Outros trechos» (28/12/2026): onde mais se diz a mesma coisa da peça, no mesmo livro ou em outro; em «Hipóteses por nível» é uma linha só. Cada um com
+ * a citação, o lugar e, quando não é da própria peça, o alvo; um toque abre a hipótese dele no painel.
+ */
+function OutrosTrechos({ h, irmas, aoIr }: { h: Hipotese; irmas: readonly IrmaDaHipotese[]; aoIr?: (id: string) => void }) {
+  return (
+    <section className="painel-hipotese-irmas" aria-label="Outros trechos">
+      <h3>Outros trechos</h3>
+      <ul>
+        {irmas.map((x) => {
+          const lugar = [x.locator ? formatarLocalizador(x.locator) : x.publicacao && marcaDoLivro(x.publicacao), !!x.doTipo !== !!h.doTipo && (x.doTipo ? 'sobre o tipo' : 'sobre a peça')].filter(Boolean).join(' · ')
+          return (
+            <li key={x.id}>
+              <button type="button" onClick={() => aoIr?.(x.id)}>
+                {x.citacaoPt ? (
+                  <CitacaoEmPortugues texto={x.citacaoPt} className="painel-hipotese-irmas-citacao" />
+                ) : (
+                  x.citacao && <span className="painel-hipotese-irmas-citacao" lang={x.linguaDaCitacao ?? 'de'}>{`»${x.citacao}«`}</span>
+                )}{' '}
+                <span className="painel-hipotese-irmas-lugar">{lugar || x.id}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 /** «Origem» (24/12/2026): o lugar do livro, em link quando o livro se lê no app. */
 function Origem({ h }: { h: Hipotese }) {
   const carga = useCarregar(() => rotaDaOrigem(h.publicacao, h.passagemId), h.id)
@@ -267,6 +291,9 @@ function Conteudo({
   regiaoAcesa,
   verbetes,
   formas,
+  irmas,
+  aoIr,
+  numeroDaPagina,
 }: {
   h: Hipotese
   /** A hipótese como o pacote a traz (`nivel` e `nivelAutomatico` do pacote), para o seletor do nível. */
@@ -274,13 +301,21 @@ function Conteudo({
   regiaoAcesa: boolean
   verbetes: readonly VerbeteDoTrecho[]
   formas: ReadonlyMap<string, string>
+  irmas: readonly IrmaDaHipotese[]
+  aoIr?: (id: string) => void
+  numeroDaPagina: string | null
 }) {
   const termo = h.termos[0] ?? null
   const conferida = usePosicao(h.id)?.conferida === true
   // Os verbetes do trecho e, depois, os termos da hipótese que não estão nele.
   // Cada um com a forma em uso de agora (Tarefa 11); o texto do trecho é o do pacote.
   const lista: VerbeteDoTrecho[] = verbetes.map((v) => ({ ...v, texto: formas.get(v.glId) ?? v.texto }))
-  for (const t of h.termos) if (!lista.some((v) => v.glId === t.glId)) lista.push({ glId: t.glId, texto: formas.get(t.glId) ?? t.pt ?? t.de ?? t.glId })
+  // As iguais tiradas da mesma frase não voltam em «Outros trechos»: os termos delas ficam aqui, e as outras peças, em «Sobre».
+  const daMesmaFrase = irmas.filter((x) => trechoDaHipotese(x) === trechoDaHipotese(h))
+  const vistos = new Set([trechoDaHipotese(h)])
+  const deOutrosTrechos = irmas.filter((x) => !vistos.has(trechoDaHipotese(x)) && vistos.add(trechoDaHipotese(x)))
+  const pecas = h.doTipo || h.alvo.numero === numeroDaPagina || (numeroDaPagina === null && !h.citadaDe) ? [] : [...new Set([h.alvo.numero, ...irmas.map((x) => x.alvo?.numero)])].filter((n): n is string => !!n)
+  for (const t of [...h.termos, ...daMesmaFrase.flatMap((x) => x.termos ?? [])]) if (!lista.some((v) => v.glId === t.glId)) lista.push({ glId: t.glId, texto: formas.get(t.glId) ?? t.pt ?? t.de ?? t.glId })
   const linhas: [string, ReactNode][] = []
   // a citação no português primeiro, e a da fonte logo abaixo (plano 5, 23/12/2026)
   if (h.citacao)
@@ -293,7 +328,7 @@ function Conteudo({
     ])
   if (h.autores.length > 0) linhas.push(['Autores', autores(h.autores)])
   if (h.locator) linhas.push(['Origem', <Origem h={h} />])
-  linhas.push(['Sobre', <Sobre h={h} regiaoAcesa={regiaoAcesa} />])
+  linhas.push(['Sobre', <Sobre h={h} regiaoAcesa={regiaoAcesa} pecas={pecas} />])
   if (!temAncora(h)) linhas.push(['Trecho', 'sem trecho no texto PT'])
   if (h.religiosidade) linhas.push(['Religiosidade', ROTULO_DA_RELIGIOSIDADE[h.religiosidade]])
   if (conferida || h.verificacao !== 'recorded') linhas.push(['Verificação', conferida ? 'conferida na fonte por você' : ROTULO_DA_VERIFICACAO[h.verificacao]])
@@ -322,6 +357,7 @@ function Conteudo({
           </div>
         ))}
       </dl>
+      {deOutrosTrechos.length > 0 && <OutrosTrechos h={h} irmas={deOutrosTrechos} aoIr={aoIr} />}
       {lista.length > 1 && (
         <ul className="painel-hipotese-verbetes" aria-label="Verbetes no trecho">
           {lista.map((v) => (
@@ -367,9 +403,9 @@ export function CitacaoEmPortugues({ texto, className }: { texto: string; classN
   )
 }
 
-function Sobre({ h, regiaoAcesa }: { h: Hipotese; regiaoAcesa: boolean }) {
+/** `pecas`: de que peças a hipótese fala, quando não é da peça da página. */
+function Sobre({ h, regiaoAcesa, pecas }: { h: Hipotese; regiaoAcesa: boolean; pecas: readonly string[] }) {
   const { alvo } = h
-  const outroObjeto = alvo.numero && h.citadaDe
   return (
     <>
       {alvo.rotulo ? (
@@ -385,12 +421,17 @@ function Sobre({ h, regiaoAcesa }: { h: Hipotese; regiaoAcesa: boolean }) {
       ) : (
         'objeto inteiro'
       )}
-      {outroObjeto && (
+      {pecas.length > 0 && (
         <>
           {' de '}
-          <Link to={`/item/${encodeURIComponent(alvo.numero!)}`} className="codigo">
-            {alvo.numero}
-          </Link>
+          {pecas.map((n, i) => (
+            <Fragment key={n}>
+              {i > 0 && ', '}
+              <Link to={`/item/${encodeURIComponent(n)}`} className="codigo">
+                {n}
+              </Link>
+            </Fragment>
+          ))}
         </>
       )}
       {regiaoAcesa && ' · acesa na imagem'}

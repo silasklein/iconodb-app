@@ -25,7 +25,7 @@ const livro = (id: string, nivel: Nivel, nome: string, extra: Partial<Hipotese> 
   citacaoFim: null,
   citadaDe: null,
   alvo: { tipo: 'item', id: 'IT-1', numero: 'CA00001', itemId: 'IT-1', rotulo: null },
-  termos: [{ glId: 'GL-900001', pt: nome, de: null }],
+  termos: [{ glId: `GL-${nome}`, pt: nome, de: null }],
   autores: [],
   verificacao: 'recorded',
   religiosidade: null,
@@ -298,6 +298,17 @@ describe('hipóteses sobre outros objetos', () => {
     expect(within(b).getByText('1 hipótese')).toBeInTheDocument()
   })
 
+  it('o mesmo termo dito de várias peças é uma linha, com o número de cada peça (28/12/2026); com mais de quatro, «e mais n»', () => {
+    const de = (id: string, numero: string, nome = 'figura de outro') => livro(id, 'iconographic', nome, { alvo: { tipo: 'item', id: numero, numero, itemId: numero, rotulo: null } })
+    desenhar({}, {}, [de('HY-1', 'CA00002'), de('HY-2', 'CA00003'), ...[4, 5, 6, 7, 8].map((n) => de(`HY-1${n}`, `CA0000${n}`, 'outra coisa'))])
+    const b = bloco('Sobre outros objetos')
+    const linhas = [...b.querySelectorAll('[data-hipotese-linha]')]
+    expect(linhas).toHaveLength(2)
+    expect(linhas[0]!.querySelector('.item-hipotese-linha-sobre')).toHaveTextContent('CA00002, CA00003')
+    expect(linhas[1]!.querySelector('.item-hipotese-linha-sobre')).toHaveTextContent('CA00004, CA00005, CA00006 e mais 2')
+    expect(within(b).getByText('2 hipóteses')).toBeInTheDocument()
+  })
+
   it('aqui os níveis se misturam, então o nível de cada linha CONTINUA no nome do link, mas depois do termo («figura de outro, …, nível iconográfico»)', () => {
     desenhar({}, {}, [outra(), livro('HY-900111', 'iconological', 'ideia de outro', { alvo: { tipo: 'item', id: 'IT-2', numero: 'CA00002', itemId: 'IT-2', rotulo: null } })])
     const b = bloco('Sobre outros objetos')
@@ -326,14 +337,31 @@ describe('hipóteses iguais de fontes diferentes numa linha só (O-1, 04/12/2026
     expect(irmasDaHipotese({ hipotesesPorNivel: { pre_iconographic: [], iconographic: [a, b], iconological: [] } }, 'HY-2').map((h) => h.id)).toEqual(['HY-1'])
   })
 
-  it('do mesmo livro, duas vezes: duas linhas; outra certeza ou outro alvo: outra linha', () => {
+  it('do mesmo livro, em trechos diferentes: uma linha só (28/12/2026); outra certeza ou outro elemento: outra linha', () => {
     const grupos = agruparHipoteses([
       livro('HY-1', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO' }),
       livro('HY-2', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO' }),
       livro('HY-3', 'iconographic', 'deusa de teste', { publicacao: 'GGG', modalidade: 'possible' }),
       livro('HY-4', 'iconographic', 'deusa de teste', { publicacao: 'CSSL', alvo: { tipo: 'element', id: 'E', numero: null, itemId: 'IT-1', rotulo: 'ramo' } }),
+      livro('HY-5', 'iconographic', 'deusa de teste', { publicacao: 'GGG' }),
     ])
-    expect(grupos.map((g) => g.todas.map((h) => h.id))).toEqual([['HY-1'], ['HY-2'], ['HY-3'], ['HY-4']])
+    expect(grupos.map((g) => g.todas.map((h) => h.id))).toEqual([['HY-1', 'HY-2', 'HY-5'], ['HY-3'], ['HY-4']])
+    expect(grupos[0]!.fontes).toEqual(['IPIAO', 'GGG'])
+  })
+
+  it('o que o livro diz da peça e do tipo dela, com o mesmo termo: uma linha, a da peça, com o número de trechos', () => {
+    const doTipo = { grupo: 'GR-TESTE', titulo: 'Tipo de teste', pecas: 3 }
+    const a = livro('HY-1', 'iconological', 'deusa de teste', { publicacao: 'TESTE', doTipo, citacaoPt: 'uma frase' })
+    const b = livro('HY-2', 'iconological', 'deusa de teste', { publicacao: 'TESTE', citacaoPt: 'outra frase' })
+    const c = livro('HY-3', 'iconological', 'deusa de teste', { publicacao: 'TESTE', doTipo, citacaoPt: 'mais uma frase' })
+    // da mesma frase de `a`: não é outro trecho
+    const d = livro('HY-5', 'iconological', 'deusa de teste', { publicacao: 'TESTE', doTipo, citacaoPt: 'uma frase' })
+    desenhar({ iconological: [a, b, c, d, livro('HY-4', 'iconological', 'outra de teste', { publicacao: 'TESTE' })] })
+    const linhas = [...bloco('Iconológico').querySelectorAll('[data-hipotese-linha]')]
+    expect(linhas.map((l) => l.getAttribute('data-hipotese-linha'))).toEqual(['HY-2', 'HY-4'])
+    expect(linhas[0]!.querySelector('.item-hipotese-linha-sobre')).toHaveTextContent('objeto inteiro · 3 trechos')
+    expect(linhas[1]!.querySelector('.item-hipotese-linha-sobre')).not.toHaveTextContent('trecho')
+    expect(within(bloco('Iconológico')).getByText('2 hipóteses')).toBeInTheDocument()
   })
 
   it('o objeto de uma fonte só: a linha não leva marca de fonte (O-8)', () => {
