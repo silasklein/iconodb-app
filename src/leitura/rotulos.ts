@@ -2,6 +2,7 @@
  * As etiquetas do tipo do passo da leitura de uma obra de catálogo (plano «O IPIAO lido no formato do §»): junto do título e
  * no pé da página de leitura (Tarefa 4) e na linha da página de introdução achada pela busca (Tarefa 5, desenho 3).
  */
+import { abreviarReferencia } from './abreviaturas'
 import type { TipoDeTexto } from './ordem'
 
 export const ROTULO_DO_TIPO: Record<TipoDeTexto | 'entrada' | 'nota', string> = {
@@ -121,7 +122,8 @@ export const livroComVolume = (sigla: string, volume: string | null): string => 
  * A peça como o livro a chama, com o livro na frente: «Nunn Gl. 12», «AOBP, fig. 9», «ÄAPI I, nº 24», «RRY, cap. 9, fig. 28». A moeda leva só o
  * número, como na literatura («SC 40»), e a bula de Uadi Daliyeh nem o livro («WD 45»). O apelido traz às vezes o volume («1972, fig. 9», «I Fig. 1.1»), que não se diz duas vezes.
  */
-export function pecaNoLivro(sigla: string, volume: string, apelido: string): string {
+export function pecaNoLivro(sigla: string, volume: string, doLivro: string): string {
+  const apelido = abreviarReferencia(doLivro) // «Tf. 9,1» → «pr. 9,1» (decisão de 28/12/2026)
   const semVolume = volume && apelido.startsWith(`${volume}, `) ? apelido.slice(volume.length + 2) : null
   if (semVolume && pecaDeDaliyeh(sigla, volume, semVolume)) return semVolume
   if (semVolume && (VOLUME_NA_TELA[sigla]?.[volume] !== undefined || siglaDaObra(sigla, volume))) {

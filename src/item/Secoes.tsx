@@ -1,3 +1,4 @@
+import { abreviarComLinks } from '../leitura/abreviaturas'
 import { Fragment, useId, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { Ancora, CampoDoCatalogo, Hipotese, ItemDetalhe, Nivel } from '../banco/tipos'
@@ -491,12 +492,15 @@ export function Catalogo({ campos, idioma }: { campos: readonly CampoDoCatalogo[
     <dl className="catalogo">
       {campos.map((c) => {
         const pt = idioma === 'pt' && c.texto !== null
+        // a literatura não se traduz; em português, leva as abreviaturas da casa
+        const impresso = { texto: c.literal, links: comCitacoes(c.unidade, c.literal, []) }
+        const semTraducao = idioma === 'pt' && (c.categoria === 7 || c.categoria === 8) ? abreviarComLinks(impresso.texto, impresso.links) : impresso
         return (
           <Fragment key={c.unidade}>
             <dt>
               <span className="codigo">{c.categoria}</span> {ROTULO_DO_CAMPO[c.categoria] ?? 'Campo'}
             </dt>
-            <dd lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} links={comCitacoes(c.unidade, c.texto!, [])} portugues /> : <TextoComTermos texto={c.literal} termos={[]} links={comCitacoes(c.unidade, c.literal, [])} />}</dd>
+            <dd lang={pt ? 'pt-BR' : (c.lingua ?? LINGUA_PADRAO)}>{pt ? <TextoComTermos texto={c.texto!} termos={c.termos} links={comCitacoes(c.unidade, c.texto!, [])} portugues /> : <TextoComTermos texto={semTraducao.texto} termos={[]} links={semTraducao.links} />}</dd>
           </Fragment>
         )
       })}
@@ -715,21 +719,21 @@ export function Bibliografia({
     const fonte = fonteDe?.(r) ?? null
     const daObra = r.resolvida && r.obraId ? [{ inicio: 0, fim: r.bruto.length, destino: `/obra/${encodeURIComponent(r.obraId)}`, rotulo: r.bruto }] : []
     // «Muller 2002: II 176 fig. 168»: a obra leva à obra, e o número, à peça dela (passo 2 do plano geral, 23/12/2026)
-    const comPeca = comCitacoes(r.bruto, daObra)
+    const { texto: citado, links: comPeca } = abreviarComLinks(r.bruto, comCitacoes(r.bruto, daObra))
     return (
       <li key={`${r.sigla}:${r.id}`} data-ref={`${r.sigla}:${r.id}`}>
         <span className="bibliografia-linha">
           {comPeca.some((l) => l.deFora) ? (
             <span className="bibliografia-citacao" tabIndex={-1}>
-              <TextoComTermos texto={r.bruto} termos={[]} links={comPeca} />
+              <TextoComTermos texto={citado} termos={[]} links={comPeca} />
             </span>
           ) : r.resolvida && r.obraId ? (
             <Link to={`/obra/${encodeURIComponent(r.obraId)}`} className="bibliografia-citacao">
-              {r.bruto}
+              {citado}
             </Link>
           ) : (
             <span className="bibliografia-citacao" tabIndex={-1}>
-              {r.bruto}
+              {citado}
             </span>
           )}
           {fonte && <span className="marca-skc bibliografia-fonte">{fonte}</span>}
@@ -739,12 +743,12 @@ export function Bibliografia({
           {r.desligadaPorVoce && <span className="bibliografia-sua">desligada por você</span>}
         </span>
         {r.ligadaPorVoce && r.ocorrencia && aoDesligar && (
-          <button type="button" className="bibliografia-acao" onClick={() => aoDesligar(r.ocorrencia!, r)} aria-label={`Desligar esta citação: ${r.bruto}`}>
+          <button type="button" className="bibliografia-acao" onClick={() => aoDesligar(r.ocorrencia!, r)} aria-label={`Desligar esta citação: ${citado}`}>
             Desligar esta citação
           </button>
         )}
         {r.desligadaPorVoce && r.religavel && aoReligar && (
-          <button type="button" className="bibliografia-acao" onClick={() => aoReligar(r.desligadaPorVoce!, r)} aria-label={`Religar: ${r.bruto}`}>
+          <button type="button" className="bibliografia-acao" onClick={() => aoReligar(r.desligadaPorVoce!, r)} aria-label={`Religar: ${citado}`}>
             Religar
           </button>
         )}

@@ -1,4 +1,5 @@
 /** Os grupos das Coleções, as subcoleções, a introdução e os vizinhos. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
+import { abreviarReferencia } from '../../leitura/abreviaturas'
 import { rotuloDoLivro } from '../../leitura/rotulos'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../../ui/tituloDoGrupo'
 import { paralelosDaSecao, versaoDaSecao } from '../../leitura/versaoNova'
@@ -254,7 +255,7 @@ export const tituloDaLegenda = (legenda: string): string => {
   const [primeira = '', segunda = ''] = legenda.trim().split('\n')
   const texto = segunda && !/^\s*\d+\s?\./.test(segunda) ? primeira : legenda
   // «Abb. 1:» (a Nunn), «Pl. I —» (a MAQ), «Fig. 1.1.» (a KATZ), «Mapa 11.1» (as publicações do usuário)
-  return texto.replace(/^\s*(?:Mapa?\s*\d+(?:\.\d+)*[a-z]?|Abb\.\s*\d+[a-z]?|Pl\.\s*[IVXLCDM\d]+[a-z]?|Fig\.\s*\d+(?:\.\d+)*[a-z]?)\s*[:.–—-]?\s*/, '').trim() || texto.trim()
+  return texto.replace(/^\s*(?:Mapa?\s*\d+(?:\.\d+)*[a-z]?|Abb\.\s*\d+[a-z]?|P[lr]\.\s*[IVXLCDM\d]+[a-z]?|[Ff]ig\.\s*\d+(?:\.\d+)*[a-z]?)\s*[:.–—-]?\s*/, '').trim() || texto.trim()
 }
 
 /**
@@ -284,7 +285,7 @@ async function abbildungenDoGrupo(id: string, sigla: string): Promise<AbbildungD
       return {
         itemId: s(l.id)!,
         // o rótulo impresso: o apelido do livro («Pl. I» na MAQ, «fig. 1.1» na KATZ), ou «Abb. N» (a Nunn)
-        rotulo: `${rotuloDoLivro(sigla)} ${apelidos.get(s(l.id)!)?.[0] ?? `Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}`}`,
+        rotulo: `${rotuloDoLivro(sigla)} ${abreviarReferencia(apelidos.get(s(l.id)!)?.[0] ?? `fig. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}`)}`,
         titulo,
         ...(!pt && de ? { lang: linguaDaObra(sigla) } : {}),
       }

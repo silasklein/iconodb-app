@@ -79,9 +79,9 @@ describe('a bibliografia do registro em linhas', () => {
     const linhas = linhasDaBibliografia([r])
     expect(linhas.map((l) => l.texto)).toEqual([
       'Autor 1960: 412, 417',
-      'Autora 2008: 194–195, No. 23',
+      'Autora 2008: 194–195, nº 23',
       'Autor 1995: § 52, 574 (vgl. A; B)',
-      'Autor e Autora 1998: § 11, Fig. 2',
+      'Autor e Autora 1998: § 11, fig. 2',
     ])
     expect(linhas[0]).toMatchObject({ obraId: 'BIB-1', chicago: 'Autor, F. 1960. Livro de teste I.', links: [{ inicio: 0, fim: 10, destino: '/obra/BIB-1' }] })
     // a obra pela citação curta, sem link; o número do IPIAO continua link, na posição dentro da linha
@@ -93,7 +93,7 @@ describe('a bibliografia do registro em linhas', () => {
 
   it('a nota que ligou a peça marca a linha; a nota que não está na bibliografia vira linha própria (nada se perde)', () => {
     const linhas = linhasDaBibliografia([r])
-    expect(linhas.filter((l) => l.ligou).map((l) => l.texto)).toEqual(['Autora 2008: 194–195, No. 23', 'Autor e Autora 1998: § 11, Fig. 2'])
+    expect(linhas.filter((l) => l.ligou).map((l) => l.texto)).toEqual(['Autora 2008: 194–195, nº 23', 'Autor e Autora 1998: § 11, fig. 2'])
     expect(linhas[3]).toMatchObject({ obraId: null, links: [] })
   })
 

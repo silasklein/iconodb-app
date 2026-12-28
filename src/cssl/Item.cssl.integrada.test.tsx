@@ -192,7 +192,7 @@ describe('a bibliografia com a CSSL', () => {
       </MemoryRouter>,
     )
     // agrupada por obra (O-2, 04/12/2026): a obra uma vez; embaixo, a citação do livro e a da CSSL, sem repetir o Chicago
-    const doLivro = screen.getByRole('link', { name: 'Autora 1989: No 41' }).closest('li')!
+    const doLivro = screen.getByRole('link', { name: 'Autora 1989: nº 41' }).closest('li')!
     expect(within(doLivro).getByText('TESTE II: 23')).toBeInTheDocument()
     const obra = doLivro.closest('.bibliografia-obra') as HTMLElement
     const sub = within(obra).getByRole('list', { name: 'Citações desta obra' })
@@ -208,7 +208,7 @@ describe('a bibliografia com a CSSL', () => {
     const secao = screen.getByRole('region', { name: 'Bibliografia' })
     const linha = (await within(secao).findByRole('link', { name: 'Obra Teste 2030' })).closest('li')!
     expect(within(linha).getByText('CSSL Teste-CSSL 1')).toBeInTheDocument()
-    expect(within(secao).getByText('Teste 2005: 1, No. 1').closest('li')).toHaveTextContent('ligou esta peça à CSSL')
+    expect(within(secao).getByText('Teste 2005: 1, nº 1').closest('li')).toHaveTextContent('ligou esta peça à CSSL')
     expect(within(secao).getByRole('heading', { name: 'Fontes e licenças' })).toBeInTheDocument()
   })
 })

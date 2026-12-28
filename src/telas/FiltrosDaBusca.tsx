@@ -210,7 +210,7 @@ function ListaDeOpcoes({ faceta: f, titulo, visiveis, aoAlternar }: { faceta: Fa
           .filter((o) => !o.pai)
           .map((o) =>
             porPai.has(o.valor) ? (
-              <GrupoDaArvore key={o.valor} chave={f.chave} opcao={o} dentro={porPai.get(o.valor)!} visiveis={visiveis} aoAlternar={aoAlternar} />
+              <GrupoDaArvore key={o.valor} chave={f.chave} opcao={o} porPai={porPai} visiveis={visiveis} aoAlternar={aoAlternar} />
             ) : (
               <Opcao key={o.valor} opcao={o} aoAlternar={() => aoAlternar(o.valor)} recuo />
             ),
@@ -230,7 +230,7 @@ function ListaDeOpcoes({ faceta: f, titulo, visiveis, aoAlternar }: { faceta: Fa
       </legend>
       {comprida && <CampoDeFiltro rotulo={`Procurar em ${f.rotulo}`} placeholder="procurar na lista…" valor={procura} aoMudar={setProcura} />}
       {mostradas.map((o) => (
-        <Opcao key={o.valor} opcao={o} aoAlternar={() => aoAlternar(o.valor)} em={o.pai ? nomeDoPai.get(o.pai) : undefined} />
+        <Opcao key={o.valor} opcao={o} aoAlternar={() => aoAlternar(o.valor)} em={o.pai && !o.curto ? nomeDoPai.get(o.pai) : undefined} inteiro />
       ))}
       {achadas.length === 0 && <p className="filtros-espera">Nada com esse nome.</p>}
       {(escondidas > 0 || todas) && (
@@ -242,24 +242,34 @@ function ListaDeOpcoes({ faceta: f, titulo, visiveis, aoAlternar }: { faceta: Fa
   )
 }
 
-/** Uma opção com outras dentro: a caixa vale por todas; a seta mostra-as. */
-function GrupoDaArvore({ chave, opcao: o, dentro, visiveis, aoAlternar }: { chave: string; opcao: OpcaoDeFaceta; dentro: OpcaoDeFaceta[]; visiveis: number; aoAlternar: (valor: string) => void }) {
-  const escolhidas = dentro.filter((d) => d.ativa).length
-  const [aberta, alternar] = useSanfona(`busca:${chave}:${o.valor}`, escolhidas > 0)
+/** Uma opção com outras dentro: a caixa vale por todas; a seta mostra-as. Os subtipos têm mais de um nível («Escaraboide», «Tipo II»). */
+function GrupoDaArvore({ chave, opcao: o, porPai, visiveis, aoAlternar }: { chave: string; opcao: OpcaoDeFaceta; porPai: ReadonlyMap<string, OpcaoDeFaceta[]>; visiveis: number; aoAlternar: (valor: string) => void }) {
+  const dentro = porPai.get(o.valor)!
+  const temEscolhida = (lista: readonly OpcaoDeFaceta[]): boolean => lista.some((d) => d.ativa || temEscolhida(porPai.get(d.valor) ?? []))
+  const escolhida = temEscolhida(dentro)
+  const [aberta, alternar] = useSanfona(`busca:${chave}:${o.valor}`, escolhida)
   const [todas, setTodas] = useState(false)
   const corpo = useId()
   const limite = todas ? 400 : dentro.length <= visiveis + 3 ? dentro.length : visiveis
-  const mostradas = dentro.filter((d, i) => i < limite || d.ativa)
+  const mostradas = dentro.filter((d, i) => i < limite || d.ativa || temEscolhida(porPai.get(d.valor) ?? []))
+  const comNiveis = dentro.some((d) => porPai.has(d.valor))
   return (
     <div className="filtros-arvore">
       <div className="filtros-arvore-topo">
-        <Opcao opcao={o} aoAlternar={() => aoAlternar(o.valor)} parcial={!o.ativa && escolhidas > 0} />
+        <Opcao opcao={o} aoAlternar={() => aoAlternar(o.valor)} parcial={!o.ativa && escolhida} />
         <button type="button" className="filtros-arvore-seta" aria-expanded={aberta} aria-controls={corpo} aria-label={`${o.rotulo}: ${dentro.length}`} onClick={alternar}>
           <Icon name={aberta ? 'recolher' : 'expandir'} size={18} />
         </button>
       </div>
-      <div id={corpo} className="filtros-arvore-dentro" hidden={!aberta}>
-        {aberta && mostradas.map((d) => <Opcao key={d.valor} opcao={d} aoAlternar={() => aoAlternar(d.valor)} />)}
+      <div id={corpo} className={comNiveis ? 'filtros-arvore-dentro filtros-arvore-niveis' : 'filtros-arvore-dentro'} hidden={!aberta}>
+        {aberta &&
+          mostradas.map((d) =>
+            porPai.has(d.valor) ? (
+              <GrupoDaArvore key={d.valor} chave={chave} opcao={d} porPai={porPai} visiveis={visiveis} aoAlternar={aoAlternar} />
+            ) : (
+              <Opcao key={d.valor} opcao={d} aoAlternar={() => aoAlternar(d.valor)} recuo={comNiveis} />
+            ),
+          )}
         {aberta && (dentro.length > mostradas.length || todas) && (
           <button type="button" className="filtros-mais" aria-expanded={todas} onClick={() => setTodas((t) => !t)}>
             {todas ? 'Mostrar menos' : `Mais ${(dentro.length - mostradas.length).toLocaleString('pt-BR')}`}
@@ -270,7 +280,7 @@ function GrupoDaArvore({ chave, opcao: o, dentro, visiveis, aoAlternar }: { chav
   )
 }
 
-function Opcao({ opcao: o, aoAlternar, parcial = false, em, recuo = false }: { opcao: OpcaoDeFaceta; aoAlternar: () => void; parcial?: boolean; em?: string; recuo?: boolean }) {
+function Opcao({ opcao: o, aoAlternar, parcial = false, em, recuo = false, inteiro = false }: { opcao: OpcaoDeFaceta; aoAlternar: () => void; parcial?: boolean; em?: string; recuo?: boolean; inteiro?: boolean }) {
   return (
     <label className={`filtros-opcao${o.n === 0 && !o.ativa ? ' filtros-zero' : ''}${recuo ? ' filtros-opcao-recuo' : ''}`}>
       <input
@@ -282,7 +292,7 @@ function Opcao({ opcao: o, aoAlternar, parcial = false, em, recuo = false }: { o
         onChange={aoAlternar}
       />
       <span>
-        {o.rotulo}
+        {inteiro ? o.rotulo : (o.curto ?? o.rotulo)}
         {em && <span className="filtros-em"> {em}</span>}
       </span>
       <span className="filtros-n">{o.n.toLocaleString('pt-BR')}</span>

@@ -66,7 +66,7 @@ describe('a leitura do livro em capítulos e os títulos das partes (Tarefa 23 d
     expect(e.trilha!.map((t) => t.rotulo)).toEqual(['3. A glíptica-modelo', 'C. Catálogo-modelo', 'A. I. 1. O primeiro grupo-modelo'])
     expect(e.trilha![2]).toMatchObject({ grupo: 'GR-TESTEN-02-03' })
     expect(e.bloco).toEqual({ rotulo: 'A. I. 1', faixa: 'Gl. 12–13a' })
-    expect(e.prancha).toBe('TESTEN Tf. 44,12')
+    expect(e.prancha).toBe('TESTEN pr. 44,12')
     expect(e.semFigura).toBe(false)
     const medidas = e.linhas.find((l) => l.rotulo === 'Medidas')!
     // o catálogo G dá as medidas em centímetros (a nota 270 da Nunn): o português leva «cm», como na tela 1b

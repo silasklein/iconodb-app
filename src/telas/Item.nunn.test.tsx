@@ -92,9 +92,9 @@ describe.each([
     expect(within(valorDaFicha('Medidas')).getByText('(prancha 2:1)')).toHaveClass('medida-escala')
   })
 
-  it('a figura (tela 3): o título «TESTEN Tf. 9,1», «figura da TESTEN», o tipo, a data, as medidas e o crédito', async () => {
+  it('a figura (tela 3): o título «TESTEN pr. 9,1», «figura da TESTEN», o tipo, a data, as medidas e o crédito', async () => {
     abrir('/item/PE00001')
-    expect(await titulo()).toHaveTextContent(/^TESTEN Tf\. 9,1$/)
+    expect(await titulo()).toHaveTextContent(/^TESTEN pr\. 9,1$/)
     expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^figura da TESTEN$/)
     expect(linhasDaFicha()).toEqual(['Classe', 'Data', 'Medidas', 'Tipo', 'Crédito'])
     expect(valorDaFicha('Tipo')).toHaveTextContent('rosa Musterton')
@@ -106,8 +106,8 @@ describe.each([
   it('«Discutida em 2 seções» (q3 A): o lugar numa linha acima da frase, a menção destacada, o caminho embaixo e o link', async () => {
     abrir('/item/PE00001')
     await titulo()
-    const voz = screen.getByRole('group', { name: 'TESTEN Tf. 9,1' })
-    expect(within(voz).getByTestId('leitura-fonte')).toHaveTextContent(/^TESTENTf\. 9,1$/)
+    const voz = screen.getByRole('group', { name: 'TESTEN pr. 9,1' })
+    expect(within(voz).getByTestId('leitura-fonte')).toHaveTextContent(/^TESTENpr\. 9,1$/)
     expect(await within(voz).findByText('Discutida em 2 seções')).toBeInTheDocument()
     const itens = within(voz).getAllByRole('listitem')
     expect(itens).toHaveLength(2)

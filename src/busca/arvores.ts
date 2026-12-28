@@ -1,5 +1,5 @@
 /**
- * As listas de filtros com um nível dentro (26/12/2026): a região e os sítios dela, «Selo» e os seus tipos, a família e os
+ * As listas de filtros com níveis (26/12/2026; os subtipos dos objetos, 28/12): a região e os sítios dela, «Selo» e os seus tipos, a família e os
  * materiais, a parte da Bíblia e os livros. O de cima é também um valor da mesma chave («sitio=levante-sul»): marcado, vale por tudo o que
  * está nele. Puro, sem banco.
  */
@@ -45,7 +45,11 @@ export type { Classe }
 export function alternarNaArvore(filtros: Filtros, chave: ChaveDeFaceta, valor: string, paiDe: (v: string) => string | undefined): Filtros {
   const antes = filtros[chave] ?? []
   if (antes.includes(valor)) return alternarFiltro(filtros, chave, valor)
-  const pai = paiDe(valor)
-  const sobra = antes.filter((v) => v !== pai && paiDe(v) !== valor)
+  const acima = (v: string): string[] => {
+    const p = paiDe(v)
+    return p === undefined ? [] : [p, ...acima(p)]
+  }
+  const deCima = acima(valor)
+  const sobra = antes.filter((v) => !deCima.includes(v) && !acima(v).includes(valor))
   return alternarFiltro({ ...filtros, [chave]: sobra }, chave, valor)
 }

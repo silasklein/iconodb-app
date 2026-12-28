@@ -4,6 +4,8 @@ import { tradicaoValida } from '../../sitios/modelo'
 import { periodoDoNumero, type PorPeriodo, somar } from '../../sitios/periodos'
 import type { GrafiaDoPacote, ParSugerido } from '../../sitios/resolucao'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
+import { classeDaForma } from '../formas'
+import { formasDosObjetos } from './formas'
 import { type Classe, classeDaCssl, classeDaSerie, classeDoCodigo } from '../classes'
 import { executar, geracaoDoBanco, publicacoesAbertas } from '../cliente'
 import type { Numero, ObjetoResumo, Sitio, SitioResumo } from '../tipos'
@@ -216,7 +218,12 @@ async function lerClasses(): Promise<ReadonlyMap<string, ClasseComFonte>> {
           .join(' UNION ALL '),
       ).catch((): L[] => [])
     : []
-  for (const l of series) guardar(s(l.numero), classeDaSerie(s(l.serie) ?? '', s(l.caminho)), s(l.sigla) ?? '')
+  // a bula e a alça que a Nunn põe entre os selos são impressões: o campo do tipo diz a forma («Tonbulle»)
+  const formas = await formasDosObjetos()
+  for (const l of series) {
+    const forma = formas.doObjeto.get(s(l.numero) ?? '')
+    guardar(s(l.numero), (forma?.fonte === s(l.sigla) ? classeDaForma(formas.arvore, forma!.forma) : null) ?? classeDaSerie(s(l.serie) ?? '', s(l.caminho)), s(l.sigla) ?? '')
+  }
   // 3. a CSSL
   if (await temTabelaDaCssl('cssl_ligacao')) {
     const daCssl = await executar<L>(

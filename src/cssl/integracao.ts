@@ -7,6 +7,7 @@
  * - a bibliografia do registro vira linhas, cada uma com a obra e os links que já tinha.
  * Nada aqui muda dado: só se escolhe onde e como mostrar o que o pacote já traz.
  */
+import { abreviarComLinks, abreviarReferencia } from '../leitura/abreviaturas'
 import type { LinkNoTexto } from '../item/trechos'
 import type { Idioma } from '../item/Leitura'
 import type { ObraCitadaCssl, RegistroCssl, TextoPt } from './consultas'
@@ -183,8 +184,7 @@ export function linhasDaBibliografia(registros: readonly RegistroCssl[]): LinhaD
       const nota = notas.find((n) => mesmoTexto(n, parte))
       if (nota) usadas.add(nota)
       acrescentar(r, {
-        texto: parte,
-        links: dentro,
+        ...abreviarComLinks(parte, dentro),
         obraId: doLink ?? citada?.bibId ?? null,
         chicago: citada?.chicago ?? null,
         chicagoHtml: citada?.chicagoHtml ?? null,
@@ -194,7 +194,7 @@ export function linhasDaBibliografia(registros: readonly RegistroCssl[]): LinhaD
     for (const n of notas) {
       if (usadas.has(n)) continue
       usadas.add(n)
-      acrescentar(r, { texto: n, links: [], obraId: null, chicago: null, chicagoHtml: null, ligou: true })
+      acrescentar(r, { texto: abreviarReferencia(n), links: [], obraId: null, chicago: null, chicagoHtml: null, ligou: true })
     }
   }
   return linhas

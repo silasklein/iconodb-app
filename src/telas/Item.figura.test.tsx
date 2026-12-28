@@ -87,7 +87,7 @@ describe.each([
     await titulo()
     expect(linhasDaFicha()).toEqual(['Classe', 'Crédito'])
     // sem o prefixo da figura («1a-b»), como no desenho aprovado
-    expect(valorDaFicha('Crédito')).toHaveTextContent(/^Autor 1999: 22 Abb\. 4 \(Testkredit\)$/)
+    expect(valorDaFicha('Crédito')).toHaveTextContent(/^Autor 1999: 22 fig\. 4 \(Testkredit\)$/)
     expect(screen.queryByRole('button', { name: /^Catálogo/ })).toBeNull()
     // as hipóteses dos §§ (segunda passada do GGG, q8): HY-900201, HY-900205 e HY-900206 (Tarefa 5b) são sobre a 1a
     expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('3')
@@ -155,7 +155,7 @@ describe.each([
     }
     expect(within(voz).getByRole('link', { name: /§ 2/ })).toHaveAttribute('href', '/paragrafo/TESTEG/2')
     // o crédito da figura vem na voz dela, não na ficha do TESTE
-    expect(voz).toHaveTextContent('Crédito: 1a-b Autor 1999: 22 Abb. 4 (Testkredit)')
+    expect(voz).toHaveTextContent('Crédito: 1a-b Autor 1999: 22 fig. 4 (Testkredit)')
     // a peça juntada tem hipótese do TESTE e, desde a segunda passada do GGG (q8), as três dos §§ sobre a 1b (HY-900202,
     // HY-900203, no elemento, e HY-900204)
     expect(screen.getByRole('button', { name: /^Hipóteses por nível/ })).toHaveTextContent('4')
@@ -170,7 +170,7 @@ describe.each([
     const legenda = () => document.querySelector('.imagem-item-credito')
     await waitFor(() => expect(legenda()).toHaveTextContent(/^TESTE I: 4 · Desenho: Ilustradora Teste$/))
     await userEvent.click(screen.getByRole('button', { name: 'Imagem seguinte' }))
-    await waitFor(() => expect(legenda()).toHaveTextContent(/^TESTEG: 1b · 1a-b Autor 1999: 22 Abb\. 4 \(Testkredit\)$/))
+    await waitFor(() => expect(legenda()).toHaveTextContent(/^TESTEG: 1b · 1a-b Autor 1999: 22 fig\. 4 \(Testkredit\)$/))
   })
 
   it('a figura de um livro só fica com o crédito, sem o livro', async () => {

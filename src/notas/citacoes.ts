@@ -91,7 +91,7 @@ const RE_INICIO = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_])([A-Z]{2,})(?:${H}+([IVX
 const RE_SISTEMA = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_/])(?!..0{5})${FONTE_DO_NUMERO}${FIM}`, 'gu')
 /** Dois números com traço; um terceiro ("60-61-62") entra no casamento e invalida o intervalo inteiro. */
 const RE_INTERVALO = new RegExp(`(${NUM})${TRACO}(${NUM})((?:${TRACO}${NUM})*)${FIM}${SEM_TRACO}`, 'uy')
-const RE_FIGURA = new RegExp(`Abb\\.${H}*(${NUM})${FIM}${SEM_TRACO}`, 'uy')
+const RE_FIGURA = new RegExp(`(?:Abb|[Ff]ig)\\.${H}*(${NUM})${FIM}${SEM_TRACO}`, 'uy')
 const RE_NUMERO = new RegExp(`(${NUM})([a-z]?)${FIM}${SEM_TRACO}`, 'uy')
 const RE_SEP = new RegExp(`${H}*,${H}*`, 'uy')
 /**

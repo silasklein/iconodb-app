@@ -1053,7 +1053,7 @@ async function extrasDoPasso(ordem: OrdemDaObra, p: PassoDaLeitura, corpo: Corpo
         { $item: itemDaEntrada },
       ),
     ])
-    extras.prancha = s(prancha?.alias) ? `${rotuloDoVolume(sigla, p.volume)} ${s(prancha!.alias)}` : null
+    extras.prancha = s(prancha?.alias) ? pecaNoLivro(sigla, p.volume, s(prancha!.alias)!) : null
     extras.semFigura = !!n(figura?.sem)
     const bloco = p.grupo !== null && ordem.grupos.get(p.grupo)?.paiId ? doPasso.find((g) => g.id === p.grupo) : undefined
     if (bloco?.numero) {

@@ -49,12 +49,12 @@ describe('revisão 4: o locator que não se lê fica como veio, sem a publicaç�
   })
   afterAll(async () => usarMotor(await bancoDeTeste()))
 
-  it('"Nr. 1" (sem a obra) e "S. 12" aparecem assim, nem "TESTE: 1" nem "TESTE, S. 12"', async () => {
+  it('"Nr. 1" (sem a obra) e "S. 12" aparecem sem a obra, «nº 1» e «p. 12», nem "TESTE: 1" nem "TESTE, S. 12"', async () => {
     renderizarRota('/verbete/GL-900001')
     const hipoteses = await screen.findByRole('region', { name: 'Hipóteses com este termo' })
     const linhas = within(hipoteses).getAllByRole('link')
-    expect(within(linhas[0]!).getByText(/iconográfico · afirmada/)).toHaveTextContent(/afirmada · Nr\. 1$/)
-    expect(within(linhas[1]!).getByText(/iconográfico · provável/)).toHaveTextContent(/provável · S\. 12$/)
+    expect(within(linhas[0]!).getByText(/iconográfico · afirmada/)).toHaveTextContent(/afirmada · nº 1$/)
+    expect(within(linhas[1]!).getByText(/iconográfico · provável/)).toHaveTextContent(/provável · p\. 12$/)
     expect(hipoteses).not.toHaveTextContent('TESTE')
   })
 })

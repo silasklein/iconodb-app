@@ -16,10 +16,10 @@ describe('as abreviaturas dos livros (pedidos do usuário, 27/12/2026)', () => {
     ['ERLICH', '2009', '2009, fig. 9', 'AHP, fig. 9', 'AHP', 'fig. 9'],
     ['LEITH', '1997', '1997, WD 7', 'WD 7', 'Leith 1997', 'WD 7'],
     ['LEITH', '1997', '1997, GR-A', 'Leith 1997, GR-A', 'Leith', '1997, GR-A'],
-    ['LEITH', '2000', '2000, pl. 3', 'Leith 2000, pl. 3', 'Leith', '2000, pl. 3'],
+    ['LEITH', '2000', '2000, pl. 3', 'Leith 2000, pr. 3', 'Leith', '2000, pr. 3'],
     ['NUNN', '', 'Gl. 12', 'Nunn Gl. 12', 'Nunn', 'Gl. 12'],
-    ['YAV', 'I', 'I Fig. 1.1', 'YAV I Fig. 1.1', 'YAV', 'I Fig. 1.1'],
-    ['YAV', 'II', 'Pl. 3', 'YAV II Pl. 3', 'YAV', 'II Pl. 3'],
+    ['YAV', 'I', 'I Fig. 1.1', 'YAV I fig. 1.1', 'YAV', 'I fig. 1.1'],
+    ['YAV', 'II', 'Pl. 3', 'YAV II pr. 3', 'YAV', 'II pr. 3'],
   ])('%s %s: %s', (sigla, volume, apelido, inteiro, livro, resto) => {
     expect(pecaNoLivro(sigla, volume, apelido)).toBe(inteiro)
     expect(partesDaFonte(inteiro, sigla)).toEqual({ sigla: livro, resto })

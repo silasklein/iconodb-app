@@ -1,3 +1,4 @@
+import { abreviarReferencia } from '../leitura/abreviaturas'
 import type { ReferenciaBibliografica, Remissao } from '../banco/tipos'
 import { ateEmOrdem, comTracoCurto, dentroDe, fimPorExtenso, linkDoIntervalo, numeroELetra, semRepetir, TRACO_DE_INTERVALO } from './intervalos'
 import type { LinkNoTexto } from './trechos'
@@ -33,7 +34,7 @@ export function numeroDoCatalogo(origem: string | null): string | null {
  * O rótulo impresso do livro em capítulos (Tarefa 24a da Nunn): «Nunn Gl. 12», «Nunn Tf. 9,1», «Nunn Abb. 1». Só quando o livro
  * vem sem «:» nem «,» antes do apelido: «TESTE I: Abb. 1» é a origem da obra de catálogo (decisão 39), não um rótulo impresso.
  */
-const ROTULO_IMPRESSO = /^([^:,]+?)\s(?:Gl\.|Tf\.|Abb\.)\s*\S+$/
+const ROTULO_IMPRESSO = /^([^:,]+?)\s(?:Gl\.|Tf\.|Abb\.|pr\.|fig\.)\s*\S+$/
 
 /** "TESTE I: 2" (ou "TESTE I, 2") → "TESTE I" (a obra e o volume); «Nunn Gl. 12» → «Nunn». */
 const obraDe = (origem: string) => ROTULO_IMPRESSO.exec(origem)?.[1] ?? origem.replace(/[,:]\s*[^,:]*$/, '')
@@ -117,7 +118,7 @@ function prioridadeDaRemissao(texto: string, inicio: number, fim: number): numbe
 }
 
 /** Antes do número, uma abreviatura que o faz figura, prancha ou página («Abb. 3», «Taf. 12», «p. 40»): não é remissão. */
-const ABREVIATURA_ANTES = /\b(?:Abb|Taf|Tf|Fig|Pl|S|p|pp|Nr|No|n)\.\s*$/i
+const ABREVIATURA_ANTES = /(?:\b(?:Abb|Taf|Tf|Figs?|Pls?|prs?|S|p|pp|Nr|No|n)\.|\bnºs?)\s*$/i
 
 /**
  * O número no fim de um parêntese aberto por «cf.»/«vgl.» com palavras no meio: «(cf. os grifos em 356)» (pedido do usuário,
@@ -167,7 +168,7 @@ function numeroNaFrase(texto: string, inicio: number, fim: number): number {
     if (ABERTO_COMO_REMISSAO.test(dentro) && /^\s+\p{Ll}/u.test(depois)) return 0.5
     // depois de «;», no parêntese de uma citação: «(Kaelin 2004: Kap.2.3 e 2.4.2; 147)», «(Keel 1984: 57f; 445-446)»;
     // não no de uma figura ou prancha («(Abb. 3; 4)», «(Taf. 12; 5)»)
-    if (/;\s*$/.test(antes) && !/\b(?:Abb|Taf|Tf|Fig|Pl)\./i.test(dentro) && DEPOIS_NO_PARENTESE.test(texto.slice(fim))) return 0.5
+    if (/;\s*$/.test(antes) && !/\b(?:Abb|Taf|Tf|Figs?|Pls?|prs?)\./i.test(dentro) && DEPOIS_NO_PARENTESE.test(texto.slice(fim))) return 0.5
     // depois de palavras («(sobre Tuéris, 286-288)», «(como já a deusa em 425)», «(cf. abaixo, sobre 129)»): a lista do
     // número fecha o parêntese ou vai até «;»; «(Abb. 3; 4)» e «(Taf. 12; 5)» não (o «;» depois de um número não chama)
     const chamado = PALAVRA_ANTES.test(antes) || /\p{L}[.,]?\s+$/u.test(antes) || depoisDeOutro
@@ -226,7 +227,8 @@ export function acharLinks(texto: string, ocupados: readonly Ocupado[], ctx: Con
 
   for (const r of ctx.bibliografia) {
     if (!r.resolvida || !r.obraId || (r.itemId !== null && r.itemId !== ctx.itemId)) continue
-    for (const forma of [r.bruto, r.curta]) {
+    // no português, a citação traz as abreviaturas da casa («Taf. 9» → «pr. 9»)
+    for (const forma of new Set([r.bruto, r.bruto && abreviarReferencia(r.bruto), r.curta])) {
       if (!forma) continue
       const i = melhor(forma, () => 1)
       if (i < 0) continue

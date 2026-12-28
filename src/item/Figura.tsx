@@ -1,3 +1,4 @@
+import { abreviarReferencia } from '../leitura/abreviaturas'
 import { linguaDaObra } from '../banco/linguas'
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -82,7 +83,7 @@ export function CreditoDaFigura({
   comPrefixo?: boolean
 }) {
   const pt = campo.texto !== null
-  const impresso = campo.texto ?? campo.literal
+  const impresso = campo.texto ?? abreviarReferencia(campo.literal)
   const texto = comPrefixo ? impresso : semPrefixoDaFigura(impresso, item.referencia)
   const links = acharLinks(texto, [], { fonte: item.origem, itemId: item.id, bibliografia, remissoes: [] })
   return (

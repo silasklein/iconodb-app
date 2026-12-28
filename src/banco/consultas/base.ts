@@ -1,4 +1,5 @@
 /** O que todas as consultas usam: a conversão das linhas, as colunas que faltam num pacote antigo, a imagem, a referência. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
+import { abreviarReferencia } from '../../leitura/abreviaturas'
 import { pecaNoLivro } from '../../leitura/rotulos'
 import { ESQUEMA_DA_CSSL, LIVRO_EM_CAPITULOS } from '../arquivos'
 import { aoReabrir, executar, geracaoDoBanco, type Parametro, type PublicacaoAberta, publicacoesAbertas } from '../cliente'
@@ -186,6 +187,12 @@ export async function comApelidos(linhas: L[]): Promise<L[]> {
   return linhas
 }
 
+/** O crédito só como impresso, com as abreviaturas da casa («Nunn Tf. 44,12» → «Nunn pr. 44,12»); null se já é assim. */
+function comAbreviaturas(credito: string | null): string | null {
+  const casa = credito === null ? null : abreviarReferencia(credito)
+  return casa === credito ? null : casa
+}
+
 /**
  * A referência de um item na fonte: obra e volume ("TESTE I"), número, sufixo e se é figura da introdução. O item com apelido
  * (a Nunn; a linha passou por `comApelidos`) leva também o rótulo como o livro imprime: «Nunn Gl. 12», «Nunn Tf. 9,1».
@@ -197,7 +204,7 @@ export function referenciaDe(l: L): ReferenciaDeFonte {
   const apelido =
     l.emCapitulos !== true
       ? null
-      : (apelidoDoRotulo(l.kind, l.apelidos as string[] | undefined) ?? (l.kind === 'intro_figure' ? `Abb. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}` : null))
+      : (apelidoDoRotulo(l.kind, l.apelidos as string[] | undefined) ?? (l.kind === 'intro_figure' ? `fig. ${n(l.number) ?? 0}${s(l.suffix) ?? ''}` : null))
   // a figura da YAV e a do Keel trazem o volume também no apelido («I Fig. 1.1», «1972, fig. 9»), e ele não se diz duas vezes
   const volume = s(l.volume) ?? ''
   const rotulo = apelido ? pecaNoLivro(s(l.publication) ?? '', volume, apelido) : null
@@ -254,7 +261,7 @@ export function imagemDe(l: L): Imagem {
     largura: n(l.width_px),
     altura: n(l.height_px),
     credito: s(l.credit),
-    creditoPt: s(l.credit_pt),
+    creditoPt: s(l.credit_pt) ?? comAbreviaturas(s(l.credit)),
     rotacao: n(l.rotation),
     ...(s(l.fora_da_peca) ? { fora: { motivo: s(l.fora_da_peca) as NonNullable<Imagem['fora']>['motivo'], fica: s(l.mesma_que) } } : {}),
   }

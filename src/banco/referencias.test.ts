@@ -7,10 +7,10 @@ import { formatarLocalizador, formatarReferencias, lerReferenciaDigitada, type R
 const r = (obra: string, numero: number, extra: Partial<ReferenciaDeFonte> = {}): ReferenciaDeFonte => ({ obra, numero, ...extra })
 
 describe('formatarReferencias', () => {
-  it('um número: "OBRA: n", com sufixo e com Abb.', () => {
+  it('um número: "OBRA: n", com sufixo e com a figura da introdução', () => {
     expect(formatarReferencias([r('IPIAO I', 60)])).toBe('IPIAO I: 60')
     expect(formatarReferencias([r('IPIAO I', 95, { sufixo: 'a' })])).toBe('IPIAO I: 95a')
-    expect(formatarReferencias([r('IPIAO I', 1, { abb: true })])).toBe('IPIAO I: Abb. 1')
+    expect(formatarReferencias([r('IPIAO I', 1, { abb: true })])).toBe('IPIAO I: fig. 1')
     expect(formatarReferencias([r('SKC', 12)])).toBe('SKC: 12')
     expect(formatarReferencias([])).toBe('')
   })
@@ -29,7 +29,7 @@ describe('formatarReferencias', () => {
 
   it('sufixos e Abb. nunca entram numa faixa; Abb. vem depois do catálogo', () => {
     const itens = [r('T I', 60), r('T I', 61), r('T I', 61, { sufixo: 'a' }), r('T I', 62), r('T I', 63), r('T I', 2, { abb: true }), r('T I', 1, { abb: true }), r('T I', 3, { abb: true })]
-    expect(formatarReferencias(itens)).toBe('T I: 60, 61, 61a, 62, 63, Abb. 1, Abb. 2, Abb. 3')
+    expect(formatarReferencias(itens)).toBe('T I: 60, 61, 61a, 62, 63, fig. 1, fig. 2, fig. 3')
   })
 
   it('um número provisório leva " (provisório)" e não entra numa faixa', () => {
@@ -43,22 +43,29 @@ describe('formatarLocalizador (o locator do pacote, na hora de mostrar)', () => 
     ['TESTE I, Nr. 1', 'TESTE I: 1'],
     ['IPIAO I, Nr. 60', 'IPIAO I: 60'],
     ['GGG, Nr. 36d', 'GGG: 36d'],
-    ['IPIAO I, Abb. 3', 'IPIAO I: Abb. 3'],
-    ['IPIAO I, Nr. 60, S. 112', 'IPIAO I: 60, S. 112'],
+    ['IPIAO I, Abb. 3', 'IPIAO I: fig. 3'],
+    ['IPIAO I, Nr. 60, S. 112', 'IPIAO I: 60, p. 112'],
     ['IPIAO I, Nr. 60, § 4', 'IPIAO I: 60, § 4'],
     ['IPIAO I: 60', 'IPIAO I: 60'],
   ])('%s → %s', (locator, esperado) => {
     expect(formatarLocalizador(locator)).toBe(esperado)
   })
 
-  it('revisão 4: sem a obra no locator, fica como veio (a sigla sozinha perderia o volume: "IPIAO: 60" no lugar de "IPIAO I: 60")', () => {
-    expect(formatarLocalizador('Nr. 60')).toBe('Nr. 60')
-    expect(formatarLocalizador('Abb. 3')).toBe('Abb. 3')
-    expect(formatarLocalizador('Nr. 60, S. 112')).toBe('Nr. 60, S. 112')
+  it('revisão 4: sem a obra no locator, não ganha a obra (a sigla sozinha perderia o volume: "IPIAO: 60" no lugar de "IPIAO I: 60")', () => {
+    expect(formatarLocalizador('Nr. 60')).toBe('nº 60')
+    expect(formatarLocalizador('Abb. 3')).toBe('fig. 3')
+    expect(formatarLocalizador('Nr. 60, S. 112')).toBe('nº 60, p. 112')
   })
 
-  it.each(['S. 112', 'IPIAO I, S. 112', 'Taf. 12', 'IPIAO I, Nr. 60–62', 'IPIAO I, Nr. 60 und 61', 'texto livre, Nr. x', ''])('forma que não se lê com segurança fica como veio: %s', (locator) => {
-    expect(formatarLocalizador(locator)).toBe(locator)
+  it.each([
+    ['S. 112', 'p. 112'],
+    ['IPIAO I, S. 112', 'IPIAO I, p. 112'],
+    ['Taf. 12', 'pr. 12'],
+    ['IPIAO I, Nr. 60–62', 'IPIAO I, nºs 60–62'],
+    ['texto livre, Nr. x', 'texto livre, Nr. x'],
+    ['', ''],
+  ])('forma que não se lê com segurança fica como veio, só com as abreviaturas da casa: %s', (locator, esperado) => {
+    expect(formatarLocalizador(locator)).toBe(esperado)
   })
 })
 

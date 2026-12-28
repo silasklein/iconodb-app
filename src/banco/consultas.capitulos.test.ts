@@ -332,7 +332,7 @@ describe('a hipótese da seção sobre uma peça que a seção não cita (revis�
   it('secaoDaObra: a peça vem em `alvos`, com o rótulo como o livro a imprime; `figuras` continua só com as citadas', async () => {
     const s = (await secaoDaObra('TESTEN', 'K2.B.III.2'))!
     expect(s.hipoteses.find((h) => h.id === 'HY-900304')!.alvo).toMatchObject({ itemId: 'TESTEN-K007', numero: 'PE00003' })
-    expect(s.alvos.map((f) => [f.itemId, f.numero, f.origem])).toEqual([['TESTEN-K007', 'PE00003', 'TESTEN Tf. 89,7']])
+    expect(s.alvos.map((f) => [f.itemId, f.numero, f.origem])).toEqual([['TESTEN-K007', 'PE00003', 'TESTEN pr. 89,7']])
     expect(s.figuras.map((f) => f.itemId)).not.toContain('TESTEN-K007')
   })
 })
