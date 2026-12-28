@@ -11,7 +11,7 @@ import { abrirBanco, executar, usarMotor } from './cliente'
 import { grupo, grupos, item, numerosDosObjetosNasArvores, objetosDosSitios, sitio, sitios } from './consultas'
 import { resumoDosCapitulos } from './leitura'
 
-const ABB_1 = { itemId: 'TESTEN-A001', rotulo: 'TESTEN Abb. 1', titulo: 'Molde-modelo de uma terracota' }
+const ABB_1 = { itemId: 'TESTEN-A001', rotulo: 'TESTEN fig. 1', titulo: 'Molde-modelo de uma terracota' }
 
 describe('as Abbildungen fora das peças (Tarefa 25b da Nunn)', () => {
   beforeAll(async () => {
@@ -66,7 +66,7 @@ describe('as Abbildungen fora das peças (Tarefa 25b da Nunn)', () => {
   it('a Abb. continua com a página dela, pelo id do item (sem número de objeto)', async () => {
     const d = (await item('TESTEN-A001'))!
     expect(d.numero).toBe('TESTEN-A001')
-    expect(d.itens.map((i) => [i.tipo, i.origem])).toEqual([['intro_figure', 'TESTEN Abb. 1']])
+    expect(d.itens.map((i) => [i.tipo, i.origem])).toEqual([['intro_figure', 'TESTEN fig. 1']])
   })
 })
 

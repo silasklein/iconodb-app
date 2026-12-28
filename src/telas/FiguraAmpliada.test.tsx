@@ -48,7 +48,7 @@ function abrir(entradas: Parameters<typeof MemoryRouter>[0]['initialEntries']) {
   )
 }
 const onde = () => decodeURIComponent(screen.getByTestId('onde').textContent!)
-const ampliada = () => screen.findByRole('heading', { level: 1, name: 'Figura ampliada: TESTEN Abb. 1' })
+const ampliada = () => screen.findByRole('heading', { level: 1, name: 'Figura ampliada: TESTEN fig. 1' })
 
 describe.each([
   ['celular', 375],
@@ -68,7 +68,7 @@ describe.each([
     await ampliada()
     expect(onde()).toMatch(/^\/imagem\//)
     expect(await within(screen.getByRole('group', { name: 'Legenda' })).findByText('Abb. 1: Molde-modelo de uma terracota')).toBeInTheDocument()
-    expect(container.querySelector('.vis-titulo')).toHaveTextContent('TESTEN Abb. 1')
+    expect(container.querySelector('.vis-titulo')).toHaveTextContent('TESTEN fig. 1')
     // o id cru do item não aparece (o endereço do teste, à parte)
     expect(container.querySelector('.visualizador')!.textContent).not.toContain('TESTEN-A001')
     await screen.findByRole('toolbar', { name: 'Ferramentas da imagem' })
@@ -128,13 +128,13 @@ describe.each([
       const u = userEvent.setup()
       abrir([LUGAR])
       await u.click(screen.getByRole('link', { name: 'a figura' }))
-      expect(await screen.findByText('TESTEN Abb. 1 · 1/2')).toBeInTheDocument()
+      expect(await screen.findByText('TESTEN fig. 1 · 1/2')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Imagem anterior' })).toBeNull()
       await u.click(await screen.findByRole('button', { name: 'Imagem seguinte' }))
-      expect(await screen.findByText('TESTEN Abb. 1 · 2/2')).toBeInTheDocument()
+      expect(await screen.findByText('TESTEN fig. 1 · 2/2')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Imagem seguinte' })).toBeNull()
       await u.keyboard('{ArrowLeft}')
-      expect(await screen.findByText('TESTEN Abb. 1 · 1/2')).toBeInTheDocument()
+      expect(await screen.findByText('TESTEN fig. 1 · 1/2')).toBeInTheDocument()
       await u.click(screen.getByRole('button', { name: 'Fechar o visualizador' }))
       expect(await screen.findByRole('heading', { level: 1, name: 'O texto' })).toBeInTheDocument()
     } finally {

@@ -1,7 +1,7 @@
 /**
  * As referências nas fontes (decisão 39): o formato com DOIS PONTOS, o mesmo em todo o app.
  *
- * - Um número: "IPIAO I: 60", "IPIAO I: 95a", "IPIAO I: Abb. 1", "GGG: 40", "SKC: 12". Substitui "IPIAO I, 60" e
+ * - Um número: "IPIAO I: 60", "IPIAO I: 95a", "IPIAO I: fig. 1", "GGG: 40", "SKC: 12". Substitui "IPIAO I, 60" e
  *   "SKC, Nr. 12".
  * - Vários números da mesma obra (a linha "números nas fontes" de um grupo ligado, um objeto com vários itens): um só
  *   prefixo, os números em ordem; três ou mais seguidos viram uma faixa com travessão (U+2013), dois seguidos ficam
@@ -95,6 +95,9 @@ export function formatarLocalizador(locator: string): string {
   return `${formatarReferencias([{ obra: m[1]!, numero: Number(m[3]), sufixo: m[4], abb: m[2] === 'Abb' }])}${abreviarReferencia(m[5]!)}`
 }
 
+/** As obras que contam as figuras das introduções à parte das peças: nelas, «IPIAO I: fig. 3» não é a peça 3. */
+const FIGURAS_A_PARTE: ReadonlySet<string> = new Set(['IPIAO', 'NUNN', 'TESTE'])
+
 /** Uma referência digitada na busca. `sigla` e `volume` em maiúsculas; `sufixo` em minúscula. */
 export interface ReferenciaDigitada {
   sigla: string
@@ -126,7 +129,7 @@ export function lerReferenciaDigitada(digitado: string): ReferenciaDigitada | nu
     volume: m[2] ? (volumeDoRomano(sigla, m[2].toUpperCase()) ?? m[2].toUpperCase()) : null,
     numero,
     sufixo: m[5]!.toLowerCase(),
-    abb: /^(?:abb|figs?)$/i.test(m[3] ?? ''),
+    abb: /^abb$/i.test(m[3] ?? '') || (/^figs?$/i.test(m[3] ?? '') && FIGURAS_A_PARTE.has(sigla)),
   }
   if (r.sigla === 'SKC' && (r.volume !== null || r.sufixo !== '' || r.abb)) return null
   return r

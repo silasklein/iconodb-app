@@ -208,7 +208,7 @@ describe('a bibliografia com a CSSL', () => {
     const secao = screen.getByRole('region', { name: 'Bibliografia' })
     const linha = (await within(secao).findByRole('link', { name: 'Obra Teste 2030' })).closest('li')!
     expect(within(linha).getByText('CSSL Teste-CSSL 1')).toBeInTheDocument()
-    expect(within(secao).getByText('Teste 2005: 1, No. 1').closest('li')).toHaveTextContent('ligou esta peça à CSSL')
+    expect(within(secao).getByText('Teste 2005: 1, nº 1').closest('li')).toHaveTextContent('ligou esta peça à CSSL')
     expect(within(secao).getByRole('heading', { name: 'Fontes e licenças' })).toBeInTheDocument()
   })
 })

@@ -1,6 +1,6 @@
 /**
  * Tarefa 25b da Nunn (decisão 106; d3 da Parada 2): a página da Abbildung do livro em capítulos. A Abb. não é peça: o título é o
- * rótulo impresso («TESTEN Abb. 1», na Nunn «Nunn Abb. 5»), nunca o id cru do item («TESTEN-A001»), e a página não tem nenhuma
+ * rótulo impresso («TESTEN fig. 1», na Nunn «Nunn Abb. 5»), nunca o id cru do item («TESTEN-A001»), e a página não tem nenhuma
  * parte de objeto (o número, o sítio, as coleções, Comparar, as hipóteses, o catálogo, as relações, a bibliografia, a posição
  * entre as peças, «Adicionar imagem»). Ficam «No livro» com «Ler no livro» e a legenda. Tudo inventado (repositório público).
  *
@@ -43,7 +43,7 @@ describe.each([
 
   it('o título é o rótulo impresso, e o id cru do item não aparece', async () => {
     const { container } = abrir('/item/TESTEN-A001')
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^TESTEN Abb\. 1$/)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^TESTEN fig\. 1$/)
     expect(screen.getByTestId('numeros-nas-fontes')).toHaveTextContent(/^Abbildung da TESTEN$/)
     const noLivro = screen.getByRole('region', { name: 'No livro' })
     expect(await within(noLivro).findByRole('link', { name: /^Ler no livro/ })).toHaveAttribute('href', rotaDoTrecho('TESTEN', 'PA-TESTEN-K2.A-txt-1'))
@@ -68,7 +68,7 @@ describe.each([
 
   it('as figuras e as peças continuam como antes', async () => {
     abrir('/item/PE00001')
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^TESTEN Tf\. 9,1$/)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^TESTEN pr\. 9,1$/)
     expect(screen.getByRole('button', { name: 'Adicionar à coleção' })).toBeInTheDocument()
     expect(screen.getByText('PE00001', { selector: '.item-numero' })).toBeInTheDocument()
   })

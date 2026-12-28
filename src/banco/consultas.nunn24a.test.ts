@@ -31,9 +31,9 @@ describe('o rótulo como o livro imprime (o item carregado da Tarefa 22, concern
 
   it('referenciaDe: o volume que o apelido já traz («I Fig. 1.1») não se diz duas vezes', () => {
     const l = { publication: 'TESTEN', volume: 'I', kind: 'intro_figure', number: 1, emCapitulos: true }
-    expect(referenciaDe({ ...l, apelidos: ['I Fig. 1.1'] }).rotulo).toBe('TESTEN I Fig. 1.1')
+    expect(referenciaDe({ ...l, apelidos: ['I Fig. 1.1'] }).rotulo).toBe('TESTEN I fig. 1.1')
     expect(referenciaDe({ ...l, apelidos: ['CAT1'] }).rotulo).toBe('TESTEN I CAT1')
-    expect(referenciaDe({ ...l, volume: '', apelidos: ['I Fig. 1.1'] }).rotulo).toBe('TESTEN I Fig. 1.1')
+    expect(referenciaDe({ ...l, volume: '', apelidos: ['I Fig. 1.1'] }).rotulo).toBe('TESTEN I fig. 1.1')
     // o Keel, com o ano: «Keel 1972, fig. 9»
     expect(referenciaDe({ ...l, volume: '2098', apelidos: ['2098, fig. 9'] }).rotulo).toBe('TESTEN 2098, fig. 9')
   })
@@ -60,9 +60,9 @@ describe('o livro em capítulos nas telas 2, 3, 5 e 7 (pacote sintético)', () =
     expect(g13a.origem).toBe('TESTEN Gl. 13a')
     expect(g13a.noLivro[0]).toMatchObject({ emCapitulos: true, grupo: { id: 'GR-TESTEN-02' }, subcolecao: { id: 'GR-TESTEN-02-03' } })
     expect((await item('TESTEN-G0012'))!.itens[0]!.origem).toBe('TESTEN Gl. 12')
-    expect((await item('TESTEN-T001'))!.itens[0]!.origem).toBe('TESTEN Tf. 9,1')
-    expect((await item('TESTEN-K007'))!.itens[0]!.origem).toBe('TESTEN Tf. 89,7')
-    expect((await item('TESTEN-A001'))!.itens[0]!.origem).toBe('TESTEN Abb. 1')
+    expect((await item('TESTEN-T001'))!.itens[0]!.origem).toBe('TESTEN pr. 9,1')
+    expect((await item('TESTEN-K007'))!.itens[0]!.origem).toBe('TESTEN pr. 89,7')
+    expect((await item('TESTEN-A001'))!.itens[0]!.origem).toBe('TESTEN fig. 1')
     // o IPIAO e o GGG como antes
     const teste = (await item('TESTE-0001'))!
     expect(teste.itens[0]!.origem).toBe('TESTE I: 1')
@@ -76,7 +76,7 @@ describe('o livro em capítulos nas telas 2, 3, 5 e 7 (pacote sintético)', () =
     expect(r.map((x) => [x.origem, x.semFigura ?? false, x.figura ?? null])).toEqual([
       ['TESTEN Gl. 12', false, null],
       ['TESTEN Gl. 13a', true, null],
-      ['TESTEN Tf. 9,2', false, 'TESTEN Tf. 9,2'],
+      ['TESTEN pr. 9,2', false, 'TESTEN pr. 9,2'],
       ['TESTE I: 1', false, null],
     ])
   })

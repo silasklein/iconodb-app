@@ -56,7 +56,7 @@ describe('a CSSL na página do objeto', () => {
     expect(link).toHaveAttribute('target', '_blank')
     expect(within(await voz('Teste-CSSL 1')).getByText(/Um/)).toHaveTextContent('Um leão-de-teste com prova e a deusa (Teste 1).')
     const bibliografia = await abrirBibliografia()
-    expect(within(bibliografia).getByText('Teste 2005: 1, No. 1')).toBeInTheDocument()
+    expect(within(bibliografia).getByText('Teste 2005: 1, nº 1')).toBeInTheDocument()
     expect(within(bibliografia).getByText(/Corpus de teste \(inventado\)/)).toHaveTextContent('Dados: CC BY-NC 4.0; imagens: CC BY-NC-ND 4.0')
   })
 
@@ -92,7 +92,7 @@ describe('a CSSL na página do objeto', () => {
     expect(externo).toHaveAttribute('target', '_blank')
     expect(within(bibliografia).getByRole('link', { name: 'Obra Teste 2030' })).toHaveAttribute('href', '/obra/BIB-990001')
     // a citação inteira, na linha dela (sem o ponto que fecha a lista)
-    expect(externo.closest('li')).toHaveTextContent('Teste 1997: No. 4')
+    expect(externo.closest('li')).toHaveTextContent('Teste 1997: nº 4')
   })
 
   it('objeto sem CSSL: nada da CSSL na cabeça, nenhuma voz, nenhuma marca, nenhuma seção', async () => {

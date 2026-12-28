@@ -128,8 +128,8 @@ describe('o livro em capítulos nas Coleções (Tarefa 24a da Nunn)', () => {
       expect(titulo).not.toHaveAttribute('lang')
       expect(within(titulo).getByText('Abbildungen')).toHaveAttribute('lang', 'de')
       const links = within(bloco).getAllByRole('link')
-      expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['TESTEN Abb. 1Molde-modelo de uma terracota', '/item/TESTEN-A001']])
-      expect(within(links[0]!).getByText('TESTEN Abb. 1')).toHaveClass('codigo')
+      expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['TESTEN fig. 1Molde-modelo de uma terracota', '/item/TESTEN-A001']])
+      expect(within(links[0]!).getByText('TESTEN fig. 1')).toHaveClass('codigo')
       return bloco
     }
 
