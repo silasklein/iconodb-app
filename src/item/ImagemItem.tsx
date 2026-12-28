@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useAtalhos } from '../app/useAtalhos'
 import type { Regiao } from '../banco/tipos'
 import { nomeDaVista, vistaDaImagemCssl } from '../cssl/integracao'
@@ -8,6 +8,7 @@ import { DesenhoDeRegiao } from '../imagem/DesenhoDeRegiao'
 import { desfazer, fechar, novaEdicao, type Edicao, type PontoRelativo } from '../imagem/desenhar'
 import { IconButton } from '../ui/IconButton'
 import { estiloDeInversao, geometriaGirada, giroDaImagem, pontosDoPoligono, transformDoGiro, useUrlDaImagemExibida } from './imagemComum'
+import { fundoClaro } from './fundoDaImagem'
 import './ImagemItem.css'
 
 interface Props {
@@ -87,7 +88,7 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
   const ampliar = useRef<HTMLDivElement>(null)
   const [indice, setIndice] = useState(() => Math.max(indiceInicial(imagens, inicial, principal), 0))
   const [original, setOriginal] = useState(() => (inicial && indiceInicial(imagens, inicial) >= 0 ? (inicial.original ?? false) : false))
-  const [natural, setNatural] = useState<{ caminho: string; w: number; h: number } | null>(null)
+  const [natural, setNatural] = useState<{ caminho: string; w: number; h: number; fundo: string | null } | null>(null)
   const atual = imagens[Math.min(indice, imagens.length - 1)]
   const caminho = atual ? (atual.skc ? atual.id : (atual.tela ?? atual.miniatura ?? null)) : null
 
@@ -143,6 +144,16 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
   }, [])
 
   const { url, aviso, aoFalhar } = useUrlDaImagemExibida(atual)
+
+  // A figura de fundo branco: o espaço da imagem (no computador, a coluna inteira) fica da cor dela (28/12/2026); o desenho invertido, no preto.
+  const bloco = useRef<HTMLDivElement>(null)
+  const fundo = url && !(atual?.display_mode === 'traco' && !original) && natural?.caminho === caminho ? natural.fundo : null
+  useLayoutEffect(() => {
+    const coluna = bloco.current?.closest<HTMLElement>('.item-coluna-imagem')
+    if (!coluna || !fundo) return
+    coluna.style.setProperty('--painel-imagem', fundo)
+    return () => void coluna.style.removeProperty('--painel-imagem')
+  }, [fundo])
 
   // Z amplia a imagem à vista (o mesmo que "Ampliar a imagem"), com o original se estiver ligado.
   // I alterna o desenho invertido e o original (só os desenhos de traço com imagem na tela, como o toque na imagem).
@@ -241,7 +252,7 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
         onError={aoFalhar}
         onLoad={(e) => {
           const { naturalWidth: w, naturalHeight: h } = e.currentTarget
-          if (w > 0 && h > 0 && caminho) setNatural({ caminho, w, h })
+          if (w > 0 && h > 0 && caminho) setNatural({ caminho, w, h, fundo: fundoClaro(e.currentTarget) })
         }}
       />
       {marcando && (
@@ -288,7 +299,7 @@ export function ImagemItem({ numero, imagens, regioes = {}, elementoAceso = null
   )
 
   return (
-    <div className="imagem-item">
+    <div ref={bloco} className={`imagem-item${fundo ? ' fundo-claro' : ''}`} style={fundo ? ({ '--painel-imagem': fundo } as CSSProperties) : undefined}>
       <div className="imagem-item-painel">
         {comBotao ? (
           <button type="button" className={`imagem-item-alternar${geometria ? ' imagem-item-girada' : ''}`} style={estiloDaCaixa} aria-pressed={original} aria-label="Mostrar o original" aria-keyshortcuts="I" onClick={() => setOriginal((v) => !v)}>

@@ -2,7 +2,7 @@
  * Tarefa 24a da Nunn (telas 2 e 3): a data «do capítulo» e as medidas com a escala da prancha na ficha do livro em capítulos.
  */
 import type { Datacao } from '../banco/tipos'
-import { dataDoCapitulo, medidasDoCapitulo, textoDosSeculos } from './ficha'
+import { dataDoCapitulo, medidasDoCapitulo, medidasDosLivros, textoDosSeculos } from './ficha'
 
 const datacao = (anoDe: number | null, anoAte: number | null, motivo: string | null = 'do_capitulo'): Datacao => ({
   itemId: 'TESTEN-T001',
@@ -59,5 +59,19 @@ describe('medidasDoCapitulo', () => {
     expect(medidasDoCapitulo('Maße?', true)).toEqual({ medida: 'Maße?', escala: null })
     expect(medidasDoCapitulo('Pres. A. 14,5 (prancha pouco acima de 2:1)', false)).toEqual({ medida: 'Pres. A. 14,5', escala: '(prancha pouco acima de 2:1)' })
     expect(medidasDoCapitulo('erh. H. 14,5', false)).toEqual({ medida: 'erh. H. 14,5', escala: null })
+  })
+})
+
+describe('as medidas do objeto que está em vários livros em capítulos', () => {
+  const campo = (unidade: string, literal: string, texto: string | null = null, categoria = 6) => ({ unidade, itemId: unidade, literal, texto, categoria })
+  it('cada livro com a sua, na ordem; o português, quando há', () => {
+    const m = medidasDosLivros([campo('A', '16x10x8 mm', '16 x 10 x 8 mm'), campo('B', '15x10x8 mm', '15 x 10 x 8 mm'), campo('B', 'Knochen', 'osso', 11)], true)
+    expect(m.map((x) => x.original)).toEqual(['16 x 10 x 8 mm', '15 x 10 x 8 mm'])
+    expect(medidasDosLivros([campo('A', '16x10x8 mm', '16 x 10 x 8 mm')], false)[0]!.original).toBe('16x10x8 mm')
+  })
+  it('«x» e «×» não fazem duas medidas', () => {
+    const [a, b] = medidasDosLivros([campo('A', '24,1 x 19,5 x 9,2 mm'), campo('B', '24,1 × 19,5 × 9,2 mm')], true)
+    expect(a!.texto).toBe(b!.texto)
+    expect(a!.original).not.toBe(b!.original)
   })
 })

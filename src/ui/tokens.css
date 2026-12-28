@@ -17,6 +17,7 @@
   --filete-item: #3a3a3a;
   --filete-fino: #2a2a2a; /* o filete entre as linhas de uma lista nas telas escuras (linhas de hipótese) */
   --painel-imagem: #000000;
+  --barra-da-imagem: rgba(17, 17, 17, 0.92); /* as ferramentas sobre a imagem ampliada */
 
   /* Comuns às duas */
   --controle: #8a8a8a; /* borda de campos e botões */
@@ -61,6 +62,20 @@
   --texto: var(--texto-item);
   --secundario: var(--secundario-item);
   --filete: var(--filete-item);
+}
+/* O espaço da imagem cuja figura tem fundo branco (28/12/2026): todo branco, sem o recorte no preto; os ícones e o crédito em escuro. */
+.fundo-claro,
+.item-coluna-imagem:has(.fundo-claro) {
+  --painel-imagem: #ffffff;
+  --barra-da-imagem: rgba(255, 255, 255, 0.92);
+  --fundo-item: var(--fundo-consulta);
+  --texto-item: var(--texto-consulta);
+  --secundario-item: var(--secundario-consulta);
+  --filete-item: var(--filete-consulta);
+  --fundo: var(--fundo-consulta);
+  --texto: var(--texto-consulta);
+  --secundario: var(--secundario-consulta);
+  --filete: var(--filete-consulta);
 }
 /* No documento, o tema escuro também vale para os controles nativos (barras de rolagem, campos). */
 html.tema-item {
