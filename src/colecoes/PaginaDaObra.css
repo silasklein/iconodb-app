@@ -99,6 +99,16 @@
   font-size: 16px;
   text-decoration: none;
 }
+@media (max-width: 767px) {
+  /* cinco volumes ou mais: um pouco mais estreitos, para caber numa linha ao lado do livro */
+  .obra-volumes:has(> :nth-child(5)) {
+    gap: 4px;
+  }
+  .obra-volumes:has(> :nth-child(5)) a {
+    min-width: 44px;
+    padding: 0 5px;
+  }
+}
 .obra-volumes a[aria-current='page'] {
   border-color: var(--texto);
   background: var(--texto);

@@ -34,7 +34,7 @@ import { PainelHipotese, type OrdemNoTexto } from '../item/PainelHipotese'
 import { LARGURA_DO_PAINEL_LATERAL } from '../item/CascaDoPainel'
 import { LivrosDivergem } from '../item/LivrosDivergem'
 import { caminhoNoLivroEmTexto, NoLivro } from '../item/NoLivro'
-import { dataDoCapitulo, livroDoDado, medidasDoCapitulo, semPonto, textoDaData } from '../item/ficha'
+import { dataDoCapitulo, livroDoDado, medidasDoCapitulo, medidasDosLivros, semPonto, textoDaData } from '../item/ficha'
 import { rotuloDoLivro as nomeDoLivro } from '../leitura/rotulos'
 import { candidatoAMotivo } from '../item/rotulos'
 import { useFormasEmUso } from '../glossario/doUsuario'
@@ -1432,8 +1432,16 @@ function Ficha({
   const acervo = linha([...acervoDoLivro, ...doLigado('acervo')], 'acervo')
   if (acervo) linhas.push(['Acervo', acervo, false])
   // as medidas: no livro em capítulos, com a escala da prancha; senão o campo 6, ou as das afirmações
+  const dosLivros = capitulos ? medidasDosLivros(doCatalogo, idioma === 'pt') : []
   const medidas: ValorDoLivro[] =
-    capitulos && d.medidas?.texto
+    dosLivros.length > 1
+      ? dosLivros.map(({ campo, texto, original }) => ({
+          chave: campo.unidade,
+          texto,
+          marca: marcaDoItem(campo.itemId),
+          conteudo: <MedidasDoCapitulo texto={original} emCentimetros={d.itens.some((i) => i.id === campo.itemId && i.tipo === 'catalog')} />,
+        }))
+      : capitulos && d.medidas?.texto
       ? [{ chave: 'medidas', texto: null, marca: siglaDasMedidas, conteudo: <MedidasDoCapitulo texto={(idioma === 'pt' ? d.medidas.portugues : null) ?? d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} /> }]
       : doCampo(6).length > 0
         ? doCampo(6)

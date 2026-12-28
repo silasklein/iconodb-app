@@ -76,3 +76,16 @@ export function medidasDoCapitulo(literal: string, emCentimetros: boolean): { me
   const texto = semPonto(medida.trim())
   return { medida: SO_NUMEROS.test(texto) ? `${medidaEmPortugues(texto)}${emCentimetros ? ' cm' : ''}` : texto, escala }
 }
+
+/**
+ * As medidas de cada livro no objeto que está em vários livros em capítulos (28/12/2026): antes só saía a do primeiro. O `texto` compara
+ * («24,1 x 19,5 mm» e «24,1 × 19,5 mm» são a mesma medida, e saem uma vez com as duas marcas); o `original` é o que se lê.
+ */
+export function medidasDosLivros<C extends { categoria: number; texto: string | null; literal: string }>(campos: readonly C[], portugues: boolean): { campo: C; texto: string; original: string }[] {
+  return campos
+    .filter((c) => c.categoria === 6)
+    .map((campo) => {
+      const original = (portugues ? campo.texto : null) ?? campo.literal
+      return { campo, original, texto: original.replace(/\s*[x×]\s*(?=\d)/g, ' × ') }
+    })
+}
