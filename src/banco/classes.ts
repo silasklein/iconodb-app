@@ -14,6 +14,7 @@
  * A moeda (26/12/2026: Uehlinger 1999 e Wyssmann 2019) tem classe própria, pelo código TOOL.COIN; o resto de TOOL fica em «Outros».
  * «Pintura mural» e «Mosaico» (pedido de 27/12/2026: Erlich 2009 e Keel 1972), pelos códigos MURAL e MOSAIC, que não são do MEDIATION.
  * «Amuleto» (pedido de 27/12/2026: Herrmann), com os três grupos do catálogo dele: AMU.FIG, AMU.ANI e AMU.OBJ; só AMU, sem grupo.
+ * «Sarcófago», «Inscrição» e «Lamparina» (28/12/2026: Figueras 2013), pelos códigos SARC, INSCR e LAMP, que não são do MEDIATION.
  * Sem nenhuma: «Sem classe» (as figuras do GGG sem ligação, a parte do IPIAO não examinada, os objetos SKC).
  *
  * Só funções puras: as consultas estão em `consultas.ts` (`classesDosObjetos`).
@@ -33,6 +34,9 @@ export type Classe =
   | 'estela'
   | 'pintura-mural'
   | 'mosaico'
+  | 'sarcofago'
+  | 'inscricao'
+  | 'lamparina'
   | 'recipiente'
   | 'amuleto'
   | 'amuleto-figura'
@@ -61,6 +65,9 @@ export const CLASSES: readonly { codigo: Classe; rotulo: string; pai?: Classe }[
   { codigo: 'estela', rotulo: 'Estela' },
   { codigo: 'pintura-mural', rotulo: 'Pintura mural' },
   { codigo: 'mosaico', rotulo: 'Mosaico' },
+  { codigo: 'sarcofago', rotulo: 'Sarcófago' },
+  { codigo: 'inscricao', rotulo: 'Inscrição' },
+  { codigo: 'lamparina', rotulo: 'Lamparina' },
   { codigo: 'recipiente', rotulo: 'Recipiente' },
   { codigo: 'amuleto', rotulo: 'Amuleto' },
   { codigo: 'amuleto-figura', rotulo: 'figura humana ou deus', pai: 'amuleto' },
@@ -132,6 +139,12 @@ export function classeDoCodigo(codigo: string): Classe {
       return 'pintura-mural'
     case 'MOSAIC':
       return 'mosaico'
+    case 'SARC':
+      return 'sarcofago'
+    case 'INSCR':
+      return 'inscricao'
+    case 'LAMP':
+      return 'lamparina'
     case 'VES':
       return 'recipiente'
     case 'PEN':

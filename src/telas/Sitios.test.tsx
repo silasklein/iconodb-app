@@ -261,7 +261,7 @@ describe('Sítios: o filtro de período (pedido do usuário, 29/11/2026)', () =>
     const vazio = within(grupo).getByRole('button', { name: 'Natufiano, 0 sítios' })
     expect(vazio).toHaveClass('regiao-chip-vazia')
     // «Sem data» (SD) é a última faixa (pedido do usuário, 30/11/2026)
-    expect(within(grupo).getAllByRole('button').map((b) => b.getAttribute('data-periodo')).filter(Boolean)).toEqual(['NT', 'NE', 'CA', 'BA', 'BI', 'BM', 'BT', 'F1', 'F2', 'F3', 'PE', 'HE', 'RO', 'SD'])
+    expect(within(grupo).getAllByRole('button').map((b) => b.getAttribute('data-periodo')).filter(Boolean)).toEqual(['NT', 'NE', 'CA', 'BA', 'BI', 'BM', 'BT', 'F1', 'F2', 'F3', 'PE', 'HE', 'RO', 'BZ', 'SD'])
   })
 
   it('marcar um período filtra a lista, a linha mostra «n/total», a faixa fechada diz o marcado e «Limpar filtro» desfaz', async () => {

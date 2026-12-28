@@ -562,8 +562,8 @@ export async function objetosDaReferencia(digitado: string, pubs: readonly Publi
   return unicos(await numerosDosItens(linhas.map((l) => s(l.id)!)))
 }
 
-/** O livro em que as peças são as figuras, guardadas acima de 5000: «AHP 12» é a figura 12 (28/12/2026). */
-const BASE_DA_FIGURA: Record<string, number> = { ERLICH: 5000 }
+/** O livro em que as peças são as figuras, guardadas acima de 5000: «AHP 12» e «Figueras 12» são a figura 12 (28/12/2026). */
+const BASE_DA_FIGURA: Record<string, number> = { ERLICH: 5000, FIGUERAS: 5000 }
 
 /** A chave de um apelido impresso para comparar o digitado: sem espaços nem pontos, em minúsculas («Tf. 9,1» → «tf9,1»). */
 const chaveDoApelido = (texto: string) => texto.toLowerCase().replace(/[\s.]+/g, '')
