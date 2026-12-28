@@ -40,6 +40,7 @@ import {
 } from '../imagem/zoom'
 import type { Idioma } from '../item/Leitura'
 import { estiloDeInversao, giroDaImagem, pontosDoPoligono, transformDoGiro, useUrlDaImagemExibida } from '../item/imagemComum'
+import { fundoClaro } from '../item/fundoDaImagem'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
@@ -243,6 +244,7 @@ function Visualizador({ img, regioes, origem, figura: figuraDoTexto = null }: Pr
   const [mostrarRegioes, setMostrarRegioes] = useState(true)
   const [ocultas, setOcultas] = useState<ReadonlySet<number | string>>(new Set())
   const [natural, setNatural] = useState<Tamanho | null>(null)
+  const [fundo, setFundo] = useState<string | null>(null)
   const [idioma, setIdioma] = useState<Idioma>('pt')
   const lugarDaFigura = useLugarDaFigura(figuraDoTexto, state)
 
@@ -570,8 +572,10 @@ function Visualizador({ img, regioes, origem, figura: figuraDoTexto = null }: Pr
   )
   const estado = !traco ? null : invertida ? 'desenho invertido' : 'original'
 
+  const claro = url && !invertida ? fundo : null                          // a figura de fundo branco: a tela toda da cor dela (28/12/2026)
+
   return (
-    <div className="visualizador">
+    <div className={`visualizador${claro ? ' fundo-claro' : ''}`} style={claro ? ({ '--painel-imagem': claro } as React.CSSProperties) : undefined}>
       <main className="vis-coluna">
         <h1 className="so-leitor">{figuraDoTexto ? `Figura ampliada: ${figuraDoTexto.rotulo}` : `Visualizador de imagem ${img.numero}`}</h1>
         <header className="vis-topo">
@@ -623,6 +627,7 @@ function Visualizador({ img, regioes, origem, figura: figuraDoTexto = null }: Pr
                 onLoad={(e) => {
                   const { naturalWidth: w, naturalHeight: h } = e.currentTarget
                   if (w > 0 && h > 0) setNatural({ w, h })
+                  setFundo(fundoClaro(e.currentTarget))
                 }}
               />
               {marcando && <DesenhoDeRegiao edicao={edicao} aoMudar={setEdicao} giro={giro} />}
@@ -658,7 +663,7 @@ function Visualizador({ img, regioes, origem, figura: figuraDoTexto = null }: Pr
             </div>
           )}
         </div>
-        {figuraDoTexto && <LegendaDaFigura figura={figuraDoTexto} idioma={idioma} credito={img.credito} />}
+        {figuraDoTexto && <LegendaDaFigura figura={figuraDoTexto} idioma={idioma} credito={img.creditoPt ?? img.credito} />}
 
         {img.skc ? (
           <p className="vis-credito vis-credito-skc">
@@ -673,7 +678,7 @@ function Visualizador({ img, regioes, origem, figura: figuraDoTexto = null }: Pr
             <span>{img.credito}</span>
           </p>
         ) : (
-          img.credito && <p className="vis-credito">{img.credito}</p>
+          img.credito && <p className="vis-credito">{img.creditoPt ?? img.credito}</p>
         )}
 
         {url && (

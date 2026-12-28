@@ -192,7 +192,7 @@
 }
 .vis-outras .icon-button {
   border-radius: 50%;
-  background: rgba(17, 17, 17, 0.85);
+  background: var(--barra-da-imagem);
   pointer-events: auto;
 }
 
@@ -214,7 +214,7 @@
   padding: 6px 8px;
   border: 1px solid var(--filete-item);
   border-radius: 12px;
-  background: #111111;
+  background: var(--barra-da-imagem);
 }
 .vis-escala {
   min-width: 48px;
@@ -233,7 +233,7 @@
 }
 .vis-ferramentas .icon-button-pressionado {
   background: var(--texto-item);
-  color: #111111;
+  color: var(--painel-imagem);
   box-shadow: none;
 }
 
@@ -280,7 +280,7 @@
 .vis-painel .icon-button-pressionado {
   box-shadow: none;
   background: var(--texto-item);
-  color: #111111;
+  color: var(--painel-imagem);
   border-radius: 6px;
 }
 
