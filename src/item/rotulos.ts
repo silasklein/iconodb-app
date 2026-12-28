@@ -1,5 +1,5 @@
-import type { Autor, Hipotese, Modalidade, Nivel } from '../banco/tipos'
-import { rotuloDoLivro } from '../leitura/rotulos'
+import type { Autor, Hipotese, Modalidade, Nivel, TermoDaHipotese } from '../banco/tipos'
+import { partesDaObra, rotuloDoLivro } from '../leitura/rotulos'
 
 export const ROTULO_DO_NIVEL: Record<Nivel, string> = {
   pre_iconographic: 'Pré-iconográfico',
@@ -57,6 +57,8 @@ export const autores = (lista: readonly Autor[]): string =>
  */
 export function partesDaFonte(fonte: string, publicacao: string): { sigla: string; resto: string } {
   if (fonte.startsWith(`${publicacao} `)) return { sigla: publicacao, resto: fonte.slice(publicacao.length + 1) }
+  const daObra = partesDaObra(fonte, publicacao)
+  if (daObra) return daObra
   const livro = rotuloDoLivro(publicacao)
   if (livro !== publicacao && fonte.startsWith(`${livro} `)) return { sigla: livro, resto: fonte.slice(livro.length + 1) }
   // o livro de uma obra só, sem o ano: «RRY, cap. 9, fig. 28» (27/12/2026)
@@ -68,9 +70,21 @@ export function partesDaFonte(fonte: string, publicacao: string): { sigla: strin
  * O nome curto de uma hipótese: o termo em português, senão o recorte citado. Com `formas` (as formas em uso do
  * glossário, Tarefa 11), o termo aparece com a forma em uso de agora.
  */
-export const nomeDaHipotese = (h: Pick<Hipotese, 'termos' | 'citacao' | 'id'>, formas?: ReadonlyMap<string, string>): string => {
-  const t = h.termos[0]
-  return (t && formas?.get(t.glId)) ?? t?.pt ?? t?.de ?? h.citacao ?? h.id
+export const nomeDaHipotese = (h: Pick<Hipotese, 'termos' | 'citacao' | 'id'> & Partial<Pick<Hipotese, 'nivel'>>, formas?: ReadonlyMap<string, string>): string => {
+  const forma = (t: TermoDaHipotese | null | undefined) => (t && formas?.get(t.glId)) ?? t?.pt ?? t?.de
+  const nome = forma(h.termos[0]) ?? h.citacao ?? h.id
+  const complemento = forma(complementoDaHipotese(h))
+  return complemento ? `${nome}: ${complemento}` : nome
+}
+
+/**
+ * No nível iconológico o nome de um deus ou de uma figura, sozinho, não diz a hipótese (28/12/2026): três frases diferentes do livro saíam como «Bes», «Bes», «Bes».
+ * A linha leva então o que se diz da figura, o primeiro termo que não é outra figura (senão o segundo): «Bes: ritual régio», «leão: apreço dos samarianos pelo leão».
+ */
+export const complementoDaHipotese = (h: Pick<Hipotese, 'termos'> & Partial<Pick<Hipotese, 'nivel'>>): TermoDaHipotese | null => {
+  if (h.nivel !== 'iconological' || !h.termos[0]?.figura) return null
+  const outros = h.termos.slice(1)
+  return outros.find((t) => !t.figura) ?? outros[0] ?? null
 }
 
 /** Do que a hipótese fala: o elemento, o tipo inteiro a que a peça pertence, ou o objeto inteiro. */

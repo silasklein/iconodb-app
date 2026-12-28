@@ -160,6 +160,11 @@ export async function caminhoDoGrupo(esq: string, id: string): Promise<CaminhoDo
     { $id: id },
   )
   grupos.sort((a, b) => (n(a.nivel) ?? 0) - (n(b.nivel) ?? 0))
+  return caminhoDasLinhas(grupos)
+}
+
+/** O caminho pelas linhas de `author_group` já lidas (com as colunas de `SQL_COLUNAS_DA_SUBCOLECAO`): o grupo de cima, se há, e o grupo. */
+export function caminhoDasLinhas(grupos: readonly L[]): CaminhoDoTrecho {
   const interno = grupos.at(-1)
   if (!interno) return { caminho: [], grupos: [], interno: null }
   const passos = grupos.flatMap((g) => {
@@ -167,7 +172,7 @@ export async function caminhoDoGrupo(esq: string, id: string): Promise<CaminhoDo
     return rotulo ? [{ id: s(g.id)!, rotulo }] : []
   })
   const obra = `${s(interno.publication) ?? ''} ${s(interno.volume) ?? ''}`.trim()
-  return { caminho: [obra, ...passos.map((p) => p.rotulo)].filter(Boolean), grupos: passos, interno: { id, subcolecao: !!s(interno.parent_id) } }
+  return { caminho: [obra, ...passos.map((p) => p.rotulo)].filter(Boolean), grupos: passos, interno: { id: s(interno.id)!, subcolecao: !!s(interno.parent_id) } }
 }
 
 /** Os §§ (`§N`) do grupo, em ordem: os trechos dele (`author_group_passage`, schema 9) e a introdução. */

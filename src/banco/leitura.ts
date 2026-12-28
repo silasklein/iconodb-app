@@ -16,6 +16,7 @@ import { edicaoInglesa, inglesDosTrechos, tituloEmIngles } from '../leitura/ingl
 import { letrasDosTrechos } from '../texto/letraDoLivro'
 import {
   apelidosDosItens,
+  caminhoDasLinhas,
   caminhoDoGrupo,
   caminhoDoTrecho,
   colunaDoCaminho,
@@ -187,6 +188,18 @@ function publicacoesDeLeitura(): Promise<PublicacaoAberta[]> {
   })
   return pedido
 }
+
+/**
+ * As obras de leitura que podem ter estes ids, pela sigla que todo id do pacote leva («PA-YAV-…», «GR-YAV-…», «YAV-001»): só a ordem delas é calculada
+ * (28/12/2026: a de todos os livros, na primeira peça e na primeira busca, demorava segundos).
+ */
+async function obrasDosIds(idsDoPacote: readonly string[]): Promise<PublicacaoAberta[]> {
+  const siglas = new Set(idsDoPacote.map((id) => /^(?:(?:PA|GR)-)?([^-]+)-/.exec(id)?.[1]))
+  return (await publicacoesDeLeitura()).filter((p) => siglas.has(p.sigla))
+}
+
+/** Há alguma obra de leitura no pacote? (Sem calcular a ordem de nenhuma.) */
+export const haObraDeLeitura = async (): Promise<boolean> => (await publicacoesDeLeitura()).length > 0
 
 /** A ordem da obra `sigla` e os índices dela; null se não é obra de leitura. Uma vez por obra e por pacote. */
 function ordemGuardada(sigla: string): Promise<OrdemDaObra | null> {
@@ -392,19 +405,19 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     executar<L>(
       `SELECT i.id, i.number, i.suffix, i.series, coalesce(i.text_page, 0) AS pagina, ${comCaminho ? 'i.heading_path' : 'NULL'} AS heading_path,
          (SELECT a.alias FROM ${esq}.item_alias a WHERE a.item_id = i.id AND a.kind = 'catalogo' ORDER BY a.rowid LIMIT 1) AS apelido
-       FROM ${esq}.item i WHERE i.publication = $sigla AND (i.kind = 'catalog' OR EXISTS (
-         SELECT 1 FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
-         WHERE pi.item_id = i.id AND pi.role = 'describes' AND p.kind = 'catalog_description'))`,
+       FROM ${esq}.item i WHERE i.publication = $sigla AND (i.kind = 'catalog' OR i.id IN (
+         SELECT pi.item_id FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
+         WHERE pi.role = 'describes' AND p.kind = 'catalog_description'))`,
       { $sigla: sigla },
     ),
     // as peças de catálogo que o texto corrido (ou a legenda da figura: o Keel) lê, sem descrição de catálogo à parte; a que só uma nota lê, na nota
     executar<L>(
-      `SELECT pi.item_id, pi.passage_id FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id JOIN ${esq}.item i ON i.id = pi.item_id
-       WHERE pi.role = 'describes' AND (p.kind IN ('running_text', 'caption') OR (p.kind = 'footnote' AND NOT EXISTS (
-         SELECT 1 FROM ${esq}.passage_item y JOIN ${esq}.passage q ON q.id = y.passage_id
-         WHERE y.item_id = i.id AND y.role = 'describes' AND q.kind IN ('running_text', 'caption')))) AND i.kind = 'catalog' AND i.publication = $sigla AND NOT EXISTS (
-         SELECT 1 FROM ${esq}.passage_item x JOIN ${esq}.passage d ON d.id = x.passage_id
-         WHERE x.item_id = i.id AND x.role = 'describes' AND d.kind = 'catalog_description')`,
+      // cada lista de peças sai uma vez (`IN`), e não peça por peça: `passage_item` não tem índice por peça, e com 1.500 peças eram 2 s (28/12/2026)
+      `WITH descrita AS (SELECT pi.item_id, pi.passage_id, p.kind FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id WHERE pi.role = 'describes')
+       SELECT d.item_id, d.passage_id FROM descrita d JOIN ${esq}.item i ON i.id = d.item_id
+       WHERE i.kind = 'catalog' AND i.publication = $sigla
+         AND (d.kind IN ('running_text', 'caption') OR (d.kind = 'footnote' AND d.item_id NOT IN (SELECT item_id FROM descrita WHERE kind IN ('running_text', 'caption'))))
+         AND d.item_id NOT IN (SELECT item_id FROM descrita WHERE kind = 'catalog_description')`,
       { $sigla: sigla },
     ),
     executar<L>(`SELECT id, parent_id, ordinal, intro_passage_id, volume FROM ${esq}.author_group WHERE publication = $sigla`, { $sigla: sigla }),
@@ -413,7 +426,12 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
   ])
   const agrupar = (linhas: L[], campo: string) => {
     const m = new Map<string, string[]>()
-    for (const l of linhas) m.set(s(l.group_id)!, [...(m.get(s(l.group_id)!) ?? []), s(l[campo])!])
+    for (const l of linhas) {
+      const g = s(l.group_id)!
+      const doGrupo = m.get(g)
+      if (doGrupo) doGrupo.push(s(l[campo])!)
+      else m.set(g, [s(l[campo])!])
+    }
     return m
   }
   const trechosPorGrupo = agrupar(trechosDosGrupos, 'passage_id')
@@ -503,6 +521,12 @@ export async function obrasDeLeitura(): Promise<ObraDeLeitura[]> {
     if (volumes.length > 0) saida.push({ sigla: pub.sigla, volumes })
   }
   return saida
+}
+
+/** A rota do 1º passo de um volume, para o botão «Ler o livro» da página da obra: só a ordem desta obra (28/12/2026: a de todas demorava segundos). */
+export async function comecoDoVolume(sigla: string, volume: string): Promise<string | null> {
+  const primeiro = (await ordemGuardada(sigla))?.passos.find((p) => p.volume === volume)
+  return primeiro ? rotaDoPasso(sigla, primeiro) : null
 }
 
 /** A ordem de leitura da obra (§ 3 do desenho), do volume I ao último; null se `sigla` não é obra de leitura aberta. */
@@ -845,6 +869,48 @@ type Corpo = Pick<PassoDetalhe, 'pagina' | 'linhas' | 'figuras' | 'entrada' | 'r
  */
 export const idDoTitulo = (sigla: string, titulo: string) => `TI-${sigla}-${titulo}`
 
+/**
+ * Os grupos e os títulos em português do livro inteiro, lidos uma vez (28/12/2026): a busca pede o lugar de cada trecho achado, e com uma consulta por
+ * trecho «Bes» fazia 6.000 delas e levava segundos.
+ */
+interface TabelasDoLivro {
+  grupos: ReadonlyMap<string, L>
+  titulos: ReadonlyMap<string, string>
+  /** O 1º passo de cada começo de caminho (`rota` de `trilhaNaObra`), achado uma vez. */
+  rotas: Map<string, string | null>
+}
+const tabelasGuardadas = new WeakMap<OrdemDaObra, Promise<TabelasDoLivro>>()
+function tabelasDoLivro(ordem: OrdemDaObra): Promise<TabelasDoLivro> {
+  const guardadas = tabelasGuardadas.get(ordem)
+  if (guardadas) return guardadas
+  const esq = ordem.esquema
+  const pedido = (async (): Promise<TabelasDoLivro> => {
+    const sub = await temSubcolecoes()
+    const [grupos, titulos] = await Promise.all([
+      executar<L>(
+        sub
+          ? `SELECT g.id, g.publication, g.volume, g.title_pt, g.title_de, g.path, g.parent_id, g.numero, coalesce(f.quantas, 0) AS subcolecoes FROM ${esq}.author_group g
+             LEFT JOIN (SELECT parent_id, count(*) AS quantas FROM ${esq}.author_group WHERE parent_id IS NOT NULL GROUP BY parent_id) f ON f.parent_id = g.id`
+          : `SELECT g.id, g.publication, g.volume, g.title_pt, g.title_de, g.path, NULL AS parent_id, NULL AS numero, 0 AS subcolecoes FROM ${esq}.author_group g`,
+      ),
+      // todos os «TI-<sigla>-…»: «.» é o sinal logo depois de «-»
+      executar<L>(`SELECT unit_id, texto FROM ${esq}.unit_pt_render WHERE unit_id >= $de AND unit_id < $ate`, { $de: `TI-${ordem.sigla}-`, $ate: `TI-${ordem.sigla}.` }),
+    ])
+    return { grupos: new Map(grupos.map((l) => [s(l.id)!, l])), titulos: new Map(titulos.map((l) => [s(l.unit_id)!, s(l.texto) ?? ''])), rotas: new Map() }
+  })()
+  tabelasGuardadas.set(ordem, pedido)
+  pedido.catch(() => tabelasGuardadas.delete(ordem))
+  return pedido
+}
+
+/** O caminho do grupo do passo (`caminhoDoGrupo`), pelas tabelas do livro. */
+async function caminhoNoLivro(ordem: OrdemDaObra, grupo: string) {
+  const { grupos } = await tabelasDoLivro(ordem)
+  const g = grupos.get(grupo)
+  const pai = grupos.get(s(g?.parent_id) ?? '')
+  return caminhoDasLinhas(g ? (pai ? [pai, g] : [g]) : [])
+}
+
 /** O português dos títulos (`idDoTitulo`), os que o pacote tem; o vazio não conta. */
 async function titulosEmPortugues(esq: string, sigla: string, titulos: Iterable<string>): Promise<Map<string, string>> {
   const lista = [...new Set(titulos)]
@@ -864,12 +930,7 @@ async function titulosEmPortugues(esq: string, sigla: string, titulos: Iterable<
 /** Os grupos do passo com o caminho (sem a sigla) e o número: a profundidade deles na trilha. */
 async function gruposDaTrilha(ordem: OrdemDaObra, grupos: readonly GrupoNoCaminho[]): Promise<(GrupoDaTrilha & { caminho: string[] })[]> {
   if (grupos.length === 0) return []
-  const sub = await temSubcolecoes()
-  const linhas = await executar<L>(
-    `SELECT id, path, ${sub ? 'numero' : 'NULL AS numero'} FROM ${ordem.esquema}.author_group WHERE id IN ${EM_IDS}`,
-    { $ids: ids(grupos.map((g) => g.id)) },
-  )
-  const porId = new Map(linhas.map((l) => [s(l.id)!, l]))
+  const porId = (await tabelasDoLivro(ordem)).grupos
   return grupos.map((g) => {
     const l = porId.get(g.id)
     const caminho = caminhoDoTrecho(l?.path, ordem.sigla) ?? []
@@ -925,7 +986,8 @@ async function trilhaNaObra(
     niveis = prefixoComum(caminhos)
   }
   const titulos = [...niveis, ...(caminhoDaSecao ?? [])]
-  const pt = await titulosEmPortugues(esq, sigla, titulos)
+  const tabelas = await tabelasDoLivro(ordem)
+  const pt = new Map(titulos.flatMap((t) => (tabelas.titulos.get(idDoTitulo(sigla, t))?.trim() ? [[t, tabelas.titulos.get(idDoTitulo(sigla, t))!.trim()] as const] : [])))
   const periodo = !ordem.capitulos && niveis.length > 0 && !pt.has(niveis[0]!) ? await periodoDoTitulo(ordem, niveis[0]!) : null
   const grupoDe = (caminho: readonly string[]) => doPasso.find((g) => mesmoCaminho(g.caminho, caminho))
   /** O título do nível `j` de `caminho`: o do grupo desse caminho, o português dele, o período (o 1º da obra de catálogo) ou o alemão. */
@@ -940,8 +1002,13 @@ async function trilhaNaObra(
   const rota = (j: number): string | null => {
     if (!ordem.capitulos) return null
     const prefixo = niveis.slice(0, j + 1)
+    const chave = JSON.stringify(prefixo)
+    const guardada = tabelas.rotas.get(chave)
+    if (guardada !== undefined) return guardada
     const q = ordem.passos.find((x) => x.tipo === 'texto' && x.caminho && prefixo.every((t, k) => x.caminho![k] === t))
-    return q ? rotaDoPasso(sigla, q) : null
+    const achada = q ? rotaDoPasso(sigla, q) : null
+    tabelas.rotas.set(chave, achada)
+    return achada
   }
   const daTrilha = caminhoDaSecao ? doPasso.filter((g) => g.profundidade <= niveis.length) : doPasso
   const trilha: ParteDaTrilha[] = trilhaDoPasso(niveis, daTrilha, (_, j) => tituloDe(niveis, j), rota)
@@ -1004,7 +1071,7 @@ async function extrasDoPasso(ordem: OrdemDaObra, p: PassoDaLeitura, corpo: Corpo
  */
 async function lugarDoPasso(ordem: OrdemDaObra, i: number): Promise<{ trilha: ParteDaTrilha[]; titulos: string[] }> {
   const p = ordem.passos[i]!
-  const grupos = p.grupo ? (await caminhoDoGrupo(ordem.esquema, p.grupo)).grupos : []
+  const grupos = p.grupo ? (await caminhoNoLivro(ordem, p.grupo)).grupos : []
   const caminhoDaSecao = ordem.capitulos && p.tipo === 'texto' ? (p.caminho ?? []) : null
   const { trilha, tituloDe } = await trilhaNaObra(ordem, p, grupos, caminhoDaSecao, [])
   const titulos = trilha.map((t) => t.rotulo)
@@ -1208,7 +1275,7 @@ async function corpoDaEntrada(ordem: OrdemDaObra, p: Extract<PassoDaLeitura, { t
  * obras de leitura.
  */
 export async function passoDoGrupo(grupoId: string): Promise<string | null> {
-  for (const pub of await publicacoesDeLeitura()) {
+  for (const pub of await obrasDosIds([grupoId])) {
     const ordem = await ordemGuardada(pub.sigla)
     const g = ordem?.grupos.get(grupoId)
     if (!ordem || !g) continue
@@ -1224,7 +1291,7 @@ export async function passoDoGrupo(grupoId: string): Promise<string | null> {
 
 /** A rota do passo da entrada do item (`TESTE-0003` → `/ler/TESTE/entrada/3`); null fora das obras de leitura. */
 export async function passoDoItem(itemId: string): Promise<string | null> {
-  for (const pub of await publicacoesDeLeitura()) {
+  for (const pub of await obrasDosIds([itemId])) {
     const ordem = await ordemGuardada(pub.sigla)
     const i = ordem?.porItem.get(itemId)
     if (ordem && i !== undefined) return rotaDaPeca(ordem, itemId, i)
@@ -1426,7 +1493,7 @@ const NOTA_DO_CAPITULO = /-nota-(\d+)$/
 export async function trechosNaLeitura(trechos: readonly string[]): Promise<Map<string, TrechoNaLeitura>> {
   const saida = new Map<string, TrechoNaLeitura>()
   if (trechos.length === 0) return saida
-  for (const pub of await publicacoesDeLeitura()) {
+  for (const pub of await obrasDosIds(trechos)) {
     const ordem = await ordemGuardada(pub.sigla)
     if (!ordem) continue
     const lugares = new Map<number, Promise<{ trilha: ParteDaTrilha[]; titulos: string[] }>>()

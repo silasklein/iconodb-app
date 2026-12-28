@@ -337,16 +337,55 @@ describe('hipóteses iguais de fontes diferentes numa linha só (O-1, 04/12/2026
     expect(irmasDaHipotese({ hipotesesPorNivel: { pre_iconographic: [], iconographic: [a, b], iconological: [] } }, 'HY-2').map((h) => h.id)).toEqual(['HY-1'])
   })
 
-  it('do mesmo livro, em trechos diferentes: uma linha só (28/12/2026); outra certeza ou outro elemento: outra linha', () => {
-    const grupos = agruparHipoteses([
-      livro('HY-1', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO' }),
+  const noElemento = (id: string, rotulo: string) => ({ alvo: { tipo: 'element' as const, id, numero: null, itemId: 'IT-1', rotulo } })
+  it('de trechos diferentes, com outra certeza, ou num elemento em um livro e na peça inteira no outro: uma linha só (28/12/2026)', () => {
+    const hs = [
+      livro('HY-1', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO', modalidade: 'possible' }),
       livro('HY-2', 'iconographic', 'deusa de teste', { publicacao: 'IPIAO' }),
       livro('HY-3', 'iconographic', 'deusa de teste', { publicacao: 'GGG', modalidade: 'possible' }),
-      livro('HY-4', 'iconographic', 'deusa de teste', { publicacao: 'CSSL', alvo: { tipo: 'element', id: 'E', numero: null, itemId: 'IT-1', rotulo: 'ramo' } }),
-      livro('HY-5', 'iconographic', 'deusa de teste', { publicacao: 'GGG' }),
+      livro('HY-4', 'iconographic', 'deusa de teste', { publicacao: 'CSSL', ...noElemento('E', 'ramo') }),
+      livro('HY-5', 'iconographic', 'outra de teste', { publicacao: 'GGG' }),
+      livro('HY-6', 'iconographic', 'deusa de teste', { publicacao: 'GGG', modalidade: 'questioned' }),
+    ]
+    const grupos = agruparHipoteses(hs)
+    expect(grupos.map((g) => g.todas.map((h) => h.id))).toEqual([['HY-1', 'HY-2', 'HY-3', 'HY-4'], ['HY-5'], ['HY-6']])
+    expect(grupos[0]!.fontes).toEqual(['IPIAO', 'GGG', 'CSSL'])
+    // a mais certa é a que a linha abre
+    expect(grupos[0]!.principal.id).toBe('HY-2')
+    desenhar({ iconographic: hs })
+    const linha = bloco('Iconográfico').querySelector('[data-hipotese-linha="HY-2"]')!
+    // o elemento que um dos livros diz; e o sinal da dúvida junto da marca do livro que duvida, e só ali
+    expect(linha.querySelector('.item-hipotese-linha-sobre')).toHaveTextContent('ramo')
+    expect(linha.querySelector('.item-hipotese-linha-certeza')).toHaveTextContent('IPIAO · GGG possível · CSSL')
+    expect(linha.querySelectorAll('[data-certeza]')).toHaveLength(1)
+  })
+
+  it('o mesmo termo em dois elementos da peça: cada um na sua linha, e a da peça inteira na dela', () => {
+    const grupos = agruparHipoteses([
+      livro('HY-1', 'iconographic', 'deusa de teste', noElemento('A', 'à esquerda')),
+      livro('HY-2', 'iconographic', 'deusa de teste', noElemento('B', 'à direita')),
+      livro('HY-3', 'iconographic', 'deusa de teste'),
     ])
-    expect(grupos.map((g) => g.todas.map((h) => h.id))).toEqual([['HY-1', 'HY-2', 'HY-5'], ['HY-3'], ['HY-4']])
-    expect(grupos[0]!.fontes).toEqual(['IPIAO', 'GGG'])
+    expect(grupos.map((g) => g.todas.map((h) => h.id))).toEqual([['HY-1'], ['HY-2'], ['HY-3']])
+  })
+
+  it('no nível iconológico, o nome próprio vem com o que se diz dele: três frases, três linhas diferentes', () => {
+    const deus = { glId: 'GL-000009', pt: 'Deus de Teste', de: 'Testgott', figura: true as const }
+    const de = (id: string, nivel: Hipotese['nivel'], outros: Hipotese['termos'], mais: Partial<Hipotese> = {}) => livro(id, nivel, 'x', { termos: [deus, ...outros], ...mais })
+    const vida = { glId: 'GL-000010', pt: 'vida de teste', de: null }
+    const sol = { glId: 'GL-000011', pt: 'sol de teste', de: null }
+    desenhar({ iconographic: [de('HY-1', 'iconographic', [vida])], iconological: [de('HY-2', 'iconological', [vida]), de('HY-3', 'iconological', [sol], { modalidade: 'probable' }), de('HY-4', 'iconological', [vida], { modalidade: 'possible' })] })
+    const nomes = (n: string) => [...bloco(n).querySelectorAll('.item-hipotese-linha-nome')].map((x) => x.textContent)
+    expect(nomes('Iconográfico')).toEqual(['Deus de Teste'])
+    expect(nomes('Iconológico')).toEqual(['Deus de Teste: vida de teste', 'Deus de Teste: sol de teste'])
+  })
+
+  it('no nível iconológico, a figura seguida de outra figura leva o que se diz dela, e não a outra figura', () => {
+    const cetro = { glId: 'GL-000012', pt: 'cetro de teste', de: null, figura: true as const }
+    const flor = { glId: 'GL-000013', pt: 'flor de teste', de: null, figura: true as const }
+    const poder = { glId: 'GL-000014', pt: 'poder de teste', de: null }
+    desenhar({ iconological: [livro('HY-1', 'iconological', 'x', { termos: [cetro, flor, poder] }), livro('HY-2', 'iconological', 'x', { termos: [cetro, flor] }), livro('HY-3', 'iconological', 'x', { termos: [poder, cetro] })] })
+    expect([...bloco('Iconológico').querySelectorAll('.item-hipotese-linha-nome')].map((x) => x.textContent)).toEqual(['cetro de teste: poder de teste', 'cetro de teste: flor de teste', 'poder de teste'])
   })
 
   it('o que o livro diz da peça e do tipo dela, com o mesmo termo: uma linha, a da peça, com o número de trechos', () => {

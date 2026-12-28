@@ -3,7 +3,7 @@ import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { executar } from '../cliente'
 import { LINGUA_PADRAO, linguaDaObra, normalizarLingua } from '../linguas'
 import { type Hipotese, type HipotesesPorNivel, NIVEIS, type Termo } from '../tipos'
-import { EM_IDS, esquemasComTipo, ids, json, type L, linhasPorPublicacao, n, type Params, s, SQL_PECAS_DO_TIPO, temNivelAutomatico, temTabelaDaCssl, termos } from './base'
+import { EM_IDS, esquemasComTipo, ids, json, type L, linhasPorPublicacao, n, type Params, s, SQL_PECAS_DO_TIPO, temFacetas, temNivelAutomatico, temTabelaDaCssl, termos } from './base'
 
 
 // ---------------------------------------------------------------------------
@@ -26,7 +26,10 @@ export const ALVO_ITEM = `CASE WHEN h.target_type = 'element' AND e.target_type 
 export const ITEM_DA_HIPOTESE_DA_CSSL = `(SELECT l.item_id FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l WHERE l.uuid = h.uuid ORDER BY l.rowid LIMIT 1)`
 const NUMERO_DA_HIPOTESE_DA_CSSL = `(SELECT l.objeto FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l WHERE l.uuid = h.uuid AND l.objeto IS NOT NULL ORDER BY l.rowid LIMIT 1)`
 
-const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = false, comTipo = false) => `
+/** O termo que só diz o que está na imagem (um ser, um objeto, uma postura, uma cena, o nome de um deus), e não o que ela revela: ver `complementoDaHipotese`. */
+const FIGURA = (comFacetas: boolean) => !comFacetas ? `g.kind = 'name'` : `(g.kind = 'name' OR substr(g.facet, 1, instr(g.facet || '.', '.') - 1) IN ('seres', 'posturas', 'cenas', 'objetos', 'natureza', 'escrita'))`
+
+const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, facetas: boolean, daCssl = false, comTipo = false) => `
   SELECT h.id, h.target_type, h.target_id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality, h.publication, h.locator, h.passage_id,
     h.quote, h.quote_start, h.quote_end, h.cited_from_item, h.verification, h.religiosity,
     e.label AS el_label, e.label_pt AS el_label_pt,
@@ -39,8 +42,8 @@ const SQL_HIPOTESE = (esq: string, onde: string, nivelAuto: boolean, daCssl = fa
     CASE WHEN a.metodo = 'frase' THEN substr(${daCssl
       ? `(SELECT t.texto FROM ${ESQUEMA_DA_CSSL}.cssl_texto_pt t WHERE t.uuid = h.uuid AND t.campo = 'iconografia')`
       : `(SELECT r.texto FROM ${esq}.unit_pt_render r WHERE r.unit_id = a.unit_id)`}, a.pt_start + 1, a.pt_end - a.pt_start) END AS citacao_pt,
-    (SELECT json_group_array(json_array(x.glossary_id, x.pt, x.de)) FROM (
-       SELECT ht.glossary_id, coalesce(g.pt_text, g.pt) AS pt, g.de
+    (SELECT json_group_array(json_array(x.glossary_id, x.pt, x.de, x.figura)) FROM (
+       SELECT ht.glossary_id, coalesce(g.pt_text, g.pt) AS pt, g.de, ${FIGURA(facetas)} AS figura
        FROM ${esq}.hypothesis_term ht LEFT JOIN main.glossary_entry g ON g.id = ht.glossary_id
        WHERE ht.hypothesis_id = h.id ORDER BY ht.ordinal, ht.glossary_id) x) AS termos_json,
     (SELECT json_group_array(json_array(y.author, y.role)) FROM (
@@ -85,7 +88,7 @@ function hipoteseDe(l: L): Hipotese {
       itemId: s(l.alvo_item),
       rotulo: l.target_type === 'element' ? (s(l.el_label_pt) ?? s(l.el_label)) : null,
     },
-    termos: json<[string, string | null, string | null][]>(l.termos_json, []).map(([glId, pt, de]) => ({ glId, pt, de })),
+    termos: json<[string, string | null, string | null, number | null][]>(l.termos_json, []).map(([glId, pt, de, figura]) => ({ glId, pt, de, ...(figura ? { figura: true as const } : {}) })),
     autores: json<[string, string][]>(l.autores_json, []).map(([nome, papel]) => ({ nome, papel: papel as Hipotese['autores'][number]['papel'] })),
     verificacao: s(l.verification) as Hipotese['verificacao'],
     religiosidade: s(l.religiosity) as Hipotese['religiosidade'],
@@ -115,15 +118,15 @@ export function temHipotesesDaCssl(): Promise<boolean> {
 export async function hipotesesDaCsslOnde(onde: string | ((esq: string) => string), parametros: Params): Promise<Hipotese[]> {
   if (!(await temHipotesesDaCssl())) return []
   const condicao = typeof onde === 'string' ? onde : onde(ESQUEMA_DA_CSSL)
-  return (await executar<L>(SQL_HIPOTESE(ESQUEMA_DA_CSSL, condicao, false, true), parametros)).map(hipoteseDe)
+  return (await executar<L>(SQL_HIPOTESE(ESQUEMA_DA_CSSL, condicao, false, await temFacetas(), true), parametros)).map(hipoteseDe)
 }
 
 /** As hipóteses dos livros que satisfazem `onde`; com `cssl`, também as da CSSL (a mesma condição no esquema dela). */
 export async function hipotesesOnde(onde: string | ((esq: string) => string), parametros: Params, opcoes: { cssl?: boolean } = {}): Promise<Hipotese[]> {
   const condicao = typeof onde === 'string' ? () => onde : onde
-  const [auto, comTipo] = await Promise.all([temNivelAutomatico(), esquemasComTipo()])
+  const [auto, facetas, comTipo] = await Promise.all([temNivelAutomatico(), temFacetas(), esquemasComTipo()])
   const [dosLivros, daCssl] = await Promise.all([
-    linhasPorPublicacao((esq) => SQL_HIPOTESE(esq, condicao(esq), auto, false, comTipo.has(esq)), parametros),
+    linhasPorPublicacao((esq) => SQL_HIPOTESE(esq, condicao(esq), auto, facetas, false, comTipo.has(esq)), parametros),
     opcoes.cssl ? hipotesesDaCsslOnde(onde, parametros) : Promise.resolve([]),
   ])
   return ordenarHipoteses([...dosLivros.map(hipoteseDe), ...daCssl])
@@ -178,7 +181,7 @@ export async function textoDaHipotese(h: Pick<Hipotese, 'id' | 'passagemId' | 'p
  * (segunda passada da Nunn, n8; `detalheDaSecao`).
  */
 export async function hipotesesDosTrechos(esq: string, idsDosTrechos: readonly string[]): Promise<Hipotese[]> {
-  const linhas = await executar<L>(SQL_HIPOTESE(esq, `h.passage_id IN ${EM_IDS}`, await temNivelAutomatico()), { $ids: ids(idsDosTrechos) })
+  const linhas = await executar<L>(SQL_HIPOTESE(esq, `h.passage_id IN ${EM_IDS}`, await temNivelAutomatico(), await temFacetas()), { $ids: ids(idsDosTrechos) })
   const ordem = new Map(idsDosTrechos.map((id, i) => [id, i]))
   return linhas
     .map(hipoteseDe)

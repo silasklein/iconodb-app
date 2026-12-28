@@ -6,7 +6,7 @@ import { rotaDaOrigem } from '../banco/leitura'
 import { LinkComOrigem } from '../app/OrigemDosLinks'
 import type { Hipotese, Modalidade, Nivel } from '../banco/tipos'
 import { nomeDaLingua } from '../banco/linguas'
-import { marcaDoLivro } from '../leitura/rotulos'
+import { useMarcaDoLivro } from './MarcasDosLivros'
 import { caminhoDaBusca } from '../busca/url'
 import { useFormasEmUso, useNomeVivo } from '../glossario/doUsuario'
 import { ConteudoSkc, nomeDaHipoteseSkc, useHipoteseSkc, type TextosDasLeituras } from '../hipoteses/ConteudoSkc'
@@ -47,7 +47,7 @@ export interface OrdemNoTexto {
   seguinte: string | null
 }
 
-type IrmaDaHipotese = Pick<Hipotese, 'id' | 'publicacao'> & Partial<Pick<Hipotese, 'citacao' | 'citacaoPt' | 'linguaDaCitacao' | 'locator' | 'doTipo' | 'alvo' | 'termos'>>
+type IrmaDaHipotese = Pick<Hipotese, 'id' | 'publicacao'> & Partial<Pick<Hipotese, 'citacao' | 'citacaoPt' | 'linguaDaCitacao' | 'locator' | 'doTipo' | 'alvo' | 'termos' | 'modalidade'>>
 
 interface Props {
   id: string
@@ -242,12 +242,13 @@ function OQueAFonteDiz({ h }: { h: Hipotese }) {
  * a citação, o lugar e, quando não é da própria peça, o alvo; um toque abre a hipótese dele no painel.
  */
 function OutrosTrechos({ h, irmas, aoIr }: { h: Hipotese; irmas: readonly IrmaDaHipotese[]; aoIr?: (id: string) => void }) {
+  const marcaDoLivro = useMarcaDoLivro()
   return (
     <section className="painel-hipotese-irmas" aria-label="Outros trechos">
       <h3>Outros trechos</h3>
       <ul>
         {irmas.map((x) => {
-          const lugar = [x.locator ? formatarLocalizador(x.locator) : x.publicacao && marcaDoLivro(x.publicacao), !!x.doTipo !== !!h.doTipo && (x.doTipo ? 'sobre o tipo' : 'sobre a peça')].filter(Boolean).join(' · ')
+          const lugar = [x.locator ? formatarLocalizador(x.locator) : x.publicacao && marcaDoLivro(x.publicacao), !!x.doTipo !== !!h.doTipo && (x.doTipo ? 'sobre o tipo' : 'sobre a peça'), x.modalidade && x.modalidade !== h.modalidade && ROTULO_DA_MODALIDADE[x.modalidade]].filter(Boolean).join(' · ')
           return (
             <li key={x.id}>
               <button type="button" onClick={() => aoIr?.(x.id)}>

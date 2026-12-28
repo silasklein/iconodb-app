@@ -21,6 +21,8 @@ export interface FoldTabela {
   removerMarcas: boolean
   casefold: boolean
   extra: ReadonlyMap<string, string>
+  /** Os caracteres de `extra`, como expressão (null sem nenhum). */
+  readonly doExtra: RegExp | null
   espacos: { substituto: string; aparar: boolean }
   /** Os apóstrofos de grafia, que ganham a forma colada no texto indexado. */
   apostrofos: readonly string[]
@@ -71,6 +73,7 @@ export function lerTabelaDeFold(dados: unknown): FoldTabela {
     removerMarcas: d.remover_marcas === true,
     casefold: d.casefold === true,
     extra,
+    doExtra: [...extra.keys()].some((c) => [...c].length === 1) ? new RegExp(`[${[...extra.keys()].filter((c) => [...c].length === 1).map((c) => `\\u{${c.codePointAt(0)!.toString(16)}}`).join('')}]`, 'gu') : null,
     espacos: { substituto: e.substituto, aparar: e.aparar_pontas === true },
     apostrofos,
     marcas,
@@ -98,8 +101,12 @@ function casefoldDoCaractere(c: string): string {
   return c.toUpperCase().toLowerCase()
 }
 
-/** `str.casefold` do Python, caractere por caractere. */
+/** Onde o texto inteiro de uma vez difere de caractere por caractere: os casos de `casefoldDoCaractere` e o sigma, que no fim da palavra muda de forma. */
+const SO_POR_CARACTERE = /[\u0131\u1e9e\u03a3\u03c2\u03c3\u03f2\u03f9\u13a0-\u13fd\uab70-\uabbf]/
+
+/** `str.casefold` do Python, caractere por caractere; o texto sem os casos especiais, de uma vez (28/12/2026: a busca dobra milhares de trechos). */
 export function casefold(texto: string): string {
+  if (!SO_POR_CARACTERE.test(texto)) return texto.toUpperCase().toLowerCase()
   let saida = ''
   for (const c of texto) saida += casefoldDoCaractere(c)
   return saida
@@ -113,11 +120,8 @@ function aplicar(passo: Passo, texto: string, t: FoldTabela): string {
       return t.removerMarcas && t.marcas ? texto.replace(t.marcas, '') : texto
     case 'casefold':
       return t.casefold ? casefold(texto) : texto
-    case 'extra': {
-      let saida = ''
-      for (const c of texto) saida += t.extra.get(c) ?? c
-      return saida
-    }
+    case 'extra':
+      return t.doExtra ? texto.replace(t.doExtra, (c) => t.extra.get(c) ?? c) : texto
     case 'espacos': {
       const unidos = texto.replace(t.sequenciaDeEspacos, t.espacos.substituto)
       return t.espacos.aparar ? unidos.replace(/^ +| +$/g, '') : unidos

@@ -7,7 +7,7 @@ import { Link } from 'react-router'
 import type { InscricaoDoLivro } from '../banco/consultas/inscricoes'
 import { rotaDoTrecho } from '../banco/rotasDaLeitura'
 import { MarcaDaFonte } from '../cssl/NaPagina'
-import { marcaDoLivro } from '../leitura/rotulos'
+import { useMarcaDoLivro } from './MarcasDosLivros'
 import '../cssl/NomesNaFicha.css'
 
 /** «aramaico e grego»; deduzida do texto que o livro dá, sem que ele a diga: «egípcio (pelo texto)». */
@@ -45,6 +45,7 @@ export function juntarInscricoes(inscricoes: readonly InscricaoDoLivro[]): Inscr
 }
 
 function Marcas({ livros }: { livros: readonly string[] }) {
+  const marcaDoLivro = useMarcaDoLivro()
   return livros.map((l) => (
     <span key={l}>
       {' '}

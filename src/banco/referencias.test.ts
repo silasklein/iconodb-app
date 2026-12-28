@@ -89,6 +89,9 @@ describe('lerReferenciaDigitada', () => {
     ['ÄAPI II, nº 60', 'HERRMANN', '2002'],
     ['aapi iv 60', 'HERRMANN', '2016'],
     ['RRY 60', 'FREVEL', null],
+    ['WD 60', 'LEITH', null],
+    ['AOBP, fig. 60', 'KEEL', null],
+    ['AHP 60', 'ERLICH', null],
   ])('%s', (digitado, sigla, volume) => {
     expect(lerReferenciaDigitada(digitado)).toEqual({ sigla, volume, numero: 60, sufixo: '', abb: false })
   })

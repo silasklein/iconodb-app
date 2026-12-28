@@ -142,6 +142,35 @@ export interface ValorDoLivro {
   testId?: string
   /** O texto com os verbetes, para a mesclagem por frase poder tirar uma frase dele (sem isto, ele fica inteiro). */
   fonte?: { texto: string; termos: readonly Termo[]; lang: string }
+  /** Os outros livros com o mesmo dado (`juntarIguais`): só a marca deles aparece. */
+  tambem?: readonly ValorDoLivro[]
+}
+
+/** O mesmo dado em mais de um livro (a peça que ÄAPI II publica de novo, 28/12/2026): uma vez, no lugar do primeiro, com as marcas de todos. */
+function juntarIguais(vs: readonly ValorDoLivro[]): ValorDoLivro[] {
+  const out: ValorDoLivro[] = []
+  for (const v of vs) {
+    const i = out.findIndex((x) => mesmoTexto(x.texto, v.texto))
+    if (i < 0) out.push(v)
+    else out[i] = { ...out[i]!, tambem: [...(out[i]!.tambem ?? []), v] }
+  }
+  return out
+}
+
+/** A marca do livro de um valor e, quando outros livros dizem o mesmo, as deles. */
+function MarcasDoLivro({ v }: { v: ValorDoLivro }) {
+  return (
+    <>
+      {[v, ...(v.tambem ?? [])]
+        .filter((x, i, xs) => xs.findIndex((y) => y.marca === x.marca && y.dica === x.dica) === i)
+        .map((x, i) => (
+          <Fragment key={x.chave}>
+            {i > 0 && ' '}
+            <MarcaDaFonte texto={x.marca} dica={x.dica} testId={x.testId} />
+          </Fragment>
+        ))}
+    </>
+  )
 }
 
 /**
@@ -154,7 +183,7 @@ export interface ValorDoLivro {
  * - senão, os dois. Registros da CSSL com o mesmo valor: um valor, com as marcas de todos.
  */
 export function ValorComFontes({
-  doLivro,
+  doLivro: valores,
   registros,
   campo,
   idioma,
@@ -164,6 +193,7 @@ export function ValorComFontes({
   campo: CampoDaFicha | null
   idioma: Idioma
 }) {
+  const doLivro = juntarIguais(valores)
   const comValor = campo ? registros.filter((r) => r[campo]) : []
   const texto = (r: RegistroCssl) => textoMostrado(r, campo!, idioma) ?? ''
   const cabe = campo === 'datacao' ? dataCabeEm : cabeEm
@@ -246,7 +276,7 @@ export function ValorComFontes({
               ) : (
                 v.conteudo
               )}{' '}
-              <MarcaDaFonte texto={v.marca} dica={v.dica} testId={v.testId} />
+              <MarcasDoLivro v={v} />
               {p.daCssl.length > 0 && (
                 <>
                   {' '}
@@ -268,7 +298,7 @@ export function ValorComFontes({
       }
       return (
         <span key={v.chave} className="ficha-valor ficha-valor-do-livro">
-          {v.conteudo} <MarcaDaFonte texto={v.marca} dica={v.dica} testId={v.testId} />
+          {v.conteudo} <MarcasDoLivro v={v} />
           {iguais.has(v.chave) && (
             <>
               {' '}

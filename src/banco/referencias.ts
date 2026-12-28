@@ -107,7 +107,7 @@ export interface ReferenciaDigitada {
  * Sigla, volume em algarismos romanos (opcional), separador (espaços, ",", "." ou ":"), "Nr." ou "Abb." (opcionais) e o
  * número, com uma letra opcional. Nada mais na consulta. ASCII só, fora o «Ä» de «ÄAPI».
  */
-const RE_REFERENCIA = /^\s*([a-zä]+)(?:\s+([ivxlc]+))?\b[\s,.:]*(?:(nr|abb|n[ºo°])\.?\s*)?(\d{1,9})([a-z]?)\s*$/i
+const RE_REFERENCIA = /^\s*([a-zä]+)(?:\s+([ivxlc]+))?\b[\s,.:]*(?:(nr|abb|figs?|n[ºo°])\.?\s*)?(\d{1,9})([a-z]?)\s*$/i
 
 /**
  * "IPIAO I: 60" → {sigla: 'IPIAO', volume: 'I', numero: 60, sufixo: '', abb: false}; null se o digitado não tem essa

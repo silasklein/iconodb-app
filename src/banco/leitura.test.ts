@@ -12,7 +12,7 @@ import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { RAIZ_DO_PACOTE_10, RAIZ_DO_PACOTE_6, RAIZ_DO_PACOTE_8, RAIZ_DO_PACOTE_9 } from '../../tests/suporte/fonteDeTeste'
 import { abrirBanco, executar, usarMotor } from './cliente'
 import { item } from './consultas'
-import { mapasDaLeitura, obrasDeLeitura, ordemDaLeitura, passoDaLeitura, passoDoGrupo, passoDoItem, rotaDaEntrada, rotaDoTrecho } from './leitura'
+import { comecoDoVolume, mapasDaLeitura, obrasDeLeitura, ordemDaLeitura, passoDaLeitura, passoDoGrupo, passoDoItem, rotaDaEntrada, rotaDoTrecho } from './leitura'
 
 // Os mapas do livro com três legendas inventadas (Tarefa 1 do plano «Os mapas da introdução pelo mapa do app»): a da p. 9, sozinha
 // na tabela enquanto é a única legenda da parte (então todas as entradas; e a leitura dos códigos roda, também no pacote 6, sem
@@ -57,6 +57,13 @@ describe('a leitura no pacote sintético', () => {
       { sigla: 'TESTE', volumes: [{ volume: 'I', rotulo: 'TESTE I', primeiro: rotaDoTrecho('TESTE', 'PA-TESTE-I.S.3-txt-1') }] },
       { sigla: 'TESTEN', volumes: [{ volume: '', rotulo: 'TESTEN', primeiro: rotaDoTrecho('TESTEN', 'PA-TESTEN-K2-txt-1') }] },
     ])
+  })
+
+  it('comecoDoVolume: a rota do 1º passo de um volume, sem calcular a ordem dos outros livros; null fora da leitura', async () => {
+    expect(await comecoDoVolume('TESTE', 'I')).toBe(rotaDoTrecho('TESTE', 'PA-TESTE-I.S.3-txt-1'))
+    expect(await comecoDoVolume('TESTEN', '')).toBe(rotaDoTrecho('TESTEN', 'PA-TESTEN-K2-txt-1'))
+    expect(await comecoDoVolume('TESTE', 'IX')).toBeNull()
+    expect(await comecoDoVolume('TESTEG', '')).toBeNull()
   })
 
   it('ordemDaLeitura: as 12 chaves da Tarefa 2, calculadas uma vez; null fora de uma obra de leitura', async () => {

@@ -10,7 +10,8 @@ import { SinalDeCerteza } from '../ui/SinalDeCerteza'
 import { useFormasEmUso, useNomeVivo } from '../glossario/doUsuario'
 import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
-import { marcaDoLivro, ROTULO_DO_CAMPO } from '../leitura/rotulos'
+import { ROTULO_DO_CAMPO } from '../leitura/rotulos'
+import { useMarcaDoLivro } from './MarcasDosLivros'
 import type { PorNivel } from '../hipoteses/doUsuario'
 import { nomeDaHipoteseSkc, type HipoteseSkc } from '../hipoteses/modelo'
 import { Pedaco, TextoEmItalico } from '../texto/Italico'
@@ -18,7 +19,7 @@ import type { Idioma } from './Leitura'
 import { useComCitacoes, useComTodasAsCitacoes } from './CitacoesNoTexto'
 import { LinkDoIntervalo } from './LinkDoIntervalo'
 import { ajustarDica } from './posicaoDaDica'
-import { LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora, trechoDaHipotese } from './rotulos'
+import { complementoDaHipotese, LEGENDA_CURTA, LINHA_DO_NIVEL, nomeDaHipotese, ROTULO_DA_MODALIDADE, ROTULO_DO_NIVEL, sobreDaHipotese, temAncora, trechoDaHipotese } from './rotulos'
 import { chaveDoTermo, chavesDosTermos, montarTrechos, type LinkNoTexto, type Peca, type PecaDeAncora } from './trechos'
 import { LINGUA_PADRAO } from '../banco/linguas'
 import './Secoes.css'
@@ -57,34 +58,68 @@ export function Secao({ id, titulo, contagem, aberta, aoAlternar, children }: Pr
 const SEM_SKC: PorNivel = { pre_iconographic: [], iconographic: [], iconological: [], semNivel: [] }
 
 /**
- * As hipóteses iguais numa linha só (auditoria de UI de 04/12/2026, O-1; 28/12/2026: também quando o mesmo livro a diz em vários trechos, e quando a
- * diz da peça e do tipo dela). Iguais: o mesmo termo (o verbete; sem ele, o nome), o mesmo elemento e a mesma modalidade. A linha abre a que fala da
- * própria peça e, entre essas, a que tem trecho no texto em português (senão a primeira); o painel dela mostra os outros trechos.
+ * As hipóteses iguais numa linha só (auditoria de UI de 04/12/2026, O-1; 28/12/2026: também quando o mesmo livro a diz em vários trechos, quando a diz
+ * da peça e do tipo dela, e quando um livro a põe num elemento e o outro na peça inteira). Iguais: o mesmo termo (o verbete; sem ele, o nome) e o mesmo
+ * elemento. A certeza da linha é a da principal; a fonte que a diz com outra certeza leva o seu sinal ao lado da marca, e o painel, em cada trecho.
  */
 export interface GrupoDeHipoteses {
+  /** A que a linha abre: a da própria peça antes da do tipo; entre essas, a mais certa e, então, a que tem trecho no texto em português. */
   principal: Hipotese
   todas: Hipotese[]
   /** As fontes, sem repetir, na ordem em que aparecem («IPIAO», «GGG», «CSSL»). */
   fontes: string[]
 }
-const chaveDaHipotese = (h: Hipotese) =>
-  [h.termos[0]?.glId ?? nomeDaHipotese(h).toLocaleLowerCase('pt'), (h.alvo.rotulo ?? '').toLocaleLowerCase('pt'), h.modalidade].join('|')
-const pesoDaHipotese = (h: Hipotese) => (h.doTipo ? 0 : 2) + (temAncora(h) ? 1 : 0)
-export function agruparHipoteses(hs: readonly Hipotese[]): GrupoDeHipoteses[] {
-  const porChave = new Map<string, GrupoDeHipoteses>()
+const termoDaHipotese = (h: Hipotese) =>
+  [h.termos[0]?.glId ?? nomeDaHipotese(h).toLocaleLowerCase('pt'), complementoDaHipotese(h)?.glId ?? '', questionada(h) ? 'questionada' : ''].join('|')
+const elementoDaHipotese = (h: Hipotese) => (h.alvo.rotulo ?? '').toLocaleLowerCase('pt')
+const CERTEZA: Record<Hipotese['modalidade'], number> = { asserted: 3, probable: 2, possible: 1, questioned: 0 }
+const pesoDaHipotese = (h: Hipotese) => (h.doTipo ? 0 : 10) + CERTEZA[h.modalidade] * 2 + (temAncora(h) ? 1 : 0)
+const maisForte = (a: Hipotese, b: Hipotese) => (pesoDaHipotese(b) > pesoDaHipotese(a) ? b : a)
+const juntarNoGrupo = (g: GrupoDeHipoteses, hs: readonly Hipotese[]) => {
   for (const h of hs) {
-    const chave = chaveDaHipotese(h)
-    const g = porChave.get(chave)
-    if (!g) {
-      porChave.set(chave, { principal: h, todas: [h], fontes: h.publicacao ? [h.publicacao] : [] })
-      continue
-    }
     g.todas.push(h)
     if (h.publicacao && !g.fontes.includes(h.publicacao)) g.fontes.push(h.publicacao)
-    if (pesoDaHipotese(h) > pesoDaHipotese(g.principal)) g.principal = h
+    g.principal = maisForte(g.principal, h)
   }
-  return [...porChave.values()]
 }
+export function agruparHipoteses(hs: readonly Hipotese[]): GrupoDeHipoteses[] {
+  // termo → elemento → grupo; o Map guarda a ordem do texto
+  const porTermo = new Map<string, Map<string, GrupoDeHipoteses>>()
+  const ordem: GrupoDeHipoteses[] = []
+  for (const h of hs) {
+    const termo = termoDaHipotese(h)
+    const elemento = elementoDaHipotese(h)
+    let elementos = porTermo.get(termo)
+    if (!elementos) porTermo.set(termo, (elementos = new Map()))
+    const g = elementos.get(elemento)
+    if (g) juntarNoGrupo(g, [h])
+    else {
+      const novo: GrupoDeHipoteses = { principal: h, todas: [h], fontes: h.publicacao ? [h.publicacao] : [] }
+      elementos.set(elemento, novo)
+      ordem.push(novo)
+    }
+  }
+  // A da peça inteira é a mesma da do único elemento que a tem; com dois elementos («Hathor» à esquerda e à direita), cada uma fica na sua linha.
+  const saem = new Set<GrupoDeHipoteses>()
+  for (const elementos of porTermo.values()) {
+    const inteira = elementos.get('')
+    if (!inteira || elementos.size !== 2) continue
+    const doElemento = [...elementos.values()].find((g) => g !== inteira)!
+    const [fica, sai] = ordem.indexOf(inteira) < ordem.indexOf(doElemento) ? [inteira, doElemento] : [doElemento, inteira]
+    juntarNoGrupo(fica, sai.todas)
+    saem.add(sai)
+  }
+  return ordem.filter((g) => !saem.has(g))
+}
+/** A certeza com que a fonte `f` diz a hipótese da linha (a da mais forte dela). */
+const certezaDaFonte = (g: GrupoDeHipoteses, f: string): Hipotese['modalidade'] => g.todas.filter((h) => h.publicacao === f).reduce(maisForte).modalidade
+/** As fontes que dizem a hipótese com outra certeza que a da linha: o sinal vai para junto de cada marca. */
+const certezasDasFontes = (g: GrupoDeHipoteses): Record<string, Hipotese['modalidade']> | null => {
+  const c = Object.fromEntries(g.fontes.map((f) => [f, certezaDaFonte(g, f)]))
+  return new Set(Object.values(c)).size > 1 ? c : null
+}
+/** O alvo da linha: o elemento, quando algum livro o diz. */
+const alvoDoGrupo = (g: GrupoDeHipoteses): string => sobreDaHipotese(g.todas.find((h) => h.alvo.rotulo) ?? g.principal)
 /**
  * As hipóteses que o texto desta peça diz de outras («wie Nr. 3–5»), uma linha para cada termo e nível, com todas as peças dela (28/12/2026): antes o
  * mesmo termo vinha uma vez para cada peça.
@@ -92,7 +127,7 @@ export function agruparHipoteses(hs: readonly Hipotese[]): GrupoDeHipoteses[] {
 export function agruparOutras(hs: readonly Hipotese[]): GrupoDeHipoteses[] {
   const porChave = new Map<string, GrupoDeHipoteses>()
   for (const h of hs) {
-    const chave = [h.nivel, chaveDaHipotese(h)].join('|')
+    const chave = [h.nivel, termoDaHipotese(h), elementoDaHipotese(h), h.modalidade].join('|')
     const g = porChave.get(chave)
     if (g) g.todas.push(h)
     else porChave.set(chave, { principal: h, todas: [h], fontes: h.publicacao ? [h.publicacao] : [] })
@@ -256,7 +291,7 @@ export function HipotesesPorNivel({
           {linhas[n]
             .filter((g) => !questionada(g.principal))
             .map((g) => (
-              <LinhaDeHipotese key={g.principal.id} h={g.principal} trechos={trechosDoGrupo(g)} fontes={comMarcas ? g.fontes : []} aoAbrir={aoAbrir} />
+              <LinhaDeHipotese key={g.principal.id} h={g.principal} alvo={alvoDoGrupo(g)} trechos={trechosDoGrupo(g)} fontes={comMarcas ? g.fontes : []} certezas={comMarcas ? certezasDasFontes(g) : null} aoAbrir={aoAbrir} />
             ))}
           {skc[n]
             .filter((h) => !questionada(h))
@@ -344,6 +379,8 @@ function LinhaDeHipotese({
   aoAbrir,
   outros = null,
   fontes = [],
+  certezas = null,
+  alvo: alvoDaLinha = null,
   trechos = 1,
   semSinal = false,
 }: {
@@ -353,6 +390,10 @@ function LinhaDeHipotese({
   outros?: readonly Hipotese[] | null
   /** As marcas das fontes da linha (as hipóteses iguais juntas, O-1); vazio no objeto de uma fonte só. */
   fontes?: readonly string[]
+  /** A certeza de cada fonte, quando não é a mesma em todas: o sinal vai junto de cada marca, e não no fim. */
+  certezas?: Readonly<Record<string, Hipotese['modalidade']>> | null
+  /** O alvo da linha (o elemento que algum dos livros diz); sem ele, o da hipótese. */
+  alvo?: string | null
   /** Os trechos da linha, quando são mais que as fontes («3 trechos»). */
   trechos?: number
   /** No grupo «Questionadas pela fonte» o sinal está no título. */
@@ -360,8 +401,9 @@ function LinhaDeHipotese({
 }) {
   const { pathname, state } = useLocation()
   const formas = useFormasEmUso()
+  const marcaDoLivro = useMarcaDoLivro()
   const outro = outros !== null
-  const alvo = outros ? [pecasDaLinha(outros), h.alvo.rotulo].filter(Boolean).join(', ') : sobreDaHipotese(h)
+  const alvo = outros ? [pecasDaLinha(outros), h.alvo.rotulo].filter(Boolean).join(', ') : (alvoDaLinha ?? sobreDaHipotese(h))
   const sobre = trechos > 1 ? `${alvo} · ${trechos} trechos` : alvo
   return (
     <Link
@@ -390,11 +432,17 @@ function LinhaDeHipotese({
               <Fragment key={f}>
                 {i > 0 && <span aria-hidden="true"> · </span>}
                 <span className="marca-skc">{marcaDoLivro(f)}</span>
+                {certezas?.[f] && certezas[f] !== 'asserted' && (
+                  <>
+                    {' '}
+                    <SinalDeCerteza certeza={certezas[f]} tamanho={16} />
+                  </>
+                )}
               </Fragment>
             ))}{' '}
           </span>
         )}
-        {!semSinal && (h.modalidade === 'asserted' ? <span className="so-leitor">{ROTULO_DA_MODALIDADE.asserted}</span> : <SinalDeCerteza certeza={h.modalidade} />)}
+        {!semSinal && !certezas && (h.modalidade === 'asserted' ? <span className="so-leitor">{ROTULO_DA_MODALIDADE.asserted}</span> : <SinalDeCerteza certeza={h.modalidade} />)}
       </span>
     </Link>
   )

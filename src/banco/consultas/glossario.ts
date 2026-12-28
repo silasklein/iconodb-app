@@ -1,7 +1,7 @@
 /** Os verbetes e a hierarquia deles. (Uma parte de src/banco/consultas.ts, por onde as telas a importam.) */
 import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { maisCerta } from '../certeza'
-import { aoReabrir, executar, geracaoDoBanco, publicacoesAbertas } from '../cliente'
+import { executar, publicacoesAbertas } from '../cliente'
 import type {
   FacetaDoGlossario,
   Hipotese,
@@ -15,12 +15,14 @@ import type {
   VerbeteDaLista,
   VerbeteResumo,
 } from '../tipos'
-import { EM_IDS, esquemasComTipo, json, type L, linhasPorPublicacao, n, porPublicacao, s, SQL_PECAS_DO_TIPO, temElementosNosFragmentos, temPalavrasNasInscricoes, temTitulosComoVerbetes } from './base'
+import { EM_IDS, esquemasComTipo, json, type L, linhasPorPublicacao, n, porPublicacao, s, SQL_PECAS_DO_TIPO, temElementosNosFragmentos, temFacetas, temPalavrasNasInscricoes, temTitulosComoVerbetes } from './base'
 import { ALVO_ITEM, hipotesesOnde, pecasDosTipos, temHipotesesDaCssl } from './hipoteses'
 import { nomePessoalDe, temNomesNoPacote } from './nomes'
 import { tabelaDosObjetos } from './regioes'
 import { numerosDosItens, resumosDosItens } from './resumos'
 
+
+export { temFacetas }
 
 // ---------------------------------------------------------------------------
 // Glossário, bibliografia, sítios e regiões
@@ -430,27 +432,6 @@ export async function termosMaisEspecificos(glId: string, pais?: ReadonlyMap<str
       return { id, rotulo: rotulo.get(id) ?? id, objetos: todos.size, abaixo: arvore.length - 1 }
     })
     .sort((a, b) => b.objetos - a.objetos || a.rotulo.localeCompare(b.rotulo, 'pt'))
-}
-
-let facetasGuardadas: { motor: number; pedido: Promise<boolean> } | null = null
-aoReabrir(() => {
-  facetasGuardadas = null
-})
-
-/** O pacote tem as facetas do glossário (`glossary_facet` e as colunas `facet`, `facet_source`, `broader_type`; 18/12/2026)? */
-export function temFacetas(): Promise<boolean> {
-  const motor = geracaoDoBanco()
-  if (facetasGuardadas?.motor !== motor) {
-    const pedido = executar<L>(
-      `SELECT (SELECT count(*) FROM main.sqlite_master WHERE type = 'table' AND name = 'glossary_facet')
-            + (SELECT count(*) FROM pragma_table_info('glossary_entry', 'main') WHERE name IN ('facet', 'facet_source', 'broader_type')) AS n`,
-    ).then(([l]) => n(l?.n) === 4)
-    facetasGuardadas = { motor, pedido }
-    pedido.catch(() => {
-      if (facetasGuardadas?.pedido === pedido) facetasGuardadas = null
-    })
-  }
-  return facetasGuardadas.pedido
 }
 
 /** As facetas e subfacetas do glossário, na ordem do pacote; nenhuma num pacote sem facetas. */

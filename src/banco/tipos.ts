@@ -225,6 +225,8 @@ export interface TermoDaHipotese {
   /** Forma em uso (pt_text quando há, senão pt). */
   pt: string | null
   de: string | null
+  /** O verbete é uma figura: um nome de deus, um ser, um objeto, uma postura, uma cena (`glossary_entry.kind` e `facet`: «Bes», «leão», «roseta»). */
+  figura?: true
 }
 
 export interface Autor {

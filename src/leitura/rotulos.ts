@@ -37,7 +37,8 @@ export const ROTULO_DO_CAMPO: Record<number, string> = {
  * 17/12/2026), não a sigla `MAQII`; os outros livros são a sigla (no pacote sintético, o `TESTEN` faz as
  * vezes da Nunn e fica `TESTEN`). Os livros só de Othmar Keel são «Keel» (pedido do usuário, 24/12/2026), cada um um volume, pelo ano.
  * Os amuletos de Herrmann são «ÄAPI» (Ägyptische Amulette aus Palästina/Israel), Meshorer e Qedar «SC» (Samarian Coinage) e o volume de
- * Frevel, Pyschny e Cornelius «RRY» (A “Religious Revolution” in Yehûd?): pedidos dele de 27/12/2026. A bibliografia mantém a citação completa.
+ * Frevel, Pyschny e Cornelius «RRY» (A “Religious Revolution” in Yehûd?): pedidos dele de 27/12/2026. Erlich é «AHP» (The Art of Hellenistic
+ * Palestine) e o Keel de 1972, «AOBP» (28/12/2026). A bibliografia mantém a citação completa.
  */
 const NOME_DO_LIVRO: Record<string, string> = {
   NUNN: 'Nunn',
@@ -48,7 +49,7 @@ const NOME_DO_LIVRO: Record<string, string> = {
   LEITH: 'Leith',
   WYSSMANN: 'Wyssmann',
   FREVEL: 'RRY',
-  ERLICH: 'Erlich',
+  ERLICH: 'AHP',
   MESHORER: 'SC',
   HERRMANN: 'ÄAPI',
 }
@@ -92,32 +93,53 @@ export const livroDaPublicacao = (sigla: string): string => VOLUME_DE[sigla]?.li
  * O volume que é um ano nos dados e outra coisa na tela (27/12/2026): os amuletos de Herrmann, pelo número do volume («ÄAPI I», e não «ÄAPI
  * 1994»; o artigo de 2007 não é um volume e fica pelo ano); os livros de uma obra só, sem nada («SC», «RRY»).
  */
-const VOLUME_NA_TELA: Record<string, Record<string, string>> = { HERRMANN: { 1994: 'I', 2002: 'II', 2006: 'III', 2016: 'IV' }, MESHORER: { 1999: '' }, FREVEL: { 2014: '' } }
+const VOLUME_NA_TELA: Record<string, Record<string, string>> = { HERRMANN: { 1994: 'I', 2002: 'II', 2006: 'III', 2016: 'IV' }, MESHORER: { 1999: '' }, FREVEL: { 2014: '' }, ERLICH: { 2009: '' } }
 const volumeNaTela = (sigla: string, volume: string): string => VOLUME_NA_TELA[sigla]?.[volume] ?? volume
+/**
+ * As obras de um autor que têm abreviatura própria (28/12/2026): *Die Welt der altorientalischen Bildsymbolik*, de Keel, é «AOBP» (nas Coleções fica
+ * no cartão «Keel», ao lado das outras dele, pelo ano).
+ */
+const SIGLA_DA_OBRA: Record<string, Record<string, string>> = { KEEL: { 1972: 'AOBP' } }
+const siglaDaObra = (sigla: string, volume: string | null | undefined): string | null => SIGLA_DA_OBRA[sigla]?.[volume ?? ''] ?? null
+/** A marca, numa peça, dos livros cuja obra tem abreviatura própria («KEEL» → «AOBP»): pela referência da peça («AOBP, fig. 9»). */
+export const marcasDasObras = (itens: readonly { publicacao: string; origem: string }[]): ReadonlyMap<string, string> =>
+  new Map(itens.flatMap((i) => Object.values(SIGLA_DA_OBRA[i.publicacao] ?? {}).filter((x) => i.origem.startsWith(x)).map((x) => [i.publicacao, x] as const)))
+/** As peças de Uadi Daliyeh, como a literatura as cita: «WD 45», sem o livro (pedido do usuário, 28/12/2026). */
+const pecaDeDaliyeh = (sigla: string, volume: string, resto: string) => sigla === 'LEITH' && volume === '1997' && resto.startsWith('WD ')
+
 /** O volume (o ano, nos dados) do número romano que a pessoa escreve: «ÄAPI II» → «2002». */
 export const volumeDoRomano = (sigla: string, romano: string): string | null => Object.entries(VOLUME_NA_TELA[sigla] ?? {}).find(([, v]) => v !== '' && v === romano)?.[0] ?? null
 
 /** O número do volume no seletor da página da obra: «I», «II». */
-export const volumeNoLivro = (sigla: string, volume: string): string => volumeNaTela(sigla, volume) || (VOLUME_DE[sigla]?.volume ?? '')
+export const volumeNoLivro = (sigla: string, volume: string): string => siglaDaObra(sigla, volume) ?? (volumeNaTela(sigla, volume) || (VOLUME_DE[sigla]?.volume ?? ''))
 
-/** O livro com o volume, como se lê na tela: «IPIAO IV», «Keel 1972», «ÄAPI I», «SC». */
-export const livroComVolume = (sigla: string, volume: string | null): string => `${rotuloDoLivro(sigla)} ${volumeNaTela(sigla, volume ?? '')}`.trim()
+/** O livro com o volume, como se lê na tela: «IPIAO IV», «AOBP», «Leith 1997», «ÄAPI I», «SC». */
+export const livroComVolume = (sigla: string, volume: string | null): string => siglaDaObra(sigla, volume) ?? `${rotuloDoLivro(sigla)} ${volumeNaTela(sigla, volume ?? '')}`.trim()
 
 /**
- * A peça como o livro a chama, com o livro na frente: «Nunn Gl. 12», «Keel 1972, fig. 9», «ÄAPI I, nº 24», «RRY, cap. 9, fig. 28». A moeda leva só o
- * número, como na literatura («SC 40»). O apelido traz às vezes o volume («1972, fig. 9», «I Fig. 1.1»), que não se diz duas vezes.
+ * A peça como o livro a chama, com o livro na frente: «Nunn Gl. 12», «AOBP, fig. 9», «ÄAPI I, nº 24», «RRY, cap. 9, fig. 28». A moeda leva só o
+ * número, como na literatura («SC 40»), e a bula de Uadi Daliyeh nem o livro («WD 45»). O apelido traz às vezes o volume («1972, fig. 9», «I Fig. 1.1»), que não se diz duas vezes.
  */
 export function pecaNoLivro(sigla: string, volume: string, apelido: string): string {
-  if (volume && VOLUME_NA_TELA[sigla]?.[volume] !== undefined && apelido.startsWith(`${volume}, `)) {
-    const resto = apelido.slice(volume.length + 2)
+  const semVolume = volume && apelido.startsWith(`${volume}, `) ? apelido.slice(volume.length + 2) : null
+  if (semVolume && pecaDeDaliyeh(sigla, volume, semVolume)) return semVolume
+  if (semVolume && (VOLUME_NA_TELA[sigla]?.[volume] !== undefined || siglaDaObra(sigla, volume))) {
+    const resto = semVolume
     return sigla === 'MESHORER' && /^(?:nº \d|IC\d)/.test(resto) ? `${livroComVolume(sigla, volume)} ${resto.replace(/^nº /, '')}` : `${livroComVolume(sigla, volume)}, ${resto}`
   }
   const comEle = volume !== '' && (apelido.startsWith(`${volume} `) || apelido.startsWith(`${volume}, `))
   return `${comEle ? rotuloDoLivro(sigla) : livroComVolume(sigla, volume)} ${apelido}`
 }
 
-/** As siglas que não são a do pacote, como a pessoa as escreve na busca: «SC 40» (e «MQ 40», como em Wyssmann), «ÄAPI 24», «RRY». */
-const ESCRITAS: Record<string, string> = { SC: 'MESHORER', MQ: 'MESHORER', ÄAPI: 'HERRMANN', AAPI: 'HERRMANN', AEAPI: 'HERRMANN', RRY: 'FREVEL' }
+/** A referência «AOBP, fig. 9» ou «WD 45», em que o livro não vem pelo nome dele: a marca e o resto; null nas outras. */
+export function partesDaObra(fonte: string, sigla: string): { sigla: string; resto: string } | null {
+  if (pecaDeDaliyeh(sigla, '1997', fonte)) return { sigla: livroComVolume(sigla, '1997'), resto: fonte }
+  const obra = Object.values(SIGLA_DA_OBRA[sigla] ?? {}).find((x) => fonte === x || fonte.startsWith(`${x},`))
+  return obra ? { sigla: obra, resto: fonte.slice(obra.length + 2) } : null
+}
+
+/** As siglas que não são a do pacote, como a pessoa as escreve na busca: «SC 40» (e «MQ 40», como em Wyssmann), «ÄAPI 24», «RRY», «AOBP 9», «WD 45». */
+const ESCRITAS: Record<string, string> = { SC: 'MESHORER', MQ: 'MESHORER', ÄAPI: 'HERRMANN', AAPI: 'HERRMANN', AEAPI: 'HERRMANN', RRY: 'FREVEL', AHP: 'ERLICH', AOBP: 'KEEL', AOBPS: 'KEEL', WD: 'LEITH' }
 export const siglaEscrita = (sigla: string): string => ESCRITAS[sigla.normalize('NFC').toUpperCase()] ?? sigla
 
 /** O «nº», a «fig.» e a «p.» não se separam do número no fim da linha: «Uehlinger 1999, nº 2» quebra depois da vírgula (26/12/2026). */

@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { estadoDoGrupo } from '../app/origem'
 import { primeiraPecaDaCssl, type Grupo } from '../banco/consultas'
-import { obrasDeLeitura } from '../banco/leitura'
+import { comecoDoVolume } from '../banco/leitura'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
 import { livroDaPublicacao, rotuloDoLivro, volumeNoLivro } from '../leitura/rotulos'
 import { pecasDe, pecasDoCapitulo, textoDasPaginas, textoDePecas, useResumoDosCapitulos } from '../telas/LivroEmCapitulos'
@@ -110,8 +110,8 @@ function useLerAObra(obra: ObraNaTela): Leitura | null {
     }
     const paragrafos = obra.grupos.flatMap((x) => (x.paragrafos ? [x.paragrafos.primeiro] : []))
     if (paragrafos.length > 0) return { para: caminhoDoParagrafo(g.publicacao, Math.min(...paragrafos)), rotulo: 'Ler o livro' }
-    const doVolume = (await obrasDeLeitura()).find((o) => o.sigla === g.publicacao)?.volumes.find((v) => v.volume === g.volume)
-    return doVolume ? { para: doVolume.primeiro, rotulo: 'Ler o livro' } : null
+    const comeco = await comecoDoVolume(g.publicacao, g.volume)
+    return comeco ? { para: comeco, rotulo: 'Ler o livro' } : null
   }, `${obra.chave}|${obra.grupos.length}`)
   return carga.fase === 'ok' ? carga.dados : null
 }
