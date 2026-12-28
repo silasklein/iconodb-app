@@ -8,7 +8,7 @@
  */
 import { ESQUEMA_DA_CSSL } from '../banco/arquivos'
 import { normalizarLingua } from '../banco/linguas'
-import { consultarUsuario, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
+import { aoReabrir, consultarUsuario, executar, geracaoDoBanco, publicacoesAbertas, type PublicacaoAberta } from '../banco/cliente'
 import { mesclasDoGlossario } from '../glossario/mesclas'
 import { formasDoPacote, nomeVivo } from '../glossario/formasDoPacote'
 import { CLASSES, classeDoTipoEmPortugues, classeValida, rotuloDaClasse, type Classe } from '../banco/classes'
@@ -766,6 +766,54 @@ const paraMotivos = (candidatos: readonly Candidato[], filtros: Filtros): Set<st
   return new Set(candidatos.filter((c) => passa(c, outros)).map((c) => c.numero))
 }
 
+/**
+ * Os níveis e as certezas das hipóteses de cada peça dos livros, guardados (28/12/2026: a mesma leitura de todas as hipóteses era feita a cada busca, e
+ * levava 2 s). Um objeto tem dezenas de hipóteses e só três níveis: vem uma vez cada nível e certeza. O id só interessa nas que a pessoa reviu; quando a
+ * lista delas muda, lê de novo.
+ */
+let niveisGuardados: { motor: number; revistas: string; pedido: Promise<ReadonlyMap<string, L[]>> } | null = null
+aoReabrir(() => {
+  niveisGuardados = null
+})
+function niveisDosItens(pubs: readonly PublicacaoAberta[], revistas: readonly string[]): Promise<ReadonlyMap<string, L[]>> {
+  const motor = geracaoDoBanco()
+  const chave = JSON.stringify([...revistas].sort())
+  if (niveisGuardados?.motor === motor && niveisGuardados.revistas === chave) return niveisGuardados.pedido
+  const pedido = (async () => {
+    const nivelAuto = await temNivelAutomatico()
+    const comTipo = await esquemasComTipo()
+    const linhas = await porPublicacao(
+      pubs,
+      (esq) => `
+        SELECT DISTINCT item_id, id, level, level_auto, modality FROM (
+          SELECT ${ITEM_DA_HIPOTESE} AS item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality
+          FROM ${esq}.hypothesis h ${JUNTA_ELEMENTO(esq)}${
+            comTipo.has(esq)
+              ? `
+          UNION ALL SELECT pecas.item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality
+          FROM (${SQL_PECAS_DO_TIPO(esq)}) pecas JOIN ${esq}.hypothesis h ON h.id = pecas.hypothesis_id`
+              : ''
+          }
+        ) WHERE item_id IS NOT NULL`,
+      { $revistas: chave },
+    )
+    const porItem = new Map<string, L[]>()
+    for (const l of linhas) {
+      const item = s(l.item_id)!
+      const dele = porItem.get(item)
+      if (dele) dele.push(l)
+      else porItem.set(item, [l])
+    }
+    return porItem
+  })()
+  const entrada = { motor, revistas: chave, pedido }
+  niveisGuardados = entrada
+  pedido.catch(() => {
+    if (niveisGuardados === entrada) niveisGuardados = null
+  })
+  return pedido
+}
+
 /** `niveis`: os níveis revistos da camada; a faceta Nível conta o nível que vale de cada hipótese do livro (Tarefa 13). */
 async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly string[], niveis: NiveisDaCamada, classesDaCamada: ClassesDaCamada): Promise<Map<string, Candidato>> {
   const itensPorNumero = await itensDosNumeros(numeros)
@@ -778,10 +826,6 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
   for (const [numero, itens] of itensPorNumero) for (const i of itens) donoDoItem.set(i, numero)
 
   const p = { $ids: lista(todosOsItens) }
-  const nivelAuto = await temNivelAutomatico()
-  const comTipo = await esquemasComTipo()
-  // Um objeto tem dezenas de hipóteses e só três níveis: vêm uma vez cada nível e certeza. O id só interessa nas que a pessoa reviu.
-  const comRevistas = { ...p, $revistas: lista([...(niveis?.keys() ?? [])]) }
   const [itens, hipoteses, periodos] = await Promise.all([
     porPublicacao(
       pubs,
@@ -797,21 +841,7 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
         WHERE i.id IN ${EM_IDS}`,
       p,
     ),
-    porPublicacao(
-      pubs,
-      (esq) => `
-        SELECT DISTINCT item_id, id, level, level_auto, modality FROM (
-          SELECT ${ITEM_DA_HIPOTESE} AS item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality
-          FROM ${esq}.hypothesis h ${JUNTA_ELEMENTO(esq)}${
-            comTipo.has(esq)
-              ? `
-          UNION ALL SELECT pecas.item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, ${nivelAuto ? 'h.level_auto' : 'NULL'} AS level_auto, h.modality
-          FROM (${SQL_PECAS_DO_TIPO(esq)}) pecas JOIN ${esq}.hypothesis h ON h.id = pecas.hypothesis_id`
-              : ''
-          }
-        ) WHERE item_id IN ${EM_IDS}`,
-      comRevistas,
-    ),
+    niveisDosItens(pubs, [...(niveis?.keys() ?? [])]).then((todos) => todosOsItens.flatMap((i) => todos.get(i) ?? [])),
     tabelaDosObjetos().then((t) => executar<L>(`SELECT id, period_code FROM ${t} WHERE id IN (SELECT value FROM json_each($ids))`, { $ids: lista(numeros) })),
   ])
 
@@ -861,7 +891,7 @@ async function candidatos(pubs: readonly PublicacaoAberta[], numeros: readonly s
     ? await executar<L>(
         `SELECT DISTINCT l.item_id, ${SO_AS_REVISTAS('h.id')} AS id, h.level, NULL AS level_auto, h.modality FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao l
            JOIN ${ESQUEMA_DA_CSSL}.hypothesis h ON h.uuid = l.uuid WHERE l.item_id IN ${EM_IDS}`,
-        comRevistas,
+        { ...p, $revistas: lista([...(niveis?.keys() ?? [])]) },
       )
     : []
   for (const l of [...hipoteses, ...daCsslH]) {
@@ -1190,20 +1220,31 @@ function vazio(curta = false): ResultadoDaBusca {
 }
 
 /**
- * O trecho que a linha do achado mostra: o português, se casou; senão o original, se casou; com `exigir`, null quando nenhum
- * casou (uma variante do glossário); sem `exigir`, o português (ou o original). A nota leva o número dela.
+ * O trecho que a linha do achado mostra: o português, se casou; senão o original, se casou; senão, `casou` é false, e o trecho é o português (ou o
+ * original): uma variante do glossário. A nota leva o número dela. O recorte com o destaque só é feito quando a linha aparece (28/12/2026: uma busca acha
+ * milhares de trechos, e a tela mostra algumas dezenas).
  */
-function trechoAchado(l: L, exigir: boolean, digitado: string, palavras: readonly string[], tabela: FoldTabela): ParagrafoAchado['trecho'] | null {
+function trechoAchado(l: L, digitado: string, palavras: readonly string[], tabela: FoldTabela): { casou: boolean; trecho: ParagrafoAchado['trecho'] } {
   const pt = s(l.texto)
   const original = s(l.text) ?? ''
   const nota = l.kind === 'footnote' ? (n(l.ordinal) ?? null) : null
+  const com = (texto: string, lingua: ParagrafoAchado['trecho']['lingua']): ParagrafoAchado['trecho'] => {
+    let recorte: Trecho[] | null = null
+    return {
+      id: s(l.id)!,
+      nota,
+      texto,
+      lingua,
+      get recorte() {
+        return (recorte ??= recorteDoTrecho(texto, digitado, tabela))
+      },
+    }
+  }
+  if (pt && casa(palavras, pt, tabela)) return { casou: true, trecho: com(pt, 'pt-BR') }
   // a língua do trecho (`passage.language`): o alemão, o inglês do GGIG e da KATZ, o francês da MAQ; sem ela, o alemão
   const linguaDoOriginal = normalizarLingua(l.language)
-  const com = (texto: string, lingua: ParagrafoAchado['trecho']['lingua']) => ({ id: s(l.id)!, nota, texto, lingua, recorte: recorteDoTrecho(texto, digitado, tabela) })
-  if (pt && casa(palavras, pt, tabela)) return com(pt, 'pt-BR')
-  if (casa(palavras, original, tabela)) return com(original, linguaDoOriginal)
-  if (exigir) return null
-  return pt ? com(pt, 'pt-BR') : com(original, linguaDoOriginal)
+  if (casa(palavras, original, tabela)) return { casou: true, trecho: com(original, linguaDoOriginal) }
+  return { casou: false, trecho: pt ? com(pt, 'pt-BR') : com(original, linguaDoOriginal) }
 }
 
 /**
@@ -1235,30 +1276,31 @@ async function paginasDosTrechos(
     // a nota do livro em capítulos é um achado à parte (Tarefa 24a da Nunn); a descrição da entrada vai ao passo dela
     const chave = `${t.sigla}|${t.passo}|${t.separado ?? ''}`
     const rota = t.rota ?? rotaDoTrecho(t.sigla, id)
-    const atual = porPasso.get(chave) ?? {
-      passo: t.passo,
-      nota: t.separado !== undefined,
-      casou: false,
-      achado: {
-        tipo: 'pagina' as const,
-        rotuloDoTipo: t.rotuloDoTipo,
-        sigla: t.sigla,
-        numero: t.pagina,
-        rotulo: t.rotulo,
-        caminho: rota,
-        trechos: [],
-        publicacoes: [t.sigla],
-        trecho: trechoAchado(l, false, digitado, palavras, tabela)!,
-        trilha: t.trilha ?? [],
-      },
-    }
-    if (!atual.casou) {
-      const visivel = trechoAchado(l, true, digitado, palavras, tabela)
-      if (visivel) {
-        atual.achado.trecho = visivel
-        atual.achado.caminho = rota
-        atual.casou = true
+    let atual = porPasso.get(chave)
+    // o que se mostra: o primeiro trecho do passo que casou; até lá, o primeiro
+    const visto = atual?.casou ? null : trechoAchado(l, digitado, palavras, tabela)
+    if (!atual) {
+      atual = {
+        passo: t.passo,
+        nota: t.separado !== undefined,
+        casou: visto!.casou,
+        achado: {
+          tipo: 'pagina' as const,
+          rotuloDoTipo: t.rotuloDoTipo,
+          sigla: t.sigla,
+          numero: t.pagina,
+          rotulo: t.rotulo,
+          caminho: rota,
+          trechos: [],
+          publicacoes: [t.sigla],
+          trecho: visto!.trecho,
+          trilha: t.trilha ?? [],
+        },
       }
+    } else if (visto?.casou) {
+      atual.achado.trecho = visto.trecho
+      atual.achado.caminho = rota
+      atual.casou = true
     }
     if (!atual.achado.trechos.includes(id)) atual.achado.trechos.push(id)
     porPasso.set(chave, atual)
@@ -1292,7 +1334,6 @@ async function paragrafosDosTrechos(
   // O trecho que se mostra: o primeiro que casou, na língua em que casou; sem casamento visível (uma variante do glossário), o
   // primeiro trecho, no português.
   const casou = new Set<string>()
-  const trechoDe = (l: L, exigir: boolean) => trechoAchado(l, exigir, digitado, palavras, tabela)
   for (const id of trechos) {
     const l = daLinha.get(id)
     const numero = l ? numeroDoParagrafo(s(l.locator)) : null
@@ -1301,6 +1342,7 @@ async function paragrafosDosTrechos(
     const original = s(l.original)
     const sigla = original && abertas.has(original) ? original : daTraducao
     const chave = `${sigla}|${numero}`
+    const visto = casou.has(chave) ? null : trechoAchado(l, digitado, palavras, tabela)
     const p = porChave.get(chave) ?? {
       sigla,
       numero,
@@ -1308,15 +1350,12 @@ async function paragrafosDosTrechos(
       caminho: caminhoDoParagrafo(sigla, numero),
       trechos: [],
       publicacoes: [],
-      trecho: trechoDe(l, false)!,
+      trecho: visto!.trecho,
       trilha: [],
     }
-    if (!casou.has(chave)) {
-      const visivel = trechoDe(l, true)
-      if (visivel) {
-        p.trecho = visivel
-        casou.add(chave)
-      }
+    if (visto?.casou) {
+      p.trecho = visto.trecho
+      casou.add(chave)
     }
     p.trechos.push(id)
     if (!p.publicacoes.includes(daTraducao)) p.publicacoes.push(daTraducao)

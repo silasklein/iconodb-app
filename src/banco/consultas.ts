@@ -122,5 +122,5 @@ export {
   trechosDoLivro,
   trechosDoObjeto,
 } from './consultas/alvos'
-export { caminhoDoGrupo, type CaminhoDoTrecho, livrosEmParagrafos, paragrafo, paragrafosQueCitam, trilhasDosParagrafos } from './consultas/paragrafos'
+export { caminhoDasLinhas, caminhoDoGrupo, type CaminhoDoTrecho, livrosEmParagrafos, paragrafo, paragrafosQueCitam, trilhasDosParagrafos } from './consultas/paragrafos'
 export { type Extras, extrasDosObjetos, type ExtrasDoObjeto, todosOsNumeros, type VerbeteComFaceta, verbetesParaEscolher } from './consultas/filtros'

@@ -193,7 +193,7 @@ describe('os §§ na busca', () => {
 
   it('fix final (m4): o resultado diz se há obra de leitura aberta (a aba «Texto» também busca as introduções); se a consulta falha, não', async () => {
     expect((await buscar('nadadisto', { ...opcoes, escopo: 'texto' })).comLeitura).toBe(true)
-    const soGgg = vi.spyOn(leituraModulo, 'obrasDeLeitura').mockResolvedValue([])
+    const soGgg = vi.spyOn(leituraModulo, 'haObraDeLeitura').mockResolvedValue(false)
     try {
       expect((await buscar('nadadisto', { ...opcoes, escopo: 'texto' })).comLeitura).toBe(false)
       soGgg.mockRejectedValue(new Error('ordem estragada'))

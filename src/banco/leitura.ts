@@ -16,6 +16,7 @@ import { edicaoInglesa, inglesDosTrechos, tituloEmIngles } from '../leitura/ingl
 import { letrasDosTrechos } from '../texto/letraDoLivro'
 import {
   apelidosDosItens,
+  caminhoDasLinhas,
   caminhoDoGrupo,
   caminhoDoTrecho,
   colunaDoCaminho,
@@ -868,6 +869,48 @@ type Corpo = Pick<PassoDetalhe, 'pagina' | 'linhas' | 'figuras' | 'entrada' | 'r
  */
 export const idDoTitulo = (sigla: string, titulo: string) => `TI-${sigla}-${titulo}`
 
+/**
+ * Os grupos e os títulos em português do livro inteiro, lidos uma vez (28/12/2026): a busca pede o lugar de cada trecho achado, e com uma consulta por
+ * trecho «Bes» fazia 6.000 delas e levava segundos.
+ */
+interface TabelasDoLivro {
+  grupos: ReadonlyMap<string, L>
+  titulos: ReadonlyMap<string, string>
+  /** O 1º passo de cada começo de caminho (`rota` de `trilhaNaObra`), achado uma vez. */
+  rotas: Map<string, string | null>
+}
+const tabelasGuardadas = new WeakMap<OrdemDaObra, Promise<TabelasDoLivro>>()
+function tabelasDoLivro(ordem: OrdemDaObra): Promise<TabelasDoLivro> {
+  const guardadas = tabelasGuardadas.get(ordem)
+  if (guardadas) return guardadas
+  const esq = ordem.esquema
+  const pedido = (async (): Promise<TabelasDoLivro> => {
+    const sub = await temSubcolecoes()
+    const [grupos, titulos] = await Promise.all([
+      executar<L>(
+        sub
+          ? `SELECT g.id, g.publication, g.volume, g.title_pt, g.title_de, g.path, g.parent_id, g.numero, coalesce(f.quantas, 0) AS subcolecoes FROM ${esq}.author_group g
+             LEFT JOIN (SELECT parent_id, count(*) AS quantas FROM ${esq}.author_group WHERE parent_id IS NOT NULL GROUP BY parent_id) f ON f.parent_id = g.id`
+          : `SELECT g.id, g.publication, g.volume, g.title_pt, g.title_de, g.path, NULL AS parent_id, NULL AS numero, 0 AS subcolecoes FROM ${esq}.author_group g`,
+      ),
+      // todos os «TI-<sigla>-…»: «.» é o sinal logo depois de «-»
+      executar<L>(`SELECT unit_id, texto FROM ${esq}.unit_pt_render WHERE unit_id >= $de AND unit_id < $ate`, { $de: `TI-${ordem.sigla}-`, $ate: `TI-${ordem.sigla}.` }),
+    ])
+    return { grupos: new Map(grupos.map((l) => [s(l.id)!, l])), titulos: new Map(titulos.map((l) => [s(l.unit_id)!, s(l.texto) ?? ''])), rotas: new Map() }
+  })()
+  tabelasGuardadas.set(ordem, pedido)
+  pedido.catch(() => tabelasGuardadas.delete(ordem))
+  return pedido
+}
+
+/** O caminho do grupo do passo (`caminhoDoGrupo`), pelas tabelas do livro. */
+async function caminhoNoLivro(ordem: OrdemDaObra, grupo: string) {
+  const { grupos } = await tabelasDoLivro(ordem)
+  const g = grupos.get(grupo)
+  const pai = grupos.get(s(g?.parent_id) ?? '')
+  return caminhoDasLinhas(g ? (pai ? [pai, g] : [g]) : [])
+}
+
 /** O português dos títulos (`idDoTitulo`), os que o pacote tem; o vazio não conta. */
 async function titulosEmPortugues(esq: string, sigla: string, titulos: Iterable<string>): Promise<Map<string, string>> {
   const lista = [...new Set(titulos)]
@@ -887,12 +930,7 @@ async function titulosEmPortugues(esq: string, sigla: string, titulos: Iterable<
 /** Os grupos do passo com o caminho (sem a sigla) e o número: a profundidade deles na trilha. */
 async function gruposDaTrilha(ordem: OrdemDaObra, grupos: readonly GrupoNoCaminho[]): Promise<(GrupoDaTrilha & { caminho: string[] })[]> {
   if (grupos.length === 0) return []
-  const sub = await temSubcolecoes()
-  const linhas = await executar<L>(
-    `SELECT id, path, ${sub ? 'numero' : 'NULL AS numero'} FROM ${ordem.esquema}.author_group WHERE id IN ${EM_IDS}`,
-    { $ids: ids(grupos.map((g) => g.id)) },
-  )
-  const porId = new Map(linhas.map((l) => [s(l.id)!, l]))
+  const porId = (await tabelasDoLivro(ordem)).grupos
   return grupos.map((g) => {
     const l = porId.get(g.id)
     const caminho = caminhoDoTrecho(l?.path, ordem.sigla) ?? []
@@ -948,7 +986,8 @@ async function trilhaNaObra(
     niveis = prefixoComum(caminhos)
   }
   const titulos = [...niveis, ...(caminhoDaSecao ?? [])]
-  const pt = await titulosEmPortugues(esq, sigla, titulos)
+  const tabelas = await tabelasDoLivro(ordem)
+  const pt = new Map(titulos.flatMap((t) => (tabelas.titulos.get(idDoTitulo(sigla, t))?.trim() ? [[t, tabelas.titulos.get(idDoTitulo(sigla, t))!.trim()] as const] : [])))
   const periodo = !ordem.capitulos && niveis.length > 0 && !pt.has(niveis[0]!) ? await periodoDoTitulo(ordem, niveis[0]!) : null
   const grupoDe = (caminho: readonly string[]) => doPasso.find((g) => mesmoCaminho(g.caminho, caminho))
   /** O título do nível `j` de `caminho`: o do grupo desse caminho, o português dele, o período (o 1º da obra de catálogo) ou o alemão. */
@@ -963,8 +1002,13 @@ async function trilhaNaObra(
   const rota = (j: number): string | null => {
     if (!ordem.capitulos) return null
     const prefixo = niveis.slice(0, j + 1)
+    const chave = JSON.stringify(prefixo)
+    const guardada = tabelas.rotas.get(chave)
+    if (guardada !== undefined) return guardada
     const q = ordem.passos.find((x) => x.tipo === 'texto' && x.caminho && prefixo.every((t, k) => x.caminho![k] === t))
-    return q ? rotaDoPasso(sigla, q) : null
+    const achada = q ? rotaDoPasso(sigla, q) : null
+    tabelas.rotas.set(chave, achada)
+    return achada
   }
   const daTrilha = caminhoDaSecao ? doPasso.filter((g) => g.profundidade <= niveis.length) : doPasso
   const trilha: ParteDaTrilha[] = trilhaDoPasso(niveis, daTrilha, (_, j) => tituloDe(niveis, j), rota)
@@ -1027,7 +1071,7 @@ async function extrasDoPasso(ordem: OrdemDaObra, p: PassoDaLeitura, corpo: Corpo
  */
 async function lugarDoPasso(ordem: OrdemDaObra, i: number): Promise<{ trilha: ParteDaTrilha[]; titulos: string[] }> {
   const p = ordem.passos[i]!
-  const grupos = p.grupo ? (await caminhoDoGrupo(ordem.esquema, p.grupo)).grupos : []
+  const grupos = p.grupo ? (await caminhoNoLivro(ordem, p.grupo)).grupos : []
   const caminhoDaSecao = ordem.capitulos && p.tipo === 'texto' ? (p.caminho ?? []) : null
   const { trilha, tituloDe } = await trilhaNaObra(ordem, p, grupos, caminhoDaSecao, [])
   const titulos = trilha.map((t) => t.rotulo)
