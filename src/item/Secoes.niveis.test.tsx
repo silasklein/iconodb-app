@@ -370,7 +370,7 @@ describe('hipóteses iguais de fontes diferentes numa linha só (O-1, 04/12/2026
   })
 
   it('no nível iconológico, o nome próprio vem com o que se diz dele: três frases, três linhas diferentes', () => {
-    const deus = { glId: 'GL-000009', pt: 'Deus de Teste', de: 'Testgott', nome: true as const }
+    const deus = { glId: 'GL-000009', pt: 'Deus de Teste', de: 'Testgott', figura: true as const }
     const de = (id: string, nivel: Hipotese['nivel'], outros: Hipotese['termos'], mais: Partial<Hipotese> = {}) => livro(id, nivel, 'x', { termos: [deus, ...outros], ...mais })
     const vida = { glId: 'GL-000010', pt: 'vida de teste', de: null }
     const sol = { glId: 'GL-000011', pt: 'sol de teste', de: null }
@@ -378,6 +378,14 @@ describe('hipóteses iguais de fontes diferentes numa linha só (O-1, 04/12/2026
     const nomes = (n: string) => [...bloco(n).querySelectorAll('.item-hipotese-linha-nome')].map((x) => x.textContent)
     expect(nomes('Iconográfico')).toEqual(['Deus de Teste'])
     expect(nomes('Iconológico')).toEqual(['Deus de Teste: vida de teste', 'Deus de Teste: sol de teste'])
+  })
+
+  it('no nível iconológico, a figura seguida de outra figura leva o que se diz dela, e não a outra figura', () => {
+    const cetro = { glId: 'GL-000012', pt: 'cetro de teste', de: null, figura: true as const }
+    const flor = { glId: 'GL-000013', pt: 'flor de teste', de: null, figura: true as const }
+    const poder = { glId: 'GL-000014', pt: 'poder de teste', de: null }
+    desenhar({ iconological: [livro('HY-1', 'iconological', 'x', { termos: [cetro, flor, poder] }), livro('HY-2', 'iconological', 'x', { termos: [cetro, flor] }), livro('HY-3', 'iconological', 'x', { termos: [poder, cetro] })] })
+    expect([...bloco('Iconológico').querySelectorAll('.item-hipotese-linha-nome')].map((x) => x.textContent)).toEqual(['cetro de teste: poder de teste', 'cetro de teste: flor de teste', 'poder de teste'])
   })
 
   it('o que o livro diz da peça e do tipo dela, com o mesmo termo: uma linha, a da peça, com o número de trechos', () => {

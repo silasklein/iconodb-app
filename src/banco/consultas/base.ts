@@ -321,6 +321,27 @@ export async function temNivelAutomatico(): Promise<boolean> {
   return pedido
 }
 
+let facetasGuardadas: { motor: number; pedido: Promise<boolean> } | null = null
+aoReabrir(() => {
+  facetasGuardadas = null
+})
+
+/** O pacote tem as facetas do glossário (`glossary_facet` e as colunas `facet`, `facet_source`, `broader_type`; 18/12/2026)? */
+export function temFacetas(): Promise<boolean> {
+  const motor = geracaoDoBanco()
+  if (facetasGuardadas?.motor !== motor) {
+    const pedido = executar<L>(
+      `SELECT (SELECT count(*) FROM main.sqlite_master WHERE type = 'table' AND name = 'glossary_facet')
+            + (SELECT count(*) FROM pragma_table_info('glossary_entry', 'main') WHERE name IN ('facet', 'facet_source', 'broader_type')) AS n`,
+    ).then(([l]) => n(l?.n) === 4)
+    facetasGuardadas = { motor, pedido }
+    pedido.catch(() => {
+      if (facetasGuardadas?.pedido === pedido) facetasGuardadas = null
+    })
+  }
+  return facetasGuardadas.pedido
+}
+
 let doTipoGuardado: { motor: number; pedido: Promise<ReadonlySet<string>> } | null = null
 aoReabrir(() => {
   doTipoGuardado = null

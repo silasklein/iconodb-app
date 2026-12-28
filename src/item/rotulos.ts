@@ -78,11 +78,14 @@ export const nomeDaHipotese = (h: Pick<Hipotese, 'termos' | 'citacao' | 'id'> & 
 }
 
 /**
- * No nível iconológico o nome de um deus, sozinho, não diz a hipótese (28/12/2026): três frases diferentes do livro saíam como «Bes», «Bes», «Bes». A linha
- * leva então o que se diz dele, o segundo termo: «Bes: forma popular do deus sol», «Bes: poderes criadores».
+ * No nível iconológico o nome de um deus ou de uma figura, sozinho, não diz a hipótese (28/12/2026): três frases diferentes do livro saíam como «Bes», «Bes», «Bes».
+ * A linha leva então o que se diz da figura, o primeiro termo que não é outra figura (senão o segundo): «Bes: ritual régio», «leão: apreço dos samarianos pelo leão».
  */
-export const complementoDaHipotese = (h: Pick<Hipotese, 'termos'> & Partial<Pick<Hipotese, 'nivel'>>): TermoDaHipotese | null =>
-  h.nivel === 'iconological' && h.termos[0]?.nome ? (h.termos[1] ?? null) : null
+export const complementoDaHipotese = (h: Pick<Hipotese, 'termos'> & Partial<Pick<Hipotese, 'nivel'>>): TermoDaHipotese | null => {
+  if (h.nivel !== 'iconological' || !h.termos[0]?.figura) return null
+  const outros = h.termos.slice(1)
+  return outros.find((t) => !t.figura) ?? outros[0] ?? null
+}
 
 /** Do que a hipótese fala: o elemento, o tipo inteiro a que a peça pertence, ou o objeto inteiro. */
 export const sobreDaHipotese = (h: Pick<Hipotese, 'alvo' | 'doTipo'>): string => h.alvo.rotulo ?? (h.doTipo ? 'sobre o tipo' : 'objeto inteiro')
