@@ -46,6 +46,7 @@ import {
   useResumoDosCapitulos,
 } from './LivroEmCapitulos'
 import type { ResumoNoCapitulo } from '../banco/leitura'
+import { PecasCitadas } from './PecasCitadas'
 import './LivroEmParagrafos.css'
 import './Grupo.css'
 import './GrupoDividido.css'
@@ -320,6 +321,7 @@ function PainelDoBloco({ pai, sub, resumo }: { pai: GrupoDetalhe; sub: Subcoleca
   const bloco = !!resumo?.cabecalho
   const estado = estadoDoGrupo(sub.id, titulo, caminhoNoGrupo(pai.id, sub.id), true)
   const abbildungen = (carga.fase === 'ok' ? carga.dados?.abbildungen : undefined) ?? []
+  const citadas = carga.fase === 'ok' ? carga.dados?.citadas : undefined
   return (
     <>
       <div className="grupo-dividido-secao">
@@ -332,6 +334,7 @@ function PainelDoBloco({ pai, sub, resumo }: { pai: GrupoDetalhe; sub: Subcoleca
         <AvisoDeErro erro={carga.erro} aoTentar={carga.tentarDeNovo} />
       ) : (
         // a seção só com Abbildungen (Tarefa 25b da Nunn): sem a grade vazia das peças
+        !citadas?.length &&
         !(sub.objetos === 0 && abbildungen.length > 0) && (
           <Grade rotulo={bloco ? 'Peças do bloco' : 'Peças da seção'} itens={carga.fase === 'ok' ? (carga.dados?.itens ?? []) : []} ocupada={carga.fase === 'carregando'} estado={estado}>
             <div className="grupo-objetos-topo">
@@ -342,6 +345,7 @@ function PainelDoBloco({ pai, sub, resumo }: { pai: GrupoDetalhe; sub: Subcoleca
           </Grade>
         )
       )}
+      <PecasCitadas lista={citadas} estado={estado} grande dividida />
       <AbbildungenDoGrupo lista={abbildungen} estado={estado} />
       <div className="grupo-dividido-notas">
         <NotasDoAlvo tipo="grupo" ref_={sub.id} variante="secao" />
@@ -454,6 +458,7 @@ function PainelDaSecao({ pai, sub }: { pai: GrupoDetalhe; sub: SubcolecaoResumo 
   const titulo = tituloDaSecao(sub)
   const estado = estadoDoGrupo(sub.id, titulo, caminhoNoGrupo(pai.id, sub.id), true)
   const paragrafos = carga.fase === 'ok' ? (carga.dados?.paragrafosDaSecao ?? []) : []
+  const citadas = carga.fase === 'ok' ? carga.dados?.citadas : undefined
   return (
     <>
       <div className="grupo-dividido-secao">
@@ -467,13 +472,17 @@ function PainelDaSecao({ pai, sub }: { pai: GrupoDetalhe; sub: SubcolecaoResumo 
       ) : (
         <>
           <ParagrafosDaSecao sigla={pai.publicacao} paragrafos={paragrafos} />
-          <Grade rotulo="Figuras da seção" itens={carga.fase === 'ok' ? (carga.dados?.itens ?? []) : []} ocupada={carga.fase === 'carregando'} estado={estado}>
-            <div className="grupo-objetos-topo">
-              <h2>
-                Figuras da seção <span className="codigo">{numeroPtBr(sub.objetos)}</span>
-              </h2>
-            </div>
-          </Grade>
+          {citadas?.length ? (
+            <PecasCitadas lista={citadas} estado={estado} grande dividida />
+          ) : (
+            <Grade rotulo="Figuras da seção" itens={carga.fase === 'ok' ? (carga.dados?.itens ?? []) : []} ocupada={carga.fase === 'carregando'} estado={estado}>
+              <div className="grupo-objetos-topo">
+                <h2>
+                  Figuras da seção <span className="codigo">{numeroPtBr(sub.objetos)}</span>
+                </h2>
+              </div>
+            </Grade>
+          )}
         </>
       )}
       <div className="grupo-dividido-notas">

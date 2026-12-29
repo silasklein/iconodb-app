@@ -3,7 +3,7 @@ import { abreviarReferencia } from '../../leitura/abreviaturas'
 import { rotuloDoLivro } from '../../leitura/rotulos'
 import { rotuloDaSubcolecao, tituloDoGrupo } from '../../ui/tituloDoGrupo'
 import { paralelosDaSecao, versaoDaSecao } from '../../leitura/versaoNova'
-import { capitulosAninhados } from '../capitulosAninhados'
+import { capitulosAninhados, citadasNoTexto } from '../capitulosAninhados'
 import { rotaDoTrecho } from '../rotasDaLeitura'
 import { capitulosDeTexto, type TextoDoGrupo } from '../capitulosDeTexto'
 import { executar, publicacoesAbertas } from '../cliente'
@@ -445,6 +445,8 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
       : g.objetos === 0
         ? (await capitulosDeTexto(emCapitulos, [id])).get(id)
         : undefined
+  // sem peça própria, as que o texto cita (29/12/2026): o capítulo só de texto e a seção do livro em parágrafos, que não passam por `texto`
+  const soCitadas = !texto && esquema && g.objetos === 0 ? (await citadasNoTexto(esquema, [id])).map((l) => s(l.item_id)!) : []
   const versao = capitulos && esquema ? await versaoDaSecao(esquema, [id], [], () => true) : null
   const paralelos = capitulos && esquema ? await paralelosDaSecao(esquema, [id], () => true) : []
   const [introducao, itens, subcolecoes, irmas, paiL, frases, abbildungen] = await Promise.all([
@@ -463,7 +465,7 @@ export async function grupo(id: string): Promise<GrupoDetalhe | null> {
   return {
     ...g,
     ...resumoDoTexto(texto),
-    ...(texto ? { citadas: await resumosDosItens(texto.itens, 'dada') } : {}),
+    ...(texto || soCitadas.length > 0 ? { citadas: await resumosDosItens(texto?.itens ?? soCitadas, 'dada') } : {}),
     introducao,
     itens,
     subcolecoes,
