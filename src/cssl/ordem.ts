@@ -65,7 +65,7 @@ export const eImagemDaCssl = (img: Pick<Imagem, 'id'>): boolean => img.id.starts
 export const eImagemDoGgg = (img: Pick<Imagem, 'id'>): boolean => /^IMG-GGI?G-/.test(img.id)
 
 /** Um desenho recortado de um livro digitalizado (`IMG-UEHLINGER-…`): menor do que os da CSSL. */
-export const eReproducaoPequena = (img: Pick<Imagem, 'id'>): boolean => /^IMG-(?:UEHLINGER|LEITH|WYSSMANN|FREVEL|ERLICH|MESHORER|HERRMANN|FIGUERAS)-/.test(img.id)
+export const eReproducaoPequena = (img: Pick<Imagem, 'id'>): boolean => /^IMG-(?:UEHLINGER|LEITH|WYSSMANN|FREVEL|ERLICH|MESHORER|HERRMANN|FIGUERAS|BECK)-/.test(img.id)
 
 /** Uma imagem das publicações do usuário (`IMG-KLEIN-…`; na tela, SKC). */
 export const eImagemDasMinhasPublicacoes = (img: Pick<Imagem, 'id'>): boolean => img.id.startsWith('IMG-KLEIN-')

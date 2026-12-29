@@ -54,6 +54,7 @@ const NOME_DO_LIVRO: Record<string, string> = {
   MESHORER: 'SC',
   HERRMANN: 'ÄAPI',
   FIGUERAS: 'Figueras 2013',
+  BECK: 'Beck',
 }
 
 /** As publicações do próprio usuário no pacote (cada uma é um capítulo): aparecem como «SKC» (pedido dele, 23/12/2026), na aba SKC. */
@@ -63,7 +64,7 @@ export const PUBLICACOES_SKC = 'KLEIN'
  * Os livros de um autor (ou de um volume organizado), em que cada obra é um volume, pelo ano: Keel (24/12/2026) e as obras dos períodos
  * persa e helenístico (26/12/2026).
  */
-export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH', 'MESHORER', 'HERRMANN', 'FIGUERAS']
+export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH', 'MESHORER', 'HERRMANN', 'FIGUERAS', 'BECK']
 
 /** Os livros em que cada seção é um verbete com nome, e não um número (28/12/2026: Figueras 2013): a leitura chama-a pelo nome. */
 export const LIVROS_PELOS_NOMES: readonly string[] = ['FIGUERAS']
