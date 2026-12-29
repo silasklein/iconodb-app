@@ -6,7 +6,6 @@ import type { GrupoDetalhe, SubcolecaoResumo } from '../banco/tipos'
 import { useRotaDaLeitura } from '../leitura/LerNoLivro'
 import { OutraVersao } from '../leitura/OutraVersao'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
-import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { numeroPtBr } from '../ui/numero'
 import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
@@ -15,6 +14,7 @@ import { LerNoCapitulo, textoDasPaginas, textoDePecas, useLinhaDaSecao } from '.
 import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
 import { chaveDaObra, rotuloDaObra, tituloDoGrupo } from './obras'
 import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
+import { PecasCitadas } from './PecasCitadas'
 import { TrechoDaIntroducao } from './TrechosDaIntroducao'
 import './Grupo.css'
 import './Subcolecao.css'
@@ -115,20 +115,7 @@ export function CapituloDeTexto({ g }: { g: GrupoDetalhe }) {
           </section>
         )}
 
-        {lista.length > 0 && (
-          <section className="grupo-objetos subcolecao-objetos" aria-label="Peças citadas">
-            <div className="grupo-objetos-topo">
-              <h2>
-                Peças citadas <span className="codigo">{numeroPtBr(lista.length)}</span>
-              </h2>
-            </div>
-            <div className="grupo-grade">
-              {lista.map((o) => (
-                <CartaoDeObjeto key={o.numero} objeto={o} grande={computador} state={estado} />
-              ))}
-            </div>
-          </section>
-        )}
+        <PecasCitadas lista={lista} estado={estado} grande={computador} />
 
         <div className="grupo-notas subcolecao-notas">
           <NotasDoAlvo tipo="grupo" ref_={g.id} variante="secao" />

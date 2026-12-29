@@ -12,11 +12,8 @@ const DENTRO = (esq: string) => `WITH RECURSIVE dentro(raiz, id) AS (
   SELECT id, id FROM ${esq}.author_group WHERE id IN (SELECT value FROM json_each($ids))
   UNION ALL SELECT d.raiz, g.id FROM ${esq}.author_group g JOIN dentro d ON g.parent_id = d.id)`
 
-/** Os esquemas dos livros com um índice de temas, em que cada verbete remete às figuras (28/12/2026: Figueras 2013). */
-const COM_INDICE_DE_TEMAS: readonly string[] = ['pub_FIGUERAS']
-
 /** As peças que o texto de cada seção cita, na ordem do livro. */
-const citadasNoTexto = (esq: string, ids: readonly string[]): Promise<Linha[]> =>
+export const citadasNoTexto = (esq: string, ids: readonly string[]): Promise<Linha[]> =>
   executar<Linha>(
     `SELECT DISTINCT ap.group_id AS raiz, pi.item_id, i.number, i.suffix FROM ${esq}.author_group_passage ap
      JOIN ${esq}.passage_item pi ON pi.passage_id = ap.passage_id AND pi.role = 'mentions' JOIN ${esq}.item i ON i.id = pi.item_id
@@ -28,8 +25,8 @@ const citadasNoTexto = (esq: string, ids: readonly string[]): Promise<Linha[]> =
  * Dos grupos pedidos, os que têm um pai e têm filhos ou avô (o capítulo e as seções de um livro em três níveis ou mais), e a obra
  * em seções que não tem peça nenhuma (um artigo só de texto): a página dela não tem capa nem contagem de peças a mostrar. A figura do
  * texto (`intro_figure`: um gráfico, a fotografia de uma ficha) não é peça. Com `secoes`, também a seção sem peça nem figura: a página
- * dela mostra o começo do texto, e não uma grade vazia (relato do usuário, 26/12/2026). No índice de temas de Figueras 2013, essa seção
- * («Nó de Hércules») mostra as peças que o verbete cita, como os capítulos de texto do IPIAO.
+ * dela mostra o começo do texto, e não uma grade vazia (relato do usuário, 26/12/2026), e as peças que o texto cita, como os capítulos de
+ * texto do IPIAO (Figueras 2013, «Nó de Hércules»; em todos os livros, pedido do usuário de 29/12/2026, 09:17).
  */
 export async function capitulosAninhados(esq: string, ids: readonly string[], secoes = false): Promise<Map<string, TextoDoGrupo>> {
   const aninhados = await executar<Linha>(
@@ -57,7 +54,7 @@ export async function capitulosAninhados(esq: string, ids: readonly string[], se
       { $ids },
     ),
   ])
-  const doVerbete = secoes && COM_INDICE_DE_TEMAS.includes(esq) ? await citadasNoTexto(esq, ids) : []
+  const doVerbete = secoes ? await citadasNoTexto(esq, ids) : []
   const saida = new Map<string, TextoDoGrupo>()
   for (const l of paginas) {
     const proprios = itens.filter((x) => x.raiz === l.raiz)

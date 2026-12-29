@@ -17,6 +17,7 @@ import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
 import { numeroPtBr, textoDeObjetos as objetos } from '../ui/numero'
 import { CapituloDeTexto } from './CapituloDeTexto'
+import { PecasCitadas } from './PecasCitadas'
 import { GrupoDividido } from './GrupoDividido'
 import { Subcolecao } from './Subcolecao'
 import { comecoDaIntroducao } from '../leitura/listaDeLiteratura'
@@ -366,6 +367,7 @@ function CapituloSemDivisao({ g, computador }: { g: GrupoDetalhe; computador: bo
         <ListaDoCapitulo key={b.cabecalho.texto} titulo={b.cabecalho.texto} lang={b.cabecalho.lang} pai={g.id} subcolecoes={b.subcolecoes} resumo={resumo} linhaDaSecao={linhaDaSecao} />
       ))}
 
+      <PecasCitadas lista={g.citadas} estado={estado} grande={computador} />
       {g.objetos > 0 && (
         <section className="grupo-objetos" id="objetos-do-grupo" aria-label="Peças do capítulo" ref={grade}>
           <div className="grupo-objetos-topo">

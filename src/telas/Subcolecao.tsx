@@ -18,6 +18,7 @@ import { TrechoDaIntroducao, TrechosDaIntroducao } from './TrechosDaIntroducao'
 import { LerOsParagrafos, ParagrafosDaSecao, textoDeFiguras, textoDoIntervalo, tituloDaSecao } from './LivroEmParagrafos'
 import { AbbildungenDoGrupo, LerNoCapitulo, textoDaSubcolecaoAberta, tituloNaLista, useResumoDosCapitulos } from './LivroEmCapitulos'
 import './Grupo.css'
+import { PecasCitadas } from './PecasCitadas'
 import './Subcolecao.css'
 
 const rotuloDaVizinha = (s: SubcolecaoResumo) => `${s.numero} ${s.titulo}`
@@ -100,7 +101,8 @@ export function Subcolecao({ g, pai }: Props) {
         )}
 
         {/* a seção do livro em capítulos só com Abbildungen (Tarefa 25b da Nunn): sem a grade vazia das peças */}
-        {!(g.emCapitulos && g.objetos === 0 && (g.abbildungen?.length ?? 0) > 0) && (
+        <PecasCitadas lista={g.citadas} estado={estado} />
+        {!g.citadas?.length && !(g.emCapitulos && g.objetos === 0 && (g.abbildungen?.length ?? 0) > 0) && (
           <section className="grupo-objetos subcolecao-objetos" aria-label={g.emCapitulos ? (resumo?.cabecalho ? 'Peças do bloco' : 'Peças da seção') : livro ? 'Figuras da seção' : 'Objetos da subcoleção'}>
             <div className="grupo-objetos-topo">
               <h2>
