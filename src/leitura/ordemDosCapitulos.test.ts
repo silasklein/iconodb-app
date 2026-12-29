@@ -39,6 +39,25 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(passos.map((p) => [p.grupo, p.volume])).toEqual([['C1', 'I'], ['S', 'I'], ['SS', 'I'], ['C2', 'I']])
   })
 
+  it('no livro que numera os parágrafos (Keel 2007), a seção chama-se pelos §§ dela; o que vem antes do primeiro, pelo capítulo', () => {
+    const p = (id: string, locator: string, pagina: number, caminho: string[], paragrafo: number | null) => ({ ...t(id, 'running_text', locator, pagina, caminho), paragrafo })
+    const passos = ordemDoLivroEmCapitulos({
+      volume: '',
+      lingua: 'de',
+      trechos: [
+        p('a0', '2099-G1', 75, ['1. K'], null),
+        p('a1', '2099-G1.1', 75, ['1. K', '1.1 s'], 87),
+        p('a2', '2099-G1.1', 76, ['1. K', '1.1 s'], 88),
+        p('a3', '2099-G1.1', 77, ['1. K', '1.1 s'], null),
+        p('a4', '2099-G1.1.s1', 78, ['1. K', '1.1 s', 't'], 89),
+        p('a5', '2099-G1.1.s2', 79, ['1. K', '1.1 s', 'u'], null),
+      ],
+      entradas: [],
+      grupos: [g('G1', 1, ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'])],
+    })
+    expect(passos.map((x) => x.tipo === 'texto' && x.titulo)).toEqual(['Kap. 1', '§§ 87–88', '§ 89', '1.1 · p. 79'])
+  })
+
   it('«seção n de m» conta também a irmã que só tem subseções', () => {
     const passos = ordemDoLivroEmCapitulos({
       volume: '',

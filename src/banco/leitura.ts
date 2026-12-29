@@ -398,8 +398,9 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
   const comCaminho = await temColuna(esq, 'item', 'heading_path')
   const [trechosL, entradasL, lidasL, gruposL, trechosDosGrupos, itensDosGrupos] = await Promise.all([
     executar<L>(
-      `SELECT p.id, p.kind, p.locator, p.page, ${caminho} AS heading_path FROM ${esq}.passage p
-       WHERE p.publication = $sigla AND p.kind IN ('running_text', 'footnote', 'caption')`,
+      `SELECT p.id, p.kind, p.locator, p.page, ${caminho} AS heading_path,
+         CASE WHEN p.kind = 'running_text' AND p.text GLOB '§ [0-9]*' THEN CAST(substr(p.text, 3, 5) AS INTEGER) END AS paragrafo
+       FROM ${esq}.passage p WHERE p.publication = $sigla AND p.kind IN ('running_text', 'footnote', 'caption')`,
       { $sigla: sigla },
     ),
     executar<L>(
@@ -442,6 +443,7 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     locator: s(l.locator)!,
     pagina: paginaImpressa(n(l.page), deslocamentos) ?? 0,
     caminho: caminhoDoTrecho(l.heading_path, sigla) ?? [],
+    paragrafo: n(l.paragrafo),
   }))
   const lidaEm = new Map<string, string[]>()
   for (const l of lidasL) lidaEm.set(s(l.item_id)!, [...(lidaEm.get(s(l.item_id)!) ?? []), s(l.passage_id)!])

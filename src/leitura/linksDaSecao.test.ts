@@ -49,6 +49,11 @@ describe('linksDaSecao', () => {
     expect(vistos('vgl. Autorin 2021, 6.', REFS, [{ bruto: 'Autorin 2021, 6', rota: '/paragrafo/G/2' }])).toEqual([['Autorin 2021, 6', '/paragrafo/G/2']])
     expect(vistos('vgl. Autorin 2021, 6.', REFS, [{ bruto: 'Autorin 2021, 6', rota: null }])).toEqual([])
   })
+  it('o § que abre o parágrafo é o número dele, e não um link', () => {
+    const rem = [{ bruto: '§ 87', rota: '/ler/TESTE/trecho/PA-1' }]
+    expect(vistos('§ 87 Teste (cf. § 87).', [], rem)).toEqual([['§ 87', '/ler/TESTE/trecho/PA-1']])
+    expect(linksDaSecao('§ 87 Teste.', [], rem)).toEqual([])
+  })
   it('a remissão às seções do próprio livro («§3.1»): cada vez que aparece, e nunca no começo de outra («§3.1.2»)', () => {
     const rem = [
       { bruto: '§3.1', rota: '/a' },

@@ -29,6 +29,8 @@ export interface TrechoDoCapitulo {
   pagina: number
   /** O caminho de títulos sem a sigla (`passage.heading_path`); [] sem ele. */
   caminho: string[]
+  /** O § que o trecho abre, no livro que numera os parágrafos («§ 96 À frente…», Keel 2007); null ou ausente nos outros. */
+  paragrafo?: number | null
 }
 
 export interface EntradaDoCapitulo {
@@ -92,7 +94,7 @@ export const abreviaturaDoCapitulo = (lingua: string): string => (lingua === 'de
  * «Einleitung · A» (o capítulo sem número: o 1º título do caminho). O título que o livro não numera tem no localizador um código
  * nosso («K5.x11.x5», quase toda a MAQ II), que não aparece: no lugar dele, a página («Cap. 5 · p. 183»; 23/12/2026).
  */
-export function tituloDaSecao(localizador: string, caminho: readonly string[], lingua: string = 'de', pagina: number | null = null): string {
+export function tituloDaSecao(localizador: string, caminho: readonly string[], lingua: string = 'de', pagina: number | null = null, paragrafos: readonly number[] = []): string {
   // as publicações do usuário (KLEIN): cada uma é um capítulo, com o ano e a letra («KC2026a.11.5.1» → «2026a · § 11.5.1»); o
   // resumo e os agradecimentos pelo nome («KC2026a.resumo» → «2026a · Resumo»); a seção que o artigo não numera («KC2020a.x3»), pela página
   const publicacao = /^KC(\d{4}[a-z]?)(?:\.(.+))?$/.exec(localizador)
@@ -128,9 +130,10 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   // («2009-C2.s9» → «Cap. II · p. 14»)
   const doLivro = /^\d{4}[a-z]?-C(\d+)(\.s\d+)?$/.exec(localizador)
   if (doLivro) return [`${abreviaturaDoCapitulo(lingua)} ${ROMANOS[Number(doLivro[1])] ?? doLivro[1]}`, doLivro[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
-  // o livro que numera os parágrafos, «§ 96», e não chama assim às seções (Keel 2007): «2007-G1» → «Kap. 1», «2007-G1.3» → «1.3», e o subtítulo que ele
-  // não numera, também com a página («2007-G1.3.s4» → «1.3 · p. 88»)
+  // o livro que numera os parágrafos, «§ 96», e não chama assim às seções (Keel 2007): a seção pelos §§ dela («§§ 97–101»); sem nenhum, «2007-G1» → «Kap. 1»,
+  // «2007-G1.3» → «1.3», e o subtítulo que ele não numera, também com a página («2007-G1.3.s4» → «1.3 · p. 88»)
   const comParagrafos = /^\d{4}[a-z]?-G(\d[\d.]*?)(\.s\d+)?$/.exec(localizador)
+  if (comParagrafos && paragrafos.length > 0) return paragrafos.length > 1 ? `§§ ${paragrafos[0]}–${paragrafos.at(-1)}` : `§ ${paragrafos[0]}`
   if (comParagrafos) return [comParagrafos[1]!.includes('.') || comParagrafos[2] ? comParagrafos[1]! : `${abreviaturaDoCapitulo(lingua)} ${comParagrafos[1]}`, comParagrafos[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // o livro que não numera nem os capítulos nem as seções (Meshorer e Qedar 1999): tudo pela página («1999-S6.5.1» → «p. 43»); no catálogo, a
   // moeda («1999-CAT.040» → «nº 40», «1999-CAT.IC3» → «IC3»)
@@ -196,6 +199,7 @@ interface SecaoAberta {
   ultima: number
   caminho: string[]
   grupo: string
+  paragrafos: number[]
 }
 
 type Item = { tipo: 'secao'; s: SecaoAberta } | { tipo: 'entrada'; e: EntradaDoCapitulo; grupo: string }
@@ -233,11 +237,12 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
     }
     let s = secoes.get(t.locator)
     if (!s) {
-      s = { localizador: t.locator, corridos: [], notas: [], legendas: [], pagina: t.pagina, ultima: t.pagina, caminho: t.caminho, grupo }
+      s = { localizador: t.locator, corridos: [], notas: [], legendas: [], pagina: t.pagina, ultima: t.pagina, caminho: t.caminho, grupo, paragrafos: [] }
       secoes.set(t.locator, s)
       novas.push(s)
     }
     s.corridos.push(t.id)
+    if (t.paragrafo) s.paragrafos.push(t.paragrafo)
     s.pagina = Math.min(s.pagina, t.pagina)
     s.ultima = Math.max(s.ultima, t.pagina)
     if (notasSoltas.length > 0) {
@@ -351,7 +356,7 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
       posicao: { n: irmas.indexOf(s) + 1, total: irmas.length },
       posicaoNoTitulo: posicaoNoTitulo(s, irmas),
       localizador: s.localizador,
-      titulo: (livro.pelosNomes && porId.get(s.grupo)?.titulo) || tituloDaSecao(s.localizador, s.caminho, livro.lingua, s.pagina),
+      titulo: (livro.pelosNomes && porId.get(s.grupo)?.titulo) || tituloDaSecao(s.localizador, s.caminho, livro.lingua, s.pagina, s.paragrafos),
       caminho: s.caminho,
       ultimaPagina: s.ultima,
     }
