@@ -132,8 +132,10 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   if (doLivro) return [`${abreviaturaDoCapitulo(lingua)} ${ROMANOS[Number(doLivro[1])] ?? doLivro[1]}`, doLivro[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // o livro que numera os parágrafos, «§ 96», e não chama assim às seções (Keel 2007): a seção pelos §§ dela («§§ 97–101»); sem nenhum, «2007-G1» → «Kap. 1»,
   // «2007-G1.3» → «1.3», e o subtítulo que ele não numera, também com a página («2007-G1.3.s4» → «1.3 · p. 88»)
-  const comParagrafos = /^\d{4}[a-z]?-G(\d[\d.]*?)(\.s\d+)?$/.exec(localizador)
+  // as partes sem número antes da história («Lage Jerusalems», «2007-GB.4.s1.s2»: a letra é nossa), sem § só pela página
+  const comParagrafos = /^\d{4}[a-z]?-G(\d[\d.]*?|[A-E](?:\.\d+)?)((?:\.s\d+)*)$/.exec(localizador)
   if (comParagrafos && paragrafos.length > 0) return paragrafos.length > 1 ? `§§ ${paragrafos[0]}–${paragrafos.at(-1)}` : `§ ${paragrafos[0]}`
+  if (comParagrafos && /^[A-E]/.test(comParagrafos[1]!)) return pagina ? `p. ${pagina}` : (caminho[caminho.length - 1] ?? localizador)
   if (comParagrafos) return [comParagrafos[1]!.includes('.') || comParagrafos[2] ? comParagrafos[1]! : `${abreviaturaDoCapitulo(lingua)} ${comParagrafos[1]}`, comParagrafos[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // o livro que não numera nem os capítulos nem as seções (Meshorer e Qedar 1999): tudo pela página («1999-S6.5.1» → «p. 43»); no catálogo, a
   // moeda («1999-CAT.040» → «nº 40», «1999-CAT.IC3» → «IC3»)

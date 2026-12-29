@@ -39,6 +39,14 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(passos.map((p) => [p.grupo, p.volume])).toEqual([['C1', 'I'], ['S', 'I'], ['SS', 'I'], ['C2', 'I']])
   })
 
+  it('a parte sem número do mesmo livro (Keel 2007: «Lage Jerusalems»), com subtítulos dentro de subtítulos: os §§, e sem eles a página', () => {
+    expect(tituloDaSecao('2099-GB.4.s1.s2', ['L', '4. s', 't', 'u'], 'de', 42, [31, 32])).toBe('§§ 31–32')
+    expect(tituloDaSecao('2099-GB.4', ['L', '4. s'], 'de', 40, [])).toBe('p. 40')
+    expect(tituloDaSecao('2099-GC.1.s1.s5.s2', ['N', '1. s', 't', 'u', 'v'], 'de', 57, [])).toBe('p. 57')
+    expect(tituloDaSecao('2099-G2.2.s4.s1', ['2. K', '2.2 s', 't', 'u'], 'de', 113, [])).toBe('2.2 · p. 113')
+    expect(tituloDaSecao('2099-0', ['Prefácio'], 'de', 11, [])).toBe('p. 11')
+  })
+
   it('no livro que numera os parágrafos (Keel 2007), a seção chama-se pelos §§ dela; o que vem antes do primeiro, pelo capítulo', () => {
     const p = (id: string, locator: string, pagina: number, caminho: string[], paragrafo: number | null) => ({ ...t(id, 'running_text', locator, pagina, caminho), paragrafo })
     const passos = ordemDoLivroEmCapitulos({
