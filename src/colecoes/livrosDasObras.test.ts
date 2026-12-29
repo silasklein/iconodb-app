@@ -54,3 +54,9 @@ it('o livro que só tem o ano como volume (Keel) aparece só com o nome, com um 
 it('no seletor, a MAQ e o MAQ II são os volumes I e II', () => {
   expect([volumeNoLivro('MAQ', ''), volumeNoLivro('MAQII', ''), volumeNoLivro('IPIAO', 'III'), volumeNoLivro('GGG', '')]).toEqual(['I', 'II', 'III', ''])
 })
+
+it('os dois livros de Keel, cada um no seu banco, ficam no quadro «Keel»: AOBP (1972) e 2007', () => {
+  const livros = livrosDasObras([obra('KEEL', '1972', '1972', ['Keel, Othmar'], { rotulo: 'AOBP' }), obra('KEELII', '2007', '2007', ['Keel, Othmar'], { rotulo: 'Keel 2007' })])
+  expect(livros.map((l) => [l.chave, l.rotulo, l.ano, l.apoio])).toEqual([['KEEL', 'Keel', '1972–2007', 'Keel']])
+  expect([volumeNoLivro('KEEL', '1972'), volumeNoLivro('KEELII', '2007')]).toEqual(['AOBP', '2007'])
+})

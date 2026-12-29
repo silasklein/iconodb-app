@@ -128,6 +128,10 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   // («2009-C2.s9» → «Cap. II · p. 14»)
   const doLivro = /^\d{4}[a-z]?-C(\d+)(\.s\d+)?$/.exec(localizador)
   if (doLivro) return [`${abreviaturaDoCapitulo(lingua)} ${ROMANOS[Number(doLivro[1])] ?? doLivro[1]}`, doLivro[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
+  // o livro que numera os parágrafos, «§ 96», e não chama assim às seções (Keel 2007): «2007-G1» → «Kap. 1», «2007-G1.3» → «1.3», e o subtítulo que ele
+  // não numera, também com a página («2007-G1.3.s4» → «1.3 · p. 88»)
+  const comParagrafos = /^\d{4}[a-z]?-G(\d[\d.]*?)(\.s\d+)?$/.exec(localizador)
+  if (comParagrafos) return [comParagrafos[1]!.includes('.') || comParagrafos[2] ? comParagrafos[1]! : `${abreviaturaDoCapitulo(lingua)} ${comParagrafos[1]}`, comParagrafos[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // o livro que não numera nem os capítulos nem as seções (Meshorer e Qedar 1999): tudo pela página («1999-S6.5.1» → «p. 43»); no catálogo, a
   // moeda («1999-CAT.040» → «nº 40», «1999-CAT.IC3» → «IC3»)
   const daMoeda = /^\d{4}[a-z]?-CAT\.(?:0*(\d+)|(IC\d+))$/.exec(localizador)

@@ -1,4 +1,4 @@
-import { comObjetoNoTipo, FIGURAS_MARCADAS, LIVROS_DE_AUTOR, marcaDoLivro, numeroNaTela, outraObraDoAutor, semQuebraNoNumero } from './rotulos'
+import { comObjetoNoTipo, FIGURAS_MARCADAS, LIVROS_DE_AUTOR, livroComVolume, marcaDoLivro, numeroNaTela, outraObraDoAutor, pecaNoLivro, semQuebraNoNumero } from './rotulos'
 
 /** Os nomes dos livros de um autor (o Keel, e os dos períodos persa e helenístico; 26/12/2026) e das publicações do usuário. */
 describe('a marca do livro na ficha', () => {
@@ -13,6 +13,9 @@ describe('a marca do livro na ficha', () => {
   it('nenhum livro de autor aparece pela sigla em maiúsculas', () => {
     for (const s of LIVROS_DE_AUTOR) expect(marcaDoLivro(s)).not.toBe(s)
     expect(numeroNaTela('UEHLINGER-1284')).toBe('Uehlinger-1284')
+  })
+  it('o Keel de 2007 é «Keel 2007», na marca, na leitura e nas peças', () => {
+    expect([marcaDoLivro('KEELII'), livroComVolume('KEELII', '2007'), pecaNoLivro('KEELII', '2007', '2007, fig. 28')]).toEqual(['Keel 2007', 'Keel 2007', 'Keel 2007, fig. 28'])
   })
   it('as figuras citadas deles vêm marcadas do pacote', () => {
     for (const s of LIVROS_DE_AUTOR) expect(FIGURAS_MARCADAS.has(s)).toBe(true)

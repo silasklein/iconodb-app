@@ -132,6 +132,10 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(tituloDaSecao('KC2020c', ['2020c'], 'pt', 12)).toBe('2020c · p. 12')
     // as obras dos períodos persa e helenístico (26/12/2026): a seção com o número dela; a lista das figuras, pela página
     expect(tituloDaSecao('2099-2.1', ['2 Teste', '2.1 Teste'], 'en', 143)).toBe('§ 2.1')
+    // o livro em que o § é o parágrafo (Keel 2007): a seção só com o número, e o subtítulo que ele não numera, com a página
+    expect(tituloDaSecao('2099-G1.3', ['1. Teste', '1.3 Teste'], 'de', 82)).toBe('1.3')
+    expect(tituloDaSecao('2099-G1.3.s4', ['1. Teste', '1.3 Teste', 'Teste'], 'de', 88)).toBe('1.3 · p. 88')
+    expect(tituloDaSecao('2099-G1', ['1. Teste'], 'de', 75)).toBe('Kap. 1')
     expect(tituloDaSecao('2099-F', ['Teste'], 'en', 182)).toBe('p. 182')
     // os números romanos (Wyssmann 2019), o subtítulo sem número e o catálogo em que cada tipo de moeda é uma seção
     expect(tituloDaSecao('2099-VI.2.1.1.a', ['VI Teste', 'a) Teste'], 'de', 127)).toBe('§ VI.2.1.1.a')
