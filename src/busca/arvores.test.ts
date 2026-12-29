@@ -12,6 +12,11 @@ describe('as listas com um nível dentro', () => {
     for (const c of CLASSES) expect(paiDoValor('classe', c.codigo)).toBe(c.pai)
   })
 
+  it('as escritas semíticas de Figueras 2013 ficam dentro da alfabética semítica; a latina, em cima', () => {
+    for (const e of ['quadrada', 'nabateia', 'palmirena', 'safaitica', 'samaritana', 'siriaca']) expect(paiDoValor('escrita', e)).toBe('alfabetica')
+    expect(paiDoValor('escrita', 'latina')).toBeUndefined()
+  })
+
   it('marcar o de cima tira os de dentro; marcar um de dentro estreita a ele; o resto da lista fica', () => {
     const f = alternarNaArvore({ sitio: ['megido', 'mari'], periodo: ['F2'] }, 'sitio', 'levante-sul', pai)
     expect(f).toEqual({ sitio: ['mari', 'levante-sul'], periodo: ['F2'] })

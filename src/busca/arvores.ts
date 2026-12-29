@@ -23,7 +23,7 @@ const FAMILIAS: readonly Grupo[] = [
 const DA_BIBLIA: readonly Grupo[] = PARTES.map((p, i) => ({ id: `parte-${i + 1}`, nome: p.nome, valores: p.livros }))
 /** «alfabética semítica» é também a de quem o livro não diz mais; a egípcia, só o nome das três (pedido de 27/12/2026, 08:05). */
 const ESCRITAS: readonly Grupo[] = [
-  { id: 'alfabetica', nome: 'alfabética semítica', valores: ['aramaica', 'fenicia', 'paleo_hebraica', 'protossinaitica'] },
+  { id: 'alfabetica', nome: 'alfabética semítica', valores: ['aramaica', 'fenicia', 'quadrada', 'nabateia', 'paleo_hebraica', 'palmirena', 'protossinaitica', 'safaitica', 'samaritana', 'siriaca'] },
   { id: 'fam-egipcia', nome: 'egípcia', valores: ['demotica', 'hieratica', 'hieroglifica'] },
 ]
 const GRUPOS_DE: Partial<Record<ChaveDeFaceta, readonly Grupo[]>> = { material: FAMILIAS, escrita: ESCRITAS, biblia: DA_BIBLIA }
