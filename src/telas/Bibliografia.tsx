@@ -25,6 +25,7 @@ import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { lerPaineis } from '../app/rolagem'
 import { useCarregar } from '../ui/useCarregar'
+import { LerNoApp } from './LerNoApp'
 import { useJanelaDaLista } from '../ui/useJanelaDaLista'
 import { AvisoDeCopia, useCopiar } from '../ui/useCopiar'
 import { numeroPtBr } from '../ui/numero'
@@ -424,6 +425,7 @@ export function ObraDetalhe({ id, pagina, voltarPara, computador }: Props) {
       {citadas.some(([sigla]) => sigla !== PUBLICACOES_SKC) && (
         <p className="obra-citada">{citadas.filter(([sigla]) => sigla !== PUBLICACOES_SKC).map(([sigla, curtas]) => `Citada como ${curtas.map((c) => `«${c}»`).join(', ')} ${sigla === 'CSSL' ? 'na' : 'no'} ${FIGURAS_MARCADAS.has(sigla) ? rotuloDoLivro(sigla) : sigla}`).join(' · ')}</p>
       )}
+      <LerNoApp obraId={o.id} />
       <EsteLivroDaObra obraId={o.id} />
       {(cslDaCamada || curtaDaCamada) && (
         <p className="obra-citada">

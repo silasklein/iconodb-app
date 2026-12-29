@@ -7,6 +7,7 @@ import { EM_IDS, ids, json, type L, linhasPorPublicacao, n, porPublicacao, s, te
 import { citadaComoDe } from './glossario'
 import { livrosEmParagrafos } from './paragrafos'
 import { numerosDosItens, resumosDosItens } from './resumos'
+import { tabelaDoComum } from './sitios'
 
 export const primeiraCitacao = (c: Record<string, string[]>) => Object.values(c).flat()[0] ?? null
 const todasAsCitacoes = (c: Record<string, string[]>) => [...new Set(Object.values(c).flat())]
@@ -199,4 +200,29 @@ async function lerLivrosNaBibliografia(): Promise<LivroNaBibliografia[]> {
     if (original) original.traducao = t.sigla
   }
   return saida
+}
+
+/** Onde o app tem a obra para ler (`obra_no_app`, 29/12/2026): o livro, pelo volume dele, ou um capítulo. */
+export interface ObraNoApp {
+  sigla: string
+  volume: string
+  /** O capítulo, com o título dele como nas Coleções; null: o livro inteiro. */
+  capitulo: { id: string; titulo: string } | null
+}
+
+/** A obra da bibliografia que é um livro do app ou um capítulo dele; null: não é, ou o pacote não traz a tabela. */
+export async function obraNoApp(id: string): Promise<ObraNoApp | null> {
+  if (!(await tabelaDoComum('obra_no_app'))) return null
+  const abertas = new Map((await publicacoesAbertas()).map((p) => [p.sigla, p.esquema]))
+  // o capítulo antes do livro: é o lugar mais certo
+  for (const l of await executar<L>('SELECT sigla, volume, grupo FROM main.obra_no_app WHERE bib_id = $id ORDER BY grupo IS NULL, sigla, volume', { $id: id })) {
+    const sigla = s(l.sigla)!
+    const esquema = abertas.get(sigla)
+    if (!esquema) continue
+    const grupo = s(l.grupo)
+    if (!grupo) return { sigla, volume: s(l.volume) ?? '', capitulo: null }
+    const [g] = await executar<L>(`SELECT coalesce(title_pt, title_de) AS titulo FROM ${esquema}.author_group WHERE id = $grupo`, { $grupo: grupo })
+    if (g) return { sigla, volume: s(l.volume) ?? '', capitulo: { id: grupo, titulo: s(g.titulo) ?? '' } }
+  }
+  return null
 }
