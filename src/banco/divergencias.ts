@@ -1,6 +1,6 @@
 /**
  * «Os livros divergem» (decisão 89; o sinal aprovado em 23/12/2026): as peças que dois livros leem de modo diferente, com a leitura
- * de cada um numa linha e o trecho em que ele a dá. Vem da tabela `leitura_divergente` do comum; [] num pacote sem ela.
+ * de cada um numa linha e o trecho em que ele a dá; e as duas peças que um livro toma por uma só (o sinal sai na página das duas). Vem da tabela `leitura_divergente` do comum; [] num pacote sem ela.
  */
 import { executar } from './cliente'
 import { tabelaDoComum } from './consultas'
@@ -17,7 +17,7 @@ export interface LeituraDivergente {
 }
 
 export async function leiturasDivergentes(itens: readonly string[]): Promise<LeituraDivergente[]> {
-  if (itens.length < 2 || !(await tabelaDoComum('leitura_divergente'))) return []
+  if (itens.length === 0 || !(await tabelaDoComum('leitura_divergente'))) return []
   const linhas = await executar<{ item_id: string; passage_id: string; paragrafo: number | null; texto: string }>(
     `SELECT item_id, passage_id, paragrafo, texto FROM main.leitura_divergente
       WHERE grupo IN (SELECT grupo FROM main.leitura_divergente WHERE item_id IN (SELECT value FROM json_each($ids))) ORDER BY grupo, ordem`,

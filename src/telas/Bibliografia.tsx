@@ -25,6 +25,7 @@ import { TopoDoCelular } from '../ui/TopoDoCelular'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { lerPaineis } from '../app/rolagem'
 import { useCarregar } from '../ui/useCarregar'
+import { aConferir } from '../bibliografia/aConferir'
 import { LerNoApp } from './LerNoApp'
 import { useJanelaDaLista } from '../ui/useJanelaDaLista'
 import { AvisoDeCopia, useCopiar } from '../ui/useCopiar'
@@ -48,6 +49,7 @@ const anoValido = (a: string | null) => (a && /^\d{3,4}$/.test(a) ? a : undefine
 
 /** Uma linha da lista, memoizada (digitar no filtro só refaz as que entram ou saem). A obra do usuário tem a marca SKC. */
 const LinhaDaObra = memo(function LinhaDaObra({ o, atual, busca }: { o: ObraDaLista; atual: boolean; busca: string }) {
+  const conferir = aConferir(o.csl)
   return (
     <Link
       className="lista-linha obra-linha"
@@ -62,7 +64,13 @@ const LinhaDaObra = memo(function LinhaDaObra({ o, atual, busca }: { o: ObraDaLi
         {o.livro && <span className="marca-skc obra-linha-skc obra-linha-livro">{o.livro}</span>}
       </span>
       <Contagem n={o.objetos} um="objeto" varios="objetos" />
-      {o.titulo && o.curta && <span className="lista-sub">{o.titulo}</span>}
+      {((o.titulo && o.curta) || conferir) && (
+        <span className="lista-sub">
+          {o.curta && o.titulo}
+          {o.curta && o.titulo && conferir && ' · '}
+          {conferir && <span className="obra-a-conferir">{conferir}</span>}
+        </span>
+      )}
     </Link>
   )
 })
@@ -421,6 +429,7 @@ export function ObraDetalhe({ id, pagina, voltarPara, computador }: Props) {
       <p className="obra-chicago" ref={chicagoRef}>
         {cslDaCamada ? <ReferenciaChicago csl={cslDaCamada} semChicago={cslDaCamada.title} /> : o.chicagoHtml ? htmlComItalico(o.chicagoHtml) : chicagoEmTexto(o)}
       </p>
+      {!cslDaCamada && aConferir(o.csl) && <p className="obra-citada obra-a-conferir">{aConferir(o.csl)}</p>}
       <AvisoDeCopia aviso={aviso} />
       {citadas.some(([sigla]) => sigla !== PUBLICACOES_SKC) && (
         <p className="obra-citada">{citadas.filter(([sigla]) => sigla !== PUBLICACOES_SKC).map(([sigla, curtas]) => `Citada como ${curtas.map((c) => `«${c}»`).join(', ')} ${sigla === 'CSSL' ? 'na' : 'no'} ${FIGURAS_MARCADAS.has(sigla) ? rotuloDoLivro(sigla) : sigla}`).join(' · ')}</p>

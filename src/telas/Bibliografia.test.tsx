@@ -376,3 +376,23 @@ describe('Tarefa 6c: a lista com 5 000 obras (sintéticas, geradas no teste) é 
     await waitFor(() => expect(linhas().length).toBeGreaterThan(antes))
   })
 })
+
+describe('a referência que ninguém viu ainda', () => {
+  beforeAll(async () => usarMotor(await bancoDeTeste({ escrita: true })))
+  afterAll(async () => usarMotor(await bancoDeTeste()))
+
+  it('a obra cujo título ninguém viu ainda traz «título a conferir», na lista e na página dela', async () => {
+    await executar(
+      `INSERT INTO main.bib_entry (id, csl_json, chicago, short_cites, origin) VALUES
+        ('BIB-900081', '{"type":"book","title":"Livro de memória","author":[{"family":"Zeta"}],"custom":{"conferir":"titulo"}}', 'Zeta. 1901. Livro de memória.', '{"TESTE":["Zeta 1901"]}', 'TESTE'),
+        ('BIB-900082', '{"type":"article-journal","author":[{"family":"Zeta"}],"custom":{"conferir":"sem titulo"}}', 'Zeta. 1902. Revista-Teste 7: 1–9.', '{"TESTE":["Zeta 1902"]}', 'TESTE')`,
+    )
+    const { unmount } = renderizarRota('/bibliografia')
+    expect(await screen.findByRole('link', { name: /Zeta 1901/ })).toHaveTextContent('Livro de memória · título a conferir')
+    expect(screen.getByRole('link', { name: /Zeta 1902/ })).toHaveTextContent('o livro não dá o título')
+    expect(screen.getByRole('link', { name: /Autor 1999/ })).not.toHaveTextContent('conferir')
+    unmount()
+    renderizarRota('/obra/BIB-900081')
+    expect(await screen.findByText('título a conferir')).toHaveClass('obra-citada')
+  })
+})
