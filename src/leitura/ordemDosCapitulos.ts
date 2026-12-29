@@ -59,6 +59,8 @@ export interface GrupoDoCapitulo {
    * cada capítulo é de um volume, e os passos dele levam esse volume. Ausente ou '': o do livro.
    */
   volume?: string
+  /** O título em português (`author_group.title_pt`), para o livro em que a seção se chama pelo nome (`pelosNomes`). */
+  titulo?: string
 }
 
 export interface LivroParaOrdem {
@@ -69,6 +71,8 @@ export interface LivroParaOrdem {
   grupos: GrupoDoCapitulo[]
   /** A língua do original (`publication.language`; src/banco/linguas.ts): a abreviatura de «capítulo». Ausente: o alemão. */
   lingua?: string
+  /** O dicionário, em que cada seção é um verbete com nome (Figueras 2013: «Cesareia Marítima», «Nó de Hércules»): o título do passo é o nome dela. */
+  pelosNomes?: boolean
 }
 
 const SEP = ' › '
@@ -343,7 +347,7 @@ export function ordemDoLivroEmCapitulos(livro: LivroParaOrdem): PassoDaLeitura[]
       posicao: { n: irmas.indexOf(s) + 1, total: irmas.length },
       posicaoNoTitulo: posicaoNoTitulo(s, irmas),
       localizador: s.localizador,
-      titulo: tituloDaSecao(s.localizador, s.caminho, livro.lingua, s.pagina),
+      titulo: (livro.pelosNomes && porId.get(s.grupo)?.titulo) || tituloDaSecao(s.localizador, s.caminho, livro.lingua, s.pagina),
       caminho: s.caminho,
       ultimaPagina: s.ultima,
     }

@@ -51,7 +51,7 @@ import type {
   VizinhoDaLeitura,
 } from './tipos'
 import { escalaDasMedidas, medidaEmPortugues } from '../leitura/linksDaSecao'
-import { FIGURAS_MARCADAS, livroComVolume, outraObraDoAutor, pecaNoLivro, PUBLICACOES_SKC, semORotulo } from '../leitura/rotulos'
+import { FIGURAS_MARCADAS, livroComVolume, LIVROS_PELOS_NOMES, outraObraDoAutor, pecaNoLivro, PUBLICACOES_SKC, semORotulo } from '../leitura/rotulos'
 import { cabecalhosQueComecam, prefixoComum, trilhaDoPasso, type GrupoDaTrilha } from '../leitura/trilha'
 import { numeroComoImpresso } from '../ui/tituloDoGrupo'
 import { entradasDoMapa, MAPAS_DO_LIVRO } from '../leitura/mapasDoLivro'
@@ -420,7 +420,7 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
          AND d.item_id NOT IN (SELECT item_id FROM descrita WHERE kind = 'catalog_description')`,
       { $sigla: sigla },
     ),
-    executar<L>(`SELECT id, parent_id, ordinal, intro_passage_id, volume FROM ${esq}.author_group WHERE publication = $sigla`, { $sigla: sigla }),
+    executar<L>(`SELECT id, parent_id, ordinal, intro_passage_id, volume, title_pt FROM ${esq}.author_group WHERE publication = $sigla`, { $sigla: sigla }),
     executar<L>(`SELECT group_id, passage_id FROM ${esq}.author_group_passage ORDER BY group_id, ordinal, passage_id`),
     executar<L>(`SELECT group_id, item_id FROM ${esq}.author_group_item ORDER BY group_id, ordinal, item_id`),
   ])
@@ -462,6 +462,7 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     trechos: trechosPorGrupo.get(s(l.id)!) ?? [],
     itens: itensPorGrupo.get(s(l.id)!) ?? [],
     volume: s(l.volume) ?? '',
+    titulo: s(l.title_pt) ?? '',
   }))
   // o catálogo em que cada entrada é uma seção («1994-KAT.0427»): a peça de que o livro só dá os dados, sem descrição, fica nessa seção, e não num passo a mais
   const secaoDaEntrada = new Map(
@@ -471,7 +472,7 @@ async function lerOrdemDosCapitulos(pub: PublicacaoAberta): Promise<OrdemDaObra>
     }),
   )
   for (const e of entradas) if (e.lidaEm!.length === 0 && secaoDaEntrada.has(e.itemId)) e.lidaEm = [secaoDaEntrada.get(e.itemId)!]
-  const passos = ordemDoLivroEmCapitulos({ volume, trechos, entradas, grupos, lingua: linguaDaObra(sigla) })
+  const passos = ordemDoLivroEmCapitulos({ volume, trechos, entradas, grupos, lingua: linguaDaObra(sigla), pelosNomes: LIVROS_PELOS_NOMES.includes(sigla) })
   const mapas = indices(passos)
   // a peça lida no texto: o endereço de entrada dela (um link guardado) e o «No livro» levam ao trecho que a lê
   const trechoDaPeca = lugaresDasLidas({ trechos, entradas }, passos, mapas.porTrecho)
@@ -1128,7 +1129,11 @@ export async function lugarNoLivroEmCapitulos(itemId: string): Promise<LugarNoLi
       if (abaixo < 0) continue
       i = abaixo
     }
-    return { sigla: pub.sigla, rota: rotaDaPeca(ordem, itemId, i), trilha: comCabecalhosLigados((await lugarDoPasso(ordem, i)).trilha) }
+    const trilha = comCabecalhosLigados((await lugarDoPasso(ordem, i)).trilha)
+    // no dicionário (Figueras 2013), a letra não diz onde a peça está: o verbete dela entra no caminho («… › M › Madaba»)
+    const p = ordem.passos[i]!
+    const verbete = LIVROS_PELOS_NOMES.includes(pub.sigla) && p.tipo === 'texto' && p.titulo && p.grupo && !trilha.some((x) => x.grupo === p.grupo) ? [{ rotulo: p.titulo, grupo: p.grupo }] : []
+    return { sigla: pub.sigla, rota: rotaDaPeca(ordem, itemId, i), trilha: [...trilha, ...verbete] }
   }
   return null
 }

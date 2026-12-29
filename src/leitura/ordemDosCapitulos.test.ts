@@ -153,4 +153,21 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(tituloDaSecao('K2.B.III.1.a.x1', [], 'fr', 40)).toBe('Cap. 2 · B. III. 1. a · p. 40')
     expect(tituloDaSecao('I-CAT1.1A', ['CATALOGUE 1: THE CULT STANDS', 'TYPE 1A'], 'en')).toBe('CATALOGUE 1: THE CULT STANDS · 1A')
   })
+
+  it('no dicionário, o passo tem o nome do verbete, em português, e não o código dele (Figueras 2013)', () => {
+    const livro = {
+      volume: '2099',
+      trechos: [{ id: 'PA-TESTE-2099-T.237-txt-1', kind: 'running_text' as const, locator: '2099-T.237', pagina: 187, caminho: ['Second TESTE', 'H', 'Knot TESTE'] }],
+      entradas: [],
+      grupos: [
+        { id: 'T', paiId: null, ordinal: 1, trechos: [], itens: [], titulo: 'Segunda TESTE' },
+        { id: 'T.H', paiId: 'T', ordinal: 1, trechos: [], itens: [], titulo: 'H' },
+        { id: 'T.237', paiId: 'T.H', ordinal: 1, trechos: ['PA-TESTE-2099-T.237-txt-1'], itens: [], titulo: 'Nó TESTE' },
+      ],
+      lingua: 'en',
+    }
+    const titulo = (p: ReturnType<typeof ordemDoLivroEmCapitulos>[number] | undefined) => (p?.tipo === 'texto' ? p.titulo : null)
+    expect(titulo(ordemDoLivroEmCapitulos({ ...livro, pelosNomes: true })[0])).toBe('Nó TESTE')
+    expect(titulo(ordemDoLivroEmCapitulos(livro)[0])).toBe('Second TESTE · 237')
+  })
 })

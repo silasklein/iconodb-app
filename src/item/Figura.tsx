@@ -254,11 +254,14 @@ export function VozDaFigura({ item, credito = null, caminhoDoNoLivro = null, fec
   return <VozDaFiguraDosParagrafos item={item} credito={credito} caminhoDoNoLivro={caminhoDoNoLivro} fechada={fechada} />
 }
 
+/** O número da peça sem o nome do livro, que já está em cima: «Nunn Gl. 12» → «Gl. 12», «Figueras 2013, fig. 618» → «fig. 618»; null quando a referência não começa por ele. */
+const semOLivro = (origem: string, livro: string): string | null => (origem.startsWith(livro) ? (/^,? (.+)$/.exec(origem.slice(livro.length))?.[1] ?? null) : null)
+
 /** A figura do livro em capítulos (tela 3 da Nunn): «Nunn» e «Tf. 9,1» à esquerda, «Discutida em N seções» à direita. */
 function VozDaFiguraDoCapitulo({ item, credito, fechada }: { item: ItemDaFonte; credito: ReactNode; fechada: boolean }) {
   const carga = useCarregar(() => secoesQueCitam(item.id), item.id)
   const livro = rotuloDoLivro(item.publicacao)
-  const numero = item.origem.startsWith(`${livro} `) ? item.origem.slice(livro.length + 1) : numeroDaFigura(item)
+  const numero = semOLivro(item.origem, livro) ?? numeroDaFigura(item)
   return (
     <OrigemDosLinks rotulo={rotuloDaOrigem(item)}>
       <div className="leitura figura-voz" role="group" aria-label={item.origem}>
@@ -285,7 +288,7 @@ function VozDaFiguraDoCapitulo({ item, credito, fechada }: { item: ItemDaFonte; 
 export function VozDaPecaDoCapitulo({ item, fechada = false, junto = false, temLeitura = false }: { item: ItemDaFonte; fechada?: boolean; /** O livro já lê a peça, em cima: sem outra seção que a cite, nada (em vez da frase). */ temLeitura?: boolean; /** Dentro da leitura do mesmo livro (no celular, 22/12/2026): só a linha «Discutida em», sem repetir a sigla. */ junto?: boolean }) {
   const carga = useCarregar(() => secoesQueCitam(item.id), item.id)
   const livro = rotuloDoLivro(item.publicacao)
-  const numero = item.origem.startsWith(`${livro} `) ? item.origem.slice(livro.length + 1) : item.origem
+  const numero = semOLivro(item.origem, livro) ?? item.origem
   // o texto cita a peça pela prancha («Tf. 43,12») ou pelo número do catálogo («Nr. 12»), como `secoesQueCitam` acha a frase
   const formas = [...item.apelidos, ...(item.referencia.numero ? [`Nr. ${item.referencia.numero}${item.referencia.sufixo ?? ''}`] : [])]
   if (junto)

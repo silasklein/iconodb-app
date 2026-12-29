@@ -4,7 +4,7 @@ import { daEntrada } from '../../item/gruposDasLeituras'
 import { desenhoMaiorPrimeiro } from '../../item/desenhoMaior'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { executar, publicacoesAbertas } from '../cliente'
-import { comObjetoNoTipo } from '../../leitura/rotulos'
+import { comObjetoNoTipo, LIVROS_PELOS_NOMES } from '../../leitura/rotulos'
 import { trocadosPeloLivro } from '../../leitura/versaoNova'
 import { linguaDaObra, linguaDoId, normalizarLingua } from '../linguas'
 import { ancorasNoTexto } from '../marcas'
@@ -380,7 +380,10 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const vistosNoLivro = new Set<string>()
   const noLivroComChave: { chave: ChaveDoNoLivro; lugar: NoLivro }[] = []
   for (const l of deCima) {
-    const sc = gruposL.find((x) => x.parent_id === l.id && x.item_id === l.item_id)
+    const dentro = gruposL.find((x) => x.parent_id === l.id && x.item_id === l.item_id)
+    // no dicionário (Figueras 2013), o que diz onde a peça está é o verbete («Madaba»), e não a letra em que ele fica («M»)
+    const verbete = dentro && LIVROS_PELOS_NOMES.includes(s(l.publication)!) ? gruposL.find((x) => x.parent_id === dentro.id && x.item_id === l.item_id) : undefined
+    const sc = verbete ?? dentro
     const vista = `${s(l.id)}|${s(sc?.id) ?? ''}`
     if (vistosNoLivro.has(vista)) continue
     vistosNoLivro.add(vista)
