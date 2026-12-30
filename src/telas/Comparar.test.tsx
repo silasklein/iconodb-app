@@ -1135,7 +1135,7 @@ describe('o ajuste fino da revisão 1', () => {
     observador.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
     await userEvent.click(within(coluna('CA00002')).getByRole('button', { name: 'Tirar da comparação: CA00002' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'CA00002' })).toBeNull())
-    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
     await screen.findByRole('region', { name: 'CA00002' })
     // o sinal positivo de que a tela assentou: CA00002 voltou com a ficha e a imagem, e nada está ocupado
     await waitFor(() => expect(within(coluna('CA00002')).getByRole('img', { name: /Imagem 1 de CA00002/ })).toBeInTheDocument())
