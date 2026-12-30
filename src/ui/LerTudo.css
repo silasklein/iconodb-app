@@ -6,6 +6,11 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
 }
+/* a janela que começa no meio do texto: a linha de cima, esmaecida, diz que há texto antes */
+.ler-tudo-adiante {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 56px), transparent);
+}
 .ler-tudo-botao {
   min-height: var(--alvo-toque);
   margin: 0;

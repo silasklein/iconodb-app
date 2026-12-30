@@ -902,7 +902,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
           // vários parágrafos do mesmo texto: uma leitura só, com um «Ler tudo» só (23/12/2026)
           return (
             <div className="leitura-grupo" key={d.leituras[grupo[0]!]!.passagemId}>
-              <LerTudo altura={ALTURA_DO_COMECO} ativo={!computador} aberto={aberta !== null && grupo.some((i) => [...ancorasDaLeitura[i]!, ...ancorasSkc[i]!.de].some((x) => x.hipoteseId === aberta))}>
+              <LerTudo altura={ALTURA_DO_COMECO} ativo={!computador} mostra="[data-hipoteses]" aberto={aberta !== null && grupo.some((i) => [...ancorasDaLeitura[i]!, ...ancorasSkc[i]!.de].some((x) => x.hipoteseId === aberta))}>
                 {grupo.map((i) => umaLeitura(i, true, undefined))}
               </LerTudo>
               <div className="leitura leitura-continua">

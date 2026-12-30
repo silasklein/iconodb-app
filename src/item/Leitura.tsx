@@ -116,6 +116,7 @@ export function Leitura({ fonte, publicacao, texto, original, lingua: linguaDoTr
         <LerTudo
           altura={ALTURA_DO_COMECO}
           ativo={celular && !semCorte}
+          mostra="[data-hipoteses]"
           aberto={hipoteseAtiva !== null && [...ancoras, ...ancorasDoOriginal].some((x) => x.hipoteseId === hipoteseAtiva)}
         >
           {emPortugues ? (

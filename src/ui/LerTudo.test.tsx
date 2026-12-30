@@ -38,3 +38,26 @@ it('desligado (o computador) ou forçado aberto (uma hipótese aberta no texto):
   rerender(<LerTudo altura={300} aberto children="a" />)
   expect(screen.queryByRole('button')).toBeNull()
 })
+
+it('o que tem de ficar à vista está depois do corte: a janela começa uma linha antes dele; perto do começo, não muda nada', () => {
+  comAltura(900)
+  let topo = 700
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return { top: this.tagName === 'MARK' ? topo : 0 } as DOMRect
+  })
+  const desenho = (n: number) => (
+    <LerTudo key={n} altura={300} mostra="mark">
+      <p style={{ lineHeight: '25px' }}>
+        Um texto de teste <mark style={{ lineHeight: '25px' }}>sobre a peça</mark>.
+      </p>
+    </LerTudo>
+  )
+  const { container, rerender } = render(desenho(1))
+  const caixa = () => container.querySelector('.ler-tudo-cortado')!
+  expect(caixa()).toHaveClass('ler-tudo-adiante')
+  expect(caixa().scrollTop).toBe(675)
+  topo = 50
+  rerender(desenho(2))
+  expect(caixa()).not.toHaveClass('ler-tudo-adiante')
+  expect(caixa().scrollTop).toBe(0)
+})
