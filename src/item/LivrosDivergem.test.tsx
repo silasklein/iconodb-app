@@ -40,6 +40,16 @@ describe('com a tabela no pacote', () => {
     expect((await leiturasDivergentes(['TESTEG-0009'])).map((l) => l.texto)).toEqual(['cita a outra como esta', 'é outra peça'])
   })
 
+  it('a CSSL e um campo da ficha dizem quem são, sem link; o livro que só cita a peça, pelo volume e pela página; a frase dos paralelos, pela entrada', async () => {
+    await executar(
+      "INSERT INTO main.leitura_divergente VALUES (3, 1, 'interpretacao', 'TESTE-0010', 'cssl:Teste 4', NULL, 'um conoide'), (3, 2, 'interpretacao', 'TESTE-0010', 'TESTE-0010#4', NULL, 'séc. 7'), (3, 3, 'interpretacao', 'TESTE-0010', 'PA-BECK-2002-6.2-txt-12', NULL, 'séc. 9'), (3, 4, 'interpretacao', 'TESTE-0010', 'PA-TESTE-0004-par-1', NULL, 'um leão')",
+    )
+    desenhar(['TESTE-0010'])
+    const sinal = await screen.findByRole('group', { name: 'Os livros divergem' })
+    expect(within(sinal).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['CSSL Teste 4 um conoide', 'TESTE séc. 7', 'Beck 2002 séc. 9', 'TESTE I: 4 um leão'])
+    expect(within(sinal).getAllByRole('link').map((l) => decodeURIComponent(l.getAttribute('href')!))).toEqual(['/ler/BECK/trecho/PA-BECK-2002-6.2-txt-12', '/item/TESTE-0004'])
+  })
+
   it('nas outras peças, nada', async () => {
     const { container } = desenhar(['TESTE-0001', 'TESTE-0002'])
     await waitFor(async () => expect(await leiturasDivergentes(['TESTE-0001', 'TESTE-0002'])).toEqual([]))

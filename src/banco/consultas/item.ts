@@ -54,6 +54,7 @@ import { SQL_COLUNAS_DA_SUBCOLECAO } from './grupos'
 import { ALVO_ITEM, hipotesesDaCsslOnde, hipotesesOnde, ordenarHipoteses, pecasDosTipos, porNivel } from './hipoteses'
 import { livrosEmParagrafos } from './paragrafos'
 import { itensDeAgora } from './cssl'
+import { trechosLidos } from '../trechosLidos'
 import { numerosDosItens, SQL_ITEM } from './resumos'
 
 
@@ -117,6 +118,8 @@ async function itemSoDaCssl(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const origem = `CSSL ${identificador}`
   const tipo = primeiraFrase(s(l.objeto_pt) ?? s(l.objeto))
   const unidos = [...(await objetosUnidos())].filter(([, para]) => para === numero).map(([de]) => de)
+  // as da própria CSSL e as que outro livro diz da peça, citando-a pela publicação em que saiu (`trecho_lido`)
+  const hipoteses = ordenarHipoteses([...(await hipotesesDaCsslOnde('h.uuid = $uuid', { $uuid: itemId.slice('CSSL-'.length) })), ...(await hipotesesOnde(`${ALVO_ITEM} IN ${EM_IDS}`, { $ids: ids([itemId]) }))])
   return {
     numero,
     ...(unidos.length > 0 ? { numerosUnidos: unidos } : {}),
@@ -139,9 +142,9 @@ async function itemSoDaCssl(numeroOuItem: string): Promise<ItemDetalhe | null> {
     medidas: null,
     acervo: null,
     imagens: [],
-    leituras: [],
+    leituras: await trechosLidos([itemId], new Set(), hipoteses),
     catalogo: [],
-    hipotesesPorNivel: porNivel(ordenarHipoteses(await hipotesesDaCsslOnde('h.uuid = $uuid', { $uuid: itemId.slice('CSSL-'.length) }))),
+    hipotesesPorNivel: porNivel(hipoteses),
     outrasHipoteses: [],
     relacoes: { paralelos: [], remissoes: [] },
     bibliografia: [],
@@ -445,7 +448,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     acervo: s(primeira('holding')?.value),
     // Objeto de vários livros: o desenho de traço de maior resolução é a primeira imagem (pedido do usuário, 17/12/2026).
     imagens: desenhoMaiorPrimeiro(imagens.map(imagemDe)),
-    leituras,
+    leituras: [...leituras, ...(await trechosLidos(idsDosItens, new Set(idsDasPassagens), todas))],
     catalogo,
     hipotesesPorNivel: porNivel(proprias),
     outrasHipoteses: outras,

@@ -77,6 +77,15 @@ export const LIVROS_PELOS_NOMES: readonly string[] = ['FIGUERAS']
 export const fonteDoTrecho = (itemId: string, origem: string, pagina: number | null): string =>
   pagina !== null && /-Q\d+$/.test(itemId) ? origem.replace(/, p\. \d[\d, ]* \(.*\)$/, `, p. ${pagina}`) : origem
 
+/**
+ * O lugar de um trecho de um livro que não tem a peça, só a cita («Beck 2002, p. 55», «IPIAO III, p. 18»): o volume vem do id do trecho («PA-BECK-2002-…», «PA-YAV-I-…»), senão do que se passa.
+ */
+export function lugarNoOutroLivro(trecho: string, pagina: number | null, volume: string | null = null): string {
+  const sigla = trecho.split('-')[1]!
+  const doId = /^PA-[A-Z]+-((?:19|20)\d\d[a-z]?|I{1,3}|IV)(?=[-.])/.exec(trecho)?.[1] ?? volume
+  return `${livroComVolume(sigla, doId)}${pagina === null ? '' : `, p. ${pagina}`}`
+}
+
 /** Num livro por autor, cada volume é uma obra separada («Leith 1997», «Leith 2000»): as setas da leitura não passam de uma para a outra. */
 export const outraObraDoAutor = (sigla: string, de: string, para: string): boolean => de !== para && LIVROS_DE_AUTOR.includes(sigla)
 

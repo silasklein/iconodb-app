@@ -4,19 +4,23 @@
  */
 import { executar } from './cliente'
 import { tabelaDoComum } from './consultas'
-import { linhasPorPublicacao } from './consultas/base'
+import { linhasPorPublicacao, origensDosItens } from './consultas/base'
+import { lugarNoOutroLivro } from '../leitura/rotulos'
 import { rotaDoTrecho } from './leitura'
 import { caminhoDoParagrafo } from './paragrafos'
 
 export interface LeituraDivergente {
   itemId: string
   sigla: string
+  /** O rótulo, quando não é o da peça no livro: o registro da CSSL («CSSL Atlit 10») ou o lugar no livro que só a cita («Beck 2002, p. 55»). */
+  rotulo?: string
   /** O § do livro em parágrafos; null nos outros, em que o rótulo é o da peça no livro. */
   paragrafo: number | null
   /** A página do trecho no livro. */
   pagina: number | null
   texto: string
-  rota: string
+  /** O trecho na leitura do livro; null: o que se lê está nesta mesma página (a CSSL, um campo da ficha). */
+  rota: string | null
 }
 
 export async function leiturasDivergentes(itens: readonly string[]): Promise<LeituraDivergente[]> {
@@ -27,9 +31,19 @@ export async function leiturasDivergentes(itens: readonly string[]): Promise<Lei
     { $ids: JSON.stringify(itens) },
   )
   const paginas = new Map((await linhasPorPublicacao((esq) => `SELECT id, page FROM ${esq}.passage WHERE id IN (SELECT value FROM json_each($trechos))`, { $trechos: JSON.stringify(linhas.map((l) => l.passage_id)) })).map((l) => [String(l.id), l.page === null ? null : Number(l.page)] as const))
-  return linhas.map((l) => {
-    const sigla = l.passage_id.split('-')[1]!
+  // a frase do campo dos paralelos do IPIAO («PA-IPIAO-1048-par-1»): o rótulo e o endereço são os da entrada de que ela é parte
+  const entrada = (trecho: string) => /^PA-([A-Z]+-.+)-par-\d+$/.exec(trecho)?.[1] ?? null
+  const origens = await origensDosItens(linhas.flatMap((l) => entrada(l.passage_id) ?? []))
+  return linhas.map((l): LeituraDivergente => {
     const paragrafo = l.paragrafo === null ? null : Number(l.paragrafo)
-    return { itemId: l.item_id, sigla, paragrafo, pagina: paginas.get(l.passage_id) ?? null, texto: l.texto, rota: paragrafo === null ? rotaDoTrecho(sigla, l.passage_id) : caminhoDoParagrafo(sigla, paragrafo) }
+    const pagina = paginas.get(l.passage_id) ?? null
+    const comum = { itemId: l.item_id, paragrafo, pagina, texto: l.texto }
+    if (l.passage_id.startsWith('cssl:')) return { ...comum, sigla: 'CSSL', rotulo: `CSSL ${l.passage_id.slice(5)}`, rota: null }
+    if (!l.passage_id.startsWith('PA-')) return { ...comum, sigla: l.passage_id.split('-')[0]!, rota: null } // um campo da ficha («IPIAO-0540#4»)
+    const sigla = l.passage_id.split('-')[1]!
+    const daEntrada = entrada(l.passage_id)
+    if (daEntrada) return { ...comum, sigla, rotulo: origens.get(daEntrada) ?? lugarNoOutroLivro(l.passage_id, pagina), rota: `/item/${encodeURIComponent(daEntrada)}` }
+    const deFora = paragrafo === null && l.item_id.split('-')[0] !== sigla ? { rotulo: lugarNoOutroLivro(l.passage_id, pagina) } : {}
+    return { ...comum, ...deFora, sigla, rota: paragrafo === null ? rotaDoTrecho(sigla, l.passage_id) : caminhoDoParagrafo(sigla, paragrafo) }
   })
 }

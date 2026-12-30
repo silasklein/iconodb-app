@@ -19,14 +19,16 @@ export function LivrosDivergem({ itens, origens, rotulo }: { itens: readonly str
       <div className="divergem" role="group" aria-label={TITULO} title={TITULO}>
         <Icon name="divergem" />
         <ul>
-          {carga.dados.map((l) => (
-            <li key={l.itemId}>
-              <LinkComOrigem to={l.rota}>
-                <span className="divergem-livro">{l.paragrafo === null ? fonteDoTrecho(l.itemId, origens.get(l.itemId) ?? rotuloDoLivro(l.sigla), l.pagina) : `${rotuloDoLivro(l.sigla)} § ${l.paragrafo}`}</span>{' '}
+          {carga.dados.map((l, i) => {
+            const livro = l.rotulo ?? (l.paragrafo === null ? fonteDoTrecho(l.itemId, origens.get(l.itemId) ?? rotuloDoLivro(l.sigla), l.pagina) : `${rotuloDoLivro(l.sigla)} § ${l.paragrafo}`)
+            const linha = (
+              <>
+                <span className="divergem-livro">{livro}</span>{' '}
                 <span className="divergem-texto">{l.texto}</span>
-              </LinkComOrigem>
-            </li>
-          ))}
+              </>
+            )
+            return <li key={i}>{l.rota === null ? <span className="divergem-aqui">{linha}</span> : <LinkComOrigem to={l.rota}>{linha}</LinkComOrigem>}</li>
+          })}
         </ul>
       </div>
     </OrigemDosLinks>
