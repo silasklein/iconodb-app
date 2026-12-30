@@ -28,8 +28,8 @@ describe('com a tabela no pacote', () => {
     desenhar()
     const sinal = await screen.findByRole('group', { name: 'Os livros divergem' })
     expect(within(sinal).getAllByRole('link').map((l) => [l.textContent, decodeURIComponent(l.getAttribute('href')!)])).toEqual([
-      ['TESTEG § 2um leão-de-teste', '/paragrafo/TESTEG/2'],
-      ['TESTE I: 4uma leoa-de-teste', '/ler/TESTE/trecho/PA-TESTE-0004-cat-1'],
+      ['TESTEG § 2 um leão-de-teste', '/paragrafo/TESTEG/2'],
+      ['TESTE I: 4 uma leoa-de-teste', '/ler/TESTE/trecho/PA-TESTE-0004-cat-1'],
     ])
   })
 

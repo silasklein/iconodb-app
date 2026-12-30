@@ -4,7 +4,7 @@
  */
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { leiturasDivergentes } from '../banco/divergencias'
-import { rotuloDoLivro } from '../leitura/rotulos'
+import { fonteDoTrecho, rotuloDoLivro } from '../leitura/rotulos'
 import { Icon } from '../ui/Icon'
 import { useCarregar } from '../ui/useCarregar'
 import './LivrosDivergem.css'
@@ -22,7 +22,7 @@ export function LivrosDivergem({ itens, origens, rotulo }: { itens: readonly str
           {carga.dados.map((l) => (
             <li key={l.itemId}>
               <LinkComOrigem to={l.rota}>
-                <span className="divergem-livro">{l.paragrafo === null ? (origens.get(l.itemId) ?? rotuloDoLivro(l.sigla)) : `${rotuloDoLivro(l.sigla)} § ${l.paragrafo}`}</span>
+                <span className="divergem-livro">{l.paragrafo === null ? fonteDoTrecho(l.itemId, origens.get(l.itemId) ?? rotuloDoLivro(l.sigla), l.pagina) : `${rotuloDoLivro(l.sigla)} § ${l.paragrafo}`}</span>{' '}
                 <span className="divergem-texto">{l.texto}</span>
               </LinkComOrigem>
             </li>

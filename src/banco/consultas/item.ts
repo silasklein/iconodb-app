@@ -4,7 +4,7 @@ import { daEntrada } from '../../item/gruposDasLeituras'
 import { desenhoMaiorPrimeiro } from '../../item/desenhoMaior'
 import { ESQUEMA_DA_CSSL } from '../arquivos'
 import { executar, publicacoesAbertas } from '../cliente'
-import { comObjetoNoTipo, LIVROS_PELOS_NOMES } from '../../leitura/rotulos'
+import { comObjetoNoTipo, fonteDoTrecho, LIVROS_PELOS_NOMES } from '../../leitura/rotulos'
 import { trocadosPeloLivro } from '../../leitura/versaoNova'
 import { linguaDaObra, linguaDoId, normalizarLingua } from '../linguas'
 import { ancorasNoTexto } from '../marcas'
@@ -190,7 +190,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
       p,
     ),
     linhasPorPublicacao(
-      (esq) => `SELECT pi.item_id, p.id, p.publication, p.text, p.language, p.ordinal, p.kind, p.rowid AS linha, p.translation_state, p.translation_stale,
+      (esq) => `SELECT pi.item_id, p.id, p.publication, p.text, p.language, p.ordinal, p.kind, p.page, p.rowid AS linha, p.translation_state, p.translation_stale,
                   r.texto, r.termos
                 FROM ${esq}.passage_item pi JOIN ${esq}.passage p ON p.id = pi.passage_id
                 LEFT JOIN ${esq}.unit_pt_render r ON r.unit_id = p.id
@@ -248,7 +248,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
     const unidade = s(l.id)!
     const doTrecho = termos(l.termos)
     return {
-      fonte: origemPorItem.get(s(l.item_id)!)!,
+      fonte: fonteDoTrecho(s(l.item_id)!, origemPorItem.get(s(l.item_id)!)!, n(l.page)),
       publicacao: s(l.publication)!,
       itemId: s(l.item_id)!,
       passagemId: unidade,

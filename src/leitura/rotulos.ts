@@ -70,6 +70,13 @@ export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH',
 /** Os livros em que cada seção é um verbete com nome, e não um número (28/12/2026: Figueras 2013): a leitura chama-a pelo nome. */
 export const LIVROS_PELOS_NOMES: readonly string[] = ['FIGUERAS']
 
+/**
+ * A peça de outro livro que o texto lê, citada pela publicação em que saiu (30/12/2026): o rótulo diz as páginas e a citação («Leith 1997, p. 211, 215
+ * (Crowfoot 15.42)»); ao lado de um trecho, só a página dele («Leith 1997, p. 215»).
+ */
+export const fonteDoTrecho = (itemId: string, origem: string, pagina: number | null): string =>
+  pagina !== null && /-Q\d+$/.test(itemId) ? origem.replace(/, p\. \d[\d, ]* \(.*\)$/, `, p. ${pagina}`) : origem
+
 /** Num livro por autor, cada volume é uma obra separada («Leith 1997», «Leith 2000»): as setas da leitura não passam de uma para a outra. */
 export const outraObraDoAutor = (sigla: string, de: string, para: string): boolean => de !== para && LIVROS_DE_AUTOR.includes(sigla)
 

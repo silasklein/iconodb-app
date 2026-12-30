@@ -1,4 +1,4 @@
-import { comObjetoNoTipo, FIGURAS_MARCADAS, LIVROS_DE_AUTOR, livroComVolume, marcaDoLivro, numeroNaTela, outraObraDoAutor, pecaNoLivro, semQuebraNoNumero } from './rotulos'
+import { comObjetoNoTipo, FIGURAS_MARCADAS, fonteDoTrecho, LIVROS_DE_AUTOR, livroComVolume, marcaDoLivro, numeroNaTela, outraObraDoAutor, pecaNoLivro, semQuebraNoNumero } from './rotulos'
 
 /** Os nomes dos livros de um autor (o Keel, e os dos períodos persa e helenístico; 26/12/2026) e das publicações do usuário. */
 describe('a marca do livro na ficha', () => {
@@ -33,5 +33,14 @@ describe('o rótulo no fim da linha', () => {
 describe('a linha «Tipo» com o objeto', () => {
   it('é a dos estudos de outros autores; o título dessas peças é só o tipo', () => {
     expect(['UEHLINGER', 'LEITH', 'KEEL', 'IPIAO', null].map(comObjetoNoTipo)).toEqual([true, true, false, false, false])
+  })
+})
+
+describe('a peça de outro livro que o texto lê', () => {
+  it('ao lado do trecho, a página dele; as outras peças ficam como estão', () => {
+    expect(fonteDoTrecho('LEITH-1997-Q01', 'Leith 1997, p. 211, 215 (Crowfoot 15.42)', 215)).toBe('Leith 1997, p. 215')
+    expect(fonteDoTrecho('LEITH-1997-Q08', 'Leith 1997, WD 22', 24)).toBe('Leith 1997, WD 22')
+    expect(fonteDoTrecho('LEITH-1997-Q01', 'Leith 1997, p. 211 (Stern, fig. 317)', null)).toBe('Leith 1997, p. 211 (Stern, fig. 317)')
+    expect(fonteDoTrecho('GGG-0360a', 'GGG: 360a', 445)).toBe('GGG: 360a')
   })
 })
