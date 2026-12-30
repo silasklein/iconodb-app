@@ -161,12 +161,16 @@ const cita = (l: LinkNoTexto, objeto: string) => objetoDoLink(l.destino) === obj
 export async function lugaresQueCitam(objeto: string, itens: readonly string[]): Promise<LugarQueCita[]> {
   if (itens.length === 0) return []
   const [pubs, capitulos, paragrafos, comTabela] = await Promise.all([publicacoesAbertas(), livrosEmCapitulos(), livrosEmParagrafos(), tabelaDoComum('citacao_de_peca')])
+  // o que já está entre as leituras da peça (`trecho_lido`) não se repete aqui; a frase do campo dos paralelos vale pelo campo
+  const lidos = (await tabelaDoComum('trecho_lido')) ? await executar<L>(`SELECT passage_id FROM main.trecho_lido WHERE item_id IN ${EM_IDS}`, { $ids: ids(itens) }) : []
+  const jaLidos = new Set(lidos.flatMap((l) => [s(l.passage_id)!, s(l.passage_id)!.replace(/^PA-(.+)-par-\d+$/, '$1#8')]))
   const deFora = new Map<string, L[]>()
   if (comTabela)
     for (const l of await executar<L>(
       `SELECT c.unidade, c.versao, c.de, c.antes, c.trecho FROM main.citacao_de_peca c WHERE (c.de <> c.para OR ${PELA_PUBLICACAO}) AND EXISTS (SELECT 1 FROM json_each(c.itens) j WHERE j.value IN ${EM_IDS}) ORDER BY c.unidade, c.versao DESC, c.ordinal`,
       { $ids: ids(itens) },
     )) {
+      if (jaLidos.has(s(l.unidade)!) || /-par-\d+$/.test(s(l.unidade)!)) continue
       const lista = deFora.get(s(l.de)!) ?? []
       lista.push(l)
       deFora.set(s(l.de)!, lista)
@@ -210,7 +214,7 @@ export async function lugaresQueCitam(objeto: string, itens: readonly string[]):
     for (const l of linhas) {
       const id = s(l.id)!
       const descreve = s(l.descreve)
-      if (descreve && objetos.get(descreve) === objeto) continue
+      if ((descreve && objetos.get(descreve) === objeto) || jaLidos.has(id)) continue
       const campo = l.kind === 'campo'
       const paragrafo = numeroDoParagrafo(s(l.locator))
       const onde = descreve

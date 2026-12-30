@@ -25,6 +25,7 @@ async function comTabela() {
   const banco = await bancoDeTeste({ escrita: true })
   usarMotor(banco)
   await executar(`CREATE TABLE main.citacao_de_peca (unidade TEXT, versao TEXT, ordinal INTEGER, de TEXT, para TEXT, antes TEXT, trecho TEXT, itens TEXT)`)
+  await executar(`CREATE TABLE main.trecho_lido (item_id TEXT, publicacao TEXT, passage_id TEXT, volume TEXT, descreve TEXT, ordem INTEGER)`)
   for (const l of LINHAS) await executar('INSERT INTO main.citacao_de_peca VALUES ($a,$b,$c,$d,$e,$f,$g,$h)', { $a: l[0]!, $b: l[1]!, $c: l[2]!, $d: l[3]!, $e: l[4]!, $f: l[5]!, $g: l[6]!, $h: l[7]! })
 }
 const objetoDe = async (item: string) => (await numerosDosItens([item])).get(item)!
@@ -140,6 +141,15 @@ describe('com as citações de um livro a outro', () => {
   it('o que a própria peça diz de si não conta: a mesma peça nos dois livros', async () => {
     const objeto = await objetoDe('TESTEG-0002')
     expect((await lugaresQueCitam(objeto, ['TESTEG-0002', 'TESTEN-G0012'])).map((l) => l.titulo)).not.toContain('TESTEG · § 3')
+  })
+
+  it('o trecho que já está entre as leituras da peça (`trecho_lido`) não se repete em «Citada em»', async () => {
+    const titulos = async () => (await lugaresQueCitam(await objetoDe('TESTEG-0002'), ['TESTEG-0002'])).map((l) => l.titulo)
+    const antes = await titulos()
+    await executar("INSERT INTO main.trecho_lido VALUES ('TESTEG-0002', 'TESTEN', 'PA-TESTEN-K3-nota-1', NULL, NULL, 1)")
+    expect(antes).toContain('TESTEN · Kap. 3 · A')
+    expect(await titulos()).toEqual(antes.filter((t) => t !== 'TESTEN · Kap. 3 · A'))
+    await executar('DELETE FROM main.trecho_lido')
   })
 
   it('no § do livro, a citação é um link só, que abre as peças do outro livro', async () => {
