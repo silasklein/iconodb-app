@@ -32,6 +32,17 @@ export async function itensDeAgora(itens: readonly string[]): Promise<Map<string
   for (const l of linhas) if (s(l.item_id)) mapa.set(PREFIXO_DO_ITEM_DA_CSSL + s(l.uuid)!, s(l.item_id)!)
   return mapa
 }
+
+/** O nome do registro («Atlit 22») de cada `CSSL-<uuid>` pedido que é uma peça do app; os outros não entram. */
+export async function nomesNaCssl(itens: readonly string[]): Promise<Map<string, string>> {
+  const daCssl = itens.filter((i) => i.startsWith(PREFIXO_DO_ITEM_DA_CSSL))
+  if (daCssl.length === 0 || !(await temTabelaDaCssl('cssl_ligacao'))) return new Map()
+  const linhas = await executar<L>(
+    `SELECT DISTINCT r.uuid, r.identificador FROM ${ESQUEMA_DA_CSSL}.cssl_registro r JOIN ${ESQUEMA_DA_CSSL}.cssl_ligacao g ON g.uuid = r.uuid AND g.objeto IS NOT NULL WHERE r.uuid IN ${EM_IDS}`,
+    { $ids: ids(daCssl.map((i) => i.slice(PREFIXO_DO_ITEM_DA_CSSL.length))) },
+  )
+  return new Map(linhas.map((l) => [PREFIXO_DO_ITEM_DA_CSSL + s(l.uuid)!, s(l.identificador)!]))
+}
 /** O id do grupo de um sítio da CSSL nas Coleções: `CSSL-SITIO-<uuid do sítio>`. */
 export const PREFIXO_DO_GRUPO_DA_CSSL = 'CSSL-SITIO-'
 /** O sítio da CSSL na tela Sítios e no mapa: `CSSL-<número do registro de sítios>` (a tabela `cssl_sitio`). */

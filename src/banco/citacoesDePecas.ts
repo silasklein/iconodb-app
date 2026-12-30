@@ -11,6 +11,7 @@ import type { LinkNoTexto } from '../item/trechos'
 import { ROTULO_DO_CAMPO, rotuloDoLivro } from '../leitura/rotulos'
 import { executar, publicacoesAbertas } from './cliente'
 import { livrosEmCapitulos, livrosEmParagrafos, numerosDosItens, origensDosItens, tabelaDoComum } from './consultas'
+import { nomesNaCssl } from './consultas/cssl'
 import { linksDaSecao } from '../leitura/linksDaSecao'
 import { lugarDoTrecho, referenciasDosTrechos } from './leitura'
 import { caminhoDoParagrafo, dividirEmFrases, numeroDoParagrafo } from './paragrafos'
@@ -36,40 +37,54 @@ export interface CitacaoDePeca {
 /** «IPIAO II: 442» → «442»; «Nunn Tf. 9,1» → «Tf. 9,1»; «YAV I CAT28» → «CAT28». */
 const numeroNaOrigem = (origem: string) => /(?:: |\s)((?:Abb\. |Tf\. |Gl\. |fig\. |pr\. |nº )?[A-Z]*\d\S*)$/.exec(origem)?.[1] ?? origem
 
+/** O `ordinal` do número que o próprio livro imprime errado (Nunn). */
+const ERRO_DO_LIVRO = 900
+/** As citações pela publicação em que a peça saiu («Lamon/Shipton 1939: Pl. 67,34», «Keel 1997: 20f No 1»; 30/12/2026): 800–899 e de 1000 em diante. A peça pode ser do próprio livro. */
+const PELA_PUBLICACAO = 'c.ordinal BETWEEN 800 AND 899 OR c.ordinal >= 1000'
+
 const itensDe = (l: L): string[] => JSON.parse(s(l.itens) ?? '[]') as string[]
 
 /** As citações de cada unidade (trecho ou campo do catálogo) às peças dos outros livros, no original e no português. */
 export async function citacoesDosTrechos(unidades: readonly string[]): Promise<Map<string, CitacaoDePeca[]>> {
   const saida = new Map<string, CitacaoDePeca[]>()
   if (unidades.length === 0 || !(await tabelaDoComum('citacao_de_peca'))) return saida
-  const linhas = await executar<L>(`SELECT unidade, de, para, antes, trecho, itens FROM main.citacao_de_peca WHERE unidade IN ${EM_IDS} ORDER BY unidade, versao, ordinal`, { $ids: ids(unidades) })
+  const linhas = await executar<L>(`SELECT unidade, ordinal, de, para, antes, trecho, itens FROM main.citacao_de_peca WHERE unidade IN ${EM_IDS} ORDER BY unidade, versao, ordinal`, { $ids: ids(unidades) })
   if (linhas.length === 0) return saida
   const itens = [...new Set(linhas.flatMap(itensDe))]
-  const [objetos, origens] = await Promise.all([numerosDosItens(itens), origensDosItens(itens)])
+  const [objetos, origens, naCssl] = await Promise.all([numerosDosItens(itens), origensDosItens(itens), nomesNaCssl(itens)])
+  const nome = (i: string) => (origens.has(i) ? numeroNaOrigem(origens.get(i)!) : naCssl.get(i))
   for (const l of linhas) {
-    // a peça de um livro que não está no pacote não tem para onde ir
-    const pecas = semRepetir(itensDe(l).flatMap((i) => (origens.has(i) ? [{ objeto: objetos.get(i)!, rotulo: numeroNaOrigem(origens.get(i)!) }] : [])))
+    // a peça de um livro que não está no pacote não tem para onde ir; a que só a CSSL tem leva o nome do registro («Atlit 22»)
+    const pecas = semRepetir(itensDe(l).flatMap((i) => (nome(i) !== undefined ? [{ objeto: objetos.get(i)!, rotulo: nome(i)! }] : [])))
     if (pecas.length === 0) continue
     const unidade = s(l.unidade)!
     const lista = saida.get(unidade) ?? []
-    lista.push({ antes: s(l.antes)!, trecho: s(l.trecho)!, livro: rotuloDoLivro(s(l.para)!), pecas, ...(s(l.de) === s(l.para) && s(l.de) !== 'KLEIN' ? { erroDoLivro: true } : {}) })    // nos trabalhos do usuário é a chamada da própria figura
+    lista.push({ antes: s(l.antes)!, trecho: s(l.trecho)!, livro: rotuloDoLivro(s(l.para)!), pecas, ...(s(l.de) === s(l.para) && n(l.ordinal) === ERRO_DO_LIVRO ? { erroDoLivro: true } : {}) })
     saida.set(unidade, lista)
   }
   return saida
 }
+
+/**
+ * O que vem antes da citação é o que a unidade tem ali? Um paralelo mostrado à parte («Keel 1997: 20f No 1») começa no meio do campo: o começo dele tem de ser o fim do
+ * que o banco guardou («…; Keel 1997: 20f »), inteiro e com o nome da obra (30/12/2026: sem isto, os primeiros números de cada paralelo ficavam sem link).
+ */
+const vemDepois = (texto: string, inicio: number, antes: string): boolean =>
+  inicio >= antes.length
+    ? texto.startsWith(antes, inicio - antes.length)
+    : inicio >= 6 && antes.endsWith(texto.slice(0, inicio)) && !/[\p{L}\p{Nd}]/u.test(antes[antes.length - inicio - 1]!)
 
 /** Os links do texto com os das citações às peças dos outros livros: a obra («Muller 2002») continua a levar à bibliografia. */
 export function comCitacoesDePecas(texto: string, links: readonly LinkNoTexto[], citacoes: readonly CitacaoDePeca[] | undefined): LinkNoTexto[] {
   if (!citacoes || citacoes.length === 0) return [...links]
   const novas: LinkNoTexto[] = []
   for (const c of citacoes) {
-    const alvo = c.antes + c.trecho
-    for (let i = texto.indexOf(alvo); i >= 0; i = texto.indexOf(alvo, i + alvo.length)) {
-      const inicio = i + c.antes.length
+    for (let inicio = texto.indexOf(c.trecho); inicio >= 0; inicio = texto.indexOf(c.trecho, inicio + c.trecho.length)) {
+      if (!vemDepois(texto, inicio, c.antes)) continue
       const fim = inicio + c.trecho.length
       // «n° 17» não é o começo de «n° 178»; o que outra versão da citação já ligou não se repete
       if (/[\p{L}\p{Nd}]/u.test(texto[fim] ?? '') || novas.some((x) => inicio < x.fim && x.inicio < fim)) continue
-      const titulo = c.erroDoLivro ? `${c.livro}: ${c.pecas[0]!.rotulo} (o livro imprime ${comTracoCurto(c.trecho)})` : `${c.livro}: ${comTracoCurto(c.trecho)}`
+      const titulo = c.erroDoLivro ? `${c.livro}: ${c.pecas[0]!.rotulo} (o livro imprime ${comTracoCurto(c.trecho)})` : c.livro === 'CSSL' && c.pecas.length === 1 ? `CSSL ${c.pecas[0]!.rotulo}` : `${c.livro}: ${comTracoCurto(c.trecho)}`
       novas.push(
         c.pecas.length > 1
           ? { ...linkDoIntervalo(inicio, fim, { titulo, pecas: c.pecas }), deFora: true }
@@ -149,7 +164,7 @@ export async function lugaresQueCitam(objeto: string, itens: readonly string[]):
   const deFora = new Map<string, L[]>()
   if (comTabela)
     for (const l of await executar<L>(
-      `SELECT c.unidade, c.versao, c.de, c.antes, c.trecho FROM main.citacao_de_peca c WHERE c.de <> c.para AND EXISTS (SELECT 1 FROM json_each(c.itens) j WHERE j.value IN ${EM_IDS}) ORDER BY c.unidade, c.versao DESC, c.ordinal`,
+      `SELECT c.unidade, c.versao, c.de, c.antes, c.trecho FROM main.citacao_de_peca c WHERE (c.de <> c.para OR ${PELA_PUBLICACAO}) AND EXISTS (SELECT 1 FROM json_each(c.itens) j WHERE j.value IN ${EM_IDS}) ORDER BY c.unidade, c.versao DESC, c.ordinal`,
       { $ids: ids(itens) },
     )) {
       const lista = deFora.get(s(l.de)!) ?? []

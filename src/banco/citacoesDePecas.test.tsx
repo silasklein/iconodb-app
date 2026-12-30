@@ -50,6 +50,19 @@ describe('comCitacoesDePecas', () => {
     ])
     expect(comCitacoesDePecas(texto, [], undefined)).toEqual([])
   })
+  it('no paralelo mostrado à parte, que começa no meio do campo, também o primeiro número leva à peça; outra obra com o mesmo número, não', () => {
+    const cs = [cit('; Musterfrau 1997: 20f ', 'No 1', ['A']), cit('rfrau 1997: 20f No 1, 48f ', 'No 78', ['B'])]
+    const texto = 'Musterfrau 1997: 20f No 1, 48f No 78, 56f No 102'
+    expect(ver(texto, comCitacoesDePecas(texto, [], cs))).toEqual([['No 1', '/item/A', 1], ['No 78', '/item/B', 1]])
+    expect(comCitacoesDePecas('terfrau 1997: 20f No 1', [], cs)).toEqual([])
+    expect(comCitacoesDePecas('Muster 2010: 20f No 1', [], cs)).toEqual([])
+  })
+
+  it('a peça que só a CSSL tem diz o nome do registro', () => {
+    const c: CitacaoDePeca = { antes: 'Muster 1997: 20f ', trecho: 'No 1', livro: 'CSSL', pecas: [{ objeto: 'A', rotulo: 'Teste 4' }] }
+    expect(comCitacoesDePecas('Muster 1997: 20f No 1', [], [c])[0]!.rotulo).toBe('Abrir A, CSSL Teste 4')
+  })
+
   it('o número que o próprio livro imprime errado fica no texto; o link do número errado dá lugar ao da peça certa, e diz qual é', () => {
     const texto = 'duas cabras (Tf. 58,176) e outra'
     const errado = { inicio: 13, fim: 23, destino: '/item/ERRADA', rotulo: 'TESTE: Tf. 58,176' }
@@ -118,6 +131,12 @@ describe('com as citações de um livro a outro', () => {
     expect((await citacoesDosTrechos(['PA-TESTEN-K3-nota-1'])).get('PA-TESTEN-K3-nota-1')!.find((c) => c.trecho === 'Nr. 99')!.erroDoLivro).toBe(true)
     await executar(`DELETE FROM main.citacao_de_peca WHERE ordinal = 900`)
   })
+  it('a peça do próprio livro citada pela publicação em que saiu é um link comum, e o lugar conta em «Citada em»', async () => {
+    await executar("INSERT INTO main.citacao_de_peca VALUES ('TESTE-0004#7', 'original', 800, 'TESTE', 'TESTE', '', 'Muster', '[\"TESTE-0002\"]')")
+    expect((await citacoesDosTrechos(['TESTE-0004#7'])).get('TESTE-0004#7')).toEqual([expect.not.objectContaining({ erroDoLivro: true })])
+    await executar("DELETE FROM main.citacao_de_peca WHERE unidade = 'TESTE-0004#7'")
+  })
+
   it('o que a própria peça diz de si não conta: a mesma peça nos dois livros', async () => {
     const objeto = await objetoDe('TESTEG-0002')
     expect((await lugaresQueCitam(objeto, ['TESTEG-0002', 'TESTEN-G0012'])).map((l) => l.titulo)).not.toContain('TESTEG · § 3')
