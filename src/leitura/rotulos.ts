@@ -83,7 +83,8 @@ export const fonteDoTrecho = (itemId: string, origem: string, pagina: number | n
 export function lugarNoOutroLivro(trecho: string, pagina: number | null, volume: string | null = null): string {
   const sigla = trecho.split('-')[1]!
   const doId = /^PA-[A-Z]+-((?:19|20)\d\d[a-z]?|I{1,3}|IV)(?=[-.])/.exec(trecho)?.[1] ?? volume
-  return `${livroComVolume(sigla, doId)}${pagina === null ? '' : `, p. ${pagina}`}`
+  const nota = /-nota-(\d+[a-z]?)$/.exec(trecho)?.[1]
+  return `${livroComVolume(sigla, doId)}${pagina === null ? '' : `, p. ${pagina}`}${nota ? `, n. ${nota}` : ''}`
 }
 
 /** Num livro por autor, cada volume é uma obra separada («Leith 1997», «Leith 2000»): as setas da leitura não passam de uma para a outra. */

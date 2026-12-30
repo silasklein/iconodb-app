@@ -1,4 +1,4 @@
-import { comObjetoNoTipo, FIGURAS_MARCADAS, fonteDoTrecho, LIVROS_DE_AUTOR, livroComVolume, marcaDoLivro, numeroNaTela, outraObraDoAutor, pecaNoLivro, semQuebraNoNumero } from './rotulos'
+import { comObjetoNoTipo, FIGURAS_MARCADAS, fonteDoTrecho, LIVROS_DE_AUTOR, lugarNoOutroLivro, livroComVolume, marcaDoLivro, numeroNaTela, outraObraDoAutor, pecaNoLivro, semQuebraNoNumero } from './rotulos'
 
 /** Os nomes dos livros de um autor (o Keel, e os dos períodos persa e helenístico; 26/12/2026) e das publicações do usuário. */
 describe('a marca do livro na ficha', () => {
@@ -43,4 +43,12 @@ describe('a peça de outro livro que o texto lê', () => {
     expect(fonteDoTrecho('LEITH-1997-Q01', 'Leith 1997, p. 211 (Stern, fig. 317)', null)).toBe('Leith 1997, p. 211 (Stern, fig. 317)')
     expect(fonteDoTrecho('GGG-0360a', 'GGG: 360a', 445)).toBe('GGG: 360a')
   })
+})
+
+it('o lugar no livro que só cita a peça: o volume do id ou o que se passa, a página e a nota', () => {
+  expect(lugarNoOutroLivro('PA-BECK-2002-18.1-txt-4', 409)).toBe('Beck 2002, p. 409')
+  expect(lugarNoOutroLivro('PA-BECK-2002-18.1-nota-8', 409)).toBe('Beck 2002, p. 409, n. 8')
+  expect(lugarNoOutroLivro('PA-YAV-II-K18.3.6-txt-2', 235)).toBe('YAV II, p. 235')
+  expect(lugarNoOutroLivro('PA-IPIAO-III.S.18-ovw-1', 18, 'III')).toBe('IPIAO III, p. 18')
+  expect(lugarNoOutroLivro('PA-GGG-§27-nota-20', null)).toBe('GGG, n. 20')
 })
