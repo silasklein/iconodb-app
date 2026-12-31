@@ -49,6 +49,7 @@ it('o lugar no livro que só cita a peça: o volume do id ou o que se passa, a p
   expect(lugarNoOutroLivro('PA-BECK-2002-18.1-txt-4', 409)).toBe('Beck 2002, p. 409')
   expect(lugarNoOutroLivro('PA-BECK-2002-18.1-nota-8', 409)).toBe('Beck 2002, p. 409, n. 8')
   expect(lugarNoOutroLivro('PA-BENSHLOMO-2010-3.1.1.1-txt-4', 37)).toBe('Ben-Shlomo 2010, p. 37')
+  expect([rotuloDoLivro('PAZ'), livroComVolume('PAZ', '2007')]).toEqual(['Paz', 'Paz 2007'])
   // nas Coleções e nas marcas, só o nome, como «Beck» e «Leith»; nas referências, com o ano (pedido do usuário, 31/12/2026, 16:14)
   expect([rotuloDoLivro('BENSHLOMO'), rotuloDoLivro('FIGUERAS'), livroComVolume('BENSHLOMO', '2010'), livroComVolume('FIGUERAS', '2013'), livroComVolume('PRESS', '2012')]).toEqual(['Ben-Shlomo', 'Figueras', 'Ben-Shlomo 2010', 'Figueras 2013', 'Ashkelon 4'])
   expect(lugarNoOutroLivro('PA-YAV-II-K18.3.6-txt-2', 235)).toBe('YAV II, p. 235')

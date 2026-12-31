@@ -120,6 +120,9 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   // índices e as listas, pela página, e o prefácio, pelo título
   const romana = /^\d{4}[a-z]?-([IVX]+(?:\.[\da-z]+)*?)(\.s\d+[a-z]?)?$/.exec(localizador)
   if (romana) return [`§ ${romana[1]}`, romana[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
+  // Paz 2007: a entrada do catálogo pelo código dela («2007-KAT.A05» → «A.5», «2007-KAT.C03-8» → «C.3–8»)
+  const deTipo = /^\d{4}[a-z]?-KAT\.([A-C])0*(\d+)(?:-(\d+))?$/.exec(localizador)
+  if (deTipo) return `${deTipo[1]}.${deTipo[2]}${deTipo[3] ? `–${deTipo[3]}` : ''}`
   if (/^\d{4}[a-z]?-KAT\./.test(localizador) && caminho.length > 0) return caminho[caminho.length - 1]!.split(/ = | \[/)[0]!
   if (/^\d{4}[a-z]?-(?:0|EP|P|IND(?:\.\d)?|KAT|ABK|ABB)$/.test(localizador) && caminho.length > 0) return pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
   // o volume de vários autores (Frevel, Pyschny e Cornelius 2014), com o capítulo na frente: a seção com letra («2014-7.2.2.2.a» → «§ 7.2.2.2.a»), e o
