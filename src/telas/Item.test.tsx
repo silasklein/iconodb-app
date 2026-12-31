@@ -434,7 +434,7 @@ describe('Item', () => {
       const linha = within(screen.getByRole('region', { name: 'Hipóteses por nível' })).getByRole('link', { name: /estrela de prova/ })
       expect(linha).not.toHaveClass('hipotese-linha')
       // O choque era a grade de 76 px + texto do .hipotese-linha de Lista.css por cima da do item.
-      expect(getComputedStyle(linha).gridTemplateColumns).toBe('var(--coluna-marcador) minmax(0, 1fr) auto')
+      expect(getComputedStyle(linha).gridTemplateColumns).toBe('var(--coluna-marcador) minmax(0, 1fr) fit-content(52%)')
     })
 
     it('H mostra e esconde todas as hipóteses por nível (e rola até a seção, num efeito)', async () => {

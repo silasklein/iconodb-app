@@ -31,6 +31,7 @@ import {
   colunasUnidas,
   comApelidos,
   comparadorDeFonte,
+  editioPrincepsPrimeiro,
   EM_IDS,
   ids,
   imagemDe,
@@ -78,7 +79,7 @@ export function compararNoLivro(a: ChaveDoNoLivro, b: ChaveDoNoLivro): number {
   return a.obra - b.obra || a.volume.localeCompare(b.volume) || a.grupo - b.grupo || a.subcolecao - b.subcolecao
 }
 
-export async function membros(numeroOuItem: string): Promise<{ numero: Numero; itens: L[] } | null> {
+export async function membros(numeroOuItem: string): Promise<{ numero: Numero; itens: L[]; porFonte: L[] } | null> {
   // o número unido a outro (o usuário confirmou a mesma peça) abre o que ficou
   numeroOuItem = (await objetosUnidos()).get(numeroOuItem) ?? numeroOuItem
   // o item que era só da CSSL e que um livro também traz agora
@@ -92,7 +93,8 @@ export async function membros(numeroOuItem: string): Promise<{ numero: Numero; i
   const idsDosItens = linhas.length > 0 ? linhas.map((l) => s(l.item_id)!) : [numeroOuItem]
   const itens = await comApelidos(await linhasPorPublicacao(SQL_ITEM, { $ids: ids(idsDosItens) }))
   if (itens.length === 0) return null
-  return { numero, itens: itens.sort(await comparadorDeFonte()) }
+  const porFonte = itens.sort(await comparadorDeFonte())
+  return { numero, itens: editioPrincepsPrimeiro(porFonte), porFonte }
 }
 
 /**
@@ -330,7 +332,8 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const titulo = (await titulosDasPecas([m.numero])).get(m.numero)
 
   datacoes.sort((x, y) => porItem(x, y, 'subject_id') || (n(x.id) ?? 0) - (n(y.id) ?? 0))
-  imagens.sort((x, y) => porItem(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
+  const naFonte = new Map(m.porFonte.map((l, i) => [s(l.id)!, i]))
+  imagens.sort((x, y) => naFonte.get(s(x.item_id)!)! - naFonte.get(s(y.item_id)!)! || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
   paralelosL.sort((x, y) => porItem(x, y, 'from_id') || (n(x.id) ?? 0) - (n(y.id) ?? 0))
   bib.sort((x, y) => porItem(x, y) || (n(x.id) ?? 0) - (n(y.id) ?? 0))
   gruposL.sort((x, y) => porItem(x, y) || (n(x.ordinal) ?? 0) - (n(y.ordinal) ?? 0))
@@ -378,7 +381,7 @@ export async function item(numeroOuItem: string): Promise<ItemDetalhe | null> {
   const gruposDoObjeto = deCima
     .filter((l) => !vistosGrupos.has(s(l.id)!) && vistosGrupos.add(s(l.id)!))
     .map((l) => ({ id: s(l.id)!, titulo: s(l.titulo)! }))
-  const ordemDaObra = new Map((await publicacoesAbertas()).map((x, i) => [x.sigla, i]))
+  const ordemDaObra = new Map(editioPrincepsPrimeiro((await publicacoesAbertas()).map((x) => ({ publication: x.sigla }))).map((x, i) => [x.publication, i]))
   const [emParagrafos, emCapitulos] = await Promise.all([livrosEmParagrafos(), livrosEmCapitulos()])
   const vistosNoLivro = new Set<string>()
   const noLivroComChave: { chave: ChaveDoNoLivro; lugar: NoLivro }[] = []

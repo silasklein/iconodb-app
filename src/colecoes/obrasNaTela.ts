@@ -38,7 +38,7 @@ export interface ObraNaTela extends Obra {
   periodos: ReadonlyMap<CodigoDePeriodo, number>
 }
 
-const ORDEM: readonly string[] = ['IPIAO', 'GGG', 'KEEL', 'KEELII', 'HERRMANN', 'NUNN', 'UEHLINGER', 'LEITH', 'MESHORER', 'WYSSMANN', 'FREVEL', 'ERLICH', 'FIGUERAS', 'BECK', 'KAM', 'KATZ', 'MAQ', 'MAQII', 'YAV']
+const ORDEM: readonly string[] = ['IPIAO', 'GGG', 'KEEL', 'KEELII', 'HERRMANN', 'NUNN', 'UEHLINGER', 'LEITH', 'MESHORER', 'WYSSMANN', 'FREVEL', 'ERLICH', 'FIGUERAS', 'BECK', 'BENSHLOMO', 'KAM', 'KATZ', 'MAQ', 'MAQII', 'YAV']
 const posicao = (sigla: string) => (sigla === 'CSSL' ? 999 : ORDEM.includes(sigla) ? ORDEM.indexOf(sigla) : ORDEM.length)
 /** Na ordem da Estante; os volumes de uma obra ficam na ordem em que vieram (`sort` não troca os iguais). */
 const naOrdem = (obras: readonly Obra[]): Obra[] => [...obras].sort((a, b) => posicao(a.sigla) - posicao(b.sigla))

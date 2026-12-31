@@ -100,7 +100,8 @@
 .item-hipotese-linha {
   --marcador-cheio: var(--secundario);
   display: grid;
-  grid-template-columns: var(--coluna-marcador) minmax(0, 1fr) auto;
+  /* As marcas das fontes vão até a metade da linha e quebram (31/12/2026: «Ben-Shlomo 2010 · GGG · IPIAO» deixava o nome com uma letra por linha). */
+  grid-template-columns: var(--coluna-marcador) minmax(0, 1fr) fit-content(52%);
   min-height: 44px;
   color: var(--texto);
   text-decoration: none;
@@ -139,8 +140,12 @@
 }
 /* No celular o alvo e o aviso correm juntos e quebram como texto (T17-C-23); o «·» do aviso fica colado à primeira
    palavra dele por um espaço que não quebra, então nunca sobra sozinho na ponta da linha nem abre a linha de baixo. */
+.item-hipotese-linha-fontes {
+  text-align: right;
+}
 .item-hipotese-linha-fontes .marca-skc {
   font-size: 11px;
+  white-space: nowrap;
 }
 /* O sinal da hipótese sem trecho no texto em português (O-1, 04/12/2026): pequeno e claro, a dica diz o que é. */
 .item-hipotese-sem-trecho {
@@ -151,12 +156,11 @@
 .item-hipotese-linha-certeza {
   display: flex;
   align-items: center;
-  align-self: stretch;
+  align-self: start;
   justify-content: flex-end;
   gap: 8px;
-  height: 23px;
+  min-height: 23px;
   padding: 10px 0 10px 16px;
-  box-sizing: content-box;
   font-size: 12px;
   line-height: 23px;
   color: var(--secundario);

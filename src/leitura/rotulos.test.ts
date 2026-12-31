@@ -48,6 +48,7 @@ describe('a peça de outro livro que o texto lê', () => {
 it('o lugar no livro que só cita a peça: o volume do id ou o que se passa, a página e a nota', () => {
   expect(lugarNoOutroLivro('PA-BECK-2002-18.1-txt-4', 409)).toBe('Beck 2002, p. 409')
   expect(lugarNoOutroLivro('PA-BECK-2002-18.1-nota-8', 409)).toBe('Beck 2002, p. 409, n. 8')
+  expect(lugarNoOutroLivro('PA-BENSHLOMO-2010-3.1.1.1-txt-4', 37)).toBe('Ben-Shlomo 2010, p. 37')
   expect(lugarNoOutroLivro('PA-YAV-II-K18.3.6-txt-2', 235)).toBe('YAV II, p. 235')
   expect(lugarNoOutroLivro('PA-IPIAO-III.S.18-ovw-1', 18, 'III')).toBe('IPIAO III, p. 18')
   expect(lugarNoOutroLivro('PA-GGG-§27-nota-20', null)).toBe('GGG, n. 20')

@@ -250,6 +250,15 @@ export async function comparadorDeFonte(): Promise<(a: L, b: L) => number> {
     (s(x.suffix) ?? '').localeCompare(s(y.suffix) ?? '')
 }
 
+/** Os livros que são a primeira edição das peças que têm (pedido do usuário, 31/12/2026: Yavneh I e II, «a editio princeps»). */
+const EDITIO_PRINCEPS: ReadonlySet<string> = new Set(['YAV'])
+
+/** Na página da peça, a primeira edição vem antes dos outros livros: o sítio, a data, as medidas, os textos. As imagens seguem a ordem das fontes (o desenho do IPIAO primeiro). */
+export const editioPrincepsPrimeiro = <T extends { publication?: unknown }>(itens: readonly T[]): T[] => {
+  const e = (x: T) => EDITIO_PRINCEPS.has(String(x.publication ?? ''))
+  return [...itens.filter(e), ...itens.filter((x) => !e(x))]
+}
+
 export function imagemDe(l: L): Imagem {
   return {
     id: s(l.id)!,
