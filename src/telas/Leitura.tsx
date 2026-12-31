@@ -204,7 +204,8 @@ const obraComAno = (p: PassoDetalhe) => {
   // nas publicações do usuário (KLEIN), o ano é o do capítulo, com a letra («2026a · § 11.5.1»), não o do livro
   const daPublicacao = /^(\d{4}[a-z]?) · /.exec(p.titulo ?? '')?.[1]
   const ano = daPublicacao ?? p.ano
-  return ano !== null && !p.obra.endsWith(` ${ano}`) ? `${p.obra} ${ano}` : p.obra
+  if (ano === null || p.obra.endsWith(` ${ano}`)) return p.obra
+  return /\d$/.test(p.obra) ? `${p.obra} (${ano})` : `${p.obra} ${ano}` // «Ashkelon 4 (2012)», e não «Ashkelon 4 2012»
 }
 
 /** O vizinho no pé: a etiqueta do tipo antes da frase quando ele é de outro tipo. */

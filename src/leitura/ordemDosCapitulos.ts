@@ -121,15 +121,16 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   const romana = /^\d{4}[a-z]?-([IVX]+(?:\.[\da-z]+)*?)(\.s\d+[a-z]?)?$/.exec(localizador)
   if (romana) return [`§ ${romana[1]}`, romana[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   if (/^\d{4}[a-z]?-KAT\./.test(localizador) && caminho.length > 0) return caminho[caminho.length - 1]!.split(/ = | \[/)[0]!
-  if (/^\d{4}[a-z]?-(?:0|EP|IND(?:\.\d)?|KAT|ABK|ABB)$/.test(localizador) && caminho.length > 0) return pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
+  if (/^\d{4}[a-z]?-(?:0|EP|P|IND(?:\.\d)?|KAT|ABK|ABB)$/.test(localizador) && caminho.length > 0) return pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
   // o volume de vários autores (Frevel, Pyschny e Cornelius 2014), com o capítulo na frente: a seção com letra («2014-7.2.2.2.a» → «§ 7.2.2.2.a»), e o
   // subtítulo, o quadro e a lista que o livro não numera, também com a página («2014-6.4.T» → «§ 6.4 · p. 174»)
   const doVolume = /^\d{4}[a-z]?-(\d+(?:\.\d+)*(?:\.[a-z])?)(\.[A-Z])?$/.exec(localizador)
   if (doVolume && (doVolume[2] || /[a-z]$/.test(doVolume[1]!))) return [`§ ${doVolume[1]}`, doVolume[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // o livro que numera os capítulos, em romanos, e não as seções deles (Erlich 2009): «2009-C2» → «Cap. II», e a seção, com a página
-  // («2009-C2.s9» → «Cap. II · p. 14»)
-  const doLivro = /^\d{4}[a-z]?-C(\d+)(\.s\d+)?$/.exec(localizador)
-  if (doLivro) return [`${abreviaturaDoCapitulo(lingua)} ${ROMANOS[Number(doLivro[1])] ?? doLivro[1]}`, doLivro[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
+  // («2009-C2.s9» → «Cap. II · p. 14»); o que os numera em arábicos leva o número no título («6. Typology and Iconography», Press 2012: «Cap. 6 · p. 160»)
+  const doLivro = /^\d{4}[a-z]?-C(\d+)((?:\.[stk]\d+)*)$/.exec(localizador)
+  const emArabicos = doLivro && caminho.some((t) => t.startsWith(`${doLivro[1]}. `))
+  if (doLivro) return [`${abreviaturaDoCapitulo(lingua)} ${(!emArabicos && ROMANOS[Number(doLivro[1])]) || doLivro[1]}`, doLivro[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // o livro que numera os parágrafos, «§ 96», e não chama assim às seções (Keel 2007): a seção pelos §§ dela («§§ 97–101»); sem nenhum, «2007-G1» → «Kap. 1»,
   // «2007-G1.3» → «1.3», e o subtítulo que ele não numera, também com a página («2007-G1.3.s4» → «1.3 · p. 88»)
   // as partes sem número antes da história («Lage Jerusalems», «2007-GB.4.s1.s2»: a letra é nossa), sem § só pela página
