@@ -70,6 +70,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}'],
+      // no servidor, lento, um teste que depende do relógio pode falhar uma vez: repete antes de travar a publicação (31/12/2026, a versão das 19:54 não saiu)
+      retry: process.env.CI ? 2 : 0,
     },
   }
 })

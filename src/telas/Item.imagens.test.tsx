@@ -191,7 +191,7 @@ describe('ordenar as imagens (27/11/2026)', () => {
     abrir('/item/BA00002')
     await pronto()
     expect(await within(painel()).findByText('1 / 2')).toBeInTheDocument()
-    expect(within(painel()).getByRole('img', { name: /^Imagem 1 de BA00002/ })).toHaveAttribute('src', expect.stringMatching(/^blob:imagens\//))
+    expect(await within(painel()).findByRole('img', { name: /^Imagem 1 de BA00002/ })).toHaveAttribute('src', expect.stringMatching(/^blob:imagens\//))
   })
 })
 
