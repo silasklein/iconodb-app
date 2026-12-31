@@ -29,4 +29,14 @@ describe('desenhoMaiorPrimeiro', () => {
     ]
     expect(desenhoMaiorPrimeiro(lista).map((i) => i.id)).toEqual(['v', 'm', 'cer'])
   })
+  it('o desenho do IPIAO abre a peça, mesmo com um maior de outro livro (30/12/2026: a estela dos abutres abria no da AOBP)', () => {
+    const lista = [img('i', 'IPIAO-0242', 'traco', 700, 900), img('k', 'KEEL-1972-T18', 'traco', 1500, 2000)]
+    expect(desenhoMaiorPrimeiro(lista).map((i) => i.id)).toEqual(['i', 'k'])
+    expect(desenhoMaiorPrimeiro([...lista].reverse()).map((i) => i.id)).toEqual(['i', 'k'])
+  })
+  it('sem desenho do IPIAO (só foto), vale o maior; a imagem repetida, fora da peça, não concorre', () => {
+    expect(desenhoMaiorPrimeiro([img('i', 'IPIAO-0001', 'tons', 9, 9), img('g', 'GGG-1', 'traco', 50, 50), img('k', 'KEEL-1', 'traco', 90, 90)]).map((i) => i.id)).toEqual(['k', 'i', 'g'])
+    const fora = { ...img('i', 'IPIAO-0001', 'traco', 99, 99), fora: { motivo: 'repetida' as const, fica: 'k' } }
+    expect(desenhoMaiorPrimeiro([fora, img('g', 'GGG-1', 'traco', 50, 50), img('k', 'KEEL-1', 'traco', 90, 90)]).map((i) => i.id)).toEqual(['k', 'i', 'g'])
+  })
 })
