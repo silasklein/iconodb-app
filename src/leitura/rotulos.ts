@@ -72,10 +72,10 @@ const NOME_DO_LIVRO: Record<string, string> = {
  * palavra «excerto», para que ninguém tome a parte pelo livro.
  */
 const EXCERTO: Readonly<Record<string, string>> = {
-  BRIFFA: 'pp. 310–380',
-  DARBY: 'pp. 3–5 e 303–366',
-  KLETTER: 'pp. 29–36, 73–81 e as peças desenhadas',
-  HULSTER: 'pp. 165–195 e 207–220',
+  BRIFFA: 'pp. 25–27 e 310–401',
+  DARBY: 'pp. 1–33, 303–366 e 398–407',
+  KLETTER: 'pp. 4–9, 29–36, 73–81 e as peças desenhadas',
+  HULSTER: 'pp. 1–17, 139–141, 165–195 e 207–220',
 }
 export const excertoDoLivro = (sigla: string): string | null => EXCERTO[sigla] ?? null
 

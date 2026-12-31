@@ -118,6 +118,15 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   // Wyssmann 2019: os números romanos do livro («2019-VI.2.1.1.a» → «§ VI.2.1.1.a»), e o subtítulo que ele não numera, também com a página
   // («2019-III.2.3.b.s2» → «§ III.2.3.b · p. 88»); no catálogo dos exemplares, o tipo de moeda, que é o começo do título («MQ 002»); os
   // índices e as listas, pela página, e o prefácio, pelo título
+  // os excertos de Darby 2014, Kletter 1996 e de Hulster 2017: a entrada pela figura ou pelo número com que o título dela começa («2014-KAT.1.03»
+  // → «fig. 1:3», «1996-KAT.04.01» → «nº 9», «2017-KAT.4.12e» → «Ap. 4, fig. 12e»); o apêndice, também com a página; as figuras, só por ela
+  if (/^\d{4}[a-z]?-KAT\.\d+\.n?\d+[a-z]?$/.test(localizador)) {
+    const numero = /^(?:(Fig\. [\d:]+)|(\d+)|((?:Ap\. \d, (?:nº|fig\.) )?[\dIVX.]+[a-z]?))\. /.exec(caminho[caminho.length - 1] ?? '')
+    if (numero) return numero[1]?.replace('Fig', 'fig') ?? (numero[2] ? `nº ${numero[2]}` : numero[3]!)
+  }
+  const doApendice = /^\d{4}[a-z]?-Ap(\d)(?:\.\d+)*$/.exec(localizador)
+  if (doApendice) return [`Apêndice ${doApendice[1]}`, pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
+  if (/^\d{4}[a-z]?-(?:FIG(?:\.\d+)?|AP\d)$/.test(localizador) && pagina) return `p. ${pagina}`
   const romana = /^\d{4}[a-z]?-([IVX]+(?:\.[\da-z]+)*?)(\.s\d+[a-z]?)?$/.exec(localizador)
   if (romana) return [`§ ${romana[1]}`, romana[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // Paz 2007: a entrada do catálogo pelo código dela («2007-KAT.A05» → «A.5», «2007-KAT.C03-8» → «C.3–8»)
@@ -126,12 +135,12 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   // a entrada de várias peças e a que tem letra (Negbi 1976, Moorey 2005): «1976-KAT.0077-78» → «nºs 77–78», «2005-KAT.0092a» → «nº 92A»
   const deVarias = /^\d{4}[a-z]?-KAT\.0*(\d+)(?:-(\d+)|([a-z]))$/.exec(localizador)
   if (deVarias) return deVarias[2] ? `nºs ${deVarias[1]}–${deVarias[2]}` : `nº ${deVarias[1]}${deVarias[3]!.toUpperCase()}`
-  if (/^\d{4}[a-z]?-(?:INT(?:\.[stk]\d+)+|CAT\.\d+(?:\.[stk]\d+)*|PR|AB|IS|F\d)$/.test(localizador) && pagina) return `p. ${pagina}`
+  if (/^\d{4}[a-z]?-(?:INT(?:\.[stk]\d+)+|CAT\.\d(?:\.[stk]\d+)*|PR|AB|IS|F\d)$/.test(localizador) && pagina) return `p. ${pagina}`
   if (/^\d{4}[a-z]?-KAT\./.test(localizador) && caminho.length > 0) return caminho[caminho.length - 1]!.split(/ = | \[/)[0]!
   if (/^\d{4}[a-z]?-(?:0|EP|P|IND(?:\.\d)?|KAT|ABK|ABB)$/.test(localizador) && caminho.length > 0) return pagina ? `p. ${pagina}` : caminho[caminho.length - 1]!
   // o volume de vários autores (Frevel, Pyschny e Cornelius 2014), com o capítulo na frente: a seção com letra («2014-7.2.2.2.a» → «§ 7.2.2.2.a»), e o
   // subtítulo, o quadro e a lista que o livro não numera, também com a página («2014-6.4.T» → «§ 6.4 · p. 174»)
-  const doVolume = /^\d{4}[a-z]?-(\d+(?:\.\d+)*(?:\.[a-z])?)(\.[A-Z])?$/.exec(localizador)
+  const doVolume = /^\d{4}[a-z]?-(\d+(?:\.\d+)*(?:\.[a-z](?:\.[ivx]+)?)?)(\.[A-Z])?$/.exec(localizador)
   if (doVolume && (doVolume[2] || /[a-z]$/.test(doVolume[1]!))) return [`§ ${doVolume[1]}`, doVolume[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // o livro que numera os capítulos, em romanos, e não as seções deles (Erlich 2009): «2009-C2» → «Cap. II», e a seção, com a página
   // («2009-C2.s9» → «Cap. II · p. 14»); o que os numera em arábicos leva o número no título («6. Typology and Iconography», Press 2012: «Cap. 6 · p. 160»)
