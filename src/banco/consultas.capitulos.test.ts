@@ -29,7 +29,7 @@ describe('o manifesto do schema 12', () => {
     expect(SCHEMA_ESPERADO).toBe(13)   // o 13 (as categorias 9–11 da ficha, 05/12/2026) é o esperado agora
     expect(validarManifesto(manifesto(12)).schema).toBe(12)
     for (const v of [5, 6, 7, 8, 9, 10, 11, 13]) expect(SCHEMAS_ACEITOS).toContain(v)
-    expect(() => validarManifesto(manifesto(14))).toThrow(/outra versão/)
+    expect(() => validarManifesto(manifesto(15))).toThrow(/outra versão/)
   })
 })
 

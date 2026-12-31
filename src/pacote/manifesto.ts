@@ -34,9 +34,12 @@ import { arquivosDoBanco } from '../banco/arquivos'
  * - 13: as categorias próprias da ficha (05/12/2026): `catalog_field.category` 9 (peso), 10 (estado de conservação) e 11
  *   (material), e a legenda em português da imagem (`image.credit_pt`, só a KAM). Num pacote 5–12 nada disso existe: a ficha
  *   fica como antes e a legenda, a impressa.
+ * - 14: o pacote com mais de 31 bancos (01/01/2027: Negbi, Moorey e os excertos de Briffa, Darby, Kletter e de Hulster). As tabelas são as do 13;
+ *   o número só impede que um app de antes, que abre no máximo 31 (scripts/sqlite-anexos.mjs), baixe um pacote que não abriria: ele
+ *   fica com os livros que tem até se atualizar.
  */
 export const SCHEMA_ESPERADO = 13
-export const SCHEMAS_ACEITOS: readonly number[] = [5, 6, 7, 8, 9, 10, 11, 12, 13]
+export const SCHEMAS_ACEITOS: readonly number[] = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 export const CAMINHO_DO_MANIFESTO = 'nucleo/manifest.json'
 export const MSG_SCHEMA = 'Este pacote é de outra versão do banco; gere-o de novo com `app-export`.'
 

@@ -23,7 +23,7 @@ describe('o manifesto do schema 11', () => {
     expect(SCHEMA_ESPERADO).toBe(13)
     expect(validarManifesto(manifesto(11)).schema).toBe(11)
     for (const v of [5, 6, 7, 8, 9, 10]) expect(SCHEMAS_ACEITOS).toContain(v)
-    expect(() => validarManifesto(manifesto(14))).toThrow(/outra versão/)
+    expect(() => validarManifesto(manifesto(15))).toThrow(/outra versão/)
   })
 })
 
