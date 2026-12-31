@@ -78,11 +78,13 @@ it('o dono e o pai: o verbete, o hebraico, a transliteração, o elemento teofó
   expect(within(pai).getByRole('link', { name: 'Safã' })).toBeInTheDocument()
 })
 
-it('a leitura divergente do PN lado a lado com a marca; o título; o fragmento sem verbete', async () => {
+it('a leitura divergente do PN em primeiro lugar, e a da CSSL embaixo, cada uma com a marca; o título; o fragmento sem verbete', async () => {
   abrir('/item/F200002')
   const dono = await valorDe('Dono')
   expect(within(dono).getByText('ʿzʾ').tagName).toBe('I')
-  expect(within(dono).getAllByTestId('marca-da-fonte').map((m) => m.querySelector('.marca-skc')!.textContent)).toEqual(['CSSL', 'PN'])
+  // a ordem das leituras de um selo epigráfico (pedido do usuário, 31/12/2026): o PN, com o Onomasticon, antes da CSSL
+  expect(within(dono).getAllByTestId('marca-da-fonte').map((m) => m.querySelector('.marca-skc')!.textContent)).toEqual(['PN', 'CSSL'])
+  expect(dono.textContent!.indexOf('ʿzʾ')).toBeLessThan(dono.textContent!.indexOf('ʿzʿ'))
   expect(dono).toHaveTextContent('servo do rei')
   const pai = await valorDe('Pai')
   expect(pai).toHaveTextContent('b[')
