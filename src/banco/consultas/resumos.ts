@@ -23,24 +23,9 @@ import {
   titulosDasPecas,
 } from './base'
 import { itensDeAgora, PREFIXO_DO_ITEM_DA_CSSL, resumosDaCssl } from './cssl'
+import { imagensDosObjetos } from './imagensDosObjetos'
+import { separarAsDeFora } from '../../imagens-usuario/deFora'
 
-
-/** A miniatura (caminho no pacote) de uma imagem dos livros, pelo id; null se nenhum livro aberto a tem (a capa da ordem escolhida). */
-export async function miniaturaDaImagemDoLivro(id: string): Promise<string | null> {
-  const [l] = await linhasPorPublicacao((esq) => `SELECT thumb_path FROM ${esq}.image WHERE id = $id`, { $id: id })
-  return l ? s(l.thumb_path) : null
-}
-
-/** A miniatura e o modo de exibição de uma imagem do pacote (de um livro ou da CSSL), pelo id; null se nenhum a tem. */
-export async function imagemDoPacotePeloId(id: string): Promise<{ miniatura: string; modo: ModoDeExibicao | null } | null> {
-  const daCssl = id.startsWith('CSSL-')
-  if (daCssl && !(await temTabelaDaCssl('cssl_imagem'))) return null
-  const [l] = daCssl
-    ? await executar<L>(`SELECT thumb_path, display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem WHERE id = $id`, { $id: id })
-    : await linhasPorPublicacao((esq) => `SELECT thumb_path, display_mode FROM ${esq}.image WHERE id = $id`, { $id: id })
-  const miniatura = l ? s(l.thumb_path) : null
-  return miniatura ? { miniatura, modo: s(l!.display_mode) as ModoDeExibicao | null } : null
-}
 
 /** Item → número do objeto (o próprio id quando o item ainda não tem número). */
 export async function numerosDosItens(itens: readonly string[]): Promise<Map<string, Numero>> {
@@ -135,61 +120,17 @@ const SQL_RESUMO = (esq: string, sigla: string) => `
   WHERE i.id IN ${EM_IDS}`
 
 /**
- * O resumo cuja miniatura é de um item do GGG ou do GGIG e cujo objeto tem imagem na CSSL passa a mostrar a primeira imagem
- * da CSSL (o desenho, na ordem dela), como a página da peça (src/cssl/ordem.ts). Sem a CSSL no pacote, nada muda.
+ * A miniatura do cartão é a primeira imagem da página da peça, na ordem padrão dela (31/12/2026): a CSSL no lugar do GGG, o desenho das
+ * publicações do usuário na frente, sem as figuras compostas e as repetidas. A ordem que ele escolheu, as que ele removeu e as imagens
+ * dele entram depois, na tela (src/imagens-usuario/capa.ts). A peça sem imagem à vista fica como está.
  */
-async function miniaturaDaCsslNoLugarDoGgg(resumos: ObjetoResumo[], linhas: readonly L[]): Promise<void> {
-  const publicacao = new Map(linhas.map((l) => [s(l.id)!, s(l.publication)]))
-  const doGgg = resumos.filter((r) => /^GGI?G$/.test(publicacao.get(r.itemId) ?? ''))
-  if (doGgg.length === 0) return
-  const [anexado] = await executar<L>(`SELECT count(*) AS n FROM pragma_database_list WHERE name = '${ESQUEMA_DA_CSSL}'`)
-  if (!n(anexado?.n)) return
-  const [tabela] = await executar<L>(`SELECT count(*) AS n FROM ${ESQUEMA_DA_CSSL}.sqlite_master WHERE type = 'table' AND name = 'cssl_imagem'`)
-  if (!n(tabela?.n)) return
-  const linhasDaCssl = await executar<L>(
-    `SELECT g.objeto AS objeto,
-            (SELECT thumb_path FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = g.uuid ORDER BY ordinal LIMIT 1) AS miniatura,
-            (SELECT display_mode FROM ${ESQUEMA_DA_CSSL}.cssl_imagem i WHERE i.uuid = g.uuid ORDER BY ordinal LIMIT 1) AS modo
-       FROM ${ESQUEMA_DA_CSSL}.cssl_ligacao g
-      WHERE g.objeto IN ${EM_IDS}
-      ORDER BY g.objeto, g.uuid`,
-    { $ids: ids(doGgg.map((r) => r.numero)) },
-  )
-  const primeira = new Map<string, { miniatura: string; modo: ModoDeExibicao | null }>()
-  for (const l of linhasDaCssl) {
-    const objeto = s(l.objeto)
-    const miniatura = s(l.miniatura)
-    if (objeto && miniatura && !primeira.has(objeto)) primeira.set(objeto, { miniatura, modo: s(l.modo) as ModoDeExibicao | null })
-  }
-  for (const r of doGgg) {
-    const c = primeira.get(r.numero)
-    if (c) {
-      r.miniatura = c.miniatura
-      r.display_mode = c.modo
-    }
-  }
-}
-
-/**
- * A peça que o usuário leu numa publicação dele mostra, nos cartões, o desenho a traço do artigo, como a página da peça (regra
- * dele de 23/12/2026; src/cssl/ordem.ts). Sem as publicações no pacote, ou sem desenho, nada muda.
- */
-async function miniaturaDasMinhasPublicacoes(resumos: ObjetoResumo[]): Promise<void> {
-  const pub = resumos.length > 0 ? (await publicacoesAbertas()).find((p) => p.sigla === PUBLICACOES_SKC) : undefined
-  if (!pub) return
-  const linhas = await executar<L>(
-    `SELECT om.object_id AS objeto, im.thumb_path AS miniatura FROM main.object_member om
-       JOIN ${pub.esquema}.image im ON im.item_id = om.item_id AND im.ordinal = 1 AND im.display_mode = 'traco'
-      WHERE om.publication = $sigla AND om.object_id IN ${EM_IDS} ORDER BY om.item_id`,
-    { $sigla: PUBLICACOES_SKC, $ids: ids(resumos.map((r) => r.numero)) },
-  )
-  const desenho = new Map([...linhas].reverse().map((l) => [s(l.objeto)!, s(l.miniatura)!]))
+async function miniaturaDaPagina(resumos: ObjetoResumo[]): Promise<void> {
+  const imagens = await imagensDosObjetos(resumos.map((r) => r.numero))
   for (const r of resumos) {
-    const m = desenho.get(r.numero)
-    if (m) {
-      r.miniatura = m
-      r.display_mode = 'traco'
-    }
+    const primeira = separarAsDeFora(imagens.get(r.numero) ?? [], []).imagens[0]
+    if (!primeira?.miniatura) continue
+    r.miniatura = primeira.miniatura
+    r.display_mode = primeira.display_mode
   }
 }
 
@@ -234,6 +175,7 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
   // as peças só da CSSL (item `CSSL-<uuid>`, CSSL inteira): o resumo vem do registro
   if (itens.some((id) => id.startsWith(PREFIXO_DO_ITEM_DA_CSSL))) {
     const daCssl = new Map((await resumosDaCssl(itens.filter((id) => id.startsWith(PREFIXO_DO_ITEM_DA_CSSL)))).map((r) => [r.itemId, r]))
+    await miniaturaDaPagina([...daCssl.values()])
     const doLivro = await resumosDosItens(itens.filter((id) => !id.startsWith(PREFIXO_DO_ITEM_DA_CSSL)), ordem)
     if (ordem === 'fonte') return [...doLivro, ...daCssl.values()]
     const porItem = new Map(doLivro.map((r) => [r.itemId, r]))
@@ -294,9 +236,7 @@ export async function resumosDosItens(itens: readonly string[], ordem: 'dada' | 
   }
   await sitioDeOutroMembro(resumos)
   await tipoDeOutraFonte(resumos)
-  // a miniatura do GGG cede à da CSSL (regra do usuário de 30/11/2026: as imagens da CSSL substituem as do GGG na peça)
-  await miniaturaDaCsslNoLugarDoGgg(resumos, linhas)
-  await miniaturaDasMinhasPublicacoes(resumos)
+  await miniaturaDaPagina(resumos)
   // o achado «do texto» do livro em capítulos: a seção ou a entrada de onde veio (Tarefa 25a da Nunn; `lugarDoAchado`)
   if (noCapitulo.size > 0) {
     const { lugarDoAchado } = await import('../leitura')

@@ -449,7 +449,8 @@ export interface Grupo {
   hipoteses: number
   /** `peca`: a imagem é de uma peça (não uma figura do livro: mapa, planta, tabela). */
   /** `item`: o item da imagem, para abrir a peça (a capa do Início leva a ela; null onde não se sabe). */
-  capa: { miniatura: string; display_mode: ModoDeExibicao | null; peca: boolean; item?: string | null } | null
+  /** `numero`: o objeto da peça, para a capa seguir as imagens que o usuário mudou nele (src/imagens-usuario/capa.ts). */
+  capa: { miniatura: string; display_mode: ModoDeExibicao | null; peca: boolean; item?: string | null; numero?: string } | null
   /** O grupo de cima de uma subcoleção (schema 9); null num grupo de cima. */
   paiId: string | null
   /**

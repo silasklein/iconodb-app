@@ -10,6 +10,7 @@ import { textoDoIntervalo } from '../telas/LivroEmParagrafos'
 import { tituloDoGrupo } from '../telas/obras'
 import { rotuloDaSubcolecao } from '../ui/tituloDoGrupo'
 import { Icon } from '../ui/Icon'
+import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { Miniatura } from '../ui/Miniatura'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
@@ -175,7 +176,7 @@ export function CapitulosDaObra({ obra }: { obra: ObraNaTela }) {
                 <Link key={g.id} className="obra-grupo" to={g.leitura ?? `/grupo/${encodeURIComponent(g.id)}`}>
                   {b.comImagem && (!cssl || computador) && (
                     <span className="obra-grupo-capa" aria-hidden="true">
-                      {g.capa && <Miniatura caminho={g.capa.miniatura} alt="" />}
+                      {g.capa && (g.capa.peca && g.capa.numero ? <MiniaturaDoObjeto numero={g.capa.numero} caminho={g.capa.miniatura} alt="" soDesenho /> : <Miniatura caminho={g.capa.miniatura} alt="" />)}
                     </span>
                   )}
                   <span className="obra-grupo-texto">

@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
+import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { Miniatura } from '../ui/Miniatura'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { numeroPtBr } from '../ui/numero'
@@ -48,7 +49,7 @@ function MinhasPublicacoes({ publicacoes }: { publicacoes: readonly Grupo[] }) {
           return (
             <Link key={g.id} className="obra-grupo" to={`/grupo/${encodeURIComponent(g.id)}`}>
               <span className="obra-grupo-capa" aria-hidden="true">
-                {g.capa && g.capa.peca && g.capa.display_mode === 'traco' ? <Miniatura caminho={g.capa.miniatura} alt="" /> : <Icon name="livro" size={22} />}
+                {g.capa && g.capa.peca && g.capa.display_mode === 'traco' ? g.capa.numero ? <MiniaturaDoObjeto numero={g.capa.numero} caminho={g.capa.miniatura} alt="" soDesenho /> : <Miniatura caminho={g.capa.miniatura} alt="" /> : <Icon name="livro" size={22} />}
               </span>
               <span className="obra-grupo-texto">
                 <span className="obra-grupo-nome" lang={titulo.lang}>

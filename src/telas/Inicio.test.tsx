@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { bancoDeTeste } from '../../tests/suporte/bancoDeTeste'
 import { usarMotor } from '../banco/cliente'
-import { grupos, numerosDosItens } from '../banco/consultas'
+import { grupos, imagensDosObjetos, numerosDosItens } from '../banco/consultas'
 import { urlImagem } from '../pacote/imagens'
 import { instalarMatchMedia } from '../test/larguraDeTela'
-import { esquecerMiniaturasDaOrdem } from '../imagens-usuario/ordem'
+import { esquecerCapas } from '../imagens-usuario/capa'
 import { registrar } from '../usuario/estado'
 import { definirSync, zerarSync } from '../../tests/suporte/syncSimulada'
 import { Inicio } from './Inicio'
@@ -133,8 +133,8 @@ describe('Início', () => {
     }
   })
 
-  // pedido do usuário, 25/12/2026: a ordem das imagens que ele escolheu vale também para a capa do Início
-  it('a peça com a ordem das imagens mudada: a capa é a primeira que ele escolheu; se ela é uma foto, sai outra peça', async () => {
+  // pedidos do usuário, 25/12 e 31/12/2026: a capa do Início é a primeira imagem da página da peça
+  it('a peça que o usuário fez abrir numa foto (a ordem, ou o desenho removido): sai outra peça; de volta ao desenho, ela', async () => {
     const capas = (await grupos()).flatMap((g) => (g.capa && g.capa.peca && g.capa.display_mode === 'traco' && g.capa.item ? [g.capa] : []))
     const numeros = await numerosDosItens(capas.map((c) => c.item!))
     const da = (item: string) => numeros.get(item)!
@@ -143,23 +143,33 @@ describe('Início', () => {
     const src = () => document.querySelector('.inicio-capa img')?.getAttribute('src')
     const sorteio = vi.spyOn(Math, 'random').mockReturnValue(0.999)
     try {
-      // a primeira escolhida é outro desenho de traço (aqui, o de outra peça do pacote sintético, que só tem um por peça)
-      await registrar('ordem', da(ultima.item!), 'criar', { imagens: ['IMG-TESTE-0003-1'] })
+      const desenhos = (await imagensDosObjetos([da(ultima.item!)])).get(da(ultima.item!))!.filter((i) => i.display_mode === 'traco').map((i) => i.id)
+      await registrar('ordem', da(ultima.item!), 'criar', { ocultas: desenhos })
       const tela = abrir()
-      await waitFor(() => expect(src()).toBe('blob:imagens/TESTE/TESTE-0003/thumb-1.webp'))
-      expect(screen.getByRole('link', { name: 'Abrir a peça da imagem' })).toHaveAttribute('href', `/item/${encodeURIComponent(ultima.item!)}`)
-      tela.unmount()
-      // uma foto em primeiro lugar: o Início só mostra desenhos (18/12/2026), e a peça fica fora do sorteio
-      await registrar('ordem', da(ultima.item!), 'alterar', { imagens: ['IMG-TESTE-0001-2'] })
-      abrir()
       await waitFor(() => expect(src()).toBeTruthy())
-      expect(src()).not.toBe('blob:imagens/TESTE/TESTE-0001/thumb-2.webp')
-      expect(screen.getByRole('link', { name: 'Abrir a peça da imagem' })).not.toHaveAttribute('href', `/item/${encodeURIComponent(ultima.item!)}`)
+      expect(src()).not.toBe(`blob:${ultima.miniatura}`)
+      tela.unmount()
+      await registrar('ordem', da(ultima.item!), 'alterar', { ocultas: [] })
+      const outraVez = abrir()
+      await waitFor(() => expect(src()).toBe(`blob:${ultima.miniatura}`))
+      expect(screen.getByRole('link', { name: 'Abrir a peça da imagem' })).toHaveAttribute('href', `/item/${encodeURIComponent(ultima.item!)}`)
+      outraVez.unmount()
+      // uma foto em primeiro lugar: o Início só mostra desenhos (18/12/2026), e a peça fica fora do sorteio
+      const comFoto = capas.find((c) => c.miniatura === 'imagens/TESTE/TESTE-0001/thumb-1.webp')!
+      await registrar('ordem', da(comFoto.item!), 'criar', { imagens: ['IMG-TESTE-0001-2'] })
+      for (const x of [0, 0.25, 0.5, 0.75, 0.999]) {
+        sorteio.mockReturnValue(x)
+        const t = abrir()
+        await waitFor(() => expect(src()).toBeTruthy())
+        expect(src()).not.toMatch(/TESTE-0001\//)
+        t.unmount()
+      }
+      await registrar('ordem', da(comFoto.item!), 'excluir')
       expect(outra).toBeTruthy()
     } finally {
       sorteio.mockRestore()
       await registrar('ordem', da(ultima.item!), 'excluir')
-      esquecerMiniaturasDaOrdem()
+      esquecerCapas()
     }
   })
 

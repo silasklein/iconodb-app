@@ -1,37 +1,32 @@
 /**
- * A miniatura de um objeto nas grades (grupo, busca, coleções, sugestões). A ordem das imagens escolhida pela pessoa
- * (27/11/2026) vem primeiro: a primeira dela é a capa. Sem ordem, "Usar como principal" (decisão 33): se o objeto tem uma
- * imagem do usuário marcada como principal, ela é a capa; senão, a miniatura do livro. A peça lida numa publicação do próprio
- * usuário mostra o desenho do artigo (23/12/2026), até ele escolher outro lugar para esse desenho.
+ * A miniatura de um objeto nas grades (grupo, busca, coleções, sugestões, mapa): sempre a primeira imagem da página dele (pedido do
+ * usuário, 31/12/2026; ./capa.ts). `caminho` é a dessa primeira na ordem padrão, que o banco já deu com o resumo; se o usuário mudou
+ * alguma coisa nas imagens do objeto (a ordem, as removidas, as dele, as do objeto SKC ligado), vale a primeira que ele vê na página.
  */
-import { useCallback } from 'react'
-import { useEstado, type Estado } from '../usuario/estado'
 import { Miniatura, MSG_IMAGEM_OFFLINE } from '../ui/Miniatura'
-import { capaDaMinhaPublicacao, useCapaDaOrdem } from './ordem'
-import { principalDoObjeto } from './registro'
+import { useCapaDoObjeto } from './capa'
 import { useUrlDoUsuario } from './urls'
 
 interface Props {
   /** O número do objeto (ou o id de um objeto SKC). */
   numero: string
-  /** A miniatura do livro (caminho no pacote), ou null. */
+  /** A miniatura do pacote (o caminho), ou null. */
   caminho: string | null
   alt: string
   /** O selo que o livro em capítulos descreve só em texto (tela 2 da Nunn): «sem figura no livro», tracejado, no lugar da miniatura. */
   semFigura?: boolean
+  /** As capas das Coleções só mostram desenhos (pedido do usuário, 23/12/2026): a peça que abre numa foto fica com `caminho`. */
+  soDesenho?: boolean
 }
 
-export function MiniaturaDoObjeto({ numero, caminho, alt, semFigura = false }: Props) {
-  const principal = useEstado(useCallback((e: Estado) => principalDoObjeto(e, numero), [numero]))
-  const capa = useCapaDaOrdem(numero)
-  const doMeuArtigo = useEstado(useCallback((e: Estado) => capaDaMinhaPublicacao(e, numero, caminho), [numero, caminho]))
-  if (doMeuArtigo) return <Miniatura caminho={caminho} alt={alt} />
+export function MiniaturaDoObjeto({ numero, caminho, alt, semFigura = false, soDesenho = false }: Props) {
+  const capa = useCapaDoObjeto(numero)
   if (capa === undefined) return <span className="miniatura-aviso" aria-hidden="true" />
-  if (capa?.tipo === 'usuario') return <MiniaturaDoUsuario id={capa.id} alt={alt} />
-  if (capa?.tipo === 'pacote') return <Miniatura caminho={capa.caminho} alt={alt} />
-  if (!principal && semFigura && !caminho) return <span className="sem-figura-cartao">sem figura no livro</span>
-  if (!principal) return <Miniatura caminho={caminho} alt={alt} />
-  return <MiniaturaDoUsuario id={principal.id} alt={alt} />
+  if (capa === 'padrao' || (soDesenho && capa?.modo !== 'traco')) {
+    return semFigura && !caminho ? <span className="sem-figura-cartao">sem figura no livro</span> : <Miniatura caminho={caminho} alt={alt} />
+  }
+  if (!capa) return semFigura ? <span className="sem-figura-cartao">sem figura no livro</span> : <Miniatura caminho={null} alt={alt} />
+  return capa.tipo === 'usuario' ? <MiniaturaDoUsuario id={capa.id} alt={alt} /> : <Miniatura caminho={capa.caminho} alt={alt} />
 }
 
 /** A miniatura de uma imagem do usuário (também na lista de «Ordenar as imagens»). */

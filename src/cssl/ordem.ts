@@ -23,9 +23,12 @@
  * A ordem escolhida pela pessoa continua valendo acima de tudo isto.
  */
 import type { Imagem } from '../banco/consultas'
-import type { ImagemCssl, RegistroCssl } from './consultas'
+import type { ImagemCssl } from './consultas'
 
-export function imagensComCssl<T extends Imagem>(livro: readonly T[], registros: readonly RegistroCssl[]): (T | ImagemCssl)[] {
+/** O que a ordem precisa de uma imagem da CSSL (e do registro dela): também a lista leve das capas (src/banco/consultas/imagensDosObjetos.ts). */
+type DaCssl = Imagem & Pick<ImagemCssl, 'tipo'>
+
+export function imagensComCssl<T extends Imagem, C extends DaCssl>(livro: readonly T[], registros: readonly { imagens: readonly C[] }[]): (T | C)[] {
   const pequenas = livro.filter(eReproducaoPequena)
   if (pequenas.length > 0 && registros.some((r) => r.imagens.some((i) => i.tipo === 'desenho'))) {
     const outras = imagensComCssl(livro.filter((i) => !eReproducaoPequena(i)), registros)
@@ -38,7 +41,7 @@ export function imagensComCssl<T extends Imagem>(livro: readonly T[], registros:
   return ordem.map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
 }
 
-function comAsDaCssl<T extends Imagem>(livro: readonly T[], registros: readonly RegistroCssl[]): (T | ImagemCssl)[] {
+function comAsDaCssl<T extends Imagem, C extends DaCssl>(livro: readonly T[], registros: readonly { imagens: readonly C[] }[]): (T | C)[] {
   const daCssl = registros.flatMap((r) => r.imagens)
   if (daCssl.length === 0) return [...livro]
   livro = livro.filter((img) => !eImagemDoGgg(img))

@@ -234,7 +234,7 @@ async function gruposDaCssl(): Promise<Grupo[]> {
     objetos: x.objetos.size,
     imagens: x.imagens,
     hipoteses: 0,
-    capa: x.capa ? { miniatura: s(x.capa.l.thumb_path)!, display_mode: s(x.capa.l.display_mode) as ModoDeExibicao | null, peca: true, item: x.capa.objeto } : null,
+    capa: x.capa ? { miniatura: s(x.capa.l.thumb_path)!, display_mode: s(x.capa.l.display_mode) as ModoDeExibicao | null, peca: true, item: x.capa.objeto, numero: x.capa.objeto } : null,
     paiId: null,
     numero: null,
     subcolecoes: 0,

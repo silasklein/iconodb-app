@@ -9,7 +9,7 @@ import { ImagemDeCapa } from '../ui/ImagemDeCapa'
 import { MarcasDeSincronizacao } from '../ui/IconeDeSincronizacao'
 import { Logo } from '../ui/Logo'
 import { useCapaDoInicio } from '../imagens-usuario/capaDoInicio'
-import { useUrlDoUsuario } from '../imagens-usuario/urls'
+import { ImagemDeCapaDoUsuario } from '../imagens-usuario/ImagemDeCapaDoUsuario'
 import { useNovidadeDosLivros } from '../pacote/novidade'
 import { FaixaDosLivros } from '../ui/FaixaDosLivros'
 import { useBreakpoint } from '../ui/useBreakpoint'
@@ -34,12 +34,6 @@ const ENTRADAS: { rotulo: string; para: string; icone: IconName }[] = [
 function emOrdemDeSorteio<T>(lista: readonly T[]): T[] {
   const i = Math.floor(Math.random() * lista.length)
   return [...lista.slice(i), ...lista.slice(0, i)]
-}
-
-/** O desenho que o usuário pôs na peça e escolheu como primeiro. */
-function ImagemDeCapaDoUsuario({ id }: { id: string }) {
-  const r = useUrlDoUsuario(id, 'miniatura')
-  return r.estado === 'ok' ? <img className="imagem-capa" src={r.url} alt="" decoding="async" /> : null
 }
 
 /**
@@ -68,7 +62,7 @@ export function Inicio() {
     // uma capa diferente a cada abertura: sorteada entre as capas dos grupos (pedido do usuário de 18/12/2026), só desenhos
     // de traço de peças — nem foto, nem tabela, mapa ou planta do livro (pedido do usuário de 18/12/2026, 12:28)
     // e só as que sabem a peça, para a capa sempre levar a ela (19/12/2026)
-    const capas = g.flatMap((x) => (x.capa && x.capa.peca && x.capa.display_mode === 'traco' && x.capa.item ? [{ miniatura: x.capa.miniatura, item: x.capa.item }] : []))
+    const capas = g.flatMap((x) => (x.capa && x.capa.peca && x.capa.display_mode === 'traco' && x.capa.item ? [{ item: x.capa.item }] : []))
     return { contagens: c, capas: emOrdemDeSorteio(capas) }
   })
   const dados = carga.fase === 'ok' ? carga.dados : null

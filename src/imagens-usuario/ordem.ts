@@ -21,14 +21,13 @@
  * As que o pacote deixa fora da peça (`Imagem.fora`; pedido do usuário de 27/12/2026): a figura composta, a que tem legendas por
  * cima e a repetida. Também ficam em «Removidas», com o motivo, e «Restaurar» as devolve: o campo `mostradas` do mesmo registro.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { miniaturaDaImagemDoLivro } from '../banco/consultas'
-import type { Imagem } from '../banco/tipos'
-import { miniaturaDaImagemDaCssl } from '../cssl/consultas'
+import { useCallback, useMemo } from 'react'
 import { eImagemDasMinhasPublicacoes } from '../cssl/ordem'
 import { estadoAtual, registrarVarios, useEstado } from '../usuario/estado'
 import type { Estado } from '../usuario/fusao'
-import { imagensDoObjeto } from './registro'
+import { type FonteDaImagem, type NaOrdem, separarAsDeFora } from './deFora'
+
+export { type FonteDaImagem, separarAsDeFora } from './deFora'
 
 const eListaDeIds = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string' && v.length > 0)
 
@@ -101,46 +100,6 @@ export function aplicarOrdem<T extends { id: string; ordinal: number }>(imagens:
   return [...minhas, ...escolhidas, ...resto.filter((i) => !minhas.includes(i))].map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
 }
 
-/** O livro e o número de que uma imagem é («IPIAO IV: 1789»); null quando o crédito dela já o diz (as publicações do usuário, a CSSL). */
-export type FonteDaImagem = (itemId: string, imagemId?: string) => string | null
-
-type NaOrdem = { id: string; itemId?: string; ordinal: number; credito?: string | null; creditoPt?: string | null } & Pick<Imagem, 'fora'>
-
-/** «IPIAO IV: 1789», da fonte da imagem; sem ela, «SKC 2024a, fig. 1c», do crédito «SKC 2024a, fig. 1c · Fig. 1a-e. Fonte: …». */
-const ondeSaiu = (img: NaOrdem, fonte?: FonteDaImagem) => (img.itemId && fonte?.(img.itemId, img.id)) || (img.creditoPt ?? img.credito ?? '').split(' · ')[0]!.trim()
-
-/**
- * As imagens à vista e as de fora: as que a pessoa removeu e as que o pacote deixa de fora (menos as que ela trouxe de volta). A
- * repetida só sai se a que fica no lugar dela está à vista; se não está (a CSSL ainda não chegou, ou a pessoa a removeu), fica a
- * primeira do grupo. A que fica toma o lugar da primeira do grupo na ordem, e o crédito dela diz onde mais a imagem saiu.
- */
-export function separarAsDeFora<T extends NaOrdem>(todas: readonly T[], ocultas: readonly string[], mostradas: readonly string[] = [], fonte?: FonteDaImagem): { imagens: T[]; ocultas: T[] } {
-  const sai = new Set(ocultas)
-  for (const i of todas) if (i.fora && i.fora.motivo !== 'repetida' && !mostradas.includes(i.id)) sai.add(i.id)
-  const grupos = new Map<string, T[]>()
-  for (const i of todas) {
-    if (i.fora?.motivo !== 'repetida' || !i.fora.fica || mostradas.includes(i.id) || sai.has(i.id)) continue
-    grupos.set(i.fora.fica, [...(grupos.get(i.fora.fica) ?? []), i])
-  }
-  let vista = todas.slice()
-  for (const [id, copias] of grupos) {
-    const fica = todas.find((i) => i.id === id && !sai.has(i.id)) ?? copias[0]!
-    const saem = copias.filter((i) => i.id !== fica.id)
-    for (const i of saem) sai.add(i.id)
-    const primeira = Math.min(...[fica, ...copias].map((i) => vista.findIndex((v) => v.id === i.id)))
-    const tambem = [...new Set(saem.map((i) => ondeSaiu(i, fonte)))].filter((x) => x && x !== ondeSaiu(fica, fonte))
-    const nota = tambem.length > 0 ? ` · também em ${tambem.join('; ')}` : ''
-    const com = nota ? { ...fica, credito: `${fica.credito ?? ''}${nota}`, ...(fica.creditoPt ? { creditoPt: `${fica.creditoPt}${nota}` } : {}) } : fica
-    vista = vista.filter((v) => v.id !== fica.id)
-    vista.splice(primeira, 0, com)
-  }
-  if (sai.size === 0) return { imagens: vista, ocultas: [] }
-  return {
-    imagens: vista.filter((i) => !sai.has(i.id)).map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 })),
-    ocultas: todas.filter((i) => sai.has(i.id)),
-  }
-}
-
 /**
  * As imagens do objeto na ordem escolhida, sem as removidas (a mesma lista enquanto nada muda), as removidas e se há uma
  * escolha. Com todas removidas, a lista à vista fica vazia (o objeto mostra «sem imagem»; as removidas seguem no Ordenar).
@@ -184,66 +143,4 @@ export async function voltarAOrdemPadrao(alvo: string): Promise<boolean> {
   if (!r || r.excluido) return false
   await registrarVarios([{ tipo: 'ordem', reg: alvo, op: 'excluir', campos: {} }])
   return true
-}
-
-// ---------------------------------------------------------------------------------------------------------------- capa
-
-/** A capa do objeto pela ordem escolhida: a primeira imagem da lista (a do usuário pelo id; a do pacote pela miniatura). */
-export type CapaDaOrdem = { tipo: 'usuario'; id: string } | { tipo: 'pacote'; caminho: string } | null
-
-const caminhos = new Map<string, Promise<string | null>>()
-/** A miniatura de uma imagem do pacote (do livro ou da CSSL), pelo id; null se o pacote não a tem. Guardada por id. */
-export function miniaturaDaImagemDoPacote(id: string): Promise<string | null> {
-  let p = caminhos.get(id)
-  if (!p) {
-    p = (id.startsWith('CSSL-') ? miniaturaDaImagemDaCssl(id) : miniaturaDaImagemDoLivro(id)).catch(() => null)
-    caminhos.set(id, p)
-  }
-  return p
-}
-/** Esquece as miniaturas guardadas (um pacote novo). */
-export function esquecerMiniaturasDaOrdem(): void {
-  caminhos.clear()
-}
-
-/** A primeira imagem da ordem que o objeto ainda tem (uma do usuário excluída é pulada); null sem ordem. */
-export function primeiraDaOrdem(estado: Estado, alvo: string): string | null {
-  const ordem = ordemDoObjeto(estado, alvo)
-  if (!ordem) return null
-  const vivas = new Set(imagensDoObjeto(estado, alvo).map((i) => i.id))
-  const fora = new Set(ocultasDoObjeto(estado, alvo))
-  return ordem.find((id) => !fora.has(id) && (!id.startsWith('IM-') || vivas.has(id))) ?? null
-}
-
-/**
- * A miniatura `caminho` (a de sempre) é a de uma publicação do usuário, e a ordem que ele escolheu ainda não tem imagem dela:
- * a capa é essa, como na página da peça (`aplicarOrdem`).
- */
-export function capaDaMinhaPublicacao(estado: Estado, alvo: string, caminho: string | null): boolean {
-  if (!caminho || !/(?:^|\/)imagens\/KLEIN\//.test(caminho)) return false
-  return !(ordemDoObjeto(estado, alvo) ?? []).some((id) => eImagemDasMinhasPublicacoes({ id }))
-}
-
-/**
- * A capa do objeto pela ordem escolhida. `undefined` enquanto procura a miniatura de uma imagem do pacote; null sem ordem
- * (ou com uma primeira que o pacote não tem mais: vale a capa de sempre).
- */
-export function useCapaDaOrdem(alvo: string): CapaDaOrdem | undefined {
-  const primeira = useEstado(useCallback((e: Estado) => primeiraDaOrdem(e, alvo), [alvo]))
-  const doUsuario = primeira?.startsWith('IM-') ?? false
-  const [achada, setAchada] = useState<{ id: string; caminho: string | null } | null>(null)
-  useEffect(() => {
-    if (!primeira || doUsuario) return
-    let vivo = true
-    void miniaturaDaImagemDoPacote(primeira).then((caminho) => {
-      if (vivo) setAchada({ id: primeira, caminho })
-    })
-    return () => {
-      vivo = false
-    }
-  }, [primeira, doUsuario])
-  if (!primeira) return null
-  if (doUsuario) return { tipo: 'usuario', id: primeira }
-  if (achada?.id !== primeira) return undefined
-  return achada.caminho ? { tipo: 'pacote', caminho: achada.caminho } : null
 }

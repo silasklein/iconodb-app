@@ -73,7 +73,8 @@ const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false, comT
     -- a capa é a de uma peça (revisão do branch da Nunn, M5); no livro em capítulos, o capítulo sem peça mostra a primeira
     -- figura dele (pedido do usuário de 18/12/2026: os capítulos de KATZ, MAQ, MAQ II e YAV ficavam sem imagem). A figura
     -- não entra nas contagens.
-    (SELECT json_array(im.thumb_path, im.display_mode, coalesce(it.kind, '') <> 'intro_figure', gi.item_id) FROM ${esq}.author_group_item gi
+    (SELECT json_array(im.thumb_path, im.display_mode, coalesce(it.kind, '') <> 'intro_figure', gi.item_id,
+      (SELECT om.object_id FROM main.object_member om WHERE om.item_id = gi.item_id)) FROM ${esq}.author_group_item gi
        JOIN ${esq}.image im ON im.item_id = gi.item_id
        LEFT JOIN ${esq}.item it ON it.id = gi.item_id
      WHERE gi.group_id = g.id AND im.thumb_path IS NOT NULL
@@ -113,7 +114,7 @@ const SQL_HIPOTESES_POR_GRUPO = (esq: string, comTipo: boolean) =>
 const resumoDoTexto = (t: TextoDoGrupo | undefined) => (t ? { texto: { paginas: t.paginas, citadas: t.citadas } } : {})
 
 function grupoDe(l: L): Grupo {
-  const capa = json<[string, string | null, number?, string?] | null>(l.capa, null)
+  const capa = json<[string, string | null, number?, string?, (string | null)?] | null>(l.capa, null)
   return {
     id: s(l.id)!,
     publicacao: s(l.publication)!,
@@ -127,7 +128,7 @@ function grupoDe(l: L): Grupo {
     objetos: n(l.objetos) ?? 0,
     imagens: n(l.imagens) ?? 0,
     hipoteses: n(l.hipoteses) ?? 0,
-    capa: capa ? { miniatura: capa[0], display_mode: capa[1] as ModoDeExibicao | null, peca: capa[2] !== 0, item: capa[3] ?? null } : null,
+    capa: capa ? { miniatura: capa[0], display_mode: capa[1] as ModoDeExibicao | null, peca: capa[2] !== 0, item: capa[3] ?? null, ...(capa[4] ? { numero: capa[4] } : {}) } : null,
     paiId: s(l.parent_id),
     numero: s(l.numero),
     subcolecoes: n(l.subcolecoes) ?? 0,
@@ -216,7 +217,7 @@ export async function grupos(publicacao?: string): Promise<Grupo[]> {
       const peca = t?.itens[0] ? primeiras.get(t.itens[0]) : undefined
       return {
         ...g,
-        ...(peca?.miniatura && !g.capa ? { capa: { miniatura: peca.miniatura, display_mode: peca.display_mode, peca: true, item: peca.itemId } } : {}),
+        ...(peca?.miniatura && !g.capa ? { capa: { miniatura: peca.miniatura, display_mode: peca.display_mode, peca: true, item: peca.itemId, numero: peca.numero } } : {}),
         ...resumoDoTexto(t),
         paragrafos: intervaloDe(doLivro.get(g.id)?.todos),
         ...(emCapitulos.has(g.publicacao) ? { emCapitulos: true as const } : {}),

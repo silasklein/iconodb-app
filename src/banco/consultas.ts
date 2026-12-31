@@ -27,7 +27,8 @@ export {
   temTitulosComoVerbetes,
   termos,
 } from './consultas/base'
-export { imagemDoPacotePeloId, miniaturaDaImagemDoLivro, numerosDosItens, pecasEntre, resumosDosItens, resumosDosObjetos } from './consultas/resumos'
+export { imagensDosObjetos } from './consultas/imagensDosObjetos'
+export { numerosDosItens, pecasEntre, resumosDosItens, resumosDosObjetos } from './consultas/resumos'
 export {
   chaveDoSitio,
   type IntroducaoDoSitio,

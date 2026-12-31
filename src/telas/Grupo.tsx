@@ -7,6 +7,8 @@ import { passoDoGrupo } from '../banco/leitura'
 import { BotaoDaLeitura, useRotaDaLeitura } from '../leitura/LerNoLivro'
 import { OutraVersao } from '../leitura/OutraVersao'
 import { Colecao } from '../colecoes/Colecao'
+import { useCapaDoObjeto } from '../imagens-usuario/capa'
+import { ImagemDeCapaDoUsuario } from '../imagens-usuario/ImagemDeCapaDoUsuario'
 import { NotasDoAlvo } from '../notas/NotasDoAlvo'
 import { AvisoDeErro } from '../ui/AvisoDeErro'
 import { CartaoDeObjeto } from '../ui/CartaoDeObjeto'
@@ -50,8 +52,11 @@ export function Grupo() {
  * como imagem.
  */
 function CapaDoGrupo({ g, estado }: { g: GrupoDetalhe; estado: EstadoVindoDoGrupo }) {
+  // a peça mostra a primeira imagem da página dela, se é um desenho (31/12/2026; src/imagens-usuario/capa.ts)
+  const capa = useCapaDoObjeto((g.capa?.peca && g.capa.numero) || '')
   if (!g.capa) return null
-  const imagem = <ImagemDeCapa caminho={g.capa.miniatura} />
+  const mudada = capa && capa !== 'padrao' && capa.modo === 'traco' ? capa : null
+  const imagem = mudada?.tipo === 'usuario' ? <ImagemDeCapaDoUsuario id={mudada.id} /> : <ImagemDeCapa caminho={capa === undefined ? null : (mudada?.caminho ?? g.capa.miniatura)} />
   return g.capa.peca && g.capa.item ? (
     <Link className="grupo-capa grupo-capa-link" to={`/item/${encodeURIComponent(g.capa.item)}`} state={estado} aria-label="Abrir a peça da imagem">
       {imagem}
