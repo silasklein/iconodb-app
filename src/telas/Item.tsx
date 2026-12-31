@@ -1439,12 +1439,13 @@ function Ficha({
           chave: campo.unidade,
           texto,
           marca: marcaDoItem(campo.itemId),
+          medida: true,
           conteudo: <MedidasDoCapitulo texto={original} emCentimetros={d.itens.some((i) => i.id === campo.itemId && i.tipo === 'catalog')} />,
         }))
       : capitulos && d.medidas?.texto
       ? [{ chave: 'medidas', texto: null, marca: siglaDasMedidas, conteudo: <MedidasDoCapitulo texto={(idioma === 'pt' ? d.medidas.portugues : null) ?? d.medidas.texto} emCentimetros={d.itens.some((i) => i.tipo === 'catalog')} /> }]
       : doCampo(6).length > 0
-        ? doCampo(6)
+        ? doCampo(6).map((v) => ({ ...v, medida: true }))
         : d.medidas?.texto
           ? [{ chave: 'medidas', texto: null, marca: siglaDasMedidas, conteudo: semPonto(d.medidas.texto) }]
           : []

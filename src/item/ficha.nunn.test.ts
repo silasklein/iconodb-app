@@ -2,7 +2,7 @@
  * Tarefa 24a da Nunn (telas 2 e 3): a data «do capítulo» e as medidas com a escala da prancha na ficha do livro em capítulos.
  */
 import type { Datacao } from '../banco/tipos'
-import { dataDoCapitulo, medidasDoCapitulo, medidasDosLivros, textoDosSeculos } from './ficha'
+import { dataDoCapitulo, medidasDoCapitulo, medidasDosLivros, mesmaMedida, temUnidade, textoDosSeculos } from './ficha'
 
 const datacao = (anoDe: number | null, anoAte: number | null, motivo: string | null = 'do_capitulo'): Datacao => ({
   itemId: 'TESTEN-T001',
@@ -73,5 +73,31 @@ describe('as medidas do objeto que está em vários livros em capítulos', () =>
     const [a, b] = medidasDosLivros([campo('A', '24,1 x 19,5 x 9,2 mm'), campo('B', '24,1 × 19,5 × 9,2 mm')], true)
     expect(a!.texto).toBe(b!.texto)
     expect(a!.original).not.toBe(b!.original)
+  })
+})
+
+describe('a mesma medida em dois livros (31/12/2026)', () => {
+  it.each([
+    ['A. 25.', 'A. 25 cm'],
+    ['altura: 13 cm; largura: 4 cm', 'A. 13; L. 4.'],
+    ['12,7 cm de altura', 'A. 12,7 cm'],
+    ['A. 19,9 cm', 'A. 199 mm'],
+    ['16 x 10 x 8.', '16 × 10 × 8 mm'],
+    ['1,6 × 1 × 0,8 cm', '16 x 10 x 8 mm'],
+  ])('«%s» = «%s»', (a, b) => {
+    expect(mesmaMedida(a, b)).toBe(true)
+    expect(mesmaMedida(b, a)).toBe(true)
+  })
+  it.each([
+    ['A. 25.', 'A. 25,5 cm'],
+    ['A. 25 cm', 'A. 25 mm'],
+    ['A. 34,7; Ø da base 14,2; da borda superior 16,2.', 'A. 34,7 cm'],
+    ['A. 25 cm', 'L. 25 cm'],
+  ])('«%s» ≠ «%s»', (a, b) => {
+    expect(mesmaMedida(a, b)).toBe(false)
+  })
+  it('a que tem a unidade é a que se lê', () => {
+    expect(temUnidade('A. 25.')).toBe(false)
+    expect(temUnidade('A. 25 cm')).toBe(true)
   })
 })

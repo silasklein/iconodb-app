@@ -89,3 +89,34 @@ export function medidasDosLivros<C extends { categoria: number; texto: string | 
       return { campo, original, texto: original.replace(/\s*[x×]\s*(?=\d)/g, ' × ') }
     })
 }
+
+const NOMES_DAS_MEDIDAS: Record<string, string> = { altura: 'a.', largura: 'l.', comprimento: 'c.', espessura: 'esp.', profundidade: 'prof.', diâmetro: 'diâm.' }
+const NUMERO_DA_MEDIDA = /\d+(?:,\d+)?/g
+
+/** A medida para comparar: as palavras e os sinais numa forma só, e a unidade à parte (null quando o livro não a escreve: o IPIAO). */
+function medidaParaComparar(texto: string): { medida: string; unidade: 'mm' | 'cm' | null } {
+  const t = semPonto(texto.trim())
+    .toLocaleLowerCase('pt')
+    .replace(/(\d+(?:,\d+)?)\s*(cm|mm) de (altura|largura|comprimento|espessura|profundidade)/g, '$3 $1 $2')
+    .replace(/(altura|largura|comprimento|espessura|profundidade|diâmetro):?/g, (_, n: string) => NOMES_DAS_MEDIDAS[n]!)
+    .replace(/ø/g, 'diâm.')
+    .replace(/\s*[x×]\s*(?=\d)/g, ' × ')
+  const unidades = new Set(t.match(/(?<=\d\s*)(?:mm|cm)(?![a-zà-ÿ])/g) ?? [])
+  return { medida: t.replace(/(?<=\d)\s*(?:mm|cm)(?![a-zà-ÿ])/g, '').replace(/\s+/g, ' '), unidade: unidades.size === 1 ? ([...unidades][0] as 'mm' | 'cm') : null }
+}
+
+/**
+ * A mesma medida em dois livros (31/12/2026): «A. 25» (IPIAO, sem unidade), «A. 25 cm» (Paz) e «altura: 25 cm» (Beck) saem uma vez, com as marcas
+ * de todos; «A. 199 mm» é «A. 19,9 cm».
+ */
+export function mesmaMedida(a: string, b: string): boolean {
+  const x = medidaParaComparar(a)
+  const y = medidaParaComparar(b)
+  if (x.unidade === y.unidade || !x.unidade || !y.unidade) return x.medida === y.medida
+  const emMilimetros = (m: typeof x) =>
+    m.unidade === 'mm' ? m.medida : m.medida.replace(NUMERO_DA_MEDIDA, (n) => String(Math.round(Number(n.replace(',', '.')) * 1000) / 100).replace('.', ','))
+  return emMilimetros(x) === emMilimetros(y)
+}
+
+/** O livro escreve a unidade: de duas medidas iguais, é esta que se lê. */
+export const temUnidade = (texto: string): boolean => /\d\s*(?:mm|cm)(?![a-zà-ÿ])/.test(texto)

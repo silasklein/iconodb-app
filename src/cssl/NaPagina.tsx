@@ -7,6 +7,7 @@ import { createContext, Fragment, useContext, useId, type ReactNode } from 'reac
 import { Link } from 'react-router'
 import { useSitiosVivos } from '../sitios/doUsuario'
 import { htmlComItalico, TextoComTermos } from '../item/Secoes'
+import { mesmaMedida, temUnidade } from '../item/ficha'
 import type { Idioma } from '../item/Leitura'
 import type { Termo } from '../banco/tipos'
 import type { MetaCssl, ObraCitadaCssl, RegistroCssl } from './consultas'
@@ -142,6 +143,8 @@ export interface ValorDoLivro {
   testId?: string
   /** O texto com os verbetes, para a mesclagem por frase poder tirar uma frase dele (sem isto, ele fica inteiro). */
   fonte?: { texto: string; termos: readonly Termo[]; lang: string }
+  /** É uma medida: a igualdade é a das medidas (`mesmaMedida`), e a que tem a unidade é a que se lê. */
+  medida?: boolean
   /** Os outros livros com o mesmo dado (`juntarIguais`): só a marca deles aparece. */
   tambem?: readonly ValorDoLivro[]
 }
@@ -150,8 +153,9 @@ export interface ValorDoLivro {
 function juntarIguais(vs: readonly ValorDoLivro[]): ValorDoLivro[] {
   const out: ValorDoLivro[] = []
   for (const v of vs) {
-    const i = out.findIndex((x) => mesmoTexto(x.texto, v.texto))
+    const i = out.findIndex((x) => (x.medida && v.medida && x.texto && v.texto ? mesmaMedida(x.texto, v.texto) : mesmoTexto(x.texto, v.texto)))
     if (i < 0) out.push(v)
+    else if (v.medida && !temUnidade(out[i]!.texto ?? '') && temUnidade(v.texto ?? '')) out[i] = { ...out[i]!, conteudo: v.conteudo, texto: v.texto, fonte: v.fonte, tambem: [...(out[i]!.tambem ?? []), v] }
     else out[i] = { ...out[i]!, tambem: [...(out[i]!.tambem ?? []), v] }
   }
   return out
