@@ -159,6 +159,12 @@ describe('ordemDoLivroEmCapitulos', () => {
     // a entrada do catálogo com a letra do tipo e, às vezes, várias peças (Paz 2007)
     expect(tituloDaSecao('2007-KAT.A05', ['TESTE', '2. Teste', 'A.5. Teste'], 'en', 14)).toBe('A.5')
     expect(tituloDaSecao('2007-KAT.C03-8', ['TESTE', '2. Teste', 'C.3–8. Teste'], 'en', 45)).toBe('C.3–8')
+    // a entrada de várias peças e a que tem letra (Negbi 1976, Moorey 2005); a introdução, o catálogo, as pranchas e as listas, pela página
+    expect(tituloDaSecao('1976-KAT.0077-78', ['TESTE', 'Teste', '77–78. Teste'], 'en', 149)).toBe('nºs 77–78')
+    expect(tituloDaSecao('2005-KAT.0092a', ['TESTE', '3. Teste', '92A. Teste'], 'en', 95)).toBe('nº 92A')
+    expect(tituloDaSecao('1976-CAT.2.s1.t1.k1', ['TESTE', 'Teste', 'a) Teste'], 'en', 145)).toBe('p. 145')
+    expect(['1976-INT.s1', '2005-INT.s3.t3.k1', '1976-PR', '2005-AB', '2005-IS', '2005-F2'].map((l) => tituloDaSecao(l, ['TESTE', 'Teste'], 'en', 7))).toEqual(Array(6).fill('p. 7'))
+    expect(tituloDaSecao('2005-C4.s2.t2.k1.s2.t2.k1.s1', ['TESTE', '4. Teste', 'Outro'], 'en', 176)).toBe('Cap. 4 · p. 176')
     expect(tituloDaSecao('KC2026a.resumo', ['2026a', 'Abstract'], 'en', 285)).toBe('2026a · Resumo')
     expect(tituloDaSecao('KC2024c.agradecimentos', ['2024c', 'Acknowledgments'], 'en', 0)).toBe('2024c · Agradecimentos')
     expect(tituloDaSecao('KC2020a.referencias', ['2020a', 'Referências'], 'pt', 60)).toBe('2020a · Referências')
