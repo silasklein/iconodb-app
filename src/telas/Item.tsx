@@ -5,7 +5,7 @@ import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/Ori
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
 import { useAtalhos } from '../app/useAtalhos'
-import { elementosDoObjeto, fontesDosObjetos, type InscricaoDoLivro, inscricoesDosLivros, item, PREFIXO_DO_GRUPO_DA_CSSL, PREFIXO_DO_ITEM_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
+import { elementosDoObjeto, fontesDosObjetos, type InscricaoDoLivro, inscricoesDosLivros, item, leituraDoCorpus, type LeituraDoCorpus, PREFIXO_DO_GRUPO_DA_CSSL, PREFIXO_DO_ITEM_DA_CSSL, regioes as regioesDaImagem, sitiosVizinhosDaCssl, vizinhos } from '../banco/consultas'
 import { rotaDoTrecho } from '../banco/leitura'
 import type { ContextoDeNavegacao, Hipotese, ItemDetalhe, ReferenciaBibliografica, Regiao } from '../banco/tipos'
 import { motivosPrincipais } from '../banco/certeza'
@@ -337,6 +337,8 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
   // A inscrição da peça que só os livros têm, com a língua e a escrita que eles dizem (26/12/2026).
   const cargaDasInscricoes = useCarregar(() => inscricoesDosLivros(d.numero), d.numero)
   const inscritas = cargaDasInscricoes.fase === 'ok' ? cargaDasInscricoes.dados : SEM_INSCRICOES
+  const cargaDoCorpus = useCarregar(() => leituraDoCorpus(d.numero), d.numero)
+  const noCorpus = cargaDoCorpus.fase === 'ok' ? cargaDoCorpus.dados : null
   // Uma fonte só (só a CSSL, ou só um livro): a ficha não repete a marca dela em cada linha (O-8, 04/12/2026).
   const fontes = new Set([...d.itens.map((i) => i.publicacao), ...(daCssl.length > 0 ? ['CSSL'] : [])])
   const fonteUnica = fontes.size === 1 ? [...fontes][0]! : null
@@ -852,7 +854,7 @@ function ItemCarregado({ d, ligados = [], ligadoDe = null }: { d: ItemDetalhe; l
       )}
       {!abb && (
         <FonteUnica.Provider value={fonteUnica}>
-          <Ficha d={d} doUsuario={dosLigados.length > 0 ? [...doUsuario, ...dosLigados] : doUsuario} bibliografia={bibliografia} daCssl={daCssl} inscritas={inscritas} idioma={idioma} skcLigados={skcLigados} />
+          <Ficha d={d} doUsuario={dosLigados.length > 0 ? [...doUsuario, ...dosLigados] : doUsuario} bibliografia={bibliografia} daCssl={daCssl} inscritas={inscritas} noCorpus={noCorpus} idioma={idioma} skcLigados={skcLigados} />
         </FonteUnica.Provider>
       )}
       <NoLivro lugares={d.noLivro} idioma={idioma} origens={origensDosItens} compacto={!computador} />
@@ -1303,6 +1305,7 @@ function Ficha({
   bibliografia = d.bibliografia,
   daCssl = [],
   inscritas = SEM_INSCRICOES,
+  noCorpus = null,
   idioma = 'pt',
   skcLigados = [],
 }: {
@@ -1313,6 +1316,8 @@ function Ficha({
   daCssl?: readonly RegistroCssl[]
   /** A inscrição que os livros dizem, da peça que o CSSL não tem. */
   inscritas?: readonly InscricaoDoLivro[]
+  /** A leitura de Avigad e Sass da peça que a CSSL não tem. */
+  noCorpus?: LeituraDoCorpus | null
   idioma?: Idioma
   /** Os objetos SKC ligados à peça (OB-…): os dados deles entram na ficha com a marca «SKC» (24/12/2026). */
   skcLigados?: readonly string[]
@@ -1461,7 +1466,7 @@ function Ficha({
   if (conservacao) linhas.push(['Estado de conservação', conservacao, false])
   // a inscrição e os nomes pessoais dela (camada dos nomes), sempre à vista
   const dosNomes = linhasDosNomes(daCssl)
-  linhas.push(...(dosNomes.length > 0 ? dosNomes : inscricao.length > 0 ? inscricao : linhasDasInscricoes(inscritas)).map(([r, v]): [string, ReactNode, boolean] => [r, v, false]))
+  linhas.push(...(dosNomes.length > 0 ? dosNomes : inscricao.length > 0 ? inscricao : linhasDasInscricoes(inscritas, noCorpus)).map(([r, v]): [string, ReactNode, boolean] => [r, v, false]))
   linhas.push(...origens.map((o): [string, ReactNode, boolean] => ['Origem', o, false]))
   if (capitulos) linhas.push(...creditos)
   if (doUsuario.length > 0) linhas.push(['Imagens', textoDasImagens(d.imagens.length, doUsuario), false])

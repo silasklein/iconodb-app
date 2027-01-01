@@ -39,6 +39,29 @@
 .nome-titulo {
   display: block;
 }
+/* o que Avigad e Sass dizem da leitura e do dono: fechado até ele querer ler (01/01/2027) */
+.nome-nota summary {
+  color: #a3a3a3;
+  cursor: pointer;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+.nome-nota summary::before {
+  content: '▸';
+  margin-right: 6px;
+}
+.nome-nota[open] > summary::before,
+.nome-nota-original[open] > summary::before {
+  content: '▾';
+}
+.nome-nota summary::-webkit-details-marker {
+  display: none;
+}
+.nome-nota p {
+  margin: 0 0 6px;
+  line-height: 1.5;
+}
 .nome-pt {
   font-weight: 600;
   color: inherit;

@@ -4,9 +4,10 @@
  */
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { InscricaoDoLivro } from '../banco/consultas/inscricoes'
+import type { InscricaoDoLivro, LeituraDoCorpus } from '../banco/consultas/inscricoes'
 import { rotaDoTrecho } from '../banco/rotasDaLeitura'
 import { MarcaDaFonte } from '../cssl/NaPagina'
+import { chaveDaLeitura, Inscricao } from '../cssl/NomesNaFicha'
 import { useMarcaDoLivro } from './MarcasDosLivros'
 import '../cssl/NomesNaFicha.css'
 
@@ -73,13 +74,34 @@ function UmaInscricao({ i }: { i: InscricaoJunta }) {
   )
 }
 
-export function linhasDasInscricoes(inscricoes: readonly InscricaoDoLivro[]): [string, ReactNode][] {
-  if (inscricoes.length === 0) return []
+/** «lʾbyw» e «ʾbyw»: um livro deixa às vezes o l- («pertencente a») de fora; a leitura é a mesma. */
+const semOLamed = (t: string) => chaveDaLeitura(t).replace(/^l/, '')
+
+/**
+ * A linha «Inscrição» do que os livros dizem. Na peça que Avigad e Sass leem (01/01/2027), a leitura do corpus vem primeiro, em hebraico e em
+ * transliteração, com as marcas dos livros que leem o mesmo; o livro que lê outra coisa fica embaixo, e o que só diz a língua cala.
+ */
+export function linhasDasInscricoes(inscricoes: readonly InscricaoDoLivro[], corpus: LeituraDoCorpus | null = null): [string, ReactNode][] {
+  if (inscricoes.length === 0 && !corpus) return []
+  const juntas = juntarInscricoes(inscricoes)
+  const iguais = corpus ? juntas.filter((i) => i.leitura && semOLamed(i.leitura) === semOLamed(corpus.leitura)) : []
+  const outras = corpus ? juntas.filter((i) => i.leitura && !iguais.includes(i)) : juntas
   return [
     [
       'Inscrição',
       <span key="inscricao" className="nome-inscricao">
-        {juntarInscricoes(inscricoes).map((i, k) => (
+        {corpus && (
+          <Inscricao
+            i={{
+              leituras: [{ fonte: 'WSS', estado: 'conferencia', traducao: null, autor: null, ...corpus }],
+              nomes: [],
+              lingua: corpus.lingua,
+              linguaFonte: `Avigad e Sass 1997, ${corpus.ref.replace(/ [A-Z].*$/, '')}`,
+            }}
+            marcas={<Marcas livros={[...new Set(iguais.flatMap((i) => i.livros))]} />}
+          />
+        )}
+        {outras.map((i, k) => (
           <UmaInscricao key={k} i={i} />
         ))}
       </span>,

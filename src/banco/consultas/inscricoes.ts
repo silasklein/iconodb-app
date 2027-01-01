@@ -3,7 +3,7 @@
  * moedas e das outras peças inscritas dos livros): a leitura como o livro a imprime, a língua e a escrita que ele diz, e onde.
  */
 import { executar } from '../cliente'
-import { s, type L } from './base'
+import { n, s, type L } from './base'
 
 export interface InscricaoDoLivro {
   publicacao: string
@@ -33,4 +33,32 @@ export async function inscricoesDosLivros(objeto: string): Promise<InscricaoDoLi
     base: s(l.base)!,
     trecho: s(l.trecho),
   }))
+}
+
+/** A leitura de Avigad e Sass 1997 de uma peça inscrita dos livros que a CSSL não tem (`leitura_do_corpus`, 01/01/2027). */
+export interface LeituraDoCorpus {
+  ref: string
+  leitura: string
+  he: string
+  lingua: string | null
+  pagina: number | null
+  impressoes: number | null
+  nota: { pt: string; original: string } | null
+}
+
+export async function leituraDoCorpus(objeto: string): Promise<LeituraDoCorpus | null> {
+  const [tem] = await executar<L>(`SELECT 1 AS n FROM main.sqlite_master WHERE type = 'table' AND name = 'leitura_do_corpus'`)
+  if (!tem) return null
+  const [l] = await executar<L>(`SELECT * FROM main.leitura_do_corpus WHERE objeto = $objeto`, { $objeto: objeto })
+  if (!l) return null
+  const nota = s(l.nota)
+  return {
+    ref: s(l.ref)!,
+    leitura: s(l.leitura)!,
+    he: s(l.leitura_he)!,
+    lingua: s(l.lingua),
+    pagina: n(l.pagina),
+    impressoes: n(l.impressoes),
+    nota: nota ? { pt: nota, original: s(l.nota_o) ?? '' } : null,
+  }
 }

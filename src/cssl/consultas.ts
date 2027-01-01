@@ -125,8 +125,8 @@ export interface RegistroCssl {
 
 /** Uma leitura da inscrição: a da CSSL (principal, alternativa, anterior, recusada) ou a de conferência do PN e do Onomasticon. */
 export interface LeituraDaInscricao {
-  /** CSSL, PN, ONOM; SKC na inscrição de um objeto seu. */
-  fonte: 'CSSL' | 'PN' | 'ONOM' | 'SKC'
+  /** CSSL, PN, ONOM, WSS (Avigad e Sass 1997); SKC na inscrição de um objeto seu. */
+  fonte: 'CSSL' | 'PN' | 'ONOM' | 'SKC' | 'WSS'
   estado: string
   /** A transliteração (SBL), exibida em itálico. */
   leitura: string
@@ -137,7 +137,12 @@ export interface LeituraDaInscricao {
   /** As palavras da tradução ligadas ao glossário: parentesco, títulos e nomes (`palavra_na_inscricao`, 23/12/2026), em UTF-16. */
   palavras?: readonly PalavraDaTraducao[]
   autor: string | null
+  /** PN e Onomasticon: a referência; WSS: «nº 679 D», o número do corpus e a letra desta impressão. */
   ref: string | null
+  /** WSS: a página, quantas impressões do mesmo selo o corpus conta (ele lê o selo, não a peça) e o que ele diz da leitura, do nome e do dono. */
+  pagina?: number | null
+  impressoes?: number | null
+  nota?: { pt: string; original: string } | null
 }
 
 export interface PalavraDaTraducao {
@@ -170,7 +175,8 @@ export interface NomeNaInscricao {
   fragmento: boolean
   titulo: string | null
   fontes: string[]
-  outras: { fonte: string; leitura: string; he: string | null }[]
+  /** As leituras das outras fontes que divergem; com o verbete do nome, quando o glossário o tem (Avigad e Sass, 01/01/2027). */
+  outras: { fonte: string; leitura: string; he: string | null; glId?: string | null; pt?: string | null }[]
   identificacao: { juizo: string; pessoa: string; quote?: string; autor?: string } | null
   /** No nome: o elemento teofórico dele; no fragmento, os elementos à vista. */
   elementos: ElementoDoNome[]
@@ -409,6 +415,8 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
   // os verbetes das leituras alternativas e dos elementos à vista nos fragmentos
   const ids = new Set<string>()
   for (const l of nomes) for (const x of [...lista(l.alternativas), ...lista(l.elementos), ...lista(l.titulos)]) ids.add(x)
+  const outrasDe = (l: L) => objeto<{ fonte: string; leitura: string; he?: string; gl?: string }[]>(l.outras) ?? []
+  for (const l of nomes) for (const o of outrasDe(l)) if (o.gl) ids.add(o.gl)
   const verbetes = new Map(
     (ids.size === 0
       ? []
@@ -439,6 +447,7 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
       ...(palavrasDe.has(`${u}|${n(l.ordem)}`) ? { palavras: palavrasDe.get(`${u}|${n(l.ordem)}`)! } : {}),
       autor: s(l.autor),
       ref: s(l.ref),
+      ...(s(l.fonte) === 'WSS' ? { pagina: n(l.pagina), impressoes: n(l.impressoes), nota: s(l.nota) ? { pt: s(l.nota)!, original: s(l.nota_o) ?? '' } : null } : {}),
     })
     saida.set(u, i)
   }
@@ -460,7 +469,10 @@ export async function inscricoesDe(uuids: readonly string[]): Promise<Map<string
       fragmento: n(l.fragmento) === 1,
       titulo: titulo?.pt ?? titulo?.de ?? null,
       fontes: lista(l.fontes),
-      outras: (objeto<{ fonte: string; leitura: string; he?: string }[]>(l.outras) ?? []).map((o) => ({ fonte: o.fonte, leitura: o.leitura, he: o.he ?? null })),
+      outras: outrasDe(l).map((o) => {
+        const g = o.gl ? verbetes.get(o.gl) : undefined
+        return { fonte: o.fonte, leitura: o.leitura, he: o.he ?? null, ...(g ? { glId: o.gl!, pt: s(g.pt) ?? s(g.de) } : {}) }
+      }),
       identificacao: objeto<NomeNaInscricao['identificacao']>(l.identificacao),
       elementos: gl
         ? (els.get(gl) ?? [])

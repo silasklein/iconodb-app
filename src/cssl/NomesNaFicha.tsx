@@ -2,14 +2,15 @@
  * Camada dos nomes: as linhas da ficha do objeto com a inscrição da CSSL e os nomes pessoais dela (layout aprovado pelo
  * usuário, 03/12 22:09: https://claude.ai/artifact/TxTjYt6GHmmfd9xj7iTmrp). A inscrição em hebraico (quadrado, da direita para
  * a esquerda) e em transliteração (SBL, sempre em itálico: pedido do usuário), com as marcas das fontes como as da Data
- * (PN, CSSL, ONOM); a leitura que diverge fica noutra linha, com a marca dela, a do PN primeiro. Os nomes ligados ao verbete, com o hebraico, a
+ * (PN, WSS, CSSL, ONOM); a leitura que diverge fica noutra linha, com a marca dela: a do PN primeiro, e depois a de Avigad e Sass. Os nomes ligados ao verbete, com o hebraico, a
  * transliteração e o elemento teofórico (que leva ao verbete do elemento e ao da divindade).
  */
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { InscricaoCssl, LeituraDaInscricao, NomeNaInscricao, PalavraDaTraducao, RegistroCssl } from './consultas'
 import { nomeDaLingua } from '../objetos-skc/inscricao'
 import { MarcaDaBase } from './MarcaDaBase'
+import { MarcaDaFonte } from './NaPagina'
 import './NomesNaFicha.css'
 
 const ROTULO: Record<string, [string, string]> = {
@@ -26,8 +27,11 @@ export const ROTULOS_DOS_NOMES = new Set(['Inscrição', ...Object.values(ROTULO
 const ESTADO: Record<string, string> = { alternativa: 'outra leitura', anterior: 'leitura anterior', recusada: 'leitura recusada' }
 const JUIZO: Record<string, string> = { afirmada: '', possivel: 'talvez ', recusada: 'não é ' }
 
-/** A mesma leitura, sem as siglas editoriais, os separadores e os espaços (para juntar as marcas das fontes que concordam). */
-const chave = (t: string) => t.replace(/[<>‹›[\]()/·.\s?]/g, '').toLowerCase()
+/**
+ * A mesma leitura, sem as siglas editoriais, os separadores e os espaços (para juntar as marcas das fontes que concordam). O ś conta como š: o
+ * hebraico sem pontos, de que o Paleographic Networks transcreve, não os distingue; o anel de Avigad e Sass marca a letra incerta.
+ */
+export const chaveDaLeitura = (t: string) => t.normalize('NFC').replace(/[<>‹›[\](){}/·.;…\s?\u030a-]/g, '').replace(/ś/g, 'š').toLowerCase()
 
 const Hebraico = ({ texto }: { texto: string }) => (
   <span className="nome-he" lang="he" dir="rtl">
@@ -36,39 +40,79 @@ const Hebraico = ({ texto }: { texto: string }) => (
 )
 const Translit = ({ texto }: { texto: string }) => <i className="nome-translit">{texto}</i>
 
-function Marcas({ fontes }: { fontes: readonly string[] }) {
+function Marcas({ fontes, corpus }: { fontes: readonly string[]; corpus?: LeituraDaInscricao | undefined }) {
   return (
     <>
       {fontes.map((f) => (
-        <MarcaDaBase key={f} sigla={f} />
+        f === 'WSS' && corpus ? <MarcaDoCorpus key={f} l={corpus} /> : <MarcaDaBase key={f} sigla={f} />
       ))}
     </>
   )
 }
 
+/** «WSS 679 D»: o número do corpus de Avigad e Sass, com a letra desta impressão; a dica diz que o corpus lê o selo, e não a peça. */
+function MarcaDoCorpus({ l }: { l: LeituraDaInscricao }) {
+  const numero = (l.ref ?? '').replace(/^nº /, '')
+  const [n, letra] = numero.split(' ')
+  const dica = [
+    `Avigad e Sass 1997, nº ${n}${letra ? `, ${letra.includes('–') ? 'impressões' : 'impressão'} ${letra}` : ''}${l.pagina ? `, p. ${l.pagina}` : ''}`,
+    (l.impressoes ?? 0) > 1 ? `o corpus lê o selo, por ${l.impressoes} impressões` : null,
+  ].filter(Boolean)
+  return <MarcaDaFonte texto={`WSS ${numero}`.trim()} dica={dica.join('; ')} />
+}
+
+/** O texto de Avigad e Sass com os *itálicos* do livro. */
+const comItalicos = (t: string) => t.split(/\*([^*]+)\*/).map((x, k) => (k % 2 ? <i key={k}>{x}</i> : x))
+
+/** O que Avigad e Sass dizem da leitura, da escrita, do nome e do dono: fechado, com o inglês do livro atrás. */
+function NotaDoCorpus({ nota }: { nota: { pt: string; original: string } }) {
+  return (
+    <details className="nome-nota">
+      <summary>Comentário de Avigad e Sass</summary>
+      <p>{comItalicos(nota.pt)}</p>
+      {nota.original && (
+        <details className="nome-nota-original">
+          <summary>Original em inglês</summary>
+          <p lang="en">{comItalicos(nota.original)}</p>
+        </details>
+      )}
+    </details>
+  )
+}
+
 /**
- * A ordem das leituras de um selo epigráfico (pedidos do usuário, 31/12/2026, 13:27 e 13:48): o Paleographic Networks, com o que o
- * Onomasticon confirma, e então a CSSL; a leitura dele próprio (SKC) fica sempre em primeiro lugar. As que concordam ficam numa linha só.
+ * A ordem das leituras de um selo epigráfico (pedidos do usuário, 31/12/2026, 13:27 e 13:48): o Paleographic Networks, Avigad e Sass (WSS, desde
+ * 01/01/2027) e então a CSSL; a leitura dele próprio (SKC) fica sempre em primeiro lugar. As que concordam ficam numa linha só, com todas as marcas.
  */
-function Inscricao({ i, semLingua = false }: { i: InscricaoCssl; semLingua?: boolean }) {
+export function Inscricao({ i, semLingua = false, marcas }: { i: InscricaoCssl; semLingua?: boolean; /** As marcas dos livros que leem o mesmo. */ marcas?: ReactNode }) {
   const principal = i.leituras.find((l) => l.estado === 'principal')
   const pn = i.leituras.find((l) => l.fonte === 'PN')
+  const wss = i.leituras.find((l) => l.fonte === 'WSS')
   const onom = i.leituras.find((l) => l.fonte === 'ONOM')
-  const pnIgual = !!(pn && principal && chave(pn.leitura) === chave(principal.leitura))
   // o Onomasticon só dá os nomes (sem o l- e às vezes sem o patronímico: usuário, 03/12 22:40): a marca vai à leitura com que
   // todos os nomes concordam; a divergência aparece na linha do nome
   const outra = (n: NomeNaInscricao, fonte: string) => n.outras.find((o) => o.fonte === fonte)?.leitura ?? null
   const onomComACssl = !!onom && i.nomes.every((n) => outra(n, 'ONOM') === null)
   const onomComOPn = !!onom && !!pn && i.nomes.every((n) => outra(n, 'ONOM') === outra(n, 'PN'))
-  const outras = i.leituras.filter((l) => (l.fonte === 'CSSL' || l.fonte === 'SKC') && l.estado !== 'principal')
+  // a leitura de Avigad e Sass que a CSSL relata já está na linha deles, lida no próprio livro
+  const outras = i.leituras.filter((l) => (l.fonte === 'CSSL' || l.fonte === 'SKC') && l.estado !== 'principal' && !(wss && /^Avigad e Sass/.test(l.autor ?? '')))
+  const dele = principal?.fonte === 'SKC'
   const linhas: { l: LeituraDaInscricao; fontes: string[] }[] = []
-  if (principal && (!pn || pnIgual)) {
-    const dele = principal.fonte === 'SKC'
-    linhas.push({ l: pn && !dele ? pn : principal, fontes: [...(dele ? ['SKC'] : []), ...(pn ? ['PN'] : []), ...(dele ? [] : [principal.fonte]), ...(onomComACssl ? ['ONOM'] : [])] })
-  } else {
-    if (principal) linhas.push({ l: principal, fontes: [principal.fonte, ...(onomComACssl && !onomComOPn ? ['ONOM'] : [])] })
-    if (pn) linhas[principal?.fonte === 'SKC' ? 'push' : 'unshift']({ l: pn, fontes: ['PN', ...(onomComOPn ? ['ONOM'] : [])] })
+  for (const l of dele ? [principal, pn, wss] : [pn, wss, principal]) {
+    if (!l) continue
+    const igual = linhas.find((x) => chaveDaLeitura(x.l.leitura) === chaveDaLeitura(l.leitura))
+    if (!igual) linhas.push({ l, fontes: [l.fonte] })
+    else {
+      igual.fontes.push(l.fonte)
+      // a que distingue o ś do š é a que se lê
+      if (l.leitura.includes('ś') && !igual.l.leitura.includes('ś')) igual.l = l
+    }
   }
+  const daCssl = linhas.find((x) => x.fontes.includes(principal?.fonte ?? ''))
+  const doPn = linhas.find((x) => x.fontes.includes('PN'))
+  if (onomComACssl && daCssl && !(onomComOPn && doPn !== daCssl)) daCssl.fontes.push('ONOM')
+  else if (onomComOPn) doPn?.fontes.push('ONOM')
+  const traduzida = principal ?? wss
   return (
     <span className="nome-inscricao">
       {principal?.hieroglifos && (
@@ -76,25 +120,40 @@ function Inscricao({ i, semLingua = false }: { i: InscricaoCssl; semLingua?: boo
           {principal.hieroglifos}
         </span>
       )}
-      {linhas.map(({ l, fontes }) => (
-        <span key={l.fonte} className="nome-leitura">
-          {l.he && <Hebraico texto={l.he} />} <Translit texto={l.leitura} /> <Marcas fontes={fontes} />
-        </span>
+      {linhas.map(({ l, fontes }, k) => (
+        <Fragment key={l.fonte}>
+          <span className="nome-leitura">
+            {l.he && <Hebraico texto={l.he} />} <Translit texto={l.leitura} /> <Marcas fontes={fontes} corpus={wss} />
+            {k === 0 && marcas}
+          </span>
+          {/* a tradução é a da leitura de quem a dá: logo abaixo dela */}
+          {traduzida?.traducao && fontes.includes(traduzida.fonte) && (
+            <span className="nome-traducao">
+              «<Traducao texto={traduzida.traducao} palavras={traduzida.palavras ?? []} />»
+            </span>
+          )}
+        </Fragment>
       ))}
-      {principal?.traducao && (
-        <span className="nome-traducao">
-          «<Traducao texto={principal.traducao} palavras={principal.palavras ?? []} />»
-        </span>
-      )}
       {outras.map((l, k) => (
         <LeituraOutra key={k} l={l} />
       ))}
       {i.lingua && !semLingua && (
         <small className="nome-lingua">
           Língua: {lingua(i.lingua)}
-          {i.linguaFonte ? ` (${i.linguaFonte})` : ''}
+          {/* com a leitura de Avigad e Sass à vista, o número deles já está na marca dela */}
+          {wss && i.linguaFonte?.startsWith('Avigad e Sass') ? (
+            <>
+              {' '}
+              <MarcaDaBase sigla="WSS" />
+            </>
+          ) : i.linguaFonte ? (
+            ` (${i.linguaFonte})`
+          ) : (
+            ''
+          )}
         </small>
       )}
+      {wss?.nota && <NotaDoCorpus nota={wss.nota} />}
     </span>
   )
 }
@@ -166,9 +225,9 @@ function Elementos({ n }: { n: NomeNaInscricao }) {
   )
 }
 
-/** As marcas das fontes que concordam: a leitura dele, o Paleographic Networks e as outras. */
+/** As marcas das fontes que concordam: a leitura dele, o Paleographic Networks, Avigad e Sass e as outras. */
 const comOPnPrimeiro = (fontes: readonly string[]) => [...fontes].sort((a, b) => posicaoDaFonte(a) - posicaoDaFonte(b))
-const posicaoDaFonte = (f: string) => ({ SKC: 0, PN: 1, CSSL: 2 })[f] ?? 3
+const posicaoDaFonte = (f: string) => ({ SKC: 0, PN: 1, WSS: 2, CSSL: 3 })[f] ?? 4
 
 function Nome({ n }: { n: NomeNaInscricao }) {
   if (!n.glId) {
@@ -182,18 +241,23 @@ function Nome({ n }: { n: NomeNaInscricao }) {
       </span>
     )
   }
-  // as leituras das outras fontes que divergem, juntas quando iguais; a do Paleographic Networks vem em primeiro lugar, com o verbete dela
-  // quando a CSSL a dá como a outra leitura («Uza», e não «Aza»), a não ser que o nome seja lido pelo próprio usuário (31/12/2026)
-  const divergentes = new Map<string, { he: string | null; fontes: string[] }>()
+  // as leituras das outras fontes que divergem, juntas quando iguais. A do Paleographic Networks vem em primeiro lugar e, onde ele nada diz, a de
+  // Avigad e Sass (31/12/2026, 13:48), com o verbete dela: o que o glossário tem para essa leitura, ou o da outra leitura que a própria CSSL dá
+  // («Uza», e não «Aza»). O nome lido pelo próprio usuário fica sempre em primeiro
+  const divergentes = new Map<string, { he: string | null; fontes: string[]; verbete: { glId: string; pt: string } | null }>()
   for (const o of n.outras) {
-    const d = divergentes.get(o.leitura) ?? { he: o.he, fontes: [] }
-    d.fontes[o.fonte === 'PN' ? 'unshift' : 'push'](o.fonte)
+    const d = divergentes.get(o.leitura) ?? { he: o.he, fontes: [], verbete: null }
+    d.fontes.push(o.fonte)
+    d.fontes.sort((a, b) => posicaoDaFonte(a) - posicaoDaFonte(b))
+    if (o.glId && o.pt) d.verbete = { glId: o.glId, pt: o.pt }
     divergentes.set(o.leitura, d)
   }
-  const doPn = n.fontes.includes('SKC') ? undefined : [...divergentes].find(([, d]) => d.fontes.includes('PN'))
-  const verbeteDoPn = doPn && n.alternativas.find((a) => a.he !== null && a.he === doPn[1].he)
+  const de = (fonte: string) => [...divergentes].find(([, d]) => d.fontes.includes(fonte))
+  const doPn = n.fontes.includes('SKC') ? undefined : (de('PN') ?? (n.fontes.includes('PN') ? undefined : de('WSS')))
+  const verbeteDoPn = doPn && (n.alternativas.find((a) => a.he !== null && a.he === doPn[1].he) ?? doPn[1].verbete ?? undefined)
   const proprio = { glId: n.glId, pt: n.pt ?? n.leitura }
-  const primeiro = verbeteDoPn ?? proprio
+  // um nome que só o corpus lê, e que o glossário não tem, não leva o nome da outra leitura
+  const primeiro = verbeteDoPn ?? (doPn && !doPn[1].fontes.includes('PN') ? null : proprio)
   const alternativas = n.alternativas.filter((a) => a !== verbeteDoPn)
   const id = n.identificacao
   const lido = (he: string | null, leitura: string) => (
@@ -210,20 +274,25 @@ function Nome({ n }: { n: NomeNaInscricao }) {
   return (
     <span className="nome-valor">
       <span className="nome-leitura">
-        <Link to={`/verbete/${encodeURIComponent(primeiro.glId)}`} className="nome-pt">
-          {primeiro.pt}
-        </Link>{' '}
+        {primeiro && (
+          <>
+            <Link to={`/verbete/${encodeURIComponent(primeiro.glId)}`} className="nome-pt">
+              {primeiro.pt}
+            </Link>{' '}
+          </>
+        )}
         {doPn ? lido(doPn[1].he, doPn[0]) : lido(n.he, n.leitura)}
-        <Elementos n={n} /> <Marcas fontes={doPn ? doPn[1].fontes : comOPnPrimeiro(n.fontes)} />
+        {primeiro === proprio && <Elementos n={n} />} <Marcas fontes={doPn ? doPn[1].fontes : comOPnPrimeiro(n.fontes)} />
       </span>
       {doPn && (
         <span className="nome-leitura">
-          {verbeteDoPn && (
+          {primeiro !== proprio && (
             <>
               <Link to={`/verbete/${encodeURIComponent(proprio.glId)}`}>{proprio.pt}</Link>{' '}
             </>
           )}
-          {n.he && <Hebraico texto={n.he} />} <Translit texto={n.leitura} /> <Marcas fontes={n.fontes} />
+          {n.he && <Hebraico texto={n.he} />} <Translit texto={n.leitura} />
+          {primeiro !== proprio && <Elementos n={n} />} <Marcas fontes={comOPnPrimeiro(n.fontes)} />
         </span>
       )}
       {alternativas.length > 0 && (
@@ -247,6 +316,11 @@ function Nome({ n }: { n: NomeNaInscricao }) {
         .filter(([leitura]) => leitura !== doPn?.[0])
         .map(([leitura, d]) => (
           <span key={leitura} className="nome-leitura">
+            {d.verbete && (
+              <>
+                <Link to={`/verbete/${encodeURIComponent(d.verbete.glId)}`}>{d.verbete.pt}</Link>{' '}
+              </>
+            )}
             {d.he && <Hebraico texto={d.he} />} <Translit texto={leitura} /> <Marcas fontes={d.fontes} />
           </span>
         ))}

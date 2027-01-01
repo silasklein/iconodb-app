@@ -10,6 +10,7 @@ export const NOME_DA_BASE: Record<string, string> = {
   CSSL: 'Corpus of Stamp Seals from the Southern Levant',
   PN: 'Paleographic Networks',
   ONOM: 'Onomasticon.net',
+  WSS: 'Avigad e Sass 1997, Corpus of West Semitic Stamp Seals',
 }
 
 /** A caixa de uma base: a sigla, e o nome inteiro na dica e para o leitor de tela. */
