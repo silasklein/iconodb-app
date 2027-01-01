@@ -67,15 +67,6 @@ const NOME_DO_LIVRO: Record<string, string> = {
   KEELII: 'Keel 2007',
 }
 
-/**
- * As obras de que o app traz só uma parte (pedido do usuário, 31/12/2026, 10:44 e 10:51): as páginas lidas, que as Coleções mostram com a
- * palavra «excerto», para que ninguém tome a parte pelo livro. De Hulster, Briffa e Darby estão inteiros desde 1/1/2027 (pedido dele, 10:54).
- */
-const EXCERTO: Readonly<Record<string, string>> = {
-  KLETTER: 'pp. 4–9, 29–36, 73–81 e as peças desenhadas',
-}
-export const excertoDoLivro = (sigla: string): string | null => EXCERTO[sigla] ?? null
-
 /** As publicações do próprio usuário no pacote (cada uma é um capítulo): aparecem como «SKC» (pedido dele, 23/12/2026), na aba SKC. */
 export const PUBLICACOES_SKC = 'KLEIN'
 

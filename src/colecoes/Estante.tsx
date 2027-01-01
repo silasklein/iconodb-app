@@ -1,5 +1,4 @@
 import { Link } from 'react-router'
-import { excertoDoLivro } from '../leitura/rotulos'
 import { Miniatura } from '../ui/Miniatura'
 import { caminhoDaObra, type ObraNaTela } from './obrasNaTela'
 import './Estante.css'
@@ -18,7 +17,6 @@ export function Estante({ obras }: { obras: readonly ObraNaTela[] }) {
           </span>
           <span className="estante-sigla">
             {o.rotulo}
-            {excertoDoLivro(o.sigla) && <span className="estante-excerto"> excerto</span>}
           </span>
           <span className="estante-apoio">
             <span>{o.apoio}</span>

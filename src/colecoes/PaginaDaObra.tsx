@@ -4,7 +4,7 @@ import { estadoDoGrupo } from '../app/origem'
 import { primeiraPecaDaCssl, type Grupo } from '../banco/consultas'
 import { comecoDoVolume } from '../banco/leitura'
 import { caminhoDoParagrafo } from '../banco/paragrafos'
-import { excertoDoLivro, livroDaPublicacao, rotuloDoLivro, volumeNoLivro } from '../leitura/rotulos'
+import { livroDaPublicacao, rotuloDoLivro, volumeNoLivro } from '../leitura/rotulos'
 import { pecasDe, pecasDoCapitulo, textoDasPaginas, textoDePecas, useResumoDosCapitulos } from '../telas/LivroEmCapitulos'
 import { textoDoIntervalo } from '../telas/LivroEmParagrafos'
 import { tituloDoGrupo } from '../telas/obras'
@@ -50,7 +50,6 @@ export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; vo
           <div className="obra-nome">
             <h1>{soONome ? rotuloDoLivro(livroDaPublicacao(obra.sigla)) : obra.rotulo}</h1>
             {autores && <p className="obra-autores">{autores}</p>}
-            {excertoDoLivro(obra.sigla) && <p className="obra-autores">Excerto: {excertoDoLivro(obra.sigla)}</p>}
           </div>
           {ficha?.titulo && (
             <p className="obra-titulo" lang={ficha.lingua}>

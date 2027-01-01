@@ -41,14 +41,6 @@
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
-/* a obra de que há só uma parte (Briffa 2017): a palavra, ao lado da sigla */
-.estante-excerto {
-  font-family: var(--fonte-texto);
-  font-size: 13px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--secundario);
-}
 .estante-apoio {
   display: flex;
   justify-content: space-between;
