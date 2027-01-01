@@ -13,9 +13,11 @@ export const LINHAS_DO_LIVRO = 'linhas-do-livro'
 export const ehLegenda = (trechoId: string | null | undefined): boolean => /-cap-\d+$/.test(trechoId ?? '')
 
 const DE_AUTOR = new RegExp(`^PA-(?:${LIVROS_DE_AUTOR.join('|')})-`)
+/** O Muller (I e II): as listas de tipos («B-1: …») e os quadros anexos, um por linha, como na página (1/1/2027). */
+const COM_LISTAS = /^PA-MAQ(?:II)?-/
 
 /** A classe do parágrafo de um trecho: a legenda ganha as linhas do livro. */
-export const comLinhasDoLivro = (classe: string, trechoId: string | null | undefined): string => (ehLegenda(trechoId) || trechoId?.startsWith(`PA-${PUBLICACOES_SKC}-`) || DE_AUTOR.test(trechoId ?? '') ? `${classe} ${LINHAS_DO_LIVRO}` : classe)
+export const comLinhasDoLivro = (classe: string, trechoId: string | null | undefined): string => (ehLegenda(trechoId) || trechoId?.startsWith(`PA-${PUBLICACOES_SKC}-`) || DE_AUTOR.test(trechoId ?? '') || COM_LISTAS.test(trechoId ?? '') ? `${classe} ${LINHAS_DO_LIVRO}` : classe)
 
 /** Na leitura seguida, só os livros de autor: os versos que o parágrafo cita, as notas da edição inglesa depois dele, as partes da entrada. (Nas SKC, a leitura desenha as tabelas.) */
-export const comVersos = (classe: string, trechoId: string): string => (DE_AUTOR.test(trechoId) ? `${classe} ${LINHAS_DO_LIVRO}` : classe)
+export const comVersos = (classe: string, trechoId: string): string => (DE_AUTOR.test(trechoId) || COM_LISTAS.test(trechoId) ? `${classe} ${LINHAS_DO_LIVRO}` : classe)
