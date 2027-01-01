@@ -72,13 +72,13 @@ const SQL_GRUPO = (esq: string, onde: string, sub: boolean, semAbb = false, comT
     coalesce(hip.n, 0) AS hipoteses,
     -- a capa é a de uma peça (revisão do branch da Nunn, M5); no livro em capítulos, o capítulo sem peça mostra a primeira
     -- figura dele (pedido do usuário de 18/12/2026: os capítulos de KATZ, MAQ, MAQ II e YAV ficavam sem imagem). A figura
-    -- não entra nas contagens.
+    -- não entra nas contagens. O desenho de linha vem antes da fotografia (regra do usuário de 23/12 e 31/12/2026).
     (SELECT json_array(im.thumb_path, im.display_mode, coalesce(it.kind, '') <> 'intro_figure', gi.item_id,
       (SELECT om.object_id FROM main.object_member om WHERE om.item_id = gi.item_id)) FROM ${esq}.author_group_item gi
        JOIN ${esq}.image im ON im.item_id = gi.item_id
        LEFT JOIN ${esq}.item it ON it.id = gi.item_id
      WHERE gi.group_id = g.id AND im.thumb_path IS NOT NULL
-     ORDER BY (coalesce(it.kind, '') = 'intro_figure'), gi.ordinal, im.ordinal LIMIT 1) AS capa
+     ORDER BY (coalesce(it.kind, '') = 'intro_figure'), (coalesce(im.display_mode, 'traco') <> 'traco'), gi.ordinal, im.ordinal LIMIT 1) AS capa
   FROM ${esq}.author_group g
   LEFT JOIN (${SQL_HIPOTESES_POR_GRUPO(esq, comTipo)}) hip ON hip.gid = g.id
   WHERE ${onde}`

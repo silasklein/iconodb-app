@@ -69,13 +69,10 @@ const NOME_DO_LIVRO: Record<string, string> = {
 
 /**
  * As obras de que o app traz só uma parte (pedido do usuário, 31/12/2026, 10:44 e 10:51): as páginas lidas, que as Coleções mostram com a
- * palavra «excerto», para que ninguém tome a parte pelo livro.
+ * palavra «excerto», para que ninguém tome a parte pelo livro. De Hulster, Briffa e Darby estão inteiros desde 1/1/2027 (pedido dele, 10:54).
  */
 const EXCERTO: Readonly<Record<string, string>> = {
-  BRIFFA: 'pp. 25–27 e 310–401',
-  DARBY: 'pp. 1–33, 303–366 e 398–407',
   KLETTER: 'pp. 4–9, 29–36, 73–81 e as peças desenhadas',
-  HULSTER: 'pp. 1–17, 139–141, 165–195 e 207–220',
 }
 export const excertoDoLivro = (sigla: string): string | null => EXCERTO[sigla] ?? null
 

@@ -84,6 +84,19 @@ describe('o título da legenda é o texto mostrado, sem as marcas dos termos (co
   })
 })
 
+describe('a capa do capítulo: o desenho de linha antes da fotografia (regra do usuário, 31/12/2026)', () => {
+  beforeAll(async () => {
+    usarMotor(await bancoDeTeste({ escrita: true }))
+    await abrirBanco()
+    await executar("UPDATE pub_TESTEN.image SET display_mode = CASE item_id WHEN 'TESTEN-T001' THEN 'tons' ELSE 'traco' END")
+  })
+  afterAll(() => usarMotor(null))
+
+  it('a primeira peça só tem fotografia: a capa é o desenho da segunda', async () => {
+    expect((await grupo('GR-TESTEN-01'))!.capa).toMatchObject({ miniatura: 'imagens/TESTEN/TESTEN-T002/thumb-1.webp', peca: true })
+  })
+})
+
 describe('a Abb. nunca é objeto de um sítio, nem com um achado (revisão do branch, M4)', () => {
   beforeAll(async () => {
     usarMotor(await bancoDeTeste({ escrita: true }))

@@ -172,6 +172,10 @@ describe('ordemDoLivroEmCapitulos', () => {
     expect(tituloDaSecao('2017-KAT.4.12e', ['TESTE', 'Apêndice 4. Teste', 'Ap. 4, fig. 12e. Teste'], 'en', 215)).toBe('Ap. 4, fig. 12e')
     expect(tituloDaSecao('2017-KAT.4.n01', ['TESTE', 'Apêndice 4. Teste', 'Ap. 4, nº 1. Teste'], 'en', 208)).toBe('Ap. 4, nº 1')
     expect(tituloDaSecao('2017-Ap1.2', ['TESTE', 'Apêndice 1. Teste', 'Teste'], 'en', 169)).toBe('Apêndice 1 · p. 169')
+    // os livros inteiros (1/1/2027): as tabelas e os apêndices com o nome que têm em português; o que o título já diz, pela página
+    expect(['2014-ApA.12', '2014-ApA', '2014-ApB.a.i', '2017-AP.6.1', '2017-ABS', '2014-0.2', '1996-QF.15', '1996-QF.T3b', '1996-AP2.A3', '1996-AP.K4', '1996-AP5.II.2'].map((l) => tituloDaSecao(l, ['TESTE', 'Teste'], 'en', 95))).toEqual([
+      'Apêndice A, tabela 12', 'Apêndice A', 'Apêndice B · p. 95', 'Apêndice 6.1', 'p. 95', 'p. 95', 'p. 95', 'p. 95', 'p. 95', 'p. 95', 'p. 95',
+    ])
     expect(tituloDaSecao('2014-9.3.c.ii', ['TESTE', '9. Teste', 'Teste'], 'en', 330)).toBe('§ 9.3.c.ii')
     expect(['2014-FIG', '2014-FIG.2', '1996-AP4'].map((l) => tituloDaSecao(l, ['TESTE', 'Teste'], 'en', 4))).toEqual(Array(3).fill('p. 4'))
     expect(tituloDaSecao('1996-X.s1', ['TESTE', 'X. Teste', 'Teste'], 'en', 81)).toBe('§ X · p. 81')

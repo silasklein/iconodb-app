@@ -178,9 +178,11 @@ export function linksDaSecao(texto: string, referencias: readonly ReferenciaDaSe
   for (const rem of remissoes) {
     if (!rem.rota || rem.bruto.trim() === '') continue
     // onde quer que esteja, inteira: «§3.1» não é o começo de «§3.1.2»
-    const re = new RegExp(`(?<![\\p{L}\\p{N}.])${escapar(rem.bruto.trim())}(?!\\p{Nd}|\\.\\d)`, 'gu')
+    // no meio de uma lista («app. 2: nos. 57, 72, ⟦73⟧»), só o número entre ⟦ ⟧ é o link; o que vem antes diz de que lista ele é (Kletter 1996)
+    const [antes, dentro] = rem.bruto.includes('⟦') ? rem.bruto.replace('⟧', '').split('⟦') : ['', rem.bruto.trim()]
+    const re = new RegExp(`(?<![\\p{L}\\p{N}.])${escapar(antes!)}${escapar(dentro!)}(?!\\p{Nd}|\\.\\d)`, 'gu')
     // o «§ 87» que abre o parágrafo é o número dele, e não uma remissão que outro parágrafo da seção faz a ele (Keel 2007)
-    for (const m of texto.matchAll(re)) if (m.index > 0 || !m[0].startsWith('§')) link(m.index, m.index + m[0].length, rem.rota)
+    for (const m of texto.matchAll(re)) if (m.index > 0 || !m[0].startsWith('§')) link(m.index + antes!.length, m.index + m[0].length, rem.rota)
   }
 
   // na ordem do texto; o que cruza um link já posto (o mais cedo, e no empate o mais longo) fica de fora

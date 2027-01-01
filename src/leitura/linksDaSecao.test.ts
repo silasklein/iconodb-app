@@ -106,3 +106,17 @@ describe('a série de cada livro (passo 2 do plano geral, 23/12/2026)', () => {
     expect(linksDaSecao('vgl. Nr. 12', refs, [], { trechoId: 'PA-X#3' })).toHaveLength(1)
   })
 })
+
+it('na lista de números do próprio catálogo, a remissão liga só o número entre ⟦ ⟧, e só naquela lista', () => {
+  const remissoes = [
+    { bruto: 'app. 2: nos. 57', rota: '/ler/A' },
+    { bruto: 'app. 2: nos. 57, ⟦72⟧', rota: '/ler/B' },
+    { bruto: 'app. 2: nos. 57, 72, ⟦73⟧', rota: '/ler/C' },
+  ]
+  expect(vistos('em 72 casos (app. 2: nos. 57, 72, 73, 79), e mais 73', [], remissoes)).toEqual([
+    ['app. 2: nos. 57', '/ler/A'],
+    ['72', '/ler/B'],
+    ['73', '/ler/C'],
+  ])
+  expect(vistos('(app. 2: nos. 57, 721)', [], remissoes)).toEqual([['app. 2: nos. 57', '/ler/A']])
+})

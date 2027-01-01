@@ -126,7 +126,15 @@ export function tituloDaSecao(localizador: string, caminho: readonly string[], l
   }
   const doApendice = /^\d{4}[a-z]?-Ap(\d)(?:\.\d+)*$/.exec(localizador)
   if (doApendice) return [`Apêndice ${doApendice[1]}`, pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
-  if (/^\d{4}[a-z]?-(?:FIG(?:\.\d+)?|AP\d)$/.test(localizador) && pagina) return `p. ${pagina}`
+  // os livros inteiros (1/1/2027): as tabelas de Darby («2014-ApA.12» → «Apêndice A, tabela 12») e os apêndices de Briffa («2017-AP.6.1» → «Apêndice 6.1»);
+  // o resumo, os agradecimentos, as páginas iniciais, e as figuras, chaves e listas de Kletter («1996-QF.15», «1996-AP2.3»), que já dizem o que são no título, pela página
+  const daTabela = /^\d{4}[a-z]?-Ap([A-Z])(?:\.(\d+))?$/.exec(localizador)
+  if (daTabela) return `Apêndice ${daTabela[1]}${daTabela[2] ? `, tabela ${daTabela[2]}` : ''}`
+  const doGrupo = /^\d{4}[a-z]?-Ap([A-Z])\.[\da-z.]+$/.exec(localizador)
+  if (doGrupo) return [`Apêndice ${doGrupo[1]}`, pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
+  const numerado = /^\d{4}[a-z]?-AP\.(\d+(?:\.\d+)?)$/.exec(localizador)
+  if (numerado) return `Apêndice ${numerado[1]}`
+  if (/^\d{4}[a-z]?-(?:FIG(?:\.\d+)?|AP\d?(?:\.[\dA-Z]+)*|QF(?:\.T?\d+b?)?|ABS|ACK|0\.\d+)$/.test(localizador) && pagina) return `p. ${pagina}`
   const romana = /^\d{4}[a-z]?-([IVX]+(?:\.[\da-z]+)*?)(\.s\d+[a-z]?)?$/.exec(localizador)
   if (romana) return [`§ ${romana[1]}`, romana[2] && pagina ? `p. ${pagina}` : ''].filter(Boolean).join(' · ')
   // Paz 2007: a entrada do catálogo pelo código dela («2007-KAT.A05» → «A.5», «2007-KAT.C03-8» → «C.3–8»)
