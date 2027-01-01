@@ -1,4 +1,4 @@
-import { corDoFundo } from './fundoDaImagem'
+import { corDoDesenho, corDoFundo } from './fundoDaImagem'
 
 const LADO = 8
 /** Uma imagem de 8 × 8 com a cor de cada ponto. */
@@ -20,5 +20,22 @@ describe('corDoFundo', () => {
   })
   it('o amarelado de uma foto não é fundo branco', () => {
     expect(corDoFundo(imagem(() => [255, 250, 236]), LADO)).toBeNull()
+  })
+})
+
+describe('corDoDesenho: a figura que encosta na borda (Tel Eton 10, 1/1/2027)', () => {
+  it('o desenho de traço cujo contorno corre pela borda da imagem tem fundo branco', () => {
+    const contorno = imagem((x, y) => (x === 0 || y === 0 || x === 7 || (y === 7 && x < 4) ? [0, 0, 0] : [255, 255, 255]))
+    expect(corDoFundo(contorno, LADO)).toBeNull()
+    expect(corDoDesenho(contorno, 0.3)).toBe('rgb(255, 255, 255)')
+  })
+  it('as peças lado a lado que tocam a borda, com metade dela branca', () => {
+    const pecas = imagem((x) => (x % 2 ? [120, 100, 80] : x % 4 ? [255, 255, 255] : [254, 254, 254]))
+    expect(corDoDesenho(pecas, 0.5)).toBe('rgb(255, 255, 255)')
+    expect(corDoDesenho(pecas, 0.2)).toBeNull()
+  })
+  it('a peça clara no fundo preto e a foto de meios-tons ficam no preto', () => {
+    expect(corDoDesenho(imagem((x, y) => (x > 1 && x < 6 && y > 0 && y < 7 ? [250, 250, 250] : [0, 0, 0])), 0)).toBeNull()
+    expect(corDoDesenho(imagem((x) => (x < 3 ? [255, 255, 255] : [150, 150, 150])), 0.3)).toBeNull()
   })
 })
