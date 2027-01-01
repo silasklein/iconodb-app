@@ -34,7 +34,7 @@ const FORMAS: readonly (readonly [string, string])[] = [
   ['nº', String.raw`Nr\s(?=\d)`],
   ['nº', String.raw`(?:${MEIO}|(?<=\())No\s${SO_NUMERO}`],
   ['nºs', String.raw`(?:${MEIO}|(?<=\())Nos\s${SO_NUMERO}`],
-  ['p.', String.raw`(?<!Nr\. )(?<!nº )(?<!Quadrado )SS?\.\s(?=\d)`],
+  ['p.', String.raw`(?<!Nr\. )(?<!nº )(?<!Quadrado )(?<!R\.)(?<!\bME )SS?\.\s(?=\d)(?!113, nível)`],
   ['n.', String.raw`Anmn?\.\s?(?=[\d*])`],
 ]
 const RE = new RegExp(String.raw`(?<![\p{L}\p{N}_-])(?:${FORMAS.map(([, rx]) => `(${rx})`).join('|')})`, 'gu')
