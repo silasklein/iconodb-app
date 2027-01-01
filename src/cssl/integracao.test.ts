@@ -163,6 +163,9 @@ describe('o acervo sem as citações do campo 7', () => {
       prefixo: true,
     })
     expect(acervoSemCitacoes('Musterfrau u. a., 1975, Nr. 16 (Musterstadt)', ['Musterfrau u. a., 1975, Nr. 16 (Musterstadt)'])).toBeNull()
+    // só a bibliografia da ficha: nenhum acervo, também quando a citação achada não cobre o texto inteiro
+    expect(acervoSemCitacoes('Bibl. AUTOR 1998, p. 37 et fig. 10 p. 55.', ['AUTOR 1998, p. 37'])).toBeNull()
+    expect(acervoSemCitacoes('École Bibl. Musterstadt, 1.245', [])).toEqual({ texto: 'École Bibl. Musterstadt, 1.245', prefixo: true })
     expect(acervoSemCitacoes('Musterstadt, Testmuseum.', ['Autor 1999: 1'])).toEqual({ texto: 'Musterstadt, Testmuseum.', prefixo: true })
   })
 })

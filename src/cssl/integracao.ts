@@ -271,9 +271,11 @@ export function dataCabeEm(a: string | null | undefined, b: string | null | unde
  * O acervo do campo 7 sem as citações (pedido do usuário, 29/11): o campo 7 do catálogo é «acervo e publicação», e as
  * citações dele já estão na Bibliografia. Tira cada citação do item (`bib_ref.raw`, como impressa) do texto e limpa a
  * pontuação que sobra. Sem citação achada, o texto fica como está; só citação, nada (null). `prefixo`: o que ficou é o
- * começo do texto (então os verbetes dentro dele continuam valendo).
+ * começo do texto (então os verbetes dentro dele continuam valendo). O campo que é só a bibliografia («Bibl. AUTOR 1998, p. 37»,
+ * nas fichas do catálogo simplificado da Muller) não tem acervo: a peça mostrava «Acervo: Bibl» (1/1/2027).
  */
 export function acervoSemCitacoes(texto: string, citacoes: readonly string[]): { texto: string; prefixo: boolean } | null {
+  if (/^[\s=—-]*Bibl\.\s/u.test(texto)) return null
   const trechos: [number, number][] = []
   for (const c of citacoes) {
     const bruto = c.trim()
