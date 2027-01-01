@@ -53,11 +53,25 @@ export async function aplicarAtualizacao(
   }
 }
 
+let registro: Pick<ServiceWorkerRegistration, 'waiting' | 'update'> | undefined
+
+/** Testes: o registro do service worker. */
+export function usarRegistro(r: typeof registro): void {
+  registro = r
+}
+
+/**
+ * Procura uma versão nova do app. O navegador só o faz quando o app abre do zero; no iPhone o app fica dias aberto por trás. Chamado
+ * quando o app volta à tela e quando os livros do Dropbox pedem um app mais novo; a faixa «Nova versão disponível» vem sozinha. Nunca lança.
+ */
+export async function procurarVersaoNova(): Promise<void> {
+  await registro?.update().catch(() => undefined)
+}
+
 /** Registra o service worker (só no build publicado e em navegador que o tem). */
 export async function registrarServiceWorker(): Promise<void> {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   const { registerSW } = await import('virtual:pwa-register')
-  let registro: ServiceWorkerRegistration | undefined
   const atualizar = registerSW({
     onRegisteredSW(_url, r) {
       registro = r

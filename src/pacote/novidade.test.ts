@@ -2,6 +2,7 @@ import { fonteDeTeste } from '../../tests/suporte/fonteDeTeste'
 import { armazemMemoria, type Armazem } from './armazem'
 import { sha256, sincronizarPacote } from './baixar'
 import { cacheMemoria } from './imagens'
+import { ARQUIVO_NOVIDADE, gravarJson } from './local'
 import { ErroDeLogin, ErroDeRede, type Fonte, type Manifesto } from './manifesto'
 import { ErroDePacoteAusente, ErroDePermissao } from '../dropbox/fonte'
 import {
@@ -13,6 +14,7 @@ import {
   marcarEmDia,
   novidadeAtual,
   procurarAgora,
+  procurarAoVoltar,
   procurarNaAbertura,
   procurarNovidade,
   usarProcura,
@@ -337,6 +339,22 @@ describe('o atalho da identidade do manifesto (auditoria de 04/12/2026): «há l
     expect(f.manifestos).toBe(1)
   })
 
+  // 01/01/2027: o aparelho olhou o pacote com mais de 31 bancos antes de ter a versão do app que o abre, guardou «incompatível» e nunca
+  // mais o ofereceu, mesmo depois de atualizado
+  it('a resposta «incompatível» guardada por uma versão anterior do app não vale: o pacote é olhado de novo', async () => {
+    await comPacoteSintetico()
+    const f = comIdentidade(
+      fonteAlterada((m) => {
+        m.arquivos['nucleo/fold.json'] = { sha256: 'b'.repeat(64), bytes: 3 }
+      }),
+      () => 'X',
+    )
+    await gravarJson(armazem, ARQUIVO_NOVIDADE, { id: 'X', resposta: { tipo: 'incompativel' } })
+    expect((await compararComODropbox(f, armazem)).tipo).toBe('nova')
+    await gravarJson(armazem, ARQUIVO_NOVIDADE, { id: 'X', resposta: { tipo: 'incompativel' }, app: 'outra' })
+    expect((await compararComODropbox(f, armazem)).tipo).toBe('nova')
+  })
+
   it('sem internet ao pedir a identidade: o erro sobe, e procurarNovidade responde «desconhecida»', async () => {
     await comPacoteSintetico()
     const base = fonteDeTeste()
@@ -347,5 +365,37 @@ describe('o atalho da identidade do manifesto (auditoria de 04/12/2026): «há l
     }
     await expect(compararComODropbox(f, armazem)).rejects.toBeInstanceOf(ErroDeRede)
     expect(await procurarNovidade({ obterFonte: async () => f, armazem })).toEqual({ tipo: 'desconhecida' })
+  })
+})
+
+describe('procurarAoVoltar: o app volta à tela sem ter sido fechado (01/01/2027)', () => {
+  it('procura de novo só depois de um quarto de hora, e nunca durante um download', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      await comPacoteSintetico()
+      const f = await pacoteMaisNovo()
+      usarProcura({ obterFonte: async () => f, armazem })
+      await procurarNaAbertura()
+      expect(f.manifestos).toBe(1)
+      await procurarAoVoltar()
+      expect(f.manifestos).toBe(1)
+      vi.setSystemTime(Date.now() + 16 * 60_000)
+      marcarAtualizando(true)
+      await procurarAoVoltar()
+      expect(f.manifestos).toBe(1)
+      marcarAtualizando(false)
+      await procurarAoVoltar()
+      expect(f.manifestos).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('antes da procura da abertura, não faz nada', async () => {
+    await comPacoteSintetico()
+    const f = await pacoteMaisNovo()
+    usarProcura({ obterFonte: async () => f, armazem })
+    await procurarAoVoltar()
+    expect(f.manifestos).toBe(0)
   })
 })

@@ -14,13 +14,15 @@
  *   de ser baixado (/preparando, marcarEmDia), o Início não procura de novo.
  * - Enquanto /preparando baixa o pacote (atualizandoOsLivros), a faixa fica escondida: tocar nela de novo daria na
  *   trava da sincronização.
+ * - «incompativel» vale só para a versão do app que o disse: o app atualizado olha o pacote de novo (01/01/2027).
+ * - Quem volta ao app sem o ter fechado (no iPhone, quase sempre) também procura, se a última procura já tem um quarto de hora.
  * - Só lê: não grava nada no aparelho nem no Dropbox.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import { ErroDePacoteAusente, ErroDePermissao, fonteDropbox } from '../dropbox/fonte'
 import { armazemPadrao, type Armazem } from './armazem'
 import { ARQUIVO_ESTADO, ARQUIVO_NOVIDADE, ARQUIVO_ORIGEM, gravarJson, lerEstado, lerJson, lerOrigem } from './local'
-import { assinatura, CAMINHO_DO_MANIFESTO, ErroDeManifesto, ErroDePacote, ErroDeSchema, lerManifesto, validarPacote, type Fonte, type Manifesto } from './manifesto'
+import { assinatura, CAMINHO_DO_MANIFESTO, SCHEMAS_ACEITOS, ErroDeManifesto, ErroDePacote, ErroDeSchema, lerManifesto, validarPacote, type Fonte, type Manifesto } from './manifesto'
 
 export type Novidade =
   /** O Dropbox tem outro pacote. */
@@ -39,6 +41,9 @@ const NOVA: Novidade = { tipo: 'nova' }
 const EM_DIA: Novidade = { tipo: 'em-dia' }
 const INCOMPATIVEL: Novidade = { tipo: 'incompativel' }
 const DESCONHECIDA: Novidade = { tipo: 'desconhecida' }
+
+/** O que esta versão do app abre: um «incompativel» dito por outra não vale. */
+const ESTE_APP = String(SCHEMAS_ACEITOS)
 
 /**
  * O pacote da Fonte é outro que o do aparelho? Erros da Fonte (rede, login, pacote ausente, permissão) sobem; um pacote
@@ -71,15 +76,15 @@ export async function compararComODropbox(fonte: Fonte, armazem: Armazem): Promi
 
 /** A resposta guardada para o manifesto `id` do Dropbox (só «nova» e «incompativel»; «em-dia» vira a origem), ou null. */
 async function lerRespostaGuardada(armazem: Armazem, id: string): Promise<Novidade | null> {
-  const g = await lerJson<{ id?: unknown; resposta?: { tipo?: unknown } }>(armazem, ARQUIVO_NOVIDADE)
+  const g = await lerJson<{ id?: unknown; resposta?: { tipo?: unknown }; app?: unknown }>(armazem, ARQUIVO_NOVIDADE)
   if (!g || g.id !== id) return null
-  return g.resposta?.tipo === 'incompativel' ? INCOMPATIVEL : g.resposta?.tipo === 'nova' ? NOVA : null
+  return g.resposta?.tipo === 'incompativel' && g.app === ESTE_APP ? INCOMPATIVEL : g.resposta?.tipo === 'nova' ? NOVA : null
 }
 
 /** Guarda a resposta para o manifesto `id`: «em-dia» quer dizer que o aparelho tem esse manifesto (a origem). */
 async function guardarResposta(armazem: Armazem, id: string, resposta: Novidade): Promise<void> {
   if (resposta.tipo === 'em-dia') await gravarJson(armazem, ARQUIVO_ORIGEM, { manifesto: id })
-  else if (resposta.tipo === 'nova' || resposta.tipo === 'incompativel') await gravarJson(armazem, ARQUIVO_NOVIDADE, { id, resposta })
+  else if (resposta.tipo === 'nova' || resposta.tipo === 'incompativel') await gravarJson(armazem, ARQUIVO_NOVIDADE, { id, resposta, app: ESTE_APP })
 }
 
 export interface OpcoesDaProcura {
@@ -108,6 +113,8 @@ let atual: Novidade | null = null
 let daAbertura: Promise<Novidade> | null = null
 /** Cada resposta nova (ou marcarEmDia) avança a geração: uma procura que começou antes não sobrescreve a mais nova. */
 let geracao = 0
+/** Quando começou a última procura (ms). */
+let ultima = 0
 let opcoesDoApp: OpcoesDaProcura | null = null
 /** Quantos downloads do pacote (/preparando) estão em andamento neste app. */
 let atualizando = 0
@@ -125,6 +132,7 @@ function publicar(n: Novidade) {
 /** Devolve sempre a resposta desta procura; publica-a se nada mais novo chegou e se ela não apaga um «nova» sem o desmentir. */
 async function procurarEPublicar(): Promise<Novidade> {
   const minha = ++geracao
+  ultima = Date.now()
   const n = await procurarNovidade(opcoesDoApp ?? {})
   if (minha === geracao && !(n.tipo === 'desconhecida' && atual?.tipo === 'nova')) publicar(n)
   return n
@@ -140,6 +148,12 @@ export function procurarNaAbertura(): Promise<Novidade> {
 export function procurarAgora(): Promise<Novidade> {
   daAbertura ??= Promise.resolve(DESCONHECIDA) // a da abertura não precisa rodar depois desta
   return procurarEPublicar()
+}
+
+/** O app voltou à tela sem ter sido fechado: procura de novo, se a última procura já é velha. */
+export async function procurarAoVoltar(): Promise<void> {
+  if (!daAbertura || atualizando > 0 || Date.now() - ultima < 15 * 60_000) return
+  await procurarEPublicar()
 }
 
 /**

@@ -17,6 +17,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import { apagarSePedido, haPedidoDeApagar } from './aparelho/apagar'
+import { vigiarVersoes } from './pwa/vigiarVersoes'
 import { registrarServiceWorker } from './pwa/atualizacao'
 import { pedirPersistenciaDeNovo } from './pacote/baixar'
 import { mudarAsImagens } from './pacote/mudarImagens'
@@ -28,6 +29,7 @@ function abrir() {
     </StrictMode>,
   )
   void registrarServiceWorker()
+  vigiarVersoes()
   // Depois que a abertura assentou: se o navegador recusou guardar de forma persistente, pede de novo (de semana em semana).
   setTimeout(() => void pedirPersistenciaDeNovo(), 10_000)
   // As imagens que ainda estão no lugar de antes, que fazia o app demorar a abrir no iPhone, mudam-se por trás.
