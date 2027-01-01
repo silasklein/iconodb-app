@@ -65,6 +65,7 @@ const NOME_DO_LIVRO: Record<string, string> = {
   KLETTER: 'Kletter',
   HULSTER: 'de Hulster',
   KEELII: 'Keel 2007',
+  IDD: 'IDD',
 }
 
 /** As publicações do próprio usuário no pacote (cada uma é um capítulo): aparecem como «SKC» (pedido dele, 23/12/2026), na aba SKC. */
@@ -74,10 +75,10 @@ export const PUBLICACOES_SKC = 'KLEIN'
  * Os livros de um autor (ou de um volume organizado), em que cada obra é um volume, pelo ano: Keel (24/12/2026) e as obras dos períodos
  * persa e helenístico (26/12/2026).
  */
-export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH', 'MESHORER', 'HERRMANN', 'FIGUERAS', 'BECK', 'KEELII', 'BENSHLOMO', 'PRESS', 'PAZ', 'NEGBI', 'MOOREY', 'BRIFFA', 'DARBY', 'KLETTER', 'HULSTER']
+export const LIVROS_DE_AUTOR: readonly string[] = ['KEEL', 'UEHLINGER', 'LEITH', 'WYSSMANN', 'FREVEL', 'ERLICH', 'MESHORER', 'HERRMANN', 'FIGUERAS', 'BECK', 'KEELII', 'BENSHLOMO', 'PRESS', 'PAZ', 'NEGBI', 'MOOREY', 'BRIFFA', 'DARBY', 'KLETTER', 'HULSTER', 'IDD']
 
 /** Os livros em que cada seção é um verbete com nome, e não um número (28/12/2026: Figueras 2013): a leitura chama-a pelo nome. */
-export const LIVROS_PELOS_NOMES: readonly string[] = ['FIGUERAS']
+export const LIVROS_PELOS_NOMES: readonly string[] = ['FIGUERAS', 'IDD']
 
 /**
  * A peça de outro livro que o texto lê, citada pela publicação em que saiu (30/12/2026): o rótulo diz as páginas e a citação («Leith 1997, p. 211, 215
@@ -127,7 +128,7 @@ export const livroDaPublicacao = (sigla: string): string => VOLUME_DE[sigla]?.li
  * O volume que é um ano nos dados e outra coisa na tela (27/12/2026): os amuletos de Herrmann, pelo número do volume («ÄAPI I», e não «ÄAPI
  * 1994»; o artigo de 2007 não é um volume e fica pelo ano); os livros de uma obra só, sem nada («SC», «RRY»).
  */
-const VOLUME_NA_TELA: Record<string, Record<string, string>> = { HERRMANN: { 1994: 'I', 2002: 'II', 2006: 'III', 2016: 'IV' }, MESHORER: { 1999: '' }, FREVEL: { 2014: '' }, ERLICH: { 2009: '' }, KEELII: { 2007: '' }, PRESS: { 2012: '' } }
+const VOLUME_NA_TELA: Record<string, Record<string, string>> = { HERRMANN: { 1994: 'I', 2002: 'II', 2006: 'III', 2016: 'IV' }, MESHORER: { 1999: '' }, FREVEL: { 2014: '' }, ERLICH: { 2009: '' }, KEELII: { 2007: '' }, PRESS: { 2012: '' }, IDD: { 2017: '' } }
 const volumeNaTela = (sigla: string, volume: string): string => VOLUME_NA_TELA[sigla]?.[volume] ?? volume
 /**
  * As obras de um autor que têm abreviatura própria (28/12/2026): *Die Welt der altorientalischen Bildsymbolik*, de Keel, é «AOBP» (nas Coleções fica
