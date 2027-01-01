@@ -44,6 +44,9 @@ export interface LeituraDoCorpus {
   pagina: number | null
   impressoes: number | null
   nota: { pt: string; original: string } | null
+  /** A tradução deles, em português, com as palavras ligadas aos verbetes. */
+  traducao: string | null
+  palavras: { inicio: number; fim: number; glId: string }[]
 }
 
 export async function leituraDoCorpus(objeto: string): Promise<LeituraDoCorpus | null> {
@@ -60,5 +63,7 @@ export async function leituraDoCorpus(objeto: string): Promise<LeituraDoCorpus |
     pagina: n(l.pagina),
     impressoes: n(l.impressoes),
     nota: nota ? { pt: nota, original: s(l.nota_o) ?? '' } : null,
+    traducao: s(l.traducao),
+    palavras: (JSON.parse(s(l.palavras) ?? '[]') as [number, number, string][]).map(([inicio, fim, glId]) => ({ inicio, fim, glId })),
   }
 }

@@ -112,7 +112,8 @@ export function Inscricao({ i, semLingua = false, marcas }: { i: InscricaoCssl; 
   const doPn = linhas.find((x) => x.fontes.includes('PN'))
   if (onomComACssl && daCssl && !(onomComOPn && doPn !== daCssl)) daCssl.fontes.push('ONOM')
   else if (onomComOPn) doPn?.fontes.push('ONOM')
-  const traduzida = principal ?? wss
+  // a tradução é a da leitura de quem a dá, logo abaixo dela; numa linha das duas, a da principal
+  const traduzida = (fontes: readonly string[]) => [principal, wss].find((l) => l?.traducao && fontes.includes(l.fonte)) ?? null
   return (
     <span className="nome-inscricao">
       {principal?.hieroglifos && (
@@ -126,12 +127,7 @@ export function Inscricao({ i, semLingua = false, marcas }: { i: InscricaoCssl; 
             {l.he && <Hebraico texto={l.he} />} <Translit texto={l.leitura} /> <Marcas fontes={fontes} corpus={wss} />
             {k === 0 && marcas}
           </span>
-          {/* a tradução é a da leitura de quem a dá: logo abaixo dela */}
-          {traduzida?.traducao && fontes.includes(traduzida.fonte) && (
-            <span className="nome-traducao">
-              «<Traducao texto={traduzida.traducao} palavras={traduzida.palavras ?? []} />»
-            </span>
-          )}
+          <LinhaDaTraducao l={traduzida(fontes)} />
         </Fragment>
       ))}
       {outras.map((l, k) => (
@@ -157,6 +153,13 @@ export function Inscricao({ i, semLingua = false, marcas }: { i: InscricaoCssl; 
     </span>
   )
 }
+
+const LinhaDaTraducao = ({ l }: { l: LeituraDaInscricao | null }) =>
+  l?.traducao ? (
+    <span className="nome-traducao">
+      «<Traducao texto={l.traducao} palavras={l.palavras ?? []} />»
+    </span>
+  ) : null
 
 /** A tradução com as palavras ligadas aos verbetes delas: «a filha de Menahem», «servo do rei» (pedido do usuário, 23/12/2026). */
 function Traducao({ texto, palavras }: { texto: string; palavras: readonly PalavraDaTraducao[] }) {

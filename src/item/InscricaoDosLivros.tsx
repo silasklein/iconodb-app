@@ -93,7 +93,7 @@ export function linhasDasInscricoes(inscricoes: readonly InscricaoDoLivro[], cor
         {corpus && (
           <Inscricao
             i={{
-              leituras: [{ fonte: 'WSS', estado: 'conferencia', traducao: null, autor: null, ...corpus }],
+              leituras: [{ fonte: 'WSS', estado: 'conferencia', autor: null, ...corpus }],
               nomes: [],
               lingua: corpus.lingua,
               linguaFonte: `Avigad e Sass 1997, ${corpus.ref.replace(/ [A-Z].*$/, '')}`,

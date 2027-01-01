@@ -2,7 +2,7 @@
  * Avigad e Sass (WSS) nas linhas da inscrição e dos nomes (pedidos do usuário, 31/12/2026, 13:48, e 01/01/2027, 01:26): a ordem PN → WSS → CSSL, as
  * leituras iguais numa linha só, o número com a letra da impressão, e o aviso de que o corpus lê o selo, e não a peça. Dados inventados (TESTE).
  */
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { InscricaoCssl, LeituraDaInscricao, NomeNaInscricao } from './consultas'
 import { linhasDasInscricoes } from '../item/InscricaoDosLivros'
@@ -107,12 +107,14 @@ it('com o PN a favor da CSSL, a do corpus vem depois', () => {
 
 it('a peça dos livros que a CSSL não tem: o corpus primeiro, com a marca do livro que lê o mesmo (sem o l-); o que lê outra coisa fica embaixo', () => {
   const doLivro = (publicacao: string, texto: string | null) => ({ publicacao, leitura: texto, linguas: ['hebraico'], escrita: null, base: 'dita', trecho: null })
-  const corpus = { ref: 'nº 999', leitura: 'ltšt ʿ / bd ʾb', he: 'לתשת ע / בד אב', lingua: 'hebraico', pagina: 51, impressoes: null, nota: null }
+  const corpus = { ref: 'nº 999', leitura: 'ltšt ʿ / bd ʾb', he: 'לתשת ע / בד אב', lingua: 'hebraico', pagina: 51, impressoes: null, nota: null, traducao: 'Pertencente a Teste, servo de Ab', palavras: [{ inicio: 14, fim: 19, glId: 'GL-TESTE' }] }
   render(<MemoryRouter>{linhasDasInscricoes([doLivro('LIVRO-A', 'tšt ʿbd ʾb'), doLivro('LIVRO-B', 'tšt (bn) ʾb'), doLivro('LIVRO-C', null)], corpus)[0]![1]}</MemoryRouter>)
   const ls = [...document.querySelectorAll('.nome-leitura')].map((l) => l.textContent)
   expect(ls).toHaveLength(2)
   expect(ls[0]).toMatch(/לתשת ע \/ בד אב ltšt ʿ \/ bd ʾb.*WSS 999.*LIVRO-A/)
   expect(ls[1]).toMatch(/tšt \(bn\) ʾb.*LIVRO-B/)
+  expect(document.querySelector('.nome-traducao')).toHaveTextContent('«Pertencente a Teste, servo de Ab»')
+  expect(screen.getByRole('link', { name: 'Teste' })).toHaveAttribute('href', '/verbete/GL-TESTE')
   // o número já está na marca da leitura: a língua leva só a sigla
   expect(document.querySelector('.nome-lingua')).toHaveTextContent(/^Língua: hebraico WSS/)
   expect(document.querySelector('.nome-lingua')!.textContent).not.toContain('nº 999')
@@ -122,4 +124,13 @@ it('a tradução fica logo abaixo da leitura de quem a dá', () => {
   mostrar([leitura('CSSL', 'ltšt', { traducao: '(Pertencente) a Teste' }), leitura('PN', 'ltšt'), leitura('WSS', 'lmnḥm', WSS)])
   const filhos = [...screen.getByRole('group', { name: 'Inscrição' }).querySelectorAll('.nome-leitura, .nome-traducao')].map((e) => e.className)
   expect(filhos).toEqual(['nome-leitura', 'nome-traducao', 'nome-leitura'])
+})
+
+it('a leitura diferente de Avigad e Sass leva a tradução deles; na linha comum fica a da principal', () => {
+  mostrar([leitura('CSSL', 'ltšt', { traducao: '(Pertencente) a Teste' }), leitura('WSS', 'lmnḥm', { ...WSS, traducao: 'Pertencente a Menaém' })])
+  const ts = () => [...document.querySelectorAll('.nome-traducao')].map((e) => e.textContent)
+  expect(ts()).toEqual(['«Pertencente a Menaém»', '«(Pertencente) a Teste»'])
+  cleanup()
+  mostrar([leitura('CSSL', 'ltšt', { traducao: '(Pertencente) a Teste' }), leitura('WSS', 'ltšt', { ...WSS, traducao: 'Pertencente a Teste' })])
+  expect(ts()).toEqual(['«(Pertencente) a Teste»'])
 })
