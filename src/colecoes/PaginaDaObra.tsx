@@ -15,6 +15,7 @@ import { Miniatura } from '../ui/Miniatura'
 import { useBreakpoint } from '../ui/useBreakpoint'
 import { useCarregar } from '../ui/useCarregar'
 import { caminhoDaObra, type ObraNaTela } from './obrasNaTela'
+import { PaginasQueFaltam } from './PaginasQueFaltam'
 import '../ui/Tooltip.css'
 import '../ui/IconButton.css'
 import './PaginaDaObra.css'
@@ -56,6 +57,7 @@ export function PaginaDaObra({ obra, volumes, children }: { obra: ObraNaTela; vo
               {semQuebraNosSinais(ficha.titulo)}
             </p>
           )}
+          <PaginasQueFaltam sigla={obra.sigla} volume={obra.volume} />
         </div>
         {(ler || volumes.length > 1) && (
           <div className="obra-acoes">

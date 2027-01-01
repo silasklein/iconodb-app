@@ -226,3 +226,19 @@ export async function obraNoApp(id: string): Promise<ObraNoApp | null> {
   }
   return null
 }
+
+/** As páginas que o PDF do livro não tem (`pagina_que_falta`, 1/1/2027), na ordem do livro. */
+export interface PaginaQueFalta {
+  /** «29», «404–405». */
+  paginas: string
+  oQue: string
+  trecho: string | null
+  peca: string | null
+}
+
+/** As do volume; nenhuma quando o pacote não traz a tabela. */
+export async function paginasQueFaltam(sigla: string, volume: string): Promise<PaginaQueFalta[]> {
+  if (!(await tabelaDoComum('pagina_que_falta'))) return []
+  const linhas = await executar<L>('SELECT paginas, o_que, trecho, peca FROM main.pagina_que_falta WHERE sigla = $sigla AND volume = $volume ORDER BY ordem', { $sigla: sigla, $volume: volume })
+  return linhas.map((l) => ({ paginas: s(l.paginas)!, oQue: s(l.o_que)!, trecho: s(l.trecho), peca: s(l.peca) }))
+}

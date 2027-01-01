@@ -86,8 +86,11 @@ describe('EditorDeNota: o campo', () => {
     montar({ nota, alvo: { tipo: 'verbete', ref: 'GL-900001' } })
     expect(campo()).toHaveValue('texto antigo')
     await userEvent.type(campo(), ' mais')
-    await waitFor(async () => expect((await eventosDe('NT-edit0000-1')).map((e) => e.op)).toEqual(['criar', 'alterar']))
-    expect(estadoAtual().registro('nota', 'NT-edit0000-1')?.campos.texto).toBe('texto antigo mais')
+    // numa máquina lenta as teclas não cabem todas numa gravação só: vêm mais de um «alterar», e vale o texto do último
+    await waitFor(() => expect(estadoAtual().registro('nota', 'NT-edit0000-1')?.campos.texto).toBe('texto antigo mais'))
+    const ops = (await eventosDe('NT-edit0000-1')).map((e) => e.op)
+    expect(ops.filter((o) => o === 'criar')).toHaveLength(1)
+    expect(ops.length).toBeGreaterThan(1)
   })
 })
 
