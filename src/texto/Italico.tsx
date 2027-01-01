@@ -127,9 +127,30 @@ function partes(texto: string, b: number, trechos: readonly TrechoEmItalico[]): 
 export function Pedaco({ texto, b, mostrado, chamadas = false }: { texto: string; b: number; mostrado?: string; chamadas?: boolean }) {
   const trechos = useContext(Contexto)
   if (mostrado !== undefined && mostrado !== texto) return trechos.some((t) => t.inicio <= b && t.fim >= b + texto.length) ? <i>{mostrado}</i> : <>{mostrado}</>
+  const faltas = texto.split(FALTA)
+  if (faltas.length > 1)
+    return (
+      <>
+        {faltas.map((t, i) =>
+          i % 2 ? (
+            <span key={i} className="falta" lang="pt-BR">
+              {t}
+            </span>
+          ) : (
+            t && <Pedaco key={i} texto={t} b={b + faltas.slice(0, i).join('').length} chamadas={chamadas} />
+          ),
+        )}
+      </>
+    )
   const desenhado = trechos.length === 0 ? texto : partes(texto, b, trechos)
   return <>{chamadas ? comChamadas(desenhado) : desenhado}</>
 }
+
+/**
+ * A nota do IconoDB no lugar das páginas que o PDF do livro não tem («Faltam aqui as pp. 20–21: …»; pedido do usuário de 1/1/2027, 17:24): uma linha discreta
+ * entre os parágrafos. As quebras de linha em volta ficam dentro dela, e as posições do texto não mudam.
+ */
+const FALTA = /((?:^|\n+)(?:Falta aqui a p\.|Faltam aqui as pp\.)[^\n]*(?:\n+|$))/u
 
 const SOBRESCRITOS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 

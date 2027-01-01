@@ -61,3 +61,22 @@
   line-height: 0;
   vertical-align: 0.5em;
 }
+
+/* a nota do IconoDB no lugar das páginas que o PDF não tem («Faltam aqui as pp. 20–21: …») */
+.falta {
+  display: block;
+  margin: 10px 0;
+  padding: 7px 0;
+  border-block: 1px dotted var(--filete);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.4;
+  color: var(--secundario);
+  white-space: normal;
+}
+.falta:first-child {
+  margin-top: 0;
+}
+.falta:last-child {
+  margin-bottom: 0;
+}

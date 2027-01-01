@@ -1692,7 +1692,8 @@ async function detalheDaSecao(ordem: OrdemDaObra, i: number): Promise<SecaoDetal
   const kindDe = new Map(kinds.map((l) => [s(l.id)!, s(l.kind)]))
   const corridos = trechos.filter((t) => kindDe.get(t.id) === 'running_text')
   const legendas = trechos.filter((t) => kindDe.get(t.id) === 'caption')
-  const notas = trechos.filter((t) => kindDe.get(t.id) === 'footnote')
+  // as notas de uma página que falta no PDF: a nota no lugar da página já as conta
+  const notas = trechos.filter((t) => kindDe.get(t.id) === 'footnote' && !/^Nota na p\. \d+, que falta\.$/u.test(t.texto))
   const itens = referencias.map((r) => r.itemId)
   const [figuras, remissoes, hipoteses] = await Promise.all([
     resumosDosItens(itens, 'fonte'),
