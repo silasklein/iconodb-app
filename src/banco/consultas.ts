@@ -78,7 +78,7 @@ export {
   verbete,
   objetosDosVerbetes, verbetes, verbetesSemContagem,
 } from './consultas/glossario'
-export { livrosNaBibliografia, objetosDasObrasComLigados, obra, obraNoApp, obras, paginasQueFaltam } from './consultas/obras'
+export { livrosNaBibliografia, objetosDasObrasComLigados, obra, obraNoApp, obras } from './consultas/obras'
 export {
   type ClasseComFonte,
   classeDoObjetoNoPacote,
