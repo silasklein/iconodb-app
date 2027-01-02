@@ -74,6 +74,9 @@ const vemDepois = (texto: string, inicio: number, antes: string): boolean =>
     ? texto.startsWith(antes, inicio - antes.length)
     : inicio >= 6 && antes.endsWith(texto.slice(0, inicio)) && !/[\p{L}\p{Nd}]/u.test(antes[antes.length - inicio - 1]!)
 
+/** Um número só, como o do catálogo («25», «14a»). */
+const SO_NUMERO = /^\d+[a-z]?$/
+
 /** Os links do texto com os das citações às peças dos outros livros: a obra («Muller 2002») continua a levar à bibliografia. */
 export function comCitacoesDePecas(texto: string, links: readonly LinkNoTexto[], citacoes: readonly CitacaoDePeca[] | undefined): LinkNoTexto[] {
   if (!citacoes || citacoes.length === 0) return [...links]
@@ -81,6 +84,8 @@ export function comCitacoesDePecas(texto: string, links: readonly LinkNoTexto[],
   for (const c of citacoes) {
     for (let inicio = texto.indexOf(c.trecho); inicio >= 0; inicio = texto.indexOf(c.trecho, inicio + c.trecho.length)) {
       if (!vemDepois(texto, inicio, c.antes)) continue
+      // o número do catálogo abre o texto («25 Escaravelho, 664–525»): o mesmo número mais adiante é outra coisa
+      if (c.antes === '' && inicio > 0 && SO_NUMERO.test(c.trecho)) continue
       const fim = inicio + c.trecho.length
       // «n° 17» não é o começo de «n° 178»; o que outra versão da citação já ligou não se repete
       if (/[\p{L}\p{Nd}]/u.test(texto[fim] ?? '') || novas.some((x) => inicio < x.fim && x.inicio < fim)) continue

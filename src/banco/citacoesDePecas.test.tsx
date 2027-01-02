@@ -59,6 +59,11 @@ describe('comCitacoesDePecas', () => {
     expect(comCitacoesDePecas('Muster 2010: 20f No 1', [], cs)).toEqual([])
   })
 
+  it('o número do catálogo só é link no começo: nem dentro de uma data nem numa referência', () => {
+    const texto = '25 Selo de teste, 664–525. Musterfrau 1997: nº 25'
+    expect(ver(texto, comCitacoesDePecas(texto, [], [cit('', '25', ['A'])]))).toEqual([['25', '/item/A', 1]])
+  })
+
   it('a peça que só a CSSL tem diz o nome do registro', () => {
     const c: CitacaoDePeca = { antes: 'Muster 1997: 20f ', trecho: 'No 1', livro: 'CSSL', pecas: [{ objeto: 'A', rotulo: 'Teste 4' }] }
     expect(comCitacoesDePecas('Muster 1997: 20f No 1', [], [c])[0]!.rotulo).toBe('Abrir A, CSSL Teste 4')

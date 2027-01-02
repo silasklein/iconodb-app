@@ -13,7 +13,16 @@
   height: 64px;
   overflow: hidden;
   background: #fff;
-  border: 1px solid var(--linha, #e2e2e2);
+  border: 1px solid var(--filete-consulta);
+}
+/* sem internet: o quadro fica, sem a frase, que não cabe nele */
+.miniatura-do-catalogo .miniatura-aviso {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-size: 0;
+  background: var(--superficie);
 }
 .miniatura-do-catalogo img {
   max-width: 100%;
