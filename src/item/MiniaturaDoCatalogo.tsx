@@ -1,5 +1,5 @@
 /**
- * A peça ao lado do número, no catálogo de um livro que só a descreve («10 Escaravelho, esteatita, Tell Sukas…», IDD; proposta de 2/1/2027): a miniatura
+ * A peça ao lado do número, no catálogo de um livro que só a descreve (o IDD; proposta de 2/1/2027): a miniatura
  * da peça que o app já tem por outro livro, ou a do desenho do próprio livro. Tocar nela abre a página da peça.
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
