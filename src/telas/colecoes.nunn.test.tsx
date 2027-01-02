@@ -158,7 +158,7 @@ describe('o livro em capítulos nas Coleções (Tarefa 24a da Nunn)', () => {
       expect(await screen.findByText('A. A fabricação-modelo', { selector: 'h1, h2' })).toBeInTheDocument()
       await abbildungen()
       expect(screen.queryByRole('region', { name: 'Peças da seção' })).toBeNull()
-      expect(await screen.findByText(/^0 peças · p\. 41$/)).toBeInTheDocument()
+      expect((await screen.findAllByText(/^p\. 41$/)).length).toBeGreaterThan(0)
     })
   })
 })

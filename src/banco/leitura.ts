@@ -1337,6 +1337,14 @@ export interface ResumoNoCapitulo {
 }
 
 /**
+ * O título entre o capítulo e o bloco («C. Catálogo», na Nunn). Não é cabeçalho o título do próprio grupo de cima: o livro em
+ * partes (Muller 2002: «Segunda parte › Capítulo VI › B. Módulos») repetia o capítulo no caminho da seção (2/1/2027).
+ */
+export function cabecalhoDoBloco(caminho: readonly string[], doPai: readonly string[]): string | null {
+  return caminho.length > 2 && caminho[1] !== doPai[doPai.length - 1] ? caminho[1]! : null
+}
+
+/**
  * O resumo de cada grupo (de cima e subcoleção) do livro em capítulos `sigla` (`ResumoNoCapitulo`), pelo id; vazio se a
  * publicação não é livro em capítulos aberto.
  */
@@ -1427,7 +1435,7 @@ async function lerResumoDosCapitulos(sigla: string): Promise<Map<string, ResumoN
     })
     const filhos = caminhosDosFilhos.get(id) ?? []
     const primeiro = passos[0]
-    const cabecalho = s(l.parent_id) && caminho.length > 2 ? caminho[1]! : null
+    const cabecalho = s(l.parent_id) ? cabecalhoDoBloco(caminho, caminhos.get(s(l.parent_id)!) ?? []) : null
     saida.set(id, {
       paginas: paginas.length ? { de: Math.min(...paginas), ate: Math.max(...paginas) } : null,
       catalogo: doCatalogo.length,

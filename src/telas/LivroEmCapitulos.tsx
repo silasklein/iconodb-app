@@ -61,7 +61,8 @@ export function detalheDaSubcolecao(r: ResumoNoCapitulo | undefined): string | u
 export function textoDaSubcolecaoAberta(r: ResumoNoCapitulo | undefined, objetos: number): string {
   if (!r) return textoDePecas(objetos)
   if (r.cabecalho) return [textoDePecas(objetos), r.faixa, r.semFigura > 0 ? `${numeroPtBr(r.semFigura)} sem figura no livro` : null].filter(Boolean).join(' · ')
-  return [textoDePecas(objetos), r.paginas ? textoDasPaginas(r.paginas) : null].filter(Boolean).join(' · ')
+  // a seção só de texto: as páginas bastam (antes, «0 peças»)
+  return [objetos || !r.paginas ? textoDePecas(objetos) : null, r.paginas ? textoDasPaginas(r.paginas) : null].filter(Boolean).join(' · ')
 }
 
 /** O número da seção ou do bloco como o livro imprime, com o ponto: «A.», «A. I. 1.». */
