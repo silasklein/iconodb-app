@@ -11,8 +11,11 @@ describe('a marca do livro na ficha', () => {
     expect(['GGG', 'IPIAO', 'KLEIN', 'KEEL', 'UEHLINGER'].map(marcaDoLivro)).toEqual(['GGG', 'IPIAO', 'SKC', 'Keel', 'Uehlinger'])
   })
   it('nenhum livro de autor aparece pela sigla em maiúsculas', () => {
-    for (const s of LIVROS_DE_AUTOR) expect(marcaDoLivro(s)).not.toBe(s)
+    for (const s of LIVROS_DE_AUTOR.filter((x) => x !== 'IDD')) expect(marcaDoLivro(s)).not.toBe(s)
     expect(numeroNaTela('UEHLINGER-1284')).toBe('Uehlinger-1284')
+  })
+  it('o IDD é um dicionário de muitos autores: a sigla é o nome dele, e não leva o ano', () => {
+    expect([marcaDoLivro('IDD'), livroComVolume('IDD', '2017'), pecaNoLivro('IDD', '2017', '2017, Anat 1')]).toEqual(['IDD', 'IDD', 'IDD, Anat 1'])
   })
   it('o Keel de 2007 é «Keel 2007», na marca, na leitura e nas peças', () => {
     expect([marcaDoLivro('KEELII'), livroComVolume('KEELII', '2007'), pecaNoLivro('KEELII', '2007', '2007, fig. 28')]).toEqual(['Keel 2007', 'Keel 2007', 'Keel 2007, fig. 28'])
