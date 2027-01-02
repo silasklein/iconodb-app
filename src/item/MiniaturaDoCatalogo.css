@@ -1,0 +1,31 @@
+/* a peça ao lado do número do catálogo: à direita, sem alargar a linha */
+.ler-linha-com-peca {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  gap: 16px;
+  align-items: start;
+}
+.miniatura-do-catalogo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--linha, #e2e2e2);
+}
+.miniatura-do-catalogo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+@media (min-width: 900px) {
+  .ler-linha-com-peca {
+    grid-template-columns: minmax(0, 1fr) 84px;
+  }
+  .miniatura-do-catalogo {
+    width: 84px;
+    height: 84px;
+  }
+}

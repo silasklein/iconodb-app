@@ -11,6 +11,7 @@ import { exibirTermo } from '../glossario/exibirTermo'
 import { useFormasDoPacote } from '../glossario/formasDoPacote'
 import { MiniaturaDoObjeto } from '../imagens-usuario/MiniaturaDoObjeto'
 import { CitacoesNoTexto, useComCitacoes } from '../item/CitacoesNoTexto'
+import { MiniaturaDoCatalogo, MiniaturasDoCatalogo, useTemMiniatura } from '../item/MiniaturaDoCatalogo'
 import { LinkDoIntervalo } from '../item/LinkDoIntervalo'
 import type { LinkNoTexto } from '../item/trechos'
 import { VoltarDaOrigem } from '../item/VoltarDaOrigem'
@@ -131,7 +132,9 @@ export function Leitura() {
     <OrigemDosLinks rotulo={p.titulo}>
       <TopoDoCelular voltar={voltar} />
       <CitacoesNoTexto unidades={trechosDoPasso(p)}>
-        <PaginaDaLeitura key={carga.dados.rota} p={p} rota={carga.dados.rota} />
+        <MiniaturasDoCatalogo unidades={trechosDoPasso(p)}>
+          <PaginaDaLeitura key={carga.dados.rota} p={p} rota={carga.dados.rota} />
+        </MiniaturasDoCatalogo>
       </CitacoesNoTexto>
     </OrigemDosLinks>
   )
@@ -706,6 +709,7 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
           : 'tradução'
   const estilo: CSSProperties | undefined = computador ? { gridRow: `1 / span ${linhas}` } : undefined
   const comCabecalho = computador || lingua !== 'pt'
+  const temMiniatura = useTemMiniatura()
   const alvo = temAlvoNoMeio(p) ? p.alvo : null
   const paragrafos = useMemo(() => paragrafosDaLeitura(secao.trechos), [secao.trechos])
   // `nota`: numa linha de nota (sem chamadas nem saltos); `pedaco`: a parte de um parágrafo cortado pela virada da página
@@ -756,8 +760,9 @@ function ColunaDaSecao({ lingua, p, secao, computador, linhas, aoFechar, corrigi
         const t = partes[0]!
         if (partes.length === 1)
           return (
-            <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
+            <div key={t.id} className={`ler-linha${t.id === alvo ? ' ler-linha-alvo' : ''}${lingua === 'pt' && temMiniatura(t.id) ? ' ler-linha-com-peca' : ''}`} data-trecho={t.id} tabIndex={t.id === alvo ? -1 : undefined}>
               {texto(t, comVersos(t.letra?.recuada ? 'paragrafo-trecho ler-citacao' : 'paragrafo-trecho', t.id))}
+              {lingua === 'pt' && <MiniaturaDoCatalogo unidade={t.id} />}
             </div>
           )
         // o parágrafo que a virada da página corta: um só na leitura, cada trecho com o seu id (o alvo de um link é a parte dele)
