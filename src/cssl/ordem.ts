@@ -20,6 +20,9 @@
  * As obras digitalizadas dos períodos persa e helenístico (26/12/2026) reproduzem os desenhos em tamanho pequeno: com um desenho da
  * CSSL, as imagens delas vêm depois de todas as outras (a regra do usuário de 17/12/2026, o desenho de maior resolução primeiro).
  *
+ * As entradas da CSSL que o próprio usuário escreveu (Tell en-Naṣbeh; pedido dele de 2/1/2027, 17:09): o desenho da base abre a peça e a
+ * prancha composta é a segunda imagem; depois vêm todas as outras, na ordem de cima.
+ *
  * A ordem escolhida pela pessoa continua valendo acima de tudo isto.
  */
 import type { Imagem } from '../banco/consultas'
@@ -29,6 +32,12 @@ import type { ImagemCssl } from './consultas'
 type DaCssl = Imagem & Pick<ImagemCssl, 'tipo'>
 
 export function imagensComCssl<T extends Imagem, C extends DaCssl>(livro: readonly T[], registros: readonly { imagens: readonly C[] }[]): (T | C)[] {
+  const dele = registros.flatMap((r) => r.imagens).filter(eImagemDaEntradaDele)
+  if (dele.some((i) => i.tipo === 'desenho')) {
+    const outras = imagensComCssl(livro.filter((i) => !eImagemDoGgg(i)), registros.map((r) => ({ imagens: r.imagens.filter((i) => !eImagemDaEntradaDele(i)) })))
+    const ordem = [...dele.filter((i) => i.tipo === 'desenho'), ...dele.filter((i) => i.tipo !== 'desenho'), ...outras]
+    return ordem.map((img, i) => (img.ordinal === i + 1 ? img : { ...img, ordinal: i + 1 }))
+  }
   const pequenas = livro.filter(eReproducaoPequena)
   if (pequenas.length > 0 && registros.some((r) => r.imagens.some((i) => i.tipo === 'desenho'))) {
     const outras = imagensComCssl(livro.filter((i) => !eReproducaoPequena(i)), registros)
@@ -61,6 +70,9 @@ function comAsDaCssl<T extends Imagem, C extends DaCssl>(livro: readonly T[], re
 
 /** Uma imagem dos volumes VI e VII da CSSL, pelo crédito (04–05/12/2026). */
 export const eImagemRevisada = (img: Pick<ImagemCssl, 'credito'>): boolean => /^©\s*CSSL VII?\b/.test(img.credito ?? '')
+
+/** Uma imagem das entradas da CSSL escritas pelo usuário (Tell en-Naṣbeh, ainda provisórias), pelo crédito. */
+export const eImagemDaEntradaDele = (img: Pick<ImagemCssl, 'credito'>): boolean => /^©\s*CSSL, Tell en-Naṣbeh\b/.test((img.credito ?? '').normalize('NFC'))
 
 export const eImagemDaCssl = (img: Pick<Imagem, 'id'>): boolean => img.id.startsWith('CSSL-')
 

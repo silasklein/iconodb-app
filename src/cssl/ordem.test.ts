@@ -90,6 +90,18 @@ describe('imagensComCssl', () => {
     const r = imagensComCssl([livro('IMG-IPIAO-0315-1', 'traco', 1), livro('IMG-KLEIN-2026a-f11.5-1', 'tons', 2)], [registro([cssl(1, 'desenho')])])
     expect(r.map((i) => i.id)).toEqual(['IMG-IPIAO-0315-1', 'IMG-KLEIN-2026a-f11.5-1', 'CSSL-U-1'])
   })
+  it('a entrada da CSSL escrita pelo usuário (Tell en-Naṣbeh, 2/1/2027): o desenho dela abre, a prancha composta é a segunda, antes até das publicações dele', () => {
+    const credito = '© CSSL, Tell en-Naṣbeh (provisório) · CSSL, Tell en-Naṣbeh 999 · CC BY-NC-ND 4.0'
+    const r = imagensComCssl(
+      [livro('IMG-GGG-0294-1', 'traco', 1), livro('IMG-IPIAO-0315-1', 'traco', 2), livro('IMG-KLEIN-2026a-f11.3-1', 'traco', 3), livro('IMG-UEHLINGER-2099-001-1', 'traco', 4)],
+      [registro([cssl(1, 'desenho', credito), cssl(2, 'foto', credito)])],
+    )
+    expect(r.map((i) => [i.id, i.ordinal])).toEqual([['CSSL-U-1', 1], ['CSSL-U-2', 2], ['IMG-KLEIN-2026a-f11.3-1', 3], ['IMG-IPIAO-0315-1', 4], ['IMG-UEHLINGER-2099-001-1', 5]])
+  })
+  it('a entrada dele só com a prancha: a prancha não passa à frente de um desenho', () => {
+    const credito = '© CSSL, Tell en-Naṣbeh (provisório) · CSSL, Tell en-Naṣbeh 999 · CC BY-NC-ND 4.0'
+    expect(imagensComCssl([livro('IMG-IPIAO-0315-1', 'traco', 1)], [registro([cssl(1, 'foto', credito)])]).map((i) => i.id)).toEqual(['IMG-IPIAO-0315-1', 'CSSL-U-1'])
+  })
   it('eImagemDoGgg', () => {
     expect(eImagemDoGgg({ id: 'IMG-GGG-0163a-1' })).toBe(true)
     expect(eImagemDoGgg({ id: 'IMG-GGIG-0163a-1' })).toBe(true)
