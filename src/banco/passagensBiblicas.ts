@@ -12,7 +12,7 @@ import { itensDeAgora } from './consultas/cssl'
 import { livrosEmParagrafos } from './consultas/paragrafos'
 import { resumosDosItens } from './consultas/resumos'
 import { rotaDoTrecho } from './leitura'
-import { caminhoDoParagrafo, numeroDoParagrafo } from './paragrafos'
+import { caminhoDoParagrafo, numeroDoParagrafo, rotuloDoParagrafo } from './paragrafos'
 import type { ObjetoResumo } from './tipos'
 
 /** As partes da Bíblia, na ordem do cânon da ARA, com os deuterocanônicos à parte. */
@@ -156,7 +156,7 @@ export async function lugaresDoCapitulo(livro: string, capitulo: number, filtro:
     const nota = /-nota-(\d+)$/.exec(id)?.[1]
     const pagina = impressa ?? n(l.page)
     por(rotulo, ano ? `${rotuloDoLivro(sigla)} ${ano}` : livroComVolume(sigla, volume ?? ''), {
-      rotulo: paragrafo !== null ? `§ ${paragrafo}` : nota ? `nota ${nota}` : pagina ? `p. ${pagina}` : 'no texto',
+      rotulo: paragrafo !== null ? rotuloDoParagrafo(paragrafo) : nota ? `nota ${nota}` : pagina ? `p. ${pagina}` : 'no texto',
       rota: paragrafo !== null ? caminhoDoParagrafo(sigla, paragrafo) : rotaDoTrecho(sigla, id),
       impresso,
     })

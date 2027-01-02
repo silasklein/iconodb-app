@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
-import { caminhoDoParagrafo } from '../banco/paragrafos'
+import { caminhoDoParagrafo, rotuloDoParagrafo } from '../banco/paragrafos'
 import type { IntervaloDeParagrafos } from '../banco/tipos'
 import { Icon } from '../ui/Icon'
 import { numeroPtBr } from '../ui/numero'
@@ -17,8 +17,8 @@ export const textoDeFiguras = (n: number) => `${numeroPtBr(n)} ${n === 1 ? 'figu
 export const textoDeSecoes = (n: number) => `${numeroPtBr(n)} ${n === 1 ? 'seção' : 'seções'}`
 /** «12 §§», «1 §». */
 export const textoDeParagrafos = (n: number) => `${numeroPtBr(n)} ${n === 1 ? '§' : '§§'}`
-/** «§§ 27–38», ou «§ 4» quando é um só. */
-export const textoDoIntervalo = (i: IntervaloDeParagrafos) => (i.primeiro === i.ultimo ? `§ ${i.primeiro}` : `§§ ${i.primeiro}–${i.ultimo}`)
+/** «§§ 27–38», ou «§ 4» quando é um só; o prefácio («§ 0») não mostra número. */
+export const textoDoIntervalo = (i: IntervaloDeParagrafos) => (i.ultimo === 0 ? '' : i.primeiro === i.ultimo ? `§ ${i.primeiro}` : `§§ ${i.primeiro}–${i.ultimo}`)
 
 /** O número da seção com o ponto, como no caminho da página do § («1. Selos de prova…»; o número composto, «1.2», sem ponto). */
 export const numeroDaSecao = (numero: string) => {
@@ -38,7 +38,8 @@ export const rotuloDaSecaoNaLista = (s: { numero: string; titulo: string; objeto
  * número é o Adendo do livro (regra (b) do controlador, Etapa 4: o GGG só tem um, o adendo da última edição): «GGG · Adendo».
  * A seção sempre tem número (o schema exige `numero` na subcoleção).
  */
-export const rotuloDoCapitulo = (obra: string, numero: string | null) => [obra, numero ? `Capítulo ${numero.replace(/\.$/, '')}` : 'Adendo'].join(' · ')
+export const rotuloDoCapitulo = (obra: string, numero: string | null, paragrafos: IntervaloDeParagrafos | null = null) =>
+  [obra, numero ? `Capítulo ${numero.replace(/\.$/, '')}` : paragrafos?.ultimo === 0 ? 'Prefácio' : 'Adendo'].join(' · ')
 export const rotuloDaSecao = (obra: string, numero: string | null) => [obra, numero ? `Seção ${numero.replace(/\.$/, '')}` : 'Seção'].join(' · ')
 
 /**
@@ -50,7 +51,7 @@ export function LerOsParagrafos({ sigla, intervalo, rotulo, botao = false }: { s
     <Link className={botao ? 'ler-paragrafos ler-paragrafos-botao' : 'ler-paragrafos'} to={caminhoDoParagrafo(sigla, intervalo.primeiro)}>
       <Icon name="livro" size={botao ? 18 : 16} />
       <span className="ler-paragrafos-rotulo">{rotulo}</span>
-      {!botao && <span className="ler-paragrafos-intervalo"> {textoDoIntervalo(intervalo)}, em sequência</span>}
+      {!botao && intervalo.ultimo > 0 && <span className="ler-paragrafos-intervalo"> {textoDoIntervalo(intervalo)}, em sequência</span>}
     </Link>
   )
 }
@@ -70,7 +71,7 @@ export function ParagrafosDaSecao({ sigla, paragrafos }: { sigla: string; paragr
         {paragrafos.map((p) => (
           <li key={p.numero}>
             <Link className="paragrafos-da-secao-linha" to={caminhoDoParagrafo(sigla, p.numero)}>
-              <span className="paragrafos-da-secao-numero">§ {p.numero}</span>
+              <span className="paragrafos-da-secao-numero">{rotuloDoParagrafo(p.numero)}</span>
               <span className="paragrafos-da-secao-frase">{p.frase ?? '—'}</span>
             </Link>
           </li>

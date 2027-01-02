@@ -14,7 +14,7 @@ import { RAIZ_DO_PACOTE_10 } from '../../tests/suporte/fonteDeTeste'
 import { SCHEMA_ESPERADO, SCHEMAS_ACEITOS, validarManifesto } from '../pacote/manifesto'
 import { abrirBanco, executar, usarMotor } from './cliente'
 import { item, objetosDosSitios, paragrafo, paragrafosQueCitam, resumosDosItens, sitios } from './consultas'
-import { caminhoDoParagrafo, correcoesEmUtf16, dividirEmFrases, fraseDoTrechoQueCita, fraseQueCita, numeroDoParagrafo } from './paragrafos'
+import { caminhoDoParagrafo, correcoesEmUtf16, dividirEmFrases, fraseDoTrechoQueCita, fraseQueCita, numeroDoParagrafo, rotuloDoParagrafo } from './paragrafos'
 
 const manifesto = (schema: number) => ({ schema, gerado_em: '2026-11-18T00:00:00Z', publicacoes: [{ sigla: 'TESTE' }], arquivos: {} })
 
@@ -33,7 +33,8 @@ describe('as peças puras do livro em parágrafos', () => {
     expect(numeroDoParagrafo('§29')).toBe(29)
     expect(numeroDoParagrafo('NW')).toBeNull()
     expect(numeroDoParagrafo('§231a')).toBeNull()
-    expect(numeroDoParagrafo('§0')).toBeNull()
+    expect(numeroDoParagrafo('§0')).toBe(0)
+    expect([rotuloDoParagrafo(0), rotuloDoParagrafo(29)]).toEqual(['Prefácio', '§ 29'])
     expect(numeroDoParagrafo('0060')).toBeNull()
   })
 

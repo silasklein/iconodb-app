@@ -169,7 +169,7 @@ function Lateral({
         </Link>
       </nav>
       {livro ? (
-        <span className="grupo-dividido-periodo">{rotuloDoCapitulo(rotuloDaObra(g.publicacao, g.volume), g.numero)}</span>
+        <span className="grupo-dividido-periodo">{rotuloDoCapitulo(rotuloDaObra(g.publicacao, g.volume), g.numero, g.paragrafos)}</span>
       ) : (
         g.periodo && <span className="grupo-dividido-periodo">{g.periodo}</span>
       )}

@@ -7,7 +7,7 @@ import { livroComVolume, PUBLICACOES_SKC, rotuloDoLivro } from '../leitura/rotul
 import { type L, linhasPorPublicacao, n, s } from './consultas/base'
 import { livrosEmParagrafos } from './consultas/paragrafos'
 import { rotaDoTrecho } from './leitura'
-import { caminhoDoParagrafo, numeroDoParagrafo } from './paragrafos'
+import { caminhoDoParagrafo, numeroDoParagrafo, rotuloDoParagrafo } from './paragrafos'
 
 export interface LugarQueCita {
   /** «p. 13», «nota 17», «§ 102, nota 120». */
@@ -69,7 +69,7 @@ export async function textosDaObra(bibId: string): Promise<TextoQueCita[]> {
     const titulo = obra ?? cap
     const paragrafo = emParagrafos.has(sigla) ? numeroDoParagrafo(s(l.locator)) : null
     const pagina = impressa ?? n(l.page)
-    const rotulo = paragrafo !== null ? `§ ${paragrafo}${nota ? `, nota ${nota}` : ''}` : nota ? `nota ${nota}` : pagina ? `p. ${pagina}` : 'no texto'
+    const rotulo = paragrafo !== null ? `${rotuloDoParagrafo(paragrafo)}${nota ? `, nota ${nota}` : ''}` : nota ? `nota ${nota}` : pagina ? `p. ${pagina}` : 'no texto'
     const rota = paragrafo !== null ? caminhoDoParagrafo(sigla, paragrafo) : rotaDoTrecho(sigla, id)
     const chave = `${livro}|${titulo ?? ''}`
     const texto = textos.get(chave) ?? { chave, livro, titulo, lugares: [] }

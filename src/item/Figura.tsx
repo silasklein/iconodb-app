@@ -6,7 +6,7 @@ import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { paragrafosQueCitam } from '../banco/consultas'
 import { secoesQueCitam } from '../banco/leitura'
 import { rotuloDoLivro } from '../leitura/rotulos'
-import { caminhoDoParagrafo, destaqueDaFigura, destaqueDaForma } from '../banco/paragrafos'
+import { caminhoDoParagrafo, rotuloDoParagrafo, destaqueDaFigura, destaqueDaForma } from '../banco/paragrafos'
 import type { CampoDoCatalogo, ItemDaFonte, LugarDoAchado, ObjetoResumo, ParagrafoQueCita, ReferenciaBibliografica, SecaoQueCita, SitioDoItem } from '../banco/tipos'
 import { Icon } from '../ui/Icon'
 import { useCarregar } from '../ui/useCarregar'
@@ -184,7 +184,7 @@ export function DiscutidaEm({
         {citacoes.map((c) => (
           <li key={`${c.sigla}|${c.numero}`}>
             <LinkComOrigem to={caminhoDoParagrafo(c.sigla, c.numero)}>
-              <span className="discutida-paragrafo">§ {c.numero}</span>
+              <span className="discutida-paragrafo">{rotuloDoParagrafo(c.numero)}</span>
               <span className="discutida-texto">
                 <span className="discutida-frase" lang={c.lingua === 'pt' ? 'pt-BR' : linguaDaObra(c.sigla)}>
                   <FraseComAFigura frase={c.frase} figura={figura} portugues={c.lingua === 'pt'} />

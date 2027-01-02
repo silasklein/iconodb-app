@@ -14,7 +14,7 @@ import { livrosEmCapitulos, livrosEmParagrafos, numerosDosItens, origensDosItens
 import { nomesNaCssl } from './consultas/cssl'
 import { linksDaSecao } from '../leitura/linksDaSecao'
 import { lugarDoTrecho, referenciasDosTrechos } from './leitura'
-import { caminhoDoParagrafo, dividirEmFrases, numeroDoParagrafo } from './paragrafos'
+import { caminhoDoParagrafo, dividirEmFrases, numeroDoParagrafo, rotuloDoParagrafo } from './paragrafos'
 
 type L = Record<string, unknown>
 const s = (v: unknown): string | null => (typeof v === 'string' ? v : v == null ? null : String(v))
@@ -220,7 +220,7 @@ export async function lugaresQueCitam(objeto: string, itens: readonly string[]):
       const onde = descreve
         ? { titulo: origens.get(descreve) ?? descreve, rota: `/item/${encodeURIComponent(objetos.get(descreve)!)}` }
         : paragrafo
-          ? { titulo: `${rotuloDoLivro(pub.sigla)} · § ${paragrafo}`, rota: caminhoDoParagrafo(pub.sigla, paragrafo) }
+          ? { titulo: `${rotuloDoLivro(pub.sigla)} · ${rotuloDoParagrafo(paragrafo)}`, rota: caminhoDoParagrafo(pub.sigla, paragrafo) }
           : await lugarDoTrecho(pub.sigla, id, n(l.page))
       if (!onde) continue
       const remissoes = mencoes.filter((m) => m.passage_id === id).map((m) => ({ itemId: s(m.item_id)!, numero: objetos.get(s(m.item_id)!)!, origem: origens.get(s(m.item_id)!) ?? null }))

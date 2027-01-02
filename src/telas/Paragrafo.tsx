@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks, useAoVoltarParaOrigem } from '../app/OrigemDosLinks'
 import { comVoltar, lerVoltar, rotuloDoIconeDeVoltar, voltarDaOrigem } from '../app/voltar'
 import { paragrafo as consultarParagrafo } from '../banco/consultas'
-import { caminhoDoParagrafo } from '../banco/paragrafos'
+import { caminhoDoParagrafo, rotuloDoParagrafo } from '../banco/paragrafos'
 import type { Ancora, CorrecaoDeLeitura, Hipotese, ParagrafoDetalhe, ReferenciaDoParagrafo, Termo, TrechoDoParagrafo } from '../banco/tipos'
 import { CitacoesNoTexto, useComCitacoes } from '../item/CitacoesNoTexto'
 import { AncoraNoTexto } from '../item/Leitura'
@@ -91,7 +91,7 @@ export function Paragrafo() {
       </>
     )
   return (
-    <OrigemDosLinks rotulo={`${p.sigla} § ${p.numero}`}>
+    <OrigemDosLinks rotulo={`${p.sigla} ${rotuloDoParagrafo(p.numero)}`}>
       <TopoDoCelular voltar={voltar} />
       <CitacoesNoTexto unidades={[...p.trechos, ...p.notas].map((t) => t.id)}>
         <PaginaDoParagrafo key={`${p.sigla}|${p.numero}`} p={p} />
@@ -185,12 +185,12 @@ function PaginaDoParagrafo({ p }: { p: ParagrafoDetalhe }) {
         {p.caminho.length > 0 && <Caminho livro={p.caminho[0]!} grupos={p.grupos} />}
         <div className="paragrafo-titulo">
           <h1>
-            {p.sigla} § {p.numero}
+            {p.sigla} {rotuloDoParagrafo(p.numero)}
           </h1>
           <SetasDosVizinhos
             rotulo="§§ vizinhos"
-            anterior={p.anterior && { para: caminhoDoParagrafo(p.sigla, p.anterior.numero), rotulo: `§ ${p.anterior.numero}` }}
-            seguinte={p.seguinte && { para: caminhoDoParagrafo(p.sigla, p.seguinte.numero), rotulo: `§ ${p.seguinte.numero}` }}
+            anterior={p.anterior && { para: caminhoDoParagrafo(p.sigla, p.anterior.numero), rotulo: rotuloDoParagrafo(p.anterior.numero) }}
+            seguinte={p.seguinte && { para: caminhoDoParagrafo(p.sigla, p.seguinte.numero), rotulo: rotuloDoParagrafo(p.seguinte.numero) }}
             estado={estadoAdiante}
           />
         </div>
@@ -222,8 +222,8 @@ function PaginaDoParagrafo({ p }: { p: ParagrafoDetalhe }) {
 
         <PeDosVizinhos
           rotulo="§ anterior e seguinte"
-          anterior={p.anterior && { para: caminhoDoParagrafo(p.sigla, p.anterior.numero), titulo: `§ ${p.anterior.numero}`, frase: p.anterior.frase }}
-          seguinte={p.seguinte && { para: caminhoDoParagrafo(p.sigla, p.seguinte.numero), titulo: `§ ${p.seguinte.numero}`, frase: p.seguinte.frase }}
+          anterior={p.anterior && { para: caminhoDoParagrafo(p.sigla, p.anterior.numero), titulo: rotuloDoParagrafo(p.anterior.numero), frase: p.anterior.frase }}
+          seguinte={p.seguinte && { para: caminhoDoParagrafo(p.sigla, p.seguinte.numero), titulo: rotuloDoParagrafo(p.seguinte.numero), frase: p.seguinte.frase }}
           estado={estadoAdiante}
         />
       </main>

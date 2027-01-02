@@ -6,6 +6,7 @@ import { nomeDaLingua } from '../banco/linguas'
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router'
 import { LinkComOrigem, OrigemDosLinks } from '../app/OrigemDosLinks'
 import { bancoJaAberto } from '../banco/cliente'
+import { rotuloDoParagrafo } from '../banco/paragrafos'
 import type { Verbete } from '../banco/tipos'
 import '../cssl/NomesNaFicha.css'
 import { comMarcasDasBases } from '../cssl/MarcaDaBase'
@@ -716,7 +717,7 @@ function ParagrafosAchados({
                 ) : (
                   <span className="busca-paragrafo-fonte">
                     <span className="busca-paragrafo-livro">{p.sigla}</span>
-                    <span className="busca-paragrafo-numero">§ {p.numero}</span>
+                    <span className="busca-paragrafo-numero">{rotuloDoParagrafo(p.numero)}</span>
                     {p.trecho.nota !== null && <span className="busca-paragrafo-numero">nota {p.trecho.nota}</span>}
                   </span>
                 )}

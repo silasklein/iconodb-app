@@ -22,7 +22,7 @@ import { comAsClassesDaCamada, type ClassesDaCamada } from '../item/classe'
 import type { Registro } from '../usuario/fusao'
 import { garantirIndiceDoUsuario, numeroDeObjeto, SIGLA_SKC } from '../usuario/indice'
 import { chaveDaFonte, lerReferenciaDigitada } from '../banco/referencias'
-import { caminhoDoParagrafo, numeroDoParagrafo } from '../banco/paragrafos'
+import { caminhoDoParagrafo, numeroDoParagrafo, rotuloDoParagrafo } from '../banco/paragrafos'
 import { haObraDeLeitura, rotaDoTrecho, trechosNaLeitura } from '../banco/leitura'
 import type { TipoDeTexto } from '../leitura/ordem'
 import { rotuloDoLivro, siglaEscrita } from '../leitura/rotulos'
@@ -1373,7 +1373,7 @@ async function paragrafosDosTrechos(
     const p = porChave.get(chave) ?? {
       sigla,
       numero,
-      rotulo: `${sigla} § ${numero}`,
+      rotulo: `${sigla} ${rotuloDoParagrafo(numero)}`,
       caminho: caminhoDoParagrafo(sigla, numero),
       trechos: [],
       publicacoes: [],

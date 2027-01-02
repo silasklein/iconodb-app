@@ -165,11 +165,11 @@ async function lerLivrosNaBibliografia(): Promise<LivroNaBibliografia[]> {
     const sub = await temSubcolecoes()
     const [contas] = await executar<L>(
       `SELECT (SELECT count(*) FROM ${esq}.author_group g WHERE g.publication = $sigla${sub ? ' AND g.parent_id IS NULL' : ''}) AS capitulos,
-              (SELECT count(DISTINCT locator) FROM ${esq}.passage WHERE locator GLOB '§[0-9]*') AS paragrafos,
+              (SELECT count(DISTINCT locator) FROM ${esq}.passage WHERE locator GLOB '§[1-9]*') AS paragrafos,
               (SELECT count(*) FROM ${esq}.item WHERE kind = 'figura') AS figuras`,
       { $sigla: p.sigla },
     )
-    const locators = await executar<L>(`SELECT DISTINCT locator FROM ${esq}.passage WHERE locator GLOB '§[0-9]*'`)
+    const locators = await executar<L>(`SELECT DISTINCT locator FROM ${esq}.passage WHERE locator GLOB '§[1-9]*'`)
     const numeros = locators.map((x) => numeroDoParagrafo(s(x.locator))).filter((x): x is number => x !== null)
     const csl = json<Record<string, unknown> | null>(l.csl_json, null)
     const titulo = tituloDoCsl(csl) ?? s(l.title) ?? p.sigla

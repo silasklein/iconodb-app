@@ -160,6 +160,7 @@ describe('fix round 1 da Tarefa 27, (b): o capítulo sem número é o Adendo', (
   it('rotuloDoCapitulo: «TESTEG · Capítulo I» com número, «TESTEG · Adendo» sem', () => {
     expect(rotuloDoCapitulo('TESTEG', 'I')).toBe('TESTEG · Capítulo I')
     expect(rotuloDoCapitulo('TESTEG', null)).toBe('TESTEG · Adendo')
+    expect(rotuloDoCapitulo('TESTEG', null, { primeiro: 0, ultimo: 0, total: 1 })).toBe('TESTEG · Prefácio')
   })
 
   it.each([375, 1280])('a página do capítulo (%i px) diz «TESTEG · Adendo», nunca «Capítulo»', async (largura) => {

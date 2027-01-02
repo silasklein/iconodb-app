@@ -11,12 +11,14 @@ export const ROTA_DO_PARAGRAFO = '/paragrafo/:sigla/:numero'
 
 export const caminhoDoParagrafo = (sigla: string, numero: number): string => `/paragrafo/${encodeURIComponent(sigla)}/${numero}`
 
-/** «§29» → 29. Outro locator («NW», a parte fora da tradução; «0060»; «I.S.12»): null. */
+/** «§29» → 29; «§0», o prefácio do livro (2/1/2027) → 0. Outro locator («NW», a parte fora da tradução; «0060»; «I.S.12»): null. */
 export function numeroDoParagrafo(locator: string | null | undefined): number | null {
   const m = /^§(\d{1,6})$/.exec(locator ?? '')
-  const numero = m ? Number(m[1]) : 0
-  return numero >= 1 ? numero : null
+  return m ? Number(m[1]) : null
 }
+
+/** O nome do § na tela: «§ 29»; o do começo do livro, que não tem número, é o «Prefácio». */
+export const rotuloDoParagrafo = (numero: number): string => (numero === 0 ? 'Prefácio' : `§ ${numero}`)
 
 /**
  * As correções de um texto (`correcao_de_leitura`: [inicio, fim) em CODE POINTS do texto corrigido, como o pipeline em

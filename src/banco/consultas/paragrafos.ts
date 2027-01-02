@@ -219,7 +219,7 @@ async function eTraducao(sigla: string): Promise<boolean> {
  * uma tradução (o inglês do GGIG aparece no § do GGG, revisão 1 da Tarefa 23).
  */
 export async function paragrafo(sigla: string, numero: number): Promise<ParagrafoDetalhe | null> {
-  if (!Number.isSafeInteger(numero) || numero < 1) return null
+  if (!Number.isSafeInteger(numero) || numero < 0) return null
   const pubs = await publicacoesAbertas()
   const pub = pubs.find((p) => p.sigla === sigla)
   if (!pub || (await eTraducao(pub.sigla))) return null

@@ -181,7 +181,7 @@ export const ordinalPorExtenso = (n: number): string => ORDINAIS[n - 1] ?? `${n}
 
 /** «terceiro de 5 §§ da seção» (decisão 91, a8); «do capítulo» no grupo de cima; null quando o § não está na lista. */
 export function posicaoNaSecao(numero: number, secao: SecaoDoParagrafo | null): string | null {
-  if (!secao) return null
+  if (!secao || numero === 0) return null // o prefácio não é um § contado
   const i = secao.paragrafos.indexOf(numero)
   if (i < 0) return null
   const onde = secao.subcolecao ? 'da seção' : 'do capítulo'
